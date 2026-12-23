@@ -17,12 +17,13 @@ After play: çok takılma yaşıyorum hatta çukura inemiyorum bile havada asıl
 After play: tamam genel mantık bu daha teknolojik aletler kullanabilir daha teknolojik uzaysal makineler inşa edilebilir olsun alanı biraz daha büyütüp daha fazla geliştirme yapılabilir belirli bir süre sonra çok fazla para kazanmaya başladım geliştirmeleri hızlı hızlı açabildim o dengeyide koru uzun vakit geçirilecek bir oyun olsun
 After play: bir çıkıntıya yerleşip bakınca böyle bir bug oluyor düzelt
 After play: makineler bir makine satıcısında kilitli vaziyette dursun belirli bir ücret karşılığı açılsın makine ile alakalı geliştirmeler satın almalar tamamen oradan yönetilsin 1 2 3 4 gibi hazır şekilde kurulmasın 1 2 3 4 yerine başka bir yenilik getiririz
+After play: benim kolay test edebilmem için hile ekranı ekle bir komut ile açılsın sınırsız para veya diğer hileler olsun
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
 **Genre:** Birinci şahıs artımlı kazı + otomasyon
 
-**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama. *(guessed)*
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, oynarken `hile` yazmak hile ekranını açar. *(guessed)*
 
 **Question:** Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
 
@@ -66,6 +67,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
 - [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, hesapla yaklaşık 5 saatte çekirdek
 - [x] Otomatik kayıt; çekirdekten sonra da oynanır
+- [x] Hile ekranı (yalnızca deneme için): sınırsız para ve yakıt, dolmayan çanta, süper kazma, hızlı makineler, kilit ve seviye açma, katmanlara ışınlanma, hileden önceki kazıya dönüş
 - [x] Bot ortak: yanında kazar ve taşır (thin stand-in)
 
 ## Your systems

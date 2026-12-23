@@ -157,6 +157,12 @@ window.CONFIG = {
   lamp_light: { value: 2, min: 0.5, max: 20, step: 0.5 },
   lamp_range: { value: 12, min: 4, max: 24, step: 1 },         // m (a reload applies it)
 
+  // The cheat screen (type hile while playing), for testing only
+  cheat_cash: { value: 1000000, min: 1000, max: 100000000, step: 1000 }, // money one press gives
+  cheat_speed: { value: 10, min: 2, max: 40, step: 1 },        // times faster the machines run
+  cheat_dig_radius: { value: 2, min: 0.5, max: 3, step: 0.1 }, // m
+  cheat_dig_time: { value: 0.12, min: 0.05, max: 0.5, step: 0.01 }, // s per bite
+
   // Drone nest
   drone_speed: { value: 6, min: 1, max: 30, step: 0.5 }, // m/s at level 1
   drone_speed_step: { value: 1.12, min: 1, max: 2, step: 0.01 },

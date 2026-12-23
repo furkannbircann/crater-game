@@ -161,9 +161,14 @@ function unlock() { wasLocked = false; if (locked()) document.exitPointerLock();
 document.addEventListener('pointerlockchange', () => {
   if (locked()) { wasLocked = true; lockFails = 0; } else if (wasLocked) { wasLocked = false; down.clear(); if (scene === 'play' && !state.shop) scene = 'pause'; }
 });
+let typed = ''; // the last letters typed while playing: the word hile opens the cheat screen
 addEventListener('keydown', e => {
   startAudio();
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (!e.repeat && scene === 'play' && !state.shop && state.rescue <= 0) {
+    typed = (typed + `${e.key}`.toLocaleLowerCase('tr').replace('ı', 'i')).slice(-4);
+    if (typed === 'hile') { typed = ''; openShop('cheat'); hit.clear(); return; }
+  }
   if (state.shop && e.code.startsWith('Arrow')) shopMove(e.code);
   if (state.shop && e.code === 'Enter') e.preventDefault(); // the step buys; the button must not click too
   if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
@@ -427,7 +432,9 @@ const upCost = k => state.lv[k] >= UPS[k][1] ? Infinity : round(tune[k + '_cost'
 const buildCost = m => { const n = up(m) + held(m); return n >= m.top ? Infinity : m.k === 'gate' ? tune.build_gate : round(tune['build_' + m.k] * tune[`build_${m.k}_growth`] ** n); };
 // What a shop button costs: 'tool' is an upgrade, 'open-hoist' a lock, 'buy-hoist' one machine
 const price = id => { const [a, k] = id.split('-'); return !k ? upCost(a) : a === 'open' ? tune['open_' + k] : buildCost(mach(k)); };
-const able = id => !(id.startsWith('open-') ? 0 : shut(id.replace('buy-', ''))) && state.money >= price(id);
+const able = id => !(id.startsWith('open-') ? 0 : shut(id.replace('buy-', ''))) && price(id) < Infinity && cash() >= price(id);
+const cash = () => state.cheat.money ? Infinity : state.money, purse = v => state.cheat.money ? '∞' : fmt(v);
+const room = () => state.cheat.bag ? Infinity : S1.bag() - state.bag.kg; // kg the bag still takes
 function fmt(v) {
   if (v < 1e4) return n0(floor(v)); const [d, u] = v < 1e6 ? [1e3, ' bin'] : v < 1e9 ? [1e6, ' mn'] : v < 1e12 ? [1e9, ' mr'] : [1e12, ' tn'];
   return (v / d).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + u;
@@ -458,7 +465,7 @@ function reset(saved = null) {
     hoists: [], drills: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
     mate: { x: 7.5, y: 0, z: -22.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1, n: 0, bad: 0, walk: 0, jet: 0, hid: 0 },
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
-    toast: '', toastT: 0, toastBad: false, sure: 0,
+    toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '',
   };
   makeGround();
   state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1; packed = {}; stale.clear(); saveT = tune.save_every;
@@ -492,7 +499,7 @@ function save() {
   catch { if (!state.saveBad) toast('Oyun kaydedilemedi: tarayıcı izin vermiyor', true, 5); state.saveBad = true; }
 }
 function readFirst() { DEPTH = depths(); return readSave(); }
-function readSave() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.sig === saveSig() ? s : null; } catch { return null; } }
+function readSave(key = SAVE) { try { const s = JSON.parse(localStorage.getItem(key)); return s && s.sig === saveSig() ? s : null; } catch { return null; } }
 function restore(s) {
   for (const c in s.packed) unpack(+c, s.packed[c]); packed = s.packed; [...s.ore].forEach((v, i) => { ore.live[i] = v === '1'; });
   Object.assign(state, s.state, { lv: { ...state.lv, ...s.state.lv } }); seed = s.seed; nextId = s.nextId;
@@ -564,7 +571,7 @@ function updatePlayer(dt) {
   p.vx += ((-sn * f + cs * r) * sp - p.vx) * k; p.vz += ((-cs * f - sn * r) * sp - p.vz) * k;
   p.air = p.ground ? 0 : p.air + dt;
   if (act && pressed('Space') && p.ground) { p.vy = T0.jump; p.ground = false; noise(500, 0.08, 0.1); }
-  const heavy = state.core.held ? T0.fuel_core : 1;
+  const heavy = state.core.held ? T0.fuel_core : 1; if (state.cheat.fuel) state.fuel = S1.fuel();
   p.jet = on('Space') && p.air > 0.16 && state.fuel > 0 && p.y < 6;
   if (p.jet) { p.vy = min(S1.jet() / (state.core.held ? 1.15 : 1), p.vy + 26 * dt); state.fuel -= T0.fuel_jet * heavy * dt; if (floor(state.t * 14) !== floor((state.t - dt) * 14)) noise(420, 0.12, 0.09, 'lowpass'); }
   else p.vy = max(-17, p.vy - T0.gravity * dt);
@@ -593,14 +600,14 @@ function updatePlayer(dt) {
   }
 }
 function playerDig(dt) {
-  const p = state.p; p.cool -= dt; p.swing = max(0, p.swing - dt / S1.toolT());
+  const p = state.p, all = state.cheat.dig, wait = all ? tune.cheat_dig_time : S1.toolT(); p.cool -= dt; p.swing = max(0, p.swing - dt / wait);
   if (state.hand !== 1 || state.core.held || !(down.has('Mouse0') || down.has('KeyF')) || p.cool > 0) return;
-  p.cool = S1.toolT(); p.swing = 1;
-  const [dx, dy, dz] = facing(), h = ray(p.x, eye(), p.z, dx, dy, dz, tune.reach), lv = state.lv.tool, space = S1.bag() - state.bag.kg;
+  p.cool = wait; p.swing = 1;
+  const [dx, dy, dz] = facing(), h = ray(p.x, eye(), p.z, dx, dy, dz, tune.reach), lv = state.lv.tool, space = room();
   p.beam = h ? { x: h.x, y: h.y, z: h.z } : { x: p.x + dx * tune.reach, y: eye() + dy * tune.reach, z: p.z + dz * tune.reach };
   if (!h) { if (lv < 3) noise(900, 0.09, 0.05); return; }
   if (space <= 0.5) { toast('Çanta dolu: fırına ya da vincin kovasına boşalt', true); tone(130, 0.12, 'triangle', 0.25); p.cool = 0.5; return; }
-  const got = load0(), r = S1.toolR(), res = dig(h.x + dx * r * 0.3, h.y + dy * r * 0.3, h.z + dz * r * 0.3, r, TOOLMAX[lv - 1], got, 'you');
+  const got = load0(), r = all ? tune.cheat_dig_radius : S1.toolR(), res = dig(h.x + dx * r * 0.3, h.y + dy * r * 0.3, h.z + dz * r * 0.3, r, all ? ND - 1 : TOOLMAX[lv - 1], got, 'you');
   if (res.vol < 0.03 && !res.got.length) {
     if (res.blocked >= 0) {
       const b = res.blocked; chips(h, '#ffe08a', 7, 5); tone(1900 + vr() * 500, 0.09, 'square', 0.12); noise(3200, 0.08, 0.2); p.cool = max(p.cool, 0.35);
@@ -616,7 +623,7 @@ function playerDig(dt) {
     state.ever.ore = true; fly(ore, n); const o = ore.k[n];
     [0, 1, 2].forEach(i => setTimeout(() => tone([620, 780, 930, 1040, 1170][o] * [1, 1.25, 1.5][i], 0.22, 'triangle', 0.22), i * 70)); // sound only
   }
-  if (state.bag.kg >= S1.bag() - 0.5) toast('Çanta dolu');
+  if (room() <= 0.5) toast('Çanta dolu');
 }
 function fly(o, n) { lumps.push({ x: o.x[n], y: o.y[n], z: o.z[n], to: 'you', t: 0, d: 0.45, k: ND + o.k[n], s: 0.24 }); }
 let marks = [], marksT = 0; // what the last scan found, for the eye only
@@ -671,7 +678,7 @@ function interact(dt) {
   if (pressed('KeyE')) {
     if (g.do === 'sell') { state.selling = max(70, state.bag.kg / 1.3); state.pip = 0; }
     else if (g.do === 'bench' || g.do === 'mach') openShop(g.do);
-    else if (g.do === 'hop') { const s = S1.bag() - state.bag.kg; if (s < 1) toast('Çanta dolu', true); else { merge(state.bag, take(g.h.hop, s)); noise(600, 0.2, 0.25); } }
+    else if (g.do === 'hop') { const s = room(); if (s < 1) toast('Çanta dolu', true); else { merge(state.bag, take(g.h.hop, s)); noise(600, 0.2, 0.25); } }
     else if (g.do === 'gate') { Object.assign(p0(), { x: g.to.x, y: g.to.y + 0.05, z: g.to.z, px: g.to.x, py: g.to.y + 0.05, pz: g.to.z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; tone(200, 0.6, 'sine', 0.25, 1600); tone(1600, 0.6, 'triangle', 0.1, 300); }
     else if (g.do === 'win') { events.push('win'); state.won = true; state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek yüzeyde'; scene = 'results'; unlock(); [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
   } else if (pressed('KeyX') && g.x && state.hand !== 3) { // a machine taken down goes back on the belt
@@ -932,7 +939,7 @@ function updateMate(dt) {
 function goal() {
   const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool'), need = m => (s.open[m.k] ? 0 : tune['open_' + m.k]) + buildCost(m);
   const say = { hoist: 'vinci çukurun kenarına kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
-  const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : s.money >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
+  const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : cash() >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
   if (!e.dug) return ['Zemini kaz: sol tıkı basılı tut', null];
   if (!e.ore) { let b = -1, bd = 1e9; for (let i = 0; i < min(3, ore.n); i++) { const d = hypot(ore.x[i] - s.p.x, ore.z[i] - s.p.z); if (ore.live[i] && d < bd) { bd = d; b = i; } } return ['Parlayan turkuaza doğru kaz', b < 0 ? null : { x: ore.x[b], y: ore.y[b], z: ore.z[b] }]; }
@@ -941,12 +948,12 @@ function goal() {
   const h = s.hoists[0];
   if (!e.lift && h) return ['Vincin kovasının yanında kaz: yükünü o taşısın', { x: h.bx, y: h.y + 0.6, z: h.bz }];
   if (!e.lamp && s.p.y < -9) return ['Karanlık oldu: 3\'e bas, duvara fener tak', null];
-  if (s.lv.tool < 3) return s.money >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [s.seen >= 2 ? `Mavi kaya için Kaya matkabı gerekli: ${fmt(c)} para` : `Derine kaz, sonraki alet: ${fmt(c)} para`, null];
+  if (s.lv.tool < 3) return cash() >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [s.seen >= 2 ? `Mavi kaya için Kaya matkabı gerekli: ${fmt(c)} para` : `Derine kaz, sonraki alet: ${fmt(c)} para`, null];
   if (!e.drill) return get('drill');
   if (!e.belt) return get('belt');
   if (s.won) return ['Krater senin: makineleri büyütmeye devam et', null];
-  for (const m of MACH.slice(3)) if (held(m) || !e[m.k] && s.money >= need(m)) return get(m.k);
-  if (s.lv.tool < 9) return s.money >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [`Sonraki alet ${TOOLS[s.lv.tool]}: ${fmt(c)} para`, null];
+  for (const m of MACH.slice(3)) if (held(m) || !e[m.k] && cash() >= need(m)) return get(m.k);
+  if (s.lv.tool < 9) return cash() >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [`Sonraki alet ${TOOLS[s.lv.tool]}: ${fmt(c)} para`, null];
   return ['Çekirdeğe in ve onu sök', s.core];
 }
 
@@ -1359,8 +1366,8 @@ function syncHud() {
   if (scene === 'title') { setT('start', hasSave ? 'Kaldığın yerden devam için Enter ya da tık' : 'Başlamak için Enter ya da tık'); setT('fresh', !hasSave ? '' : state.sure ? 'Emin misin? Kayıtlı kazıyı silmek için bir kez daha R' : 'R: kaydı sil, baştan başla'); }
   if (scene === 'pause') setT('again', s.sure ? 'Emin misin? Baştan başlamak için bir kez daha R' : 'Oyun kendiliğinden kaydedilir. R: kazıya baştan başla');
   if (!play || scene !== 'play') return;
-  if (s.shop) { if (canKey() !== shopKey) drawShop((document.activeElement && document.activeElement.dataset.k) || shopCols()[0][0]); $('shopcash').textContent = fmt(s.money); }
-  setT('money', fmt(s.shown)); setT('rate', s.rate > 1 ? `kendiliğinden ${fmt(s.rate)} / dk` : s.lv.furnace > 1 ? `satış ×${n1(S1.sale())}` : 'para');
+  if (s.shop) { if (canKey() !== shopKey) drawShop((document.activeElement && document.activeElement.dataset.k) || shopCols()[0][0]); $('shopcash').textContent = purse(s.money); }
+  setT('money', purse(s.shown)); setT('rate', s.rate > 1 ? `kendiliğinden ${fmt(s.rate)} / dk` : s.lv.furnace > 1 ? `satış ×${n1(S1.sale())}` : 'para');
   const [gt, gp] = goal(); setT('goal', gt); setT('toolname', TOOLS[s.lv.tool - 1]); $('warp').style.opacity = max(0, s.warp);
   const bag = s.bag.kg / S1.bag(), fu = s.fuel / S1.fuel(); setT('bagtxt', `${fmt(s.bag.kg)} / ${fmt(S1.bag())} kg`); setT('fueltxt', `${n0(max(0, s.fuel))} / ${n0(S1.fuel())}`);
   $('bagbar').firstChild.style.width = min(100, bag * 100) + '%'; $('fuelbar').firstChild.style.width = clamp(fu * 100, 0, 100) + '%'; $('gear').className = 'panel' + (bag > 0.99 ? ' full' : '') + (fu < 0.25 ? ' low' : '');
@@ -1379,8 +1386,8 @@ function syncHud() {
 }
 let dbg = false;
 let shopKey = '';
-const shopCols = () => state.shop === 'bench' ? GROUPS.map(g => g[1]) : [0, 1].map(c => MACH.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
-const canKey = () => shopCols().flat().map(k => +able(k)).join('');
+const shopCols = () => state.shop === 'cheat' ? CHEATS.map(g => g[1].map(c => c[0])) : state.shop === 'bench' ? GROUPS.map(g => g[1]) : [0, 1].map(c => MACH.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
+const canKey = () => state.shop === 'cheat' ? '' : shopCols().flat().map(k => +able(k)).join('');
 let bought = null; // the last machine bought goes into the hand on the way out
 function openShop(which) { putAway(); state.shop = which; bought = null; down.clear(); unlock(); drawShop(shopCols()[0][0]); }
 function closeShop() { state.shop = false; hit.clear(); if (bought) pick(4, bought); lock(); }
@@ -1389,9 +1396,39 @@ function upgrade(k, title) {
   const [name, top, say] = UPS[k], l = state.lv[k];
   return button(k, title || name, `<span class="pips">${Array.from({ length: top }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><span class="small">${say(l)}${l >= top ? '' : '<br>sonraki: ' + say(l + 1)}</span>`);
 }
+// ---- Cheats: only for testing. The dig as it was before the first one is kept, and can be brought back ----
+const CHEATS = [
+  ['Aç / kapat', [['money', 'Sınırsız para', () => 'alırken para eksilmez'], ['fuel', 'Sınırsız yakıt', () => 'jetpack de hiç bitmez'], ['bag', 'Dolmayan çanta', () => 'istediğin kadar taşı'],
+    ['dig', 'Süper kazma', () => 'her katmanı kırar, büyük ve hızlı kazar'], ['speed', 'Hızlı makineler', () => `makineler ve çırak ${n0(tune.cheat_speed)} kat hızlı`]]],
+  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'yedi makine de satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'],
+    ['back', 'Hileden önceki kazıya dön', () => ({ '': 'henüz hile kullanmadın', yes: 'ilk hileden önceki kaydı geri getirir', no: 'yedek alınamadı, dönülemez' })[state.cheated]]]],
+  ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`]]],
+];
+function goTo(x, y, z) { Object.assign(state.p, { x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; }
+function cheat(k) {
+  const s = state;
+  if (k === 'back') { const old = s.cheated === 'yes' && readSave(SAVE + '-once'); if (!old) { tone(150, 0.15, 'square', 0.12); return; } reset(old); drawStrata(); save(); lock(); toast('Hileden önceki kazına döndün'); return; }
+  if (!s.cheated) { save(); try { localStorage.setItem(SAVE + '-once', localStorage.getItem(SAVE)); s.cheated = readSave(SAVE + '-once') ? 'yes' : 'no'; } catch { s.cheated = 'no'; } }
+  if (k === 'cash') s.money += tune.cheat_cash;
+  else if (k === 'open') for (const m of MACH) s.open[m.k] = true;
+  else if (k === 'stock') { for (const m of MACH) if (buildCost(m) < Infinity) s.stock[m.k] = held(m) + 1; }
+  else if (k === 'max') { for (const u in UPS) s.lv[u] = UPS[u][1]; s.fuel = S1.fuel(); }
+  else if (k === 'go0') goTo(0, 0.3, -23.2);
+  else if (k === 'go6') { const x = core.x + 2.4; goTo(x, floorUnder(x, core.z, core.y, core.y - 6) + 0.05, core.z); }
+  else if (k.startsWith('go')) {
+    const L = +k[2], x = clamp(s.p.x, -18, 18), z = clamp(s.p.z, -18, 18), y = layerTop(L, x, z) - 3;
+    dig(x, y, z, 2.4 / hard(L), ND - 1, load0(), 'auto'); goTo(x, floorUnder(x, z, y, y - 6) + 0.05, z);
+  } else s.cheat[k] = !s.cheat[k];
+  tone(660, 0.12, 'triangle', 0.2); save();
+  if (k.startsWith('go')) closeShop(); else drawShop(k);
+}
+function drawCheats() {
+  return `<div class="cols" style="grid-template-columns:repeat(3, minmax(0, 1fr))">` + CHEATS.map(([n, list], c) => `<section><h3>${n}</h3>` + list.map(([k, title, say]) => { const on = state.cheat[k];
+    return `<button data-k="${k}" class="${k === 'back' ? (state.cheated === 'yes' ? 'can' : '') : c || on ? 'can' : ''}"${c ? '' : ` aria-pressed="${!!on}"`}><span class="t"><span>${title}</span><span class="p">${c ? '' : on ? 'açık' : 'kapalı'}</span></span><span class="small">${say()}</span></button>`; }).join('') + '</section>').join('');
+}
 function drawShop(focus) {
   $('shop').className = state.shop; const at = $('shop').querySelector('.rows, .cols'), y = at ? at.scrollTop : 0;
-  $('shop').innerHTML = `<header><h2>${state.shop === 'bench' ? 'Tezgâh' : 'Makine satıcısı'}</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${fmt(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header>` + (state.shop === 'bench'
+  $('shop').innerHTML = `<header><h2>${{ bench: 'Tezgâh', mach: 'Makine satıcısı', cheat: 'Hile ekranı' }[state.shop]}</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${purse(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header>` + (state.shop === 'cheat' ? drawCheats() : state.shop === 'bench'
     ? `<div class="cols" style="grid-template-columns:repeat(${GROUPS.length}, minmax(0, 1fr))">` + GROUPS.map(([n, ks]) => `<section><h3>${n}</h3>${ks.map(k => upgrade(k)).join('')}</section>`).join('')
     : '<div class="rows">' + MACH.map((m, i) => { const open = state.open[m.k]; return `<div class="mrow${open ? '' : ' shut'}">${ICON[i]}<div><strong>${m.n}</strong><div class="small">${m.d}</div></div>` + (open
       ? button('buy-' + m.k, 'Satın al', `<span class="small">kurulu ${up(m)} · elinde ${held(m)} · en çok ${m.top}</span>`) + (UPS[m.k] ? upgrade(m.k, `Seviye ${state.lv[m.k]}`) : '')
@@ -1400,8 +1437,9 @@ function drawShop(focus) {
   shopKey = canKey(); $('shop').hidden = false; $('shop').querySelector('.rows, .cols').scrollTop = y; const f = $('shop').querySelector(`[data-k="${focus}"]`); if (f) f.focus();
 }
 function buy(id) {
+  if (state.shop === 'cheat') { cheat(id); return; }
   if (!able(id)) { tone(150, 0.15, 'square', 0.12); return; }
-  const [a, k] = id.split('-'); state.money -= price(id); let next = id;
+  const [a, k] = id.split('-'); if (!state.cheat.money) state.money -= price(id); let next = id;
   if (a === 'open') { state.open[k] = true; next = 'buy-' + k; } else if (k) { state.stock[k] = held(mach(k)) + 1; bought = k; } else { state.lv[a]++; if (a === 'fuel') state.fuel = S1.fuel(); }
   [523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.18, 'triangle', 0.22), i * 60)); drawShop(next); save();
 }
@@ -1441,13 +1479,13 @@ const scenes = {
   play: {
     update(dt) {
       const s = state;
-      if (s.shop) { const k = document.activeElement && document.activeElement.dataset.k; if (pressed('Enter') && k) buy(k); if (pressed('KeyE') || pressed('Escape')) closeShop(); }
+      if (s.shop) { const k = document.activeElement && document.activeElement.dataset.k; if (pressed('Enter') && k) { buy(k); if (state !== s) return; } if (s.shop && (pressed('KeyE') || pressed('Escape'))) closeShop(); }
       else if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; s.sure = 0; unlock(); save(); return; }
       if (pressed('F3')) dbg = !dbg;
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
       if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop) { building(); lamps(dt); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
-      for (const h of s.hoists) updateHoist(h, dt); for (const d of s.drills) updateDrill(d, dt); for (const h of s.hubs) updateHub(h, dt); for (const d of s.dishes) updateDish(d, dt); for (const d of s.lasers) updateLaser(d, dt); updateItems(dt); updateMate(dt);
+      for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) { for (const h of s.hoists) updateHoist(h, dt); for (const d of s.drills) updateDrill(d, dt); for (const h of s.hubs) updateHub(h, dt); for (const d of s.dishes) updateDish(d, dt); for (const d of s.lasers) updateLaser(d, dt); updateItems(dt); updateMate(dt); }
       s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
       if ((saveT -= dt) <= 0) save();
       for (const f of flash) f.t -= dt; while (flash.length && (flash[0].t <= 0 || flash.length > 12)) flash.shift();
