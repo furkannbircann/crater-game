@@ -24,12 +24,13 @@ After play: derinde zaman yavaşlar olayını sevdim ama co-op modunda nasıl i�
 After play: ozaman roller ekleyelim bu olayı daha da geliştirelim
 After play: operatörler en başta oyun kurulurken seçilsin ve bir daha değişmesin 4 kişiye kadar oynanabilir olsun ve 2 farklı rol daha ekleyelim
 After play: 2. Sattığın toprak gökte bir ay olur buda hoşuma gitti çekirdeği çıkardığımız zaman başka bir olay olsun ve ayı kazmaya gidelim
+After play: 4. ay ve yıldız yanyana gelince olsun birazda Türk bayrağını anımsattığı için iyi olur
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret, en dipteki çekirdeği yüzeye çıkar ve sattığın topraktan büyüyen aya çıkıp onu da kaz. *(guessed)*
 
 **Genre:** Birinci şahıs artımlı kazı + otomasyon
 
-**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim (satış, tezgâh, satıcı, platformdaki ışıkla aya çıkış ve iniş), 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, oynarken `hile` yazmak hile ekranını açar. *(guessed)*
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim (satış, tezgâh, satıcı, platformdaki ışıkla aya çıkış ve iniş), 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), aynanın başında E ile ışığı yöneltip sol tıkla sabitleme, R döndürme, X sökme, Q hızlı tarama, oynarken `hile` yazmak hile ekranını açar. *(guessed)*
 
 **Question:** Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
 
@@ -68,7 +69,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler
 - [x] 10 seviye alet; son dördü ışınlı (Lazer kesici, İyon kesici, Yerçekimi kazıcısı, Tekillik delici)
 - [x] Cevher tarayıcı: yakındaki cevherler zeminin içinden parlar
-- [x] Makine satıcısı: sekiz makine kilitli durur; ücretle açılır, satın alma ve makine yükseltmeleri yalnızca orada
+- [x] Makine satıcısı: dokuz makine kilitli durur (ayna ancak yıldız doğunca satılır); ücretle açılır, satın alma ve makine yükseltmeleri yalnızca orada
 - [x] Alet kemeri (1-4): kazma aleti, cevher tarayıcı, duvara takılan 24 fener, satın alınıp kurulmayı bekleyen makineler
 - [x] Uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
 - [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, alımların hepsi hesapla yaklaşık 6 saat
@@ -80,7 +81,9 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Dört rol: Dalgıç zamanı tam büker ve az yakıt harcar; Operatör çatlak makineyi onarırken ayarlarsa makine bir süre 1,5 kat hızlı çalışır; Jeolog'un işaretlediği cevher herkese 1,5 kat para eder; Taşıyıcı dipteki arkadaşına yakıt indirir, yükünü alır, çantası 1,5 kat büyüktür *(guessed)*
 - [x] Gökte büyüyen ay: satılan her toprak göğe yükselir, ay sattığın miktarla büyür ve sattığın katmanların rengini alır
 - [x] Çekirdek olayı: platforma konan çekirdek aya uçar, ay uyanır, kraterin üstüne iner ve platformda aya çıkan bir ışık yanar
-- [x] Ayı kazma: ay, üstünde her yöne yürünen küçük bir gezegendir; düşük yerçekimi, tersine dizilmiş katmanlar (son sattığın en üstte), iniş ışığından satış. Altı ışık damarı yakılınca ay hafifler, kalbi ateşlenince yıldız olur. Krater ve makineler çalışmayı sürdürür, hiçbir şey sıfırlanmaz *(guessed)*
+- [x] Ayı kazma: ay, üstünde her yöne yürünen küçük bir gezegendir; düşük yerçekimi, tersine dizilmiş katmanlar (son sattığın en üstte), iniş ışığından satış. Altı ışık damarı yakılınca ay hafifler, kalbi ateşlenince kopup yıldız olur. Krater ve makineler çalışmayı sürdürür, hiçbir şey sıfırlanmaz *(guessed)*
+- [x] Ay yıldız: aydan kopan yıldız gökte dolaşır, 4 dakikada bir ayın yanına gelir ve 75 saniye kalır; ay hilale döner, gök kızarır, ışık kratere iner *(süreler guessed)*
+- [x] Aynalar: duvara ya da zemine kurulur, ışığı aynadan aynaya dibe taşır. Buluşmada ışık alan makinenin çatlağı kapanır ve bir sonraki buluşmaya kadar çatlamaz; ışık çekirdek odasına inince her buluşmada bütün makineler ışık alır *(guessed)*
 - [x] Bot ekip: boş rolleri botlar oynar, her biri kendi rolünün işini yapar, arada kazar ve taşır (thin stand-in)
 
 ## Your systems
@@ -94,6 +97,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Yıldız labirenti · in the slice
 - Bükülen zaman, ekip ve dört rol · in the slice
 - Büyüyen ay ve aya kazı · in the slice
+- Ay yıldız ışığı ve aynalar · in the slice
 - Kayıt · in the slice
 - Çok oyunculu · thin stand-in *(guessed)*
 

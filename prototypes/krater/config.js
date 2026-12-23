@@ -205,6 +205,15 @@ window.CONFIG = {
   moon_ore: { value: 0.012, min: 0, max: 0.05, step: 0.002 },  // crystals per m3
   moon_ring: { value: 1500, min: 100, max: 20000, step: 100 }, // kg sold later for each stone of its ring
 
+  // The moon and the star: while they stand side by side their light falls into the crater, and mirrors carry it down
+  sky_every: { value: 240, min: 30, max: 900, step: 10 },      // s the star is away between two meetings
+  sky_hold: { value: 75, min: 15, max: 300, step: 5 },         // s they stay side by side
+  light_reach: { value: 3.5, min: 1, max: 8, step: 0.5 },      // m from a beam that a machine still takes light
+  light_hold: { value: 330, min: 30, max: 1200, step: 10 },    // s a lit machine cannot crack; longer than one round, so light at every meeting keeps it whole
+  open_mirror: { value: 400000, min: 0, max: 5000000, step: 10000 },
+  build_mirror: { value: 60000, min: 5, max: 1000000, step: 1000 },
+  build_mirror_growth: { value: 1.35, min: 1, max: 5, step: 0.05 },
+
   // The star maze that seals the core (a reload applies these; a changed maze starts over)
   maze_size: { value: 10, min: 6, max: 13, step: 1 },           // cells a side
   maze_cell: { value: 3.2, min: 2.8, max: 4.5, step: 0.1 },    // m

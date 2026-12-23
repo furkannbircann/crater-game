@@ -503,7 +503,7 @@ function moonTarget() { // what E does up there
 function moonGoal() {
   const m = state.moon, left = veinsLeft(), at1 = toMoon(state.p.x, state.p.y, state.p.z), n = MOON.veins.length, far = v => hypot(v.x - at1[0], v.y - at1[1], v.z - at1[2]);
   if (room() < 1) return ['Çantan dolu: iniş ışığından aşağı yolla', { x: 0, y: -MOON.base - 1, z: 0 }];
-  if (m.st === 'star') return ['Burası artık bir yıldız: dilediğin gibi kaz', null];
+  if (m.st === 'star') return ['Kalbi yıldız oldu: ayı dilediğin gibi kaz', null];
   return left.length ? [`Toprağa gömülü ışık damarını kaz ve yak: ${n - left.length} / ${n}`, left.sort((a, b) => far(a) - far(b))[0]] : ['Damarlar yandı: ayın kalbine kaz, yıldızı ateşle', { x: 0, y: 0, z: 0 }];
 }
 
@@ -566,8 +566,10 @@ const MACH = [
   { k: 'hoist', n: 'Kovalı vinç', a: 'hoists', top: 6, d: 'Kovasına düşen yükü yukarı çeker' }, { k: 'drill', n: 'Otomatik matkap', a: 'drills', top: 8, d: 'Kendi başına kuyu açar' }, { k: 'belt', n: 'Bant', top: 6, d: 'Bir vinci fırına bağlar' },
   { k: 'drone', n: 'Dron yuvası', a: 'hubs', top: 3, d: 'Matkapları boşaltır, biteni taşır' }, { k: 'gate', n: 'Işınlanma geçidi', top: 1, d: 'Kamp ile çukur arasında ışınlar' },
   { k: 'dish', n: 'Asteroit yakalayıcı', a: 'dishes', top: 4, d: 'Zemini tüketmeden kazandırır' }, { k: 'laser', n: 'Yörünge lazeri', a: 'lasers', top: 4, d: 'Gökten geniş kuyu açar' },
-  { k: 'scoop', n: 'Döner kepçe', a: 'scoops', top: 4, d: 'Toz ve kilde geniş çukur açar' }]; // a machine's place in this list is its number while building
-const mach = k => MACH.find(m => m.k === k), SHELF = ['hoist', 'scoop', 'drill', 'belt', 'drone', 'gate', 'dish', 'laser'].map(mach); // the order it is sold in
+  { k: 'scoop', n: 'Döner kepçe', a: 'scoops', top: 4, d: 'Toz ve kilde geniş çukur açar' },
+  { k: 'mirror', n: 'Ayna', a: 'mirrors', top: 12, d: 'Ay ile yıldızın ışığını çukura taşır' }]; // a machine's place in this list is its number while building
+const mach = k => MACH.find(m => m.k === k), SHELF = ['hoist', 'scoop', 'drill', 'belt', 'drone', 'gate', 'dish', 'laser', 'mirror'].map(mach); // the order it is sold in
+const sold = () => SHELF.filter(m => m.k !== 'mirror' || state.moon.st === 'star'); // no mirrors before there is a star
 const diggers = () => [...state.drills, ...state.scoops], isScoop = d => state.scoops.includes(d);
 const up = m => m.k === 'belt' ? state.belts : m.k === 'gate' ? +!!state.gate : state[m.a].length, held = m => state.stock[m.k] || 0; // standing, and on the belt
 const shut = k => !!mach(k) && !state.open[k]; // the seller keeps it locked until its fee is paid
@@ -606,12 +608,12 @@ function reset(saved = null) {
     p: { x: 0, y: 0.1, z: -22.6, px: 0, py: 0.1, pz: -22.6, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.32, ground: true, air: 0, cool: 0, swing: 0, jet: false, bob: 0, off: 0 },
     lv: { tool: 1, bag: 1, fuel: 1, jet: 1, scan: 1, hoist: 1, scoop: 1, drill: 1, belt: 1, drone: 1, dish: 1, laser: 1, furnace: 1, mate: 1 },
     bag: load0(), fuel: tune.fuel_cap, ever: {}, dug: { you: 0, mate: 0, auto: 0 }, earned: { you: 0, auto: 0 },
-    hoists: [], drills: [], scoops: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
+    hoists: [], drills: [], scoops: [], hubs: [], dishes: [], lasers: [], mirrors: [], aim: 0, sky: { t: 0, deep: false }, gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
     moon: { k: Array(NK).fill(0), st: '', r: 0, b: [], seed: 1, lit: [], q: [1, 0, 0, 0], q0: [1, 0, 0, 0], ring: 0, shot: 0 }, role: '', crew: [], can: 1, lode: { t: 0, ids: [] }, // role: '' until the crew is chosen; can: the carrier's fuel; lode: ore a geologist marked
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
     toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '', clock: 1, turns: 0, beat: 0, crackIn: tune.crack_every, fix: null, maze: { open: false, pol: 0, seen: [], sig: mazeSig() },
   };
-  makeGround();
+  light = noLight(); lightT = 0; makeGround();
   state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1; PIT.packed = {}; PIT.stale.clear(); MOON.den = null; MOON.packed = {}; for (const q of [MOON.stale, MOON.dirty]) q.clear(); saveT = tune.save_every;
   if (saved) restore(saved);
   resetLooks();
@@ -639,7 +641,7 @@ function unpack(c, text, { den, CX, CY, at }) {
 }
 function save() {
   saveT = tune.save_every; for (const F of [PIT, MOON]) { for (const c of F.stale) { const t = pack(c, F); if (t) F.packed[c] = t; else delete F.packed[c]; } F.stale.clear(); }
-  try { localStorage.setItem(SAVE, JSON.stringify({ sig: saveSig(), seed, nextId, state: { ...state, ghost: null, fix: null, build: 0, hand: 1, shop: false, selling: 0 }, ore: ore.live.map(Number).join(''), packed: PIT.packed, moon: { ore: MOON.ore.live.map(Number).join(''), packed: MOON.packed } })); }
+  try { localStorage.setItem(SAVE, JSON.stringify({ sig: saveSig(), seed, nextId, state: { ...state, ghost: null, fix: null, aim: 0, build: 0, hand: 1, shop: false, selling: 0 }, ore: ore.live.map(Number).join(''), packed: PIT.packed, moon: { ore: MOON.ore.live.map(Number).join(''), packed: MOON.packed } })); }
   catch { if (!state.saveBad) toast('Oyun kaydedilemedi: tarayıcı izin vermiyor', true, 5); state.saveBad = true; }
 }
 function readFirst() { DEPTH = depths(); return readSave(); }
@@ -811,6 +813,7 @@ function target() { // the nearest thing to use, with its prompt
   if (up && d(BENCH.x, BENCH.z) < 3) return { do: 'bench', s: 'Tezgâh: aletin, üstündekiler, kamp' };
   if (up && abs(p.x - VEND.x) < 5.9 && abs(p.z - VEND.z) < 3.8) return { do: 'mach', s: 'Makine satıcısı' };
   for (const o of rig()) if (o.d.crack && hypot(p.x - o.x, p.y - o.y, p.z - o.z) < o.r) return { do: 'fix', q: o.d, s: `${MACH[o.m].n}: zaman çatlağını onar`, x: o.d, m: o.m };
+  for (const q of state.mirrors) { const h = headOf(q); if (hypot(p.x - h.x, p.y + 1.2 - h.y, p.z - h.z) < 2.4) return { do: 'aim', s: `Aynayı çevir: ${light.from.has(q.id) ? light.from.get(q.id) ? 'ışığı öbür aynadan alıyor' : 'gökten ışık alıyor' : 'gölgede'}`, x: q, m: 8 }; }
   for (const h of state.hoists) if (up && d(h.hx, h.hz) < 2.4) return { do: h.hop.kg > 1 ? 'hop' : '', h, s: h.hop.kg > 1 ? `Hazneden al: ${n0(h.hop.kg)} kg` : 'Hazne boş', x: h, m: 0 };
   for (const q of diggers()) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2.6) { const m = isScoop(q) ? 7 : 1; return { do: q.load.kg > 1 ? 'hop' : '', h: { hop: q.load }, s: q.load.kg > 1 ? `${MACH[m].n}: ${n0(q.load.kg)} kg al` : `${MACH[m].n} boş`, x: q, m }; }
   for (const q of state.hubs) if (up && d(q.x, q.z) < 3) return { do: '', s: `Dron yuvası: ${q.dr.length} dron`, x: q, m: 3 };
@@ -860,10 +863,11 @@ function interact(dt) {
     else if (g.do === 'leave') { coreRoom(); tone(1600, 0.6, 'sine', 0.2, 300); }
     else if (g.do === 'flip') { state.maze.pol ^= 1; tone(state.maze.pol ? 520 : 390, 0.35, 'triangle', 0.25, state.maze.pol ? 780 : 260); noise(900, 0.2, 0.15); }
     else if (g.do === 'heart') breakSeal();
+    else if (g.do === 'aim') state.aim = g.x.id;
     else if (g.do === 'up') enterMoon();
     else if (g.do === 'down') leaveMoon();
     else if (g.do === 'vein') { state.moon.lit.push(g.i); const n = veinsLeft().length; toast(n ? `Damar yandı, ay hafifledi. Kalan: ${n}` : 'Bütün damarlar yandı: kalp uyandı', false, 4); [392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q * (1 + state.moon.lit.length * 0.06), 0.6, 'triangle', 0.2), i * 90)); }
-    else if (g.do === 'ignite') { events.push('star'); state.moon.st = 'star'; state.gained = 'Ay bir yıldız oldu'; leaveMoon(); state.t2 = 0; scene = 'rise'; tone(80, 3, 'sawtooth', 0.12, 900); }
+    else if (g.do === 'ignite') { events.push('star'); state.moon.st = 'star'; state.gained = 'Ay ile yıldız buluştu'; state.sky.t = 0; leaveMoon(); state.t2 = 0; scene = 'rise'; tone(80, 3, 'sawtooth', 0.12, 900); }
     else if (g.do === 'win') { events.push('win'); state.won = true; state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek aya kavuştu'; state.t2 = 0; scene = 'rise'; [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
   } else if (pressed('KeyX') && g.x && state.hand !== 3) { // a machine taken down goes back on the belt
     const m = MACH[g.m], add = k => { state.stock[k] = (state.stock[k] || 0) + 1; }; if (m.k === 'gate') state.gate = null; else state[m.a].splice(state[m.a].indexOf(g.x), 1);
@@ -884,6 +888,7 @@ function hoistAt(s, rot) {
   return { s, x, z, hx: r.x, hz: r.z, ang, face: atan2(r.nx, r.nz), bx: x + sin(ang) * tune.lift_boom, bz: z + cos(ang) * tune.lift_boom };
 }
 const nearLaser = (x, z) => state.lasers.some(o => hypot(o.x - x, o.z - z) < 6) ? 'Bir lazere çok yakın' : '';
+const slope = ({ x, y, z }, e = 0.25) => { const g = [sample(x - e, y, z) - sample(x + e, y, z), sample(x, y - e, z) - sample(x, y + e, z), sample(x, y, z - e) - sample(x, y, z + e)], q = hypot(...g) || 1; return { nx: g[0] / q, ny: g[1] / q, nz: g[2] / q }; }; // the way out of the ground
 function plan() { // where the machine in hand would stand, and why it cannot
   const p = state.p, [dx, dy, dz] = facing(), n = state.build, seen = ray(p.x, eye(), p.z, dx, dy, dz, 14), g = seen || { x: p.x + dx * 7, y: p.y, z: p.z + dz * 7 };
   if (n === 1) {
@@ -911,6 +916,10 @@ function plan() { // where the machine in hand would stand, and why it cannot
     const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Lazer kazı alanına ateş eder' : y < g.y - 3 || y > g.y + 3 ? 'Üstü açık bir yer seç' : nearLaser(x, z) || (diggers().some(o => hypot(o.x - x, o.z - z) < 5.5) ? 'Bir kazıcıya çok yakın' : '');
     return { n, x, y, z, face: 0, why };
   }
+  if (n === 9) { // on any floor or wall, like a lamp
+    const o = seen ? { x: g.x, y: g.y, z: g.z, ...slope(g) } : { ...g, nx: 0, ny: 1, nz: 0 }, h = headOf(o);
+    return { n, ...o, why: !seen ? 'Duvara ya da zemine yaklaş' : max(abs(g.x), abs(g.z)) > 45 ? 'Kraterden çok uzak' : state.mirrors.some(q => hypot(q.x - g.x, q.y - g.y, q.z - g.z) < 1.6) ? 'Başka bir aynaya çok yakın' : '', note: bare(h.x, h.y, h.z) ? 'Burası gökten ışık alır' : 'Burası gölgede: ışığı başka bir ayna yollamalı' };
+  }
   const h = state.hoists.filter(o => !o.belt).sort((a, b) => hypot(a.hx - g.x, a.hz - g.z) - hypot(b.hx - g.x, b.hz - g.z))[0];
   const cells = h ? beltPath(h) : [];
   return { n, h, cells, why: !h ? (state.hoists.length ? 'Bütün vinçler bantlı' : 'Önce bir vinç kur') : p.y < -1.2 ? 'Bant yüzeyden kurulur' : '' };
@@ -931,11 +940,10 @@ function lamps(dt) { // lamps hold on to the ground they were put on; dug loose,
     let b = -1, bd = 3.5; L.forEach((l, i) => { const d = hypot(l.x - p.x, l.y - p.y - 1.2, l.z - p.z); if (d < bd) { bd = d; b = i; } });
     if (b < 0) toast('Yakında fener yok', true, 1.2); else { L.splice(b, 1); tone(420, 0.08, 'square', 0.08); }
   } else if (pressed('Mouse0') || pressed('KeyF')) {
-    const [dx, dy, dz] = facing(), h = ray(p.x, eye(), p.z, dx, dy, dz, tune.reach + 1), e = 0.25;
+    const [dx, dy, dz] = facing(), h = ray(p.x, eye(), p.z, dx, dy, dz, tune.reach + 1);
     const why = !h ? 'Duvara ya da zemine yaklaş' : L.length >= tune.lamp_max ? 'Fener kalmadı: birini X ile sök' : L.some(l => hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1) ? 'Başka bir fenere çok yakın' : '';
     if (why) { toast(why, true, 1.6); tone(150, 0.15, 'square', 0.12); return; }
-    const g = [sample(h.x - e, h.y, h.z) - sample(h.x + e, h.y, h.z), sample(h.x, h.y - e, h.z) - sample(h.x, h.y + e, h.z), sample(h.x, h.y, h.z - e) - sample(h.x, h.y, h.z + e)], q = hypot(...g) || 1;
-    L.push({ x: h.x, y: h.y, z: h.z, nx: g[0] / q, ny: g[1] / q, nz: g[2] / q }); state.ever.lamp = true; noise(900, 0.06, 0.25); tone(880, 0.12, 'triangle', 0.15);
+    L.push({ x: h.x, y: h.y, z: h.z, ...slope(h) }); state.ever.lamp = true; noise(900, 0.06, 0.25); tone(880, 0.12, 'triangle', 0.15);
   }
 }
 function building() {
@@ -951,6 +959,7 @@ function building() {
   if (g.n === 1) { state.hoists.push({ id: nextId++, ...hoistAt(g.s, state.rot * 0.6), y: 3.4, t: 0, st: 'down', w: 0, load: load0(), hop: load0(), belt: false, rel: 0 }); state.ever.hoist = true; }
   else if (g.n === 2) { state.drills.push({ id: nextId++, x: g.x, y: g.y, z: g.z, load: load0(), n: 0, t: 0, st: 'run', bad: 0 }); state.ever.drill = true; }
   else if (g.n === 5) { state.gate = { x: g.x, y: g.y, z: g.z, face: g.face }; state.ever.gate = true; }
+  else if (g.n === 9) { state.aim = nextId++; state.mirrors.push({ id: state.aim, x: g.x, y: g.y, z: g.z, nx: g.nx, ny: g.ny, nz: g.nz, to: null }); state.ever.mirror = true; }
   else if (g.n > 3) { const m = MACH[g.n - 1]; state[m.a].push({ id: nextId++, x: g.x, y: g.y, z: g.z, face: g.face, t: 0, n: 0, bad: 0, up: 0, st: 'run', load: load0(), dr: [] }); state.ever[m.k] = true; }
   else { for (const [s, d] of g.cells) state.belt[s] = d; g.h.belt = true; state.belts++; state.ever.belt = true; }
   toast(`${MACH[g.n - 1].n} kuruldu`); putAway(); state.p.cool = 0.4;
@@ -1186,13 +1195,53 @@ function inNeed() { // who waits below for the carrier: you first, then a diver 
 function giveFuel(to) { if (to === state.p) state.fuel = min(S1.fuel(), max(0, state.fuel) + S1.fuel() * tune.can_share); else to.air = min(S1.mateAir(), to.air + S1.mateAir() * tune.can_share); }
 const rig = () => [...state.hoists.map(d => ({ d, m: 0, x: d.hx, y: 0, z: d.hz, r: 2.6 })), ...state.drills.map(d => ({ d, m: 1, x: d.x, y: d.y, z: d.z, r: 2.8 })), ...state.scoops.map(d => ({ d, m: 7, x: d.x, y: d.y, z: d.z, r: 2.8 })),
   ...state.hubs.map(d => ({ d, m: 3, x: d.x, y: 0, z: d.z, r: 3.4 })), ...state.dishes.map(d => ({ d, m: 5, x: d.x, y: 0, z: d.z, r: 4.8 })), ...state.lasers.map(d => ({ d, m: 6, x: d.x, y: d.y, z: d.z, r: 3.6 }))]; // everything time can crack, and from how near it is mended
+// ---- The moon and the star: side by side they light the crater, and mirrors carry the light down ------------
+const PAIR = 1.283, LIGHT = [36, 80, 62].map(v => v / hypot(36, 80, 62)); // how far to the right of the moon the star stands, in moon radii; the way up to the two of them
+const skyLeft = () => { const c = state.sky.t % (tune.sky_every + tune.sky_hold); return c < tune.sky_hold ? c - tune.sky_hold : tune.sky_every + tune.sky_hold - c; }; // s until they meet; below zero, s they still have
+const pair = () => { const l = skyLeft(); return state.moon.st !== 'star' ? 0 : l < 0 ? min(1, -l / 4) : clamp(1 - l / 4, 0, 1); }; // 1 side by side, 0 apart
+const roam = () => { const l = skyLeft(); return l < 0 ? 0 : 2.4 * sin(PI * l / tune.sky_every) ** 2; }; // how far round the sky the star has wandered
+const mmss = s => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0')}`;
+const headOf = q => ({ x: q.x + q.nx * 0.9, y: q.y + q.ny * 0.9, z: q.z + q.nz * 0.9 }), bare = (x, y, z) => y > 4 || !ray(x, y, z, ...LIGHT, (4 - y) / LIGHT[1]); // bare: under the open sky, seen from where the two stand
+const noLight = () => ({ beams: [], from: new Map(), core: false }); let light = noLight(), lightT = 0; // where the light goes, worked out anew four times a second
+function beside(c, a, b) { // how far a point is from a beam
+  const d = [b.x - a.x, b.y - a.y, b.z - a.z], l = hypot(...d) || 1, t = clamp(((c.x - a.x) * d[0] + (c.y - a.y) * d[1] + (c.z - a.z) * d[2]) / l / l, 0, 1); return hypot(a.x + d[0] * t - c.x, a.y + d[1] * t - c.y, a.z + d[2] * t - c.z);
+}
+function shine() { // from every mirror under the open sky to the mirrors it lights, and on; dark: where a mirror without light points
+  const M = state.mirrors.map(q => ({ q, h: headOf(q) })), list = M.filter(m => bare(m.h.x, m.h.y, m.h.z)), from = new Map(list.map(m => [m.q.id, 0])), beams = [];
+  const cast = m => {
+    if (!m.q.to) return null; const h = m.h, v = [m.q.to.x - h.x, m.q.to.y - h.y, m.q.to.z - h.z], l = hypot(...v) || 1, [dx, dy, dz] = v.map(c => c / l), hit = ray(h.x, h.y, h.z, dx, dy, dz, 95); let end = hit ? hit.t : 95, to = null;
+    for (const o of M) if (o !== m) { const a = [o.h.x - h.x, o.h.y - h.y, o.h.z - h.z], t = a[0] * dx + a[1] * dy + a[2] * dz; if (t > 0.5 && t < end + 0.3 && hypot(a[0] - dx * t, a[1] - dy * t, a[2] - dz * t) < 0.75) { end = t; to = o; } }
+    return { id: m.q.id, a: h, b: { x: h.x + dx * end, y: h.y + dy * end, z: h.z + dz * end }, to };
+  };
+  for (const m of list) { const b = cast(m); if (b) { beams.push(b); if (b.to && !from.has(b.to.q.id)) { from.set(b.to.q.id, m.q.id); list.push(b.to); } } }
+  for (const m of M) if (!from.has(m.q.id)) { const b = cast(m); if (b) beams.push({ ...b, dark: true }); }
+  return { beams, from, core: beams.some(b => !b.dark && beside(core, b.a, b.b) < 3) };
+}
+function updateSky(dt) {
+  const s = state; if (s.moon.st !== 'star') return; const was = pair() > 0.5; s.sky.t += dt; const on = pair() > 0.5;
+  if (on && !(was && s.ever.pair)) { s.ever.pair = true; toast('Ay ile yıldız yan yana: ışık kratere iniyor', false, 5); [392, 494, 587, 784].forEach((q, i) => setTimeout(() => tone(q, 1.2, 'triangle', 0.16), i * 140)); }
+  if ((lightT -= dt) > 0) return; lightT = 0.25;
+  for (let i = s.mirrors.length - 1; i >= 0; i--) { const q = s.mirrors[i]; if (sample(q.x - q.nx * 0.35, q.y - q.ny * 0.35, q.z - q.nz * 0.35) <= 0) { s.mirrors.splice(i, 1); s.stock.mirror = (s.stock.mirror || 0) + 1; toast('Bir aynanın zemini kazıldı: kemerine döndü', true); } }
+  light = shine(); if (!on) return;
+  if (light.core && !s.sky.deep) { s.sky.deep = true; events.push('deep'); toast('Işık çekirdek odasına indi! Artık her buluşmada bütün makineler ışıkla dolar', false, 8); [262, 392, 523, 659, 784, 1046].forEach((q, i) => setTimeout(() => tone(q, 1.4, 'triangle', 0.2), i * 130)); }
+  for (const o of rig()) if (s.sky.deep || bare(o.x, o.y + 1.4, o.z) || light.beams.some(b => !b.dark && beside({ x: o.x, y: o.y + 1.4, z: o.z }, b.a, b.b) < tune.light_reach)) { if (o.d.crack) mend(o.d); o.d.glow = tune.light_hold; }
+}
+function aiming() { // a mirror just put up, or taken hold of, sends its light where you look until you let go
+  const s = state, p = s.p, q = s.mirrors.find(m => m.id === s.aim); s.prompt = ''; if (!q || hypot(q.x - p.x, q.y - p.y, q.z - p.z) > 30) { s.aim = 0; return; }
+  const [dx, dy, dz] = facing(), y = eye(), h = ray(p.x, y, p.z, dx, dy, dz, 95), end = h ? h.t : 95; let best = 1e9; q.to = { x: p.x + dx * end, y: y + dy * end, z: p.z + dz * end }; s.aimAt = '';
+  for (const [c, n] of [...s.mirrors.filter(m => m !== q).map(m => [headOf(m), 'öbür ayna']), [{ ...core }, 'çekirdek odası']]) { // the eye is drawn to what is worth lighting
+    const v = [c.x - p.x, c.y - y, c.z - p.z], t = v[0] * dx + v[1] * dy + v[2] * dz, off = hypot(v[0] - dx * t, v[1] - dy * t, v[2] - dz * t); if (t > 0.5 && t < end + 1.5 && off < max(0.6, t * 0.03) && off < best) { best = off; q.to = c; s.aimAt = n; }
+  }
+  lightT = min(lightT, 0.05); if (pressed('Mouse0') || pressed('KeyF') || pressed('KeyE') || pressed('Enter')) { s.aim = 0; lightT = 0; p.cool = 0.4; tone(784, 0.3, 'triangle', 0.2, 1175); }
+}
+
 const runs = d => d.st === 'run' && !d.crack;
 function bend() { // times faster, from the deepest of the crew; in the star maze no time passes outside
   const of = (y, role) => max(0, -y - 2) * (role === 'diver' ? 1 : tune.time_oper), deep = max(inMaze() ? 0 : of(onMoon() ? (state.p.y - state.moon.r) / (state.moon.r - HEART) * -core.y : state.p.y, state.role), ...state.crew.map(m => of(m.y, m.role)));
   return 1 + (tune.time_max - 1) * clamp(deep / (-core.y - 2), 0, 1);
 }
 function crackOne() {
-  const all = rig(), whole = all.filter(o => !o.d.crack); if (all.length < 2 || all.length - whole.length + 1 > max(1, all.length * tune.crack_share)) return;
+  const all = rig(), bad = all.filter(o => o.d.crack).length, whole = all.filter(o => !o.d.crack && !(o.d.glow > 0)); if (all.length < 2 || !whole.length || bad + 1 > max(1, all.length * tune.crack_share)) return;
   const o = whole[floor(rng() * whole.length)]; o.d.crack = true; o.d.tuned = 0; [1500, 1130, 760].forEach((q, i) => setTimeout(() => tone(q, 0.18, 'square', 0.09, q * 0.6), i * 70)); chips({ x: o.x, y: o.y + 1.5, z: o.z }, '#c79bff', 14, 5);
   toast(state.ever.crack ? `Zaman çatladı: ${MACH[o.m].n} durdu` : `Zaman çatladı: ${MACH[o.m].n} durdu. ${state.crew.some(m => m.role === 'oper') ? 'Operatör onaracak, istersen sen de E ile onar' : 'Yanına git, E ile onar'}`, true, state.ever.crack ? 2.6 : 6); state.ever.crack = true;
 }
@@ -1201,7 +1250,7 @@ function updateMachines(dt) { // as many steps as bent time asks for
   const s = state; s.clock += (bend() - s.clock) * (1 - Math.exp(-dt * 1.4)); s.turns += tune.time_base * s.clock * (s.cheat.speed ? tune.cheat_speed : 1);
   if (s.clock > 1.4 && !s.ever.bend) { s.ever.bend = true; toast('Derinde zaman bükülüyor: makineler hızlandı', false, 4); }
   if ((s.crackIn -= max(0, s.clock - 1) * dt) <= 0) { s.crackIn = tune.crack_every * (0.7 + rng() * 0.6); crackOne(); }
-  const all = rig(); for (const { d } of all) { d.tuned = max(0, (d.tuned || 0) - dt); if (d.crack) d.sign = 'Zaman çatladı'; else if (d.sign === 'Zaman çatladı' || d.sign === 'Ayarlı') d.sign = ''; }
+  const all = rig(); for (const { d } of all) { d.glow = max(0, (d.glow || 0) - dt); d.tuned = max(0, (d.tuned || 0) - dt); if (d.crack) d.sign = 'Zaman çatladı'; else if (d.sign === 'Zaman çatladı' || d.sign === 'Ayarlı') d.sign = ''; }
   const on = (list, f) => { for (const d of list) if (!d.crack) { f(d, dt); if (d.tuned > 0 && s.beat % 2) f(d, dt); } };
   while (s.turns >= 1) { s.turns--; s.beat++; on(s.hoists, updateHoist); on(s.scoops, updateScoop); on(s.drills, updateDrill); on(s.hubs, updateHub); on(s.dishes, updateDish); on(s.lasers, updateLaser); updateItems(dt); }
   for (const { d } of all) if (d.tuned > 0 && !d.sign) d.sign = 'Ayarlı';
@@ -1210,7 +1259,7 @@ function updateMachines(dt) { // as many steps as bent time asks for
 // ---- What to do next: one line at a time ----------------------------------------------------
 function goal() {
   const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool'), need = m => (s.open[m.k] ? 0 : price('open-' + m.k)) + buildCost(m);
-  const say = { hoist: 'vinci çukurun kenarına kur', scoop: 'kepçeyi vincin kovasına yakın kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
+  const say = { hoist: 'vinci çukurun kenarına kur', scoop: 'kepçeyi vincin kovasına yakın kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur', mirror: 'aynayı ışık gören bir yere kur' };
   const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : cash() >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
   if (inMaze()) return [`Labirentin kalbindeki mührü kır · açık duvarlar: ${s.maze.pol ? 'pembe' : 'turkuaz'}`, { ...cellAt(maze.goal), y: 1.6 }];
   if (onMoon()) return moonGoal();
@@ -1218,6 +1267,7 @@ function goal() {
   const dry = s.role === 'carrier' && s.can && !s.core.held && inNeed(); if (dry) return ['Dalgıcın yakıtı azaldı: yanına in, E ile ikmal yap', { x: dry.x, y: dry.y + 1.8, z: dry.z }];
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
   if (s.moon.st === 'awake') return ['Platformdaki ışığa gir: ay seni bekliyor', { x: PAD.x, y: 2, z: PAD.z }];
+  if (s.moon.st === 'star' && !s.sky.deep) { const l = skyLeft(), when = l < 0 ? `ışık ${mmss(-l)}` : `buluşmaya ${mmss(l)}`, t = e.mirror ? ['Işığı çekirdek odasına indir', core] : get('mirror'); return [`${t[0]} · ${when}`, t[1]]; }
   if (!e.dug) return ['Zemini kaz: sol tıkı basılı tut', null];
   if (!e.ore) { let b = -1, bd = 1e9; for (let i = 0; i < min(3, ore.n); i++) { const d = hypot(ore.x[i] - s.p.x, ore.z[i] - s.p.z); if (ore.live[i] && d < bd) { bd = d; b = i; } } return ['Parlayan turkuaza doğru kaz', b < 0 ? null : { x: ore.x[b], y: ore.y[b], z: ore.z[b] }]; }
   if (!e.sold) return s.bag.kg < S1.bag() * 0.6 ? ['Çantanı doldur, sonra fırına boşalt', null] : ['Fırının önünde E ile boşalt', f];
@@ -1301,6 +1351,10 @@ const MODEL = {
     const lit = mk([[box(0.12, 0.07, 0.04), '#8ffff0', 0, 0.03, 0.41], ...[0, 1, 2, 3].map(i => { const a = i * PI / 2 + PI / 4; return [cone(0.13, 0.34, 6), TQ, sin(a) * 0.66, -0.06, cos(a) * 0.66, PI]; })], 0, GLOW);
     const heap = at3(mk([[ico(0.3), '#ffffff', 0, 0, 0], [ico(0.2), '#ffffff', 0.2, -0.08, 0.1]], 0, new T.MeshLambertMaterial({ vertexColors: true })), 0, -0.5, 0); g.add(lit, heap); return { g, heap, extra: [] };
   },
+  mirror() { // a foot that stands on any wall, a plate that turns; the plate shines while light is on it
+    const g = mk([[cyl(0.26, 0.36, 0.16, 8), DK, 0, 0.08, 0], [cyl(0.06, 0.08, 0.8, 6), OR, 0, 0.45, 0]]), glass = c => [cyl(0.5, 0.5, 0.05, 8), c, 0, 0, 0.05, PI / 2], head = mk([[cyl(0.62, 0.62, 0.09, 8), OR, 0, 0, 0, PI / 2], glass('#a9c6da')]), hot = mk([glass('#fffbe8')], 0, GLOW);
+    hot.position.z = 0.02; head.add(hot); return { g, head, hot, extra: [head] };
+  },
   gate() {
     const g = mk([[new T.TorusGeometry(1.25, 0.17, 6, 10), DK, 0, 1.35, 0], ...Array.from({ length: 10 }, (_, i) => [box(0.34, 0.24, 0.44), i % 2 ? OR : BK, sin(i * PI / 5) * 1.3, 1.35 + cos(i * PI / 5) * 1.3, 0, 0, 0, -i * PI / 5]), [box(2, 0.25, 1.2), DK, 0, 0.1, 0]]);
     const disc = at3(new T.Mesh(new T.CircleGeometry(1.12, 10), new T.MeshBasicMaterial({ color: '#43e0cf', transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false })), 0, 1.35, 0), swirl = at3(mk([0, 1, 2].map(i => [box(0.1, 0.8, 0.03), '#d8fff9', sin(i * 2.09) * 0.5, cos(i * 2.09) * 0.5, 0, 0, 0, -i * 2.09 + 0.8]), 0, GLOW), 0, 1.35, 0);
@@ -1327,12 +1381,12 @@ const MODEL = {
   },
   vendor() { // the seller's stand: every machine small on its own plinth, dark behind bars until its lock is paid for
     const g = mk([[box(9.3, 0.3, 2.3), DK, 0, 0.15, 0], [box(9.3, 3, 0.16), '#6d97b3', 0, 1.8, -1.05], [box(0.2, 3.2, 0.2), DK, -4.55, 1.8, 0.95], [box(0.2, 3.2, 0.2), DK, 4.55, 1.8, 0.95], [box(9.7, 0.14, 2.7), CR, 0, 3.42, 0.05, 0.05], ...stripes(9.72, 0.34, 0.14, 0, 3.32, 1.4, 17),
-      ...SHELF.flatMap((_, i) => [[cyl(0.42, 0.48, 0.5, 8), BK, (i - 3.5) * 1.12, 0.55, 0], [cyl(0.46, 0.46, 0.07, 8), OR, (i - 3.5) * 1.12, 0.82, 0]])]);
-    const small = { hoist: () => MODEL.hoist(3.4), scoop: () => MODEL.scoop(), drill: () => MODEL.drill(), belt: () => ({ g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...q]) => [a, c, x + i, ...q]))) }), drone: () => MODEL.hub(), gate: () => MODEL.gate(), dish: () => MODEL.dish(), laser: () => ({ g: new T.Group().add(at3(MODEL.laser().sat, 0, 0, 0)) }) };
+      ...SHELF.flatMap((_, i) => [[cyl(0.42, 0.48, 0.5, 8), BK, i - 4, 0.55, 0], [cyl(0.46, 0.46, 0.07, 8), OR, i - 4, 0.82, 0]])]);
+    const small = { hoist: () => MODEL.hoist(3.4), scoop: () => MODEL.scoop(), drill: () => MODEL.drill(), belt: () => ({ g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...q]) => [a, c, x + i, ...q]))) }), drone: () => MODEL.hub(), gate: () => MODEL.gate(), dish: () => MODEL.dish(), laser: () => ({ g: new T.Group().add(at3(MODEL.laser().sat, 0, 0, 0)) }), mirror: wholeMirror };
     const bays = SHELF.map((m, i) => {
       const v = small[m.k](), hold = new T.Group(); for (const q of ['pile', 'heap', 'rock', 'pull']) if (v[q]) v[q].removeFromParent();
-      const b = new T.Box3().setFromObject(v.g), d = b.getSize(new T.Vector3()), k = min(1.3 / hypot(d.x, d.z), 1.4 / d.y), c = b.getCenter(new T.Vector3()); v.g.position.set(-c.x * k, -b.min.y * k, -c.z * k); v.g.scale.setScalar(k); hold.add(v.g); at3(hold, (i - 3.5) * 1.12, 0.86, 0);
-      const cage = at3(mk([...[-1, 0, 1].map(q => [cyl(0.025, 0.025, 1.9, 5), ST, q * 0.37, 1.25, 0.62]), [box(1.06, 0.07, 0.07), ST, 0, 2.2, 0.62], [box(1.06, 0.07, 0.07), ST, 0, 0.36, 0.62], [box(0.34, 0.28, 0.12), OR, 0, 0.5, 0.7], [new T.TorusGeometry(0.11, 0.03, 5, 10, PI), CR, 0, 0.64, 0.7], [box(0.06, 0.12, 0.04), BK, 0, 0.49, 0.78]], 0.015), (i - 3.5) * 1.12, 0, 0);
+      const b = new T.Box3().setFromObject(v.g), d = b.getSize(new T.Vector3()), k = min(1.16 / hypot(d.x, d.z), 1.4 / d.y), c = b.getCenter(new T.Vector3()); v.g.position.set(-c.x * k, -b.min.y * k, -c.z * k); v.g.scale.setScalar(k); hold.add(v.g); at3(hold, i - 4, 0.86, 0);
+      const cage = at3(mk([...[-1, 0, 1].map(q => [cyl(0.025, 0.025, 1.9, 5), ST, q * 0.33, 1.25, 0.62]), [box(0.95, 0.07, 0.07), ST, 0, 2.2, 0.62], [box(0.95, 0.07, 0.07), ST, 0, 0.36, 0.62], [box(0.34, 0.28, 0.12), OR, 0, 0.5, 0.7], [new T.TorusGeometry(0.11, 0.03, 5, 10, PI), CR, 0, 0.64, 0.7], [box(0.06, 0.12, 0.04), BK, 0, 0.49, 0.78]], 0.015), i - 4, 0, 0);
       const skins = []; hold.traverse(o => { if (o.isMesh && o.material !== INK) skins.push([o, o.material]); }); g.add(hold, cage); return { k: m.k, hold, cage, skins, on: null };
     });
     const s = at3(mk([[cyl(0.42, 0.3, 0.8, 6), '#7a4bb0', 0, 1, 0], [cyl(0.2, 0.34, 0.5, 6), DK, 0, 0.4, 0], [box(0.6, 0.5, 0.5), CR, 0, 1.72, 0], [box(0.72, 0.1, 0.62), BK, 0, 1.99, 0.03], [cyl(0.24, 0.27, 0.32, 8), BK, 0, 2.18, 0], [cyl(0.28, 0.28, 0.07, 8), OR, 0, 2.08, 0], [box(0.16, 0.16, 0.6), '#7a4bb0', 0.45, 1.12, 0.22, 0.3], [box(0.16, 0.16, 0.6), '#7a4bb0', -0.45, 1.12, 0.22, 0.3], [box(0.5, 0.06, 0.36), ST, 0, 1, 0.55, 0.4]]), -5.3, 0, 0.45);
@@ -1477,12 +1531,12 @@ function surroundings() {
   for (const z of L) for (const x of L) P.push(x, groundH(x, z), z);
   for (let k = 0; k < n - 1; k++) for (let i = 0; i < n - 1; i++) { if (L[i] >= -23.75 && L[i + 1] <= 23.75 && L[k] >= -23.75 && L[k + 1] <= 23.75) continue; const a = i + n * k; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new T.Mesh(g, ground); m.receiveShadow = true; W3.add(m);
-  const sky = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { r: { value: 0 }, s: { value: sun.position.clone().normalize() } },
+  const sky = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { r: { value: 0 }, s: { value: sun.position.clone().normalize() }, k: { value: 0 }, w: { value: new T.Vector3(...LIGHT) } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 s; uniform float r; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+    fragmentShader: `varying vec3 d; uniform vec3 s, w; uniform float r, k; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       void main(){ vec3 v = normalize(d); float y = max(v.y, 0.); vec3 c = mix(vec3(.96,.62,.38), vec3(.93,.50,.42), smoothstep(0.,.16,y)); c = mix(c, vec3(.36,.38,.62), smoothstep(.1,.75,y));
         float q = max(dot(v, normalize(s)), 0.); c += vec3(1.,.6,.25)*pow(q, 9.)*.35; c = mix(c, vec3(1.,.95,.78), smoothstep(.9965,.9972,q));
-        vec2 u = v.xz/(v.y+.12)*1.4 + vec2(r, r*.35); float k = n(u*vec2(1.,2.2))*.6 + n(u*vec2(2.3,5.))*.4; float e = smoothstep(.02,.12,v.y); c = mix(c, vec3(1.,.80,.62), smoothstep(.60,.62,k)*e*.75); c = mix(c, vec3(1.,.93,.80), smoothstep(.68,.70,k)*e*.7); gl_FragColor = vec4(c, 1.); }` }));
+        vec2 u = v.xz/(v.y+.12)*1.4 + vec2(r, r*.35); float m = n(u*vec2(1.,2.2))*.6 + n(u*vec2(2.3,5.))*.4; float e = smoothstep(.02,.12,v.y); c = mix(c, vec3(1.,.80,.62), smoothstep(.60,.62,m)*e*.75); c = mix(c, vec3(1.,.93,.80), smoothstep(.68,.70,m)*e*.7); c = mix(c, mix(vec3(.36,.02,.07), vec3(.89,.04,.09), smoothstep(-.1,.8,dot(v, w))), k); gl_FragColor = vec4(c, 1.); }` }));
   sky.renderOrder = -1; W3.add(sky); W3.userData.sky = sky;
   // Camp: tent, crates, barrels, lamp posts, claim flags, fallen meteor stones
   const c = [], add = (list, x, z, r = 0) => { const q = mk(list); q.position.set(x, groundH(x, z), z); q.rotation.y = r; W3.add(q); };
@@ -1538,17 +1592,22 @@ function syncMaze(dt) {
   if (v.n !== s.seen.length) { v.n = s.seen.length; for (let i = 0; i < maze.N ** 2; i++) v.floor.setColorAt(i, c.set(i === maze.goal ? '#ffd76a' : s.seen.includes(i) ? '#8f7be0' : '#2d2552')); v.floor.instanceColor.needsUpdate = true; } // the tiles you have walked stay lit
 }
 
+const wholeMirror = () => { const v = MODEL.mirror(); v.g.add(at3(v.head, 0, 0.9, 0)); return v; }; // foot and plate in one piece, to show
+
 // ---- The moon, seen from the crater and stood on ---------------------------------------------
 const MS = new T.Scene(), moonG = new T.Group(), moonL = new T.Group(), moonV = { made: null }; // its own sky; the ball with all that is on it; what is given in your upright frame
-let at3d = W3, moonK = 0, starK = 0, ballKg = -1, moonSlot = []; // the scene the eye is in; how far the moon has come down, and caught fire
-const uB = { value: [1, 1, 1, 1, 1, 1] }, moonMat = new T.MeshLambertMaterial({ side: T.DoubleSide, shadowSide: T.BackSide, fog: false, emissive: '#000000' }); MOON.mat = moonMat; MOON.into = moonG;
+let at3d = W3, moonK = 0, starK = 0, pairK = 0, ballKg = -1, moonSlot = []; // the scene the eye is in; how far the moon has come down, the star has come out of it, and the two stand together
+const uB = { value: [1, 1, 1, 1, 1, 1] }, uM = { value: new T.Vector3() }, uQ = { value: new T.Vector3() }, uC = { value: new T.Vector3() }, moonMat = new T.MeshLambertMaterial({ side: T.DoubleSide, shadowSide: T.BackSide, fog: false, emissive: '#000000' }); MOON.mat = moonMat; MOON.into = moonG;
 moonMat.customProgramCacheKey = () => 'moon'; moonMat.onBeforeCompile = s => { // the crater's strata, wrapped round the ball from the inside out
-  s.uniforms.uD = uD; s.uniforms.uB = uB;
+  Object.assign(s.uniforms, { uD, uB, uM, uQ, uC });
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GLSL + `
-    uniform float uB[6]; vec3 unroll(vec3 p){ float r = length(p), lo = ${ROOM}, y = 0.;
+    uniform float uB[6]; uniform vec3 uM, uQ, uC; vec3 unroll(vec3 p){ float r = length(p), lo = ${ROOM}, y = 0.;
       for (int i = 0; i < 6; i++) { if (r < uB[i] || i == 5) { float a = i == 0 ? .5 : uD[i-1] + .2, b = i == 5 ? ${BED}. : uD[i] - .2; y = -mix(a, b, clamp((r - lo) / max(uB[i] - lo, .01), 0., 1.)); break; } lo = uB[i]; }
-      return vec3(p.x, y + .9*sin(p.x*.23+1.3)*cos(p.z*.19) + .5*sin((p.x+p.z)*.41), p.z); }`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = strata(unroll(vWp));')
+      return vec3(p.x, y + .9*sin(p.x*.23+1.3)*cos(p.z*.19) + .5*sin((p.x+p.z)*.41), p.z); }`).replace('#include <color_fragment>', `#include <color_fragment>
+    if (uC.z > 0.) { vec3 w = normalize(uM), f = -vViewPosition, e = (f / dot(f, w) - w) / uC.x; float a = dot(e, uQ); if ((a - uC.y) * (a - uC.y) + dot(e, e) - a * a < .64) discard; } // a second disc slides over the first: what is left is a crescent
+    diffuseColor.rgb = strata(unroll(vWp));`)
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.), uC.z * .95);')
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), gFacet));');
 };
 const lampM = new T.SpotLight('#ffe9c4', 0, 26, 0.85, 0.7, 0.5);
@@ -1579,20 +1638,48 @@ function syncMoon(dt) {
   const s = state, m = s.moon, here = at3d === MS, home = here ? MS : W3, v = moonV; if (!v.halo) {
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const f = x.createRadialGradient(64, 64, 20, 64, 64, 64); f.addColorStop(0, '#fff3cf'); f.addColorStop(0.35, '#ffb43d99'); f.addColorStop(1, '#ff8a2b00'); x.fillStyle = f; x.fillRect(0, 0, 128, 128);
     v.halo = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), color: '#ffc27a', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); v.col = beamMesh('#8ffff0', 0.3); W3.add(v.halo, v.col);
+    v.star = new T.Mesh(new T.ShapeGeometry(STAR5), new T.MeshBasicMaterial({ color: '#ffffff', fog: false, toneMapped: false, side: T.DoubleSide })); v.star.visible = false; v.deep = mk([[new T.ExtrudeGeometry(STAR5, { depth: 0.3, bevelEnabled: false }), '#fff0b8', 0, 0, -0.15, 0, 0, -PI / 2]], 0, GLOW); v.deep.visible = false; W3.add(v.star, v.deep);
     v.ring = new T.InstancedMesh(new T.TetrahedronGeometry(0.5), new T.MeshLambertMaterial({ fog: false }), 160); v.ring.frustumCulled = false; moonG.add(v.ring);
     for (let i = 0; i < 160; i++) { const a = vr() * 6.28, r = 1.42 + vr() * 0.42; v.ring.setMatrixAt(i, M0.compose(P0.set(cos(a) * r * 15, (vr() - 0.5) * 0.7, sin(a) * r * 15), Q0.setFromEuler(E0.set(vr() * 6, vr() * 6, 0)), S0.setScalar(0.5 + vr() * 1.3))); v.ring.setColorAt(i, KCOL[i % ND]); } v.ring.rotation.set(0.5, 0, 0.3);
   }
   if (MOON.fresh) { MOON.fresh = false; moonLooks(); for (const c of MOON.dirty) buildChunk(c, MOON); MOON.dirty.clear(); } // the whole ball at once, under the flash
   if (moonG.parent !== home) { home.add(moonG, chipMesh, scanMesh); (here ? moonL : W3).add(lumpMesh, toolBeam); for (const q of MOON.meshes) if (q) q.castShadow = here; }
   const kg = moonKg(), size = min(26, 26 * Math.cbrt(kg / tune.moon_full)), ball = !m.st && kg > 20; if (ball && abs(kg - ballKg) > ballKg * 0.04) { ballKg = kg; paintBall(); }
+  pairK = m.st !== 'star' ? 0 : scene === 'rise' ? clamp((s.t2 - STARHIT - 1.6) / 2, 0, 1) : pair(); if (here) MS.background.set('#0b0818').lerp(RED, pairK * 0.8);
   const star = m.st === 'star', since = (at, d) => scene === 'rise' ? clamp((s.t2 - at) / d, 0, 1) : 1; moonK = star ? 1 : m.st ? since(COREHIT, 4.5) : 0; starK = star ? since(STARHIT, 2.5) : 0;
   if (v.ball) { v.ball.visible = ball; v.ball.scale.setScalar(size); v.ball.position.set(58, 84, 150); v.ball.rotation.y += dt * 0.02; }
-  moonG.visible = !!m.st; v.halo.visible = starK > 0 || !m.st && scene === 'rise'; v.col.visible = !!m.st && moonK === 1; if (!m.st) { v.halo.position.copy(s.core); v.halo.scale.setScalar(5 + s.t2 * 7); return; } // the core flies as a comet
+  moonG.visible = !!m.st; v.halo.visible = !m.st && scene === 'rise'; v.col.visible = !!m.st && moonK === 1 && pairK < 0.5; if (v.made) v.made.visible = here || pairK < 0.02; syncLight(); if (!m.st) { v.halo.position.copy(s.core); v.halo.scale.setScalar(5 + s.t2 * 7); return; } // the core flies as a comet
   const e = moonK * moonK * (3 - 2 * moonK), big = here ? 1 : lerp(max(size, 6) / m.r, 2, e); moonG.scale.setScalar(big); if (here) moonG.position.set(0, 0, 0); else moonG.position.set(lerp(58, 36, e), lerp(84, 80, e), lerp(150, 62, e));
   if (here) { moonL.quaternion.set(...m.q); moonL.position.set(...qrot(m.q, [-MOON_X, 0, 0])); }
-  v.halo.position.copy(moonG.position).multiplyScalar(1.12); v.halo.scale.setScalar(150 * starK * (1 + 0.03 * sin(clockT * 2))); laid(v.col, new T.Vector3(PAD.x, 0, PAD.z), new T.Vector3(36, 80 - MOON.base * 2, 62), 0.45 + 0.05 * sin(clockT * 3));
-  const beat = 0.5 + 0.5 * sin(clockT * (1.5 + m.lit.length * 0.6)); moonMat.emissive.setRGB(0.9 * starK, 0.36 * starK, 0.06 * starK); v.heart.children[0].material.emissiveIntensity = 0.25 + m.lit.length * 0.12 + beat * 0.3; v.shell.rotation.set(clockT * 0.4, clockT * 0.6, 0); v.shell.scale.setScalar(1 + beat * 0.05);
-  v.veins.forEach((q, i) => { const on = m.lit.includes(i); q.gem[0].visible = q.cable[0].visible = !on; q.gem[1].visible = q.cable[1].visible = q.ray1.visible = on; q.q.rotation.y += dt * (on ? 1.6 : 0.5); }); v.ring.count = min(160, floor(m.ring / tune.moon_ring)); v.ring.rotation.y += dt * 0.03;
+  laid(v.col, new T.Vector3(PAD.x, 0, PAD.z), new T.Vector3(36, 80 - MOON.base * 2, 62), 0.45 + 0.05 * sin(clockT * 3));
+  const beat = 0.5 + 0.5 * sin(clockT * (1.5 + m.lit.length * 0.6)); v.heart.children[0].material.emissiveIntensity = star ? 0 : 0.25 + m.lit.length * 0.12 + beat * 0.3; v.heart.children[0].material.color.setScalar(star ? 0.3 : 1); v.shell.visible = !star; v.shell.rotation.set(clockT * 0.4, clockT * 0.6, 0); v.shell.scale.setScalar(1 + beat * 0.05);
+  v.veins.forEach((q, i) => { const on = m.lit.includes(i); q.gem[0].visible = q.cable[0].visible = !on; q.gem[1].visible = q.cable[1].visible = q.ray1.visible = on; q.q.rotation.y += dt * (on ? 1.6 : 0.5); }); v.ring.count = min(160, floor(m.ring / tune.moon_ring)); v.ring.visible = here || pairK < 0.02; v.ring.rotation.y += dt * 0.03;
+}
+
+const STAR5 = new T.Shape(Array.from({ length: 10 }, (_, i) => { const a = PI + i * PI / 5, r = i % 2 ? 0.382 : 1; return new T.Vector2(cos(a) * r, sin(a) * r); })), RED = new T.Color('#8a0f1c'), SUN0 = [new T.Vector3(-34, 50, -26), new T.Color('#ffd9a8')], SUN1 = [new T.Vector3(...LIGHT).multiplyScalar(66), new T.Color('#fff0e4')];
+const X0 = new T.Vector3(), Y0v = new T.Vector3(), Z0 = new T.Vector3(), W0 = new T.Vector3(), rays = [];
+function skyPair() { // the star's place as the eye sees it: beside the moon it stands where a crescent leaves room for it, from wherever you look
+  const v = moonV, s = state, here = at3d === MS, on = s.moon.st === 'star' && starK > 0 && at3d !== M3; uC.value.z = 0; if (!v.star) return; v.star.visible = on; if (!on) return;
+  const a = scene === 'rise' ? 0 : roam(), out = starK * (2 - starK); cam.updateMatrixWorld(); (here ? MS : W3).add(v.star, v.halo); let size;
+  X0.set(-LIGHT[2], 0, LIGHT[0]).normalize(); // to the right of the moon
+  if (here) { v.star.position.copy(X0).applyAxisAngle(UP, -a).multiplyScalar(s.moon.r * 2.2); v.star.position.y -= s.moon.r * 1.7; size = s.moon.r * 0.5; }
+  else {
+    const M = moonG.position, D = W0.subVectors(M, cam.position).length(), R = s.moon.r * 2, wide = R / sqrt(max(1, D * D - R * R)); W0.divideScalar(D); X0.addScaledVector(W0, -X0.dot(W0)).normalize();
+    uM.value.copy(M).applyMatrix4(cam.matrixWorldInverse); uQ.value.copy(X0).transformDirection(cam.matrixWorldInverse); uC.value.set(wide, lerp(1.95, 0.25, pairK * pairK * (3 - 2 * pairK)), pairK);
+    v.star.position.copy(W0).addScaledVector(X0, PAIR * wide * out).applyAxisAngle(UP, -a).normalize().multiplyScalar(D * 0.9).add(cam.position); size = 0.5 * wide * D * 0.9 * out;
+  }
+  Z0.subVectors(cam.position, v.star.position).normalize(); X0.addScaledVector(Z0, -X0.dot(Z0)).normalize(); Y0v.crossVectors(Z0, X0); v.star.quaternion.setFromRotationMatrix(M0.makeBasis(X0, Y0v, Z0)); v.star.scale.setScalar(max(0.01, size));
+  v.halo.visible = true; v.halo.position.copy(v.star.position); v.halo.scale.setScalar(size * 4.6); v.halo.material.opacity = lerp(0.45, 0, pairK);
+}
+function syncLight() { // the beams: bright while the two stand together, a thin line while a mirror is in hand
+  const s = state, on = pairK > 0.5, held = s.aim || s.build === 9; let n = 0;
+  const put = (a, b, w, o) => { let m = rays[n]; if (!m) { m = rays[n] = beamMesh('#fff0c8', 1); W3.add(m); } n++; m.visible = true; m.material.opacity = o; laid(m, a, b, w); };
+  if (s.moon.st === 'star') for (const b of light.beams) { if (on && !b.dark) { put(b.a, b.b, 0.13, 0.8); put(b.a, b.b, 0.4, 0.16); } else if (held) put(b.a, b.b, 0.03, 0.4); }
+  if (on) for (const q of s.mirrors) if (light.from.get(q.id) === 0) { const h = headOf(q); put(h, { x: h.x + LIGHT[0] * 90, y: h.y + LIGHT[1] * 90, z: h.z + LIGHT[2] * 90 }, 0.3, 0.22); }
+  for (; n < rays.length; n++) rays[n].visible = false;
+  const p = s.p, ends = on ? light.beams.filter(b => !b.dark).map(b => b.b).sort((a, b) => hypot(a.x - p.x, a.y - p.y, a.z - p.z) - hypot(b.x - p.x, b.y - p.y, b.z - p.z)) : [];
+  if (s.moon.st) { coreL.intensity = ends.length || s.sky.deep ? 22 : 0; if (ends.length) coreL.position.set(ends[0].x, ends[0].y + 0.6, ends[0].z); else coreL.position.set(core.x, core.y + 1, core.z); } else coreL.intensity = 40;
+  moonV.deep.visible = s.sky.deep; moonV.deep.position.set(core.x, core.y + 0.4 + 0.12 * sin(clockT), core.z); moonV.deep.rotation.y = clockT * 0.8;
 }
 
 // Figures that move, found by id
@@ -1659,12 +1746,18 @@ function syncWorld(dt) { // state to screen
     seen.add(d.id); let v = views.get(d.id); if (!v) { v = MODEL.dish(); views.set(d.id, v); W3.add(v.g); v.g.position.set(d.x, 0, d.z); }
     setSign(v, d.sign || '', 5.4); const left = S1.dishT() - d.t, f = clamp(left / 6, 0, 1); v.rock.visible = v.pull.visible = left < 6; v.rock.position.set(0, 2.4 + f * f * 60, 0); v.rock.rotation.set(clockT, clockT * 0.7, 0); v.pull.position.y = 1.4 + (1 + f * f * 60) / 2; v.pull.scale.set(0.9, 1 + f * f * 60, 0.9);
   }
+  for (const q of s.mirrors) { // the plate stands halfway between where its light comes from and where it goes
+    seen.add(q.id); let v = views.get(q.id); if (!v) { v = MODEL.mirror(); views.set(q.id, v); W3.add(v.g, v.head); } const h = headOf(q), src = light.from.get(q.id), o = src && s.mirrors.find(m => m.id === src), n = S0.set(...LIGHT);
+    if (o) { const c = headOf(o); n.set(c.x - h.x, c.y - h.y, c.z - h.z).normalize(); } if (q.to) { P0.set(q.to.x - h.x, q.to.y - h.y, q.to.z - h.z).normalize(); if (n.dot(P0) > -0.98) n.add(P0).normalize(); else n.copy(P0); }
+    v.head.position.set(h.x, h.y, h.z); v.head.quaternion.setFromUnitVectors(Z0.set(0, 0, 1), n); v.g.position.set(q.x, q.y, q.z); v.g.quaternion.setFromUnitVectors(UP, P0.set(q.nx, q.ny, q.nz)); v.hot.visible = pairK > 0.5 && light.from.has(q.id);
+  }
   for (const d of s.lasers) {
     seen.add(d.id); let v = views.get(d.id); if (!v) { v = MODEL.laser(); views.set(d.id, v); W3.add(v.g, ...v.extra); v.g.position.set(d.x, 0, d.z); v.sat.position.set(d.x, 34, d.z); }
     v.g.position.x = d.x; v.g.position.z = d.z; v.sat.position.x += (d.x - v.sat.position.x) * min(1, dt * 2); v.sat.position.z += (d.z - v.sat.position.z) * min(1, dt * 2);
     const on = runs(d), x = d.hx ?? d.x, z = d.hz ?? d.z, y = d.hy ?? d.y; v.g.position.y = d.y + 0.25; v.ring.scale.setScalar(tune.laser_width); v.sat.rotation.y += dt * 0.15; setSign(v, d.sign || '', 4);
     for (const [b, w] of [[v.beam, 0.07], [v.glow, 0.26 + sin(clockT * 30) * 0.06]]) { b.visible = on; P0.set(x - d.x, y - 32, z - d.z); b.scale.set(w, P0.length(), w); b.quaternion.setFromUnitVectors(UP, S0.copy(P0).normalize()); b.position.set((x + d.x) / 2, (y + 32) / 2, (z + d.z) / 2); }
   }
+  n = 0; for (const o of rig()) if (o.d.glow > 0 && n < 40) glowMesh.setMatrixAt(n++, M0.compose(P0.set(o.x, o.y + (o.m === 3 || o.m === 5 ? 6.2 : 4.8), o.z), Q0.setFromEuler(E0.set(0, clockT + n, 0)), S0.setScalar(0.3))); glowMesh.count = n; glowMesh.instanceMatrix.needsUpdate = true; // full of light: nothing cracks it
   n = 0; for (const o of rig()) if (o.d.crack && n < 40) { const q = 1 + 0.08 * sin(clockT * 9 + n); crackMesh.setMatrixAt(n++, M0.compose(P0.set(o.m ? o.x : o.d.x, o.y + 0.1, o.m ? o.z : o.d.z), Q0.setFromEuler(E0.set(0, clockT * 0.8 + n, 0)), S0.set(q, q, q))); } crackMesh.count = n; crackMesh.instanceMatrix.needsUpdate = true;
   const sky = W3.userData.sky.material.uniforms.r; sky.value += dt * (s.clock - 1) * 0.12; // the clouds race while time is bent
   for (const [id, v] of views) if (!seen.has(id)) { drop(v); views.delete(id); }
@@ -1688,7 +1781,7 @@ function syncWorld(dt) { // state to screen
   lampL.forEach((L, i) => { const q = nl[i]; L.intensity = q ? tune.lamp_light * clamp((far - q[0]) / 3, 0, 1) : 0; if (q) L.position.set(q[1].x + q[1].nx * 1.1, q[1].y + q[1].ny * 1.1, q[1].z + q[1].nz * 1.1); });
   const bots = s.role ? s.crew : ROLES.map(newMate); for (const r of ROLES) { const m = bots.find(q => q.role === r), v = mateViews[r]; v.g.visible = !!m; if (m) poseMate(v, m, dt); } // before the crew is chosen, all four stand at the camp
   const c = s.core, held = c.held; coreView.g.visible = (!held || scene !== 'play') && !s.moon.st; coreView.g.position.set(c.x, c.y + sin(clockT * 1.4) * 0.12, c.z); coreView.shell.rotation.y += dt * (0.4 + c.pull * 9); coreView.orbit.rotation.y -= dt * 0.9; coreView.g.scale.setScalar(1 - c.pull * 0.25);
-  coreL.visible = !s.moon.st; sealView.visible = !s.maze.open && !s.won; if (sealView.visible) { sealView.position.set(c.x, c.y, c.z); sealView.rotation.set(clockT * 0.3, clockT * 0.5, 0); }
+  sealView.visible = !s.maze.open && !s.won; if (sealView.visible) { sealView.position.set(c.x, c.y, c.z); sealView.rotation.set(clockT * 0.3, clockT * 0.5, 0); }
   if (held) coreL.position.set(s.p.x - sin(s.p.yaw), s.p.y + 1.2, s.p.z - cos(s.p.yaw)); else coreL.position.set(c.x, c.y + 0.2, c.z);
   marksT -= dt; n = 0; const oF = at3d === MS ? MOON : PIT, ore = oF.ore, by = at3d === MS ? cam.position : { x: s.p.x, y: s.p.y + 1.5, z: s.p.z }, rich1 = s.lode.t > 0 && !!s.lode.moon === (oF === MOON) ? s.lode.ids : []; for (const id of new Set([...rich1, ...(marksT > 0 && marksF === oF ? marks : [])])) if (ore.live[id]) { const hot = rich1.includes(id), q = (hot ? 1.45 : 1) * (0.2 + 0.05 * sin(clockT * 6 + id)) * min(1, hot ? s.lode.t : marksT) * clamp(hypot(ore.x[id] - by.x, ore.y[id] - by.y, ore.z[id] - by.z) / 7, 0.12, 1); scanMesh.setMatrixAt(n, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.identity(), S0.set(q, q * 1.5, q))); scanMesh.setColorAt(n++, KCOL[ND + ore.k[id]]); } scanMesh.count = n; if (n) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
   syncGhost();
@@ -1702,11 +1795,12 @@ function poseMate(v, m, dt) {
 const GOOD = new T.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.45, depthWrite: false }), BAD = new T.MeshBasicMaterial({ color: '#ff5a45', transparent: true, opacity: 0.45, depthWrite: false });
 function syncGhost() {
   const g = state.ghost, key = g && scene === 'play' ? `${g.n}` : '';
-  if (key !== ghostKey) { ghostKey = key; if (ghostView) { ghostView.removeFromParent(); ghostView = null; } if (key) { ghostView = new T.Group(); if (g.n !== 3) { const m = MODEL[{ 1: 'hoist', 2: 'drill', 4: 'hub', 5: 'gate', 6: 'dish', 7: 'laser', 8: 'scoop' }[g.n]](); for (const q of ['pile', 'heap', 'rock', 'pull']) if (m[q]) m[q].removeFromParent(); if (g.n === 1 || g.n > 6) ghostView.userData.ring = new T.Mesh(new T.RingGeometry(0.93, 1, 48), GOOD); ghostView.userData.m = m; ghostView.add(m.g); if (ghostView.userData.ring) { ghostView.userData.ring.rotation.x = -PI / 2; ghostView.add(ghostView.userData.ring); } } else ghostView.userData.cells = Array.from({ length: RING / 2 + 2 }, () => { const b = new T.Mesh(box(0.96, 0.5, 1), GOOD); ghostView.add(b); return b; }); W3.add(ghostView); } }
+  if (key !== ghostKey) { ghostKey = key; if (ghostView) { ghostView.removeFromParent(); ghostView = null; } if (key) { ghostView = new T.Group(); if (g.n !== 3) { const m = MODEL[{ 1: 'hoist', 2: 'drill', 4: 'hub', 5: 'gate', 6: 'dish', 7: 'laser', 8: 'scoop', 9: 'mirror' }[g.n]](); if (g.n === 9) m.g.add(at3(m.head, 0, 0.9, 0)); for (const q of ['pile', 'heap', 'rock', 'pull']) if (m[q]) m[q].removeFromParent(); if (g.n === 1 || g.n === 7 || g.n === 8) ghostView.userData.ring = new T.Mesh(new T.RingGeometry(0.93, 1, 48), GOOD); ghostView.userData.m = m; ghostView.add(m.g); if (ghostView.userData.ring) { ghostView.userData.ring.rotation.x = -PI / 2; ghostView.add(ghostView.userData.ring); } } else ghostView.userData.cells = Array.from({ length: RING / 2 + 2 }, () => { const b = new T.Mesh(box(0.96, 0.5, 1), GOOD); ghostView.add(b); return b; }); W3.add(ghostView); } }
   if (!ghostView) return; const mat = g.why ? BAD : GOOD, u = ghostView.userData;
   if (g.n === 3) { u.cells.forEach((b, i) => { b.visible = i < g.cells.length; if (b.visible) { const r = ringPos(g.cells[i][0]); b.position.set(r.x, 0.35, r.z); b.rotation.y = r.nx ? PI / 2 : 0; b.material = mat; } }); return; }
   u.m.g.position.set(g.x, g.y, g.z); if (g.n === 1) { u.m.g.rotation.y = g.face; u.m.boom.rotation.y = g.ang - g.face; const r = S1.catch(); u.ring.position.set(g.bx, topY(g.bx, g.bz) + 0.25, g.bz); u.ring.scale.set(r, r, 1); u.ring.material = mat; } else if (g.face !== undefined) u.m.g.rotation.y = g.face;
-  if (g.n > 6) { const w = g.n === 7 ? tune.laser_width : tune.scoop_width; u.ring.position.set(g.x, g.y + 0.3, g.z); u.ring.scale.set(w, w, 1); u.ring.material = mat; }
+  if (g.n === 9) u.m.g.quaternion.setFromUnitVectors(UP, S0.set(g.nx, g.ny, g.nz));
+  if (u.ring && g.n > 6) { const w = g.n === 7 ? tune.laser_width : tune.scoop_width; u.ring.position.set(g.x, g.y + 0.3, g.z); u.ring.scale.set(w, w, 1); u.ring.material = mat; }
   u.m.g.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; } });
 }
 function syncView(dt) { // the camera, the lamp and the hands
@@ -1725,10 +1819,10 @@ function syncView(dt) { // the camera, the lamp and the hands
   }
   heldCore.visible = state.core.held; heldCore.position.set(0, -0.34, -0.85); heldCore.rotation.y += dt * 0.6;
 }
-let heldCore, sealView; const FAR = new T.Color('#e9a877'), DEEPC = new T.Color('#1a1226');
-function mood(deep) { deep *= 1 - starK * 0.55; hemi.intensity = lerp(1.75, 0.85, deep); W3.fog.color.copy(FAR).lerp(DEEPC, deep); W3.fog.near = lerp(45, 9, deep); W3.fog.far = lerp(190, 48, deep); if (audio && audio.wind) audio.wind.gain.value = lerp(0.05, 0.012, deep); }
+let heldCore, sealView, glowMesh; const HEMI1 = new T.Color('#ff8f96'), FAR = new T.Color('#e9a877'), DEEPC = new T.Color('#1a1226');
+function mood(deep) { deep *= 1 - pairK * 0.5; sun.position.lerpVectors(SUN0[0], SUN1[0], pairK); sun.color.lerpColors(SUN0[1], SUN1[1], pairK); hemi.color.set('#a9bdf0').lerp(HEMI1, pairK * 0.7); W3.userData.sky.material.uniforms.k.value = pairK; hemi.intensity = lerp(1.75, 0.85, deep); W3.fog.color.copy(FAR).lerp(RED, pairK * 0.85).lerp(DEEPC, deep); W3.fog.near = lerp(45, 9, deep); W3.fog.far = lerp(190, 48, deep); if (audio && audio.wind) audio.wind.gain.value = lerp(0.05, 0.012, deep); }
 function render(second = true) {
-  const off = at3d === M3; if (!CHEAP) { renderer.shadowMap.autoUpdate = true; } renderer.clear(); renderer.render(at3d, cam); if (second && !off) { renderer.clearDepth(); renderer.render(V3, vcam); }
+  const off = at3d === M3; if (!CHEAP) { renderer.shadowMap.autoUpdate = true; } skyPair(); renderer.clear(); renderer.render(at3d, cam); if (second && !off) { renderer.clearDepth(); renderer.render(V3, vcam); }
 }
 
 function setup() {
@@ -1739,7 +1833,7 @@ function setup() {
   for (const n of [2, 3]) { inHand[n] = MODEL.inHand(n); V3.add(inHand[n]); }
   heldCore = MODEL.core().g; heldCore.scale.setScalar(0.24); V3.add(heldCore);
   chipMesh = instanced([[new T.TetrahedronGeometry(1), '#ffffff']], 460, new T.MeshLambertMaterial()); lumpMesh = instanced([[ico(1), '#ffffff']], 1600, new T.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.012 })); beltMesh = instanced(MODEL.beltCell(), RING); beltMesh.castShadow = true;
-  crackMesh = instanced(Array.from({ length: 9 }, (_, i) => { const a = i * 0.7, r = 1.5 + (i % 3) * 0.35; return [new T.TetrahedronGeometry(0.09 + (i % 4) * 0.035), i % 3 ? '#a56bff' : '#f0dcff', cos(a) * r, 0.5 + (i * 0.37) % 2.4, sin(a) * r, i, i * 2, i * 3]; }), 40, GLOW);
+  glowMesh = instanced([[new T.ExtrudeGeometry(STAR5, { depth: 0.3, bevelEnabled: false }), '#ffe9a8', 0, 0, -0.15, 0, 0, -PI / 2]], 40, GLOW); crackMesh = instanced(Array.from({ length: 9 }, (_, i) => { const a = i * 0.7, r = 1.5 + (i % 3) * 0.35; return [new T.TetrahedronGeometry(0.09 + (i % 4) * 0.035), i % 3 ? '#a56bff' : '#f0dcff', cos(a) * r, 0.5 + (i * 0.37) % 2.4, sin(a) * r, i, i * 2, i * 3]; }), 40, GLOW);
   scanMesh = instanced([[new T.OctahedronGeometry(1), '#ffffff']], 240, new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.85, fog: false })); scanMesh.renderOrder = 4; toolBeam = beamMesh('#ffffff', 0.85); toolBeam.visible = false; W3.add(toolBeam);
   for (let i = 0; i < 12; i++) { const b = new T.LineSegments(new T.EdgesGeometry(box(8, 8, 8)), new T.LineBasicMaterial({ color: '#7dffb0', transparent: true, depthTest: false, fog: false })); b.visible = false; W3.add(b); boxes.push(b); }
 }
@@ -1752,7 +1846,8 @@ const ICON = ['<svg viewBox="0 0 40 40"><path d="M8 38V8h22M8 16l9-8M4 38h9" str
   '<svg viewBox="0 0 40 40"><path d="M20 2l13 8v20l-13 8-13-8V10z" fill="none" stroke="#ff8a2b" stroke-width="5"/><path d="M20 10l7 5v10l-7 5-7-5V15z" fill="#43e0cf"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M5 38l5-20M35 38l-5-20M4 37h32" stroke="#ff8a2b" stroke-width="4"/><path d="M13 5l10-3 7 7-2 10-11 3-7-8z" fill="#ffeeda"/><path d="M20 26v8" stroke="#43e0cf" stroke-width="4"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M1 5h12v9H1zM27 5h12v9H27z" fill="#6fa9d8"/><path d="M14 3h12v13H14z" fill="#ffeeda"/><path d="M20 16v18" stroke="#ff5ad0" stroke-width="4"/><path d="M8 36h24" stroke="#ff8a2b" stroke-width="4"/></svg>',
-  '<svg viewBox="0 0 40 40"><path d="M3 37h16M11 37V16M5 14h26" stroke="#ff8a2b" stroke-width="4"/><path d="M5 5h12v11H5z" fill="#ffeeda"/><path d="M29 14l4 4 5 1-1 5 1 5-5 1-4 4-4-4-5-1 1-5-1-5 5-1z" fill="#ffeeda"/><path d="M29 21l3 3-3 3-3-3z" fill="#43e0cf"/></svg>'];
+  '<svg viewBox="0 0 40 40"><path d="M3 37h16M11 37V16M5 14h26" stroke="#ff8a2b" stroke-width="4"/><path d="M5 5h12v11H5z" fill="#ffeeda"/><path d="M29 14l4 4 5 1-1 5 1 5-5 1-4 4-4-4-5-1 1-5-1-5 5-1z" fill="#ffeeda"/><path d="M29 21l3 3-3 3-3-3z" fill="#43e0cf"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M14 38h16M22 38V25" stroke="#ff8a2b" stroke-width="4"/><path d="M12 6l17 3 3 15-17-3z" fill="#ffeeda" stroke="#ff8a2b" stroke-width="3"/><path d="M1 1l19 14M20 15L3 27" stroke="#ffd76a" stroke-width="3"/></svg>'];
 const BELT = ['<svg viewBox="0 0 40 40"><path d="M8 32L26 14" stroke="#ff8a2b" stroke-width="5"/><path d="M22 10l8 8 6-2 1-13-13 1z" fill="#ffeeda"/><path d="M4 30l6 6" stroke="#ff8a2b" stroke-width="5"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M3 10h18v13H3z" fill="#ff8a2b"/><path d="M7 23h7v13H7z" fill="#5a4148"/><path d="M21 9h5v15h-5z" fill="#ffeeda"/><path d="M26 11l13 5.500L26 22z" fill="#43e0cf"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M6 12h28v22H6z" fill="#ff8a2b"/><path d="M10 16h20v14H10z" fill="#251820"/><path d="M28 12V3" stroke="#ffeeda" stroke-width="3"/><path d="M17 18l4 5-4 5-4-5z" fill="#43e0cf"/><path d="M25 19l2 3-2 3-2-3z" fill="#ffb43d"/></svg>',
@@ -1778,8 +1873,8 @@ const PJ = new T.Vector3();
 function syncHud() {
   const s = state, play = scene === 'play' || scene === 'pause' || scene === 'results';
   show('hud', scene === 'play'); show('title', scene === 'title'); show('team', scene === 'crew'); show('pause', scene === 'pause'); show('results', scene === 'results'); show('rise', scene === 'rise');
-  if (scene === 'results') { const star = s.moon.st === 'star'; setT('won', star ? 'Yıldız doğdu' : 'Ay uyandı'); setT('next', star ? 'Kazıya devam için Enter' : 'Devam için Enter: ay seni bekliyor'); }
-  if (scene === 'rise') { const star = s.moon.st === 'star', t = s.t2 - (star ? STARHIT : COREHIT); $('flash').style.opacity = t > 0 ? Math.exp(-t * 1.5) : max(0, 1 + t * 3); setT('say', star ? t > 0 ? 'Kendi kazdığın topraktan bir yıldız yaptın' : 'Ayın kalbi tutuşuyor' : t > 0 ? 'Ay uyandı ve kraterin üstüne iniyor' : 'Çekirdek, sattığın topraktan büyüyen aya uçuyor'); }
+  if (scene === 'results') { const star = s.moon.st === 'star'; setT('won', star ? 'Ay yıldız' : 'Ay uyandı'); setT('next', star ? 'Devam için Enter: ışığı dibe indir' : 'Devam için Enter: ay seni bekliyor'); }
+  if (scene === 'rise') { const star = s.moon.st === 'star', t = s.t2 - (star ? STARHIT : COREHIT); $('flash').style.opacity = t > 0 ? Math.exp(-t * 1.5) : max(0, 1 + t * 3); setT('say', star ? t > 0 ? 'Kalbi yıldız oldu: ay ile yıldız yan yana' : 'Ayın kalbi tutuşuyor' : t > 0 ? 'Ay uyandı ve kraterin üstüne iniyor' : 'Çekirdek, sattığın topraktan büyüyen aya uçuyor'); }
   show('shop', scene === 'play' && s.shop); $('hud').style.visibility = s.shop ? 'hidden' : ''; 
   if (scene === 'title') { setT('start', hasSave ? 'Kaldığın yerden devam için Enter ya da tık' : 'Başlamak için Enter ya da tık'); setT('fresh', !hasSave ? '' : state.sure ? 'Emin misin? Kayıtlı kazıyı silmek için bir kez daha R' : 'R: kaydı sil, baştan başla'); }
   if (scene === 'pause') setT('again', s.sure ? 'Emin misin? Baştan başlamak için bir kez daha R' : 'Oyun kendiliğinden kaydedilir. R: kazıya baştan başla');
@@ -1796,7 +1891,7 @@ function syncHud() {
   show('crew', !inMaze()); setT('clock', `Zaman ×${n1(s.clock)}`); setT('roleme', `Sen: ${ROLE[s.role] ? ROLE[s.role].n : ''}${s.role === 'carrier' ? `, bidon ${s.can ? 'dolu' : 'boş'}` : ''}`); setH('rolebot', s.crew.map(m => `<div><i style="background:${ROLE[m.role].c}"></i>${ROLE[m.role].n}: ${does(m)}</div>`).join('')); $('bent').style.opacity = inMaze() ? 0 : clamp((s.clock - 1) / 4, 0, 1) * 0.45;
   if (barMoon !== onMoon()) drawStrata();
   show('build', !inMaze() && !onMoon()); const dp = inMaze() ? -core.y : max(0, onMoon() ? s.moon.r - s.p.y : -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / barMax, 0, 1) * 100 + '%';
-  let pr = ''; const g = s.ghost; if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur${g.n === 1 ? ' · <b>R</b> döndür' : ''}${own.length > 1 ? ' · <b>4</b> sıradaki' : ''} · <b>1</b> bırak${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX && s.hand !== 3 ? ' · <b>X</b> sök' : ''}`; else if (s.hand === 2) pr = '<b>Sol tık</b> tara'; else if (s.hand === 3) pr = `<b>Sol tık</b> tak${s.lamps.length ? ' · <b>X</b> yakındakini sök' : ''}`;
+  let pr = ''; const g = s.ghost; if (s.aim) pr = `<b>Sol tık</b> sabitle · ${s.aimAt ? `hedef: ${s.aimAt}` : 'ışığı yollayacağın yere bak'}`; else if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur${g.n === 1 ? ' · <b>R</b> döndür' : ''}${own.length > 1 ? ' · <b>4</b> sıradaki' : ''} · <b>1</b> bırak${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX && s.hand !== 3 ? ' · <b>X</b> sök' : ''}`; else if (s.hand === 2) pr = '<b>Sol tık</b> tara'; else if (s.hand === 3) pr = `<b>Sol tık</b> tak${s.lamps.length ? ' · <b>X</b> yakındakini sök' : ''}`;
   if (s.fix) { const f = s.fix; pr = `${s.role === 'oper' ? f.hit === 1 ? 'Ayarlandı' : f.hit ? 'Kaçırdın' : 'Parlak yerde <b>E</b>' : 'Onarılıyor'}<div class="fix">${s.role === 'oper' ? `<i style="left:${tune.fix_from * 100}%;right:${100 - tune.fix_to * 100}%"></i>` : ''}<u style="left:${n0(f.t / tune.fix_time * 98)}%"></u></div>`; }
   if (s.core.pull > 0) pr = `Sökülüyor: %${n0(s.core.pull * 100)}`; show('prompt', !!pr && !s.shop); setH('prompt', pr);
   show('toast', s.toastT > 0 && !s.shop); setT('toast', s.toast); $('toast').className = s.toastBad ? 'bad' : '';
@@ -1808,7 +1903,7 @@ function syncHud() {
 }
 let dbg = false;
 let shopKey = '';
-const shopCols = () => state.shop === 'cheat' ? CHEATS.map(g => g[1].map(c => c[0])) : state.shop === 'bench' ? groups().map(g => g[1]) : [0, 1].map(c => SHELF.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
+const shopCols = () => state.shop === 'cheat' ? CHEATS.map(g => g[1].map(c => c[0])) : state.shop === 'bench' ? groups().map(g => g[1]) : [0, 1].map(c => sold().map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
 const canKey = () => state.shop === 'cheat' ? '' : shopCols().flat().map(k => +able(k)).join('');
 let bought = null; // the last machine bought goes into the hand on the way out
 function openShop(which) { putAway(); state.shop = which; bought = null; down.clear(); unlock(); drawShop(shopCols()[0][0]); }
@@ -1822,7 +1917,7 @@ function upgrade(k, title) {
 const CHEATS = [
   ['Aç / kapat', [['money', 'Sınırsız para', () => 'alırken para eksilmez'], ['fuel', 'Sınırsız yakıt', () => 'jetpack de hiç bitmez'], ['bag', 'Dolmayan çanta', () => 'istediğin kadar taşı'],
     ['dig', 'Süper kazma', () => 'her katmanı kırar, büyük ve hızlı kazar'], ['speed', 'Hızlı makineler', () => `makineler ve botlar ${n0(tune.cheat_speed)} kat hızlı`]]],
-  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'bütün makineler satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['crack', 'Bir makineyi çatlat', () => 'en az iki makine kuruluyken'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'], ['soil', 'Aya toprak yolla', () => 'gökteki ay büyür'], ['team', 'Ekibi yeniden kur', () => 'rolünü değiştir, kazın kalır'],
+  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'bütün makineler satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['crack', 'Bir makineyi çatlat', () => 'en az iki makine kuruluyken'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'], ['soil', 'Aya toprak yolla', () => 'gökteki ay büyür'], ['star', 'Ay ile yıldızı buluştur', () => 'gök kızarır, ışık iner'], ['team', 'Ekibi yeniden kur', () => 'rolünü değiştir, kazın kalır'],
     ['back', 'Hileden önceki kazıya dön', () => ({ '': 'henüz hile kullanmadın', yes: 'ilk hileden önceki kaydı geri getirir', no: 'yedek alınamadı, dönülemez' })[state.cheated]]]],
   ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`], ['go7', 'Yıldız labirenti', () => 'girişi'], ['go8', 'Ayın üstü', () => 'uyumuyorsa uyandırır']]],
 ];
@@ -1841,6 +1936,7 @@ function cheat(k) {
   else if (k === 'go6') coreRoom();
   else if (k === 'go7') enterMaze();
   else if (k === 'go8') { s.core.held = false; if (!s.moon.st) wakeMoon(); enterMoon(); }
+  else if (k === 'star') { s.core.held = false; if (!s.moon.st) wakeMoon(); s.moon.lit = MOON.veins.map((v, i) => i); s.moon.st = 'star'; s.sky.t = 0; s.ever.pair = false; }
   else if (k === 'soil') { for (let L = 0; L < ND; L++) s.moon.k[L] += 100000 * (DEPTH[L + 1] - DEPTH[L]) / BED; for (let i = ND; i < NK; i++) s.moon.k[i] += 500; }
   else if (k.startsWith('go')) {
     const L = +k[2], x = clamp(s.p.x, -18, 18), z = clamp(s.p.z, -18, 18), y = layerTop(L, x, z) - 3;
@@ -1857,7 +1953,7 @@ function drawShop(focus) {
   $('shop').className = state.shop; const at = $('shop').querySelector('.rows, .cols'), y = at ? at.scrollTop : 0;
   $('shop').innerHTML = `<header><h2>${{ bench: 'Tezgâh', mach: 'Makine satıcısı', cheat: 'Hile ekranı' }[state.shop]}</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${purse(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header>` + (state.shop === 'cheat' ? drawCheats() : state.shop === 'bench'
     ? `<div class="cols" style="grid-template-columns:repeat(${GROUPS.length}, minmax(0, 1fr))">` + groups().map(([n, ks]) => `<section><h3>${n}</h3>${ks.map(k => upgrade(k)).join('')}</section>`).join('')
-    : '<div class="rows">' + SHELF.map(m => { const open = state.open[m.k]; return `<div class="mrow${open ? '' : ' shut'}">${ICON[MACH.indexOf(m)]}<div><strong>${m.n}</strong><div class="small">${m.d}</div></div>` + (open
+    : '<div class="rows">' + sold().map(m => { const open = state.open[m.k]; return `<div class="mrow${open ? '' : ' shut'}">${ICON[MACH.indexOf(m)]}<div><strong>${m.n}</strong><div class="small">${m.d}</div></div>` + (open
       ? button('buy-' + m.k, 'Satın al', `<span class="small">kurulu ${up(m)} · elinde ${held(m)} · en çok ${m.top}</span>`) + (UPS[m.k] ? upgrade(m.k, `Seviye ${state.lv[m.k]}`) : '')
       : button('open-' + m.k, `${LOCK} Kilidi aç`, `<span class="small">sonra tanesi ${fmt(buildCost(m))} para</span>`)) + '</div>'; }).join('')) + '</div>';
   for (const b of $('shop').querySelectorAll('button')) b.onclick = () => buy(b.dataset.k);
@@ -1898,7 +1994,7 @@ function summary() {
 // ---- Scenes --------------------------------------------------------------------------------------
 let figs = null;
 function figures() { // every unit and machine side by side, its name under it
-  const g = new T.Group(), names = [...ROLES.map(r => [ROLE[r].n, MODEL.mate(r), 1.3, 2.2]), ['Kovalı vinç', null, 0.5, 4], ['Döner kepçe', MODEL.scoop(), 0.85, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Makine satıcısı', MODEL.vendor(), 0.55, 5.4], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
+  const g = new T.Group(), names = [...ROLES.map(r => [ROLE[r].n, MODEL.mate(r), 1.3, 2.2]), ['Kovalı vinç', null, 0.5, 4], ['Döner kepçe', MODEL.scoop(), 0.85, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Ayna', wholeMirror(), 1.6, 2.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Makine satıcısı', MODEL.vendor(), 0.55, 5.4], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
   const h = MODEL.hoist(); at3(h.bucket, 0, 1.2, 5.5); h.g.add(h.bucket); h.g.rotation.y = 1.1; names[4][1] = { g: h.g }; for (const [, f] of names.slice(0, 4)) f.jet.visible = f.heap.visible = false;
   let x = 0; for (const [n, m, s, w] of names) { x += w / 2; const o = new T.Group(); o.add(m.g); m.g.scale.setScalar(s); if (n === 'Çekirdek') m.g.position.y = 1.4; if (n === 'Dron') { m.g.position.y = 1.4; m.heap.visible = false; } if (m.rock) { m.rock.position.y = 3; m.pull.visible = false; } o.position.x = x; const l = label(n); l.position.set(0, -0.55, 1.6); o.add(l); g.add(o); x += w / 2; }
   ORES.forEach((n, i) => { x += 0.9; const c = mk(MODEL.crystal('#' + KCOL[ND + i].getHexString()), 0.02); c.scale.setScalar(1.7); c.position.set(x, 0.6, 0); const l = label(n); l.position.set(x, -0.55, 1.6); g.add(c, l); x += 0.9; });
@@ -1913,7 +2009,7 @@ const scenes = {
       const s = state, m = s.moon, star = m.st === 'star', t0 = s.t2; s.t += dt; s.t2 += dt; const t = s.t2, skip = pressed('Enter') && t > 0.6;
       if (!star) { const k = clamp((t - 0.8) / (COREHIT - 0.8), 0, 1), e = k * k * (3 - 2 * k), M = { x: 58, y: 84, z: 150 }; Object.assign(s.core, { x: lerp(PAD.x, M.x, e * e), y: lerp(1.5, M.y, e) + sin(e * PI) * 16, z: lerp(PAD.z, M.z, e * e) }); if (floor(t * 9) !== floor(t0 * 9) && t < COREHIT) tone(220 + t * 130, 0.25, 'triangle', 0.12); if (!m.st && (t >= COREHIT || skip)) { wakeMoon(); tone(60, 2.4, 'sawtooth', 0.2, 30); noise(200, 1.6, 0.5, 'lowpass'); } }
       if (star && t0 < STARHIT && t >= STARHIT) { noise(300, 2, 0.6, 'lowpass'); [262, 392, 523, 784, 1046, 1568].forEach((q, i) => setTimeout(() => tone(q, 1.6, 'triangle', 0.18), i * 160)); }
-      if (skip || t > (star ? 7 : 10.5)) { summary(); s.t2 = 0; scene = 'results'; unlock(); save(); }
+      if (skip || t > (star ? 9 : 10.5)) { summary(); s.t2 = 0; scene = 'results'; unlock(); save(); }
     },
     draw(dt) { at3d = W3; syncWorld(dt); const s = state, c = s.core, m = moonG.position; overPad(s.moon.st ? PJ.set(m.x, m.y - 14, m.z) : PJ.set(c.x, c.y, c.z).lerp(P0.set(58, 84, 150), clamp(s.t2 / COREHIT, 0, 0.7))); render(false); syncHud(); },
   },
@@ -1941,8 +2037,9 @@ const scenes = {
       if (pressed('F3')) dbg = !dbg;
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
-      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') return; if (!s.shop && !inMaze()) { if (!onMoon()) { building(); lamps(dt); } playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
-      updateMachines(dt); for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) for (const m of s.crew) updateMate(m, dt); s.lode.t = max(0, s.lode.t - dt);
+      if (s.aim && !s.shop && s.rescue <= 0) aiming();
+      else if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') return; if (!s.shop && !inMaze()) { if (!onMoon()) { building(); lamps(dt); } playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; s.aim = 0; }
+      updateSky(dt); updateMachines(dt); for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) for (const m of s.crew) updateMate(m, dt); s.lode.t = max(0, s.lode.t - dt);
       s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
       if ((saveT -= dt) <= 0) save();
       for (const f of flash) f.t -= dt; while (flash.length && (flash[0].t <= 0 || flash.length > 12)) flash.shift();
