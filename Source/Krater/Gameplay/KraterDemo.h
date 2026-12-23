@@ -9,7 +9,7 @@ class AKraterDigger;
 /**
  * Plays a short dig by itself, takes pictures, writes what it measured to the log, then quits.
  * Development builds only: start the game with -KraterDemo -KraterShots=<folder>.
- * -KraterLast=<step> stops it early.
+ * -KraterLast=<step> stops it early. -KraterHoist plays with the hoist instead, and -KraterTools digs with every tool.
  */
 UCLASS()
 class AKraterDemo : public AActor
@@ -33,6 +33,7 @@ private:
 	/** Writes the step's measurements and goes to the next one. */
 	void Next(const TCHAR* Measured);
 	void PlayHoist();
+	void PlayTools();
 	void DigBigPit() const;
 	void Put(const FVector& Place) const;
 

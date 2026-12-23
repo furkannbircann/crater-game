@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "KraterTool.generated.h"
 
+class UKraterBeam;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -25,9 +26,18 @@ public:
 private:
 	static constexpr int32 FirstDrill = 3, FirstBeam = 7;
 
-	/** The models of the first levels, made by tools/asset-pipeline/make_shovel.py. */
+	/** The models, two of each kind of tool, made by make_shovel.py, make_drill.py and make_cutter.py in tools/asset-pipeline. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> Shovels;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMesh>> Drills;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMesh>> Cutters;
+	/** What turns in front of a drill, and round the barrel of a cutter. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> DrillBit;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> CutterRing;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> Parts;
@@ -35,7 +45,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> Bit;
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> Beam;
+	TObjectPtr<UKraterBeam> Beam;
 
 	int32 Level = 0;
 	/** How fast it runs, from 0 to 1. */

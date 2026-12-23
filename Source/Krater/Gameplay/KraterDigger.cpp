@@ -252,6 +252,11 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	{
 		Bite();
 	}
+	FVector Hit;
+	if (bCutting && Ground->Aim(Camera->GetComponentLocation(), GetControlRotation().Vector(), Tune.Reach, Hit)) // a beam follows the eye between two bites
+	{
+		CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
+	}
 	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool]);
 	Tool->Work(FMath::Square(Cooldown / StrokeTime), bCutting && Cooldown > 0, CutAt, DeltaSeconds);
 }

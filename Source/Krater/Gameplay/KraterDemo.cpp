@@ -6,6 +6,7 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
+#include "KraterTuning.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -157,6 +158,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		PlayHoist();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTools")))
+	{
+		PlayTools();
+		return;
+	}
 	switch (Step)
 	{
 	case 0: // the start, with time for the shaders
@@ -257,6 +263,28 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);
+	}
+}
+
+/** Digs with every tool in turn from the one in the hand, each on ground of its own. Needs a bag that does not fill. */
+void AKraterDemo::PlayTools()
+{
+	int32& Tool = GetWorld()->GetGameStateChecked<AKraterGameState>()->Upgrades.Level[EKraterUpgrade::Tool];
+	const FString Name = FString::Printf(TEXT("tool%02d"), Tool);
+	Look(90, -44);
+	Hold(EKeys::LeftMouseButton, Step > 0 && StepTime > 0.5f);
+	if (Step > 0) { ShootAt(0.64f, *Name); } // before the hole is deeper than the tool reaches
+	if (StepTime > (Step == 0 ? 5.f : 2.2f)) // the first one leaves time for the shaders
+	{
+		const bool bFirst = Step == 0;
+		Next(*Name);
+		if (!bFirst && Tool >= FKraterUpgrades::Top(EKraterUpgrade::Tool, *GetDefault<UKraterTuning>()))
+		{
+			FPlatformMisc::RequestExit(false);
+			return;
+		}
+		Tool += bFirst ? 0 : 1;
+		Put(FVector((Tool - 5.5) * 260, -500, 110));
 	}
 }
 

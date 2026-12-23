@@ -13,24 +13,15 @@ import sys
 import bpy
 import numpy as np
 
-OUT, MODE = (sys.argv[sys.argv.index("--") + 1:] + ["look"])[:2]
-os.makedirs(OUT, exist_ok=True)
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from krater_model import *
+
+MODE = arguments()[1]
 HAND = 0.36  # from the hand to the top of the blade
 LONG, TOP_HALF, SIDE_AT, SIDE_HALF, THICK = 0.30, 0.101, 0.145, 0.110, 0.003
 TUBE = 0.0205  # outside of the socket
 SHAFT = 0.0178
-rng = np.random.default_rng(7)
-
-
-def step(a, b, x):
-    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-def wobble(x, seed, scale):
-    """Smooth noise along a line, about -1 to 1."""
-    r = np.random.default_rng(seed)
-    return sum(np.sin(np.asarray(x) * scale * f + r.uniform(0, 6.3)) / f ** 0.7 for f in (1, 1.9, 3.3, 5.7)) / 2.2
+POSE = (36, 25, -28), 20, -15, -6
 
 
 # The shaft lies on X; from the socket on, everything leans up into the blade.
@@ -43,80 +34,6 @@ _cz = np.concatenate([[0], np.cumsum(np.sin(_lean[:-1]) * np.diff(_x))])
 def lean(p):
     a, cx, cz = np.interp(p[..., 0], _x, _lean), np.interp(p[..., 0], _x, _cx), np.interp(p[..., 0], _x, _cz)
     return np.stack([cx - np.sin(a) * p[..., 2] + HAND, p[..., 1], cz + np.cos(a) * p[..., 2]], -1)
-
-
-class Part:
-    def __init__(self, name, material):
-        self.name, self.material, self.points, self.faces, self.uvs, self.count = name, material, [], [], [], 0
-        self.wear, self.grain = [], []
-
-    def grid(self, p, wear=0.0, ring=False, flip=False, along_y=False):
-        """A sheet of points, rows by columns. A ring closes on itself along the columns. Its grain runs along X, or Y."""
-        wear = np.broadcast_to(np.asarray(wear, float), p.shape[:2])
-        n, m = p.shape[:2]
-        if ring:
-            p, wear = np.concatenate([p, p[:, :1]], 1), np.concatenate([wear, wear[:, :1]], 1)
-            m += 1
-        across = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(p, axis=1), axis=2), 1)], 1)
-        across -= across[:, -1:] / 2
-        along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=2).mean(1))])
-        uv = np.stack([np.repeat(along[:, None], m, 1), across], -1).reshape(-1, 2)
-        base = self.count
-        self.points.append(p.reshape(-1, 3))
-        self.wear.append(wear.reshape(-1))
-        self.grain.append((p[..., [1, 0, 2]] + [3, 0, 0] if along_y else p).reshape(-1, 3))
-        self.count += n * m
-        for i in range(n - 1):
-            for j in range(m - 1):
-                a = base + i * m + j
-                f = (a, a + 1, a + m + 1, a + m)
-                f = f[::-1] if flip else f
-                self.faces.append(f)
-                self.uvs.append([uv[k - base] for k in f])
-
-    def build(self, merge=1e-5):
-        mesh = bpy.data.meshes.new(self.name)
-        mesh.from_pydata(np.concatenate(self.points).tolist(), [], self.faces)
-        layer = mesh.uv_layers.new(name="UVMap")
-        layer.data.foreach_set("uv", np.array(self.uvs, float).reshape(-1))
-        mesh.attributes.new("wear", "FLOAT", "POINT").data.foreach_set("value", np.concatenate(self.wear))
-        mesh.attributes.new("grain", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.concatenate(self.grain).reshape(-1))
-        mesh.validate()
-        obj = bpy.data.objects.new(self.name, mesh)
-        bpy.context.collection.objects.link(obj)
-        mesh.materials.append(self.material)
-        bpy.context.view_layer.objects.active = obj
-        for o in bpy.context.selected_objects:
-            o.select_set(False)
-        obj.select_set(True)
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.remove_doubles(threshold=merge)
-        bpy.ops.mesh.normals_make_consistent(inside=False)
-        bpy.ops.object.mode_set(mode="OBJECT")
-        mesh.shade_smooth()
-        return obj
-
-
-def ring_of(radius_y, radius_z, sides, turn=0.0):
-    a = np.arange(sides) / sides * 2 * math.pi + turn
-    return np.sin(a) * radius_y, np.cos(a) * radius_z
-
-
-def turned(xs, radii, sides=40, wob=None):
-    """A round bar along X."""
-    rows = []
-    for k, (x, r) in enumerate(zip(xs, radii)):
-        y, z = ring_of(r, r, sides, math.pi)
-        dy, dz = (0, 0) if wob is None else wob(x)
-        rows.append(np.stack([np.full(sides, x), y + dy, z + dz], -1))
-    return np.array(rows)
-
-
-def cap(xs_ring):
-    """Closes the end of a ring with a slightly domed lid."""
-    c = xs_ring.mean(0)
-    return np.array([xs_ring, c + (xs_ring - c) * 0.55, c + (xs_ring - c) * 0.02])
 
 
 # ---------------------------------------------------------------- blade
@@ -211,33 +128,6 @@ def blade(material):
 
 
 # ---------------------------------------------------------------- socket, shaft, grip
-def bead(points, radius, sides=10):
-    """A line of weld along points."""
-    p = np.asarray(points)
-    t = np.gradient(p, axis=0)
-    t /= np.linalg.norm(t, axis=1, keepdims=True)
-    side = np.cross(t, [1, 0, 0])
-    side /= np.linalg.norm(side, axis=1, keepdims=True) + 1e-9
-    up = np.cross(side, t)
-    a = np.arange(sides) / sides * 2 * math.pi
-    radius = np.broadcast_to(radius, len(p))
-    return np.array([p[k] + radius[k] * (np.outer(np.cos(a), side[k]) + np.outer(np.sin(a), up[k])) for k in range(len(p))])
-
-
-def dome(at, up, radius, tall, sides=20):
-    """The head of a rivet."""
-    up = np.asarray(up, float) / np.linalg.norm(up)
-    e = np.cross(up, [1, 0, 0] if abs(up[0]) < 0.9 else [0, 1, 0])
-    e /= np.linalg.norm(e)
-    g = np.cross(up, e)
-    a = np.arange(sides) / sides * 2 * math.pi
-    rows = []
-    for t in np.linspace(0, 1, 8):
-        r, h = radius * math.cos(t * math.pi / 2) ** 0.7 + 1e-5, tall * math.sin(t * math.pi / 2)
-        rows.append(np.asarray(at) + up * h + r * (np.outer(np.cos(a), e) + np.outer(np.sin(a), g)))
-    return np.array(rows)
-
-
 def fittings(material):
     part = Part("Fittings", material)
     # the socket, whose underside closes against the back of the blade
@@ -316,115 +206,6 @@ def wood(material):
 
 
 # ---------------------------------------------------------------- paint
-class Paint:
-    """A material whose colour, roughness, metal and bumps are kept as sockets, so that each can be baked alone."""
-
-    def __init__(self, name):
-        self.m = bpy.data.materials.new(name)
-        self.m.use_nodes = True
-        self.t = self.m.node_tree
-        self.t.nodes.clear()
-        self.at = self.n("ShaderNodeAttribute", attribute_name="grain").outputs["Vector"]
-
-    def n(self, kind, **settings):
-        node = self.t.nodes.new(kind)
-        for k, v in settings.items():
-            setattr(node, k, v)
-        return node
-
-    def put(self, socket, value):
-        if isinstance(value, bpy.types.NodeSocket):
-            self.t.links.new(value, socket)
-        elif isinstance(value, tuple) and len(value) == 3 and socket.type == "RGBA":
-            socket.default_value = (*value, 1)
-        else:
-            socket.default_value = value
-
-    def math(self, op, a, b=0.0, clamp=False):
-        node = self.n("ShaderNodeMath", operation=op, use_clamp=clamp)
-        self.put(node.inputs[0], a)
-        self.put(node.inputs[1], b)
-        return node.outputs[0]
-
-    def noise(self, scale, stretch=(1, 1, 1), detail=6.0, rough=0.6, bend=0.0, shift=(0, 0, 0)):
-        place = self.n("ShaderNodeMapping")
-        self.put(place.inputs["Vector"], self.at)
-        place.inputs["Scale"].default_value = stretch
-        place.inputs["Location"].default_value = shift
-        node = self.n("ShaderNodeTexNoise")
-        self.put(node.inputs["Vector"], place.outputs[0])
-        for k, v in (("Scale", scale), ("Detail", detail), ("Roughness", rough), ("Distortion", bend)):
-            node.inputs[k].default_value = v
-        return node.outputs[0]
-
-    def band(self, value, low, high, a=0.0, b=1.0):
-        node = self.n("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
-        for k, v in (("Value", value), ("From Min", low), ("From Max", high), ("To Min", a), ("To Max", b)):
-            self.put(node.inputs[k], v)
-        return node.outputs[0]
-
-    def mix(self, share, a, b):
-        colour = not isinstance(a, float) or not isinstance(b, float)
-        if colour and all(isinstance(v, bpy.types.NodeSocket) and v.type == "VALUE" or isinstance(v, float) for v in (a, b)):
-            colour = False
-        node = self.n("ShaderNodeMix", data_type="RGBA" if colour else "FLOAT")
-        self.put(node.inputs[0], share)
-        ins = [i for i in node.inputs if i.type == ("RGBA" if colour else "VALUE")]
-        ins = ins if colour else ins[1:]
-        self.put(ins[0], a)
-        self.put(ins[1], b)
-        return [o for o in node.outputs if o.type == ("RGBA" if colour else "VALUE")][0]
-
-    def wear(self):
-        return self.n("ShaderNodeAttribute", attribute_name="wear").outputs["Fac"]
-
-    def hollow(self, distance):
-        """1 deep in a corner, 0 in the open."""
-        node = self.n("ShaderNodeAmbientOcclusion", samples=8)
-        node.inputs["Distance"].default_value = distance
-        return self.math("SUBTRACT", 1.0, node.outputs["AO"], True)
-
-    def corner(self, radius):
-        """1 on a sharp edge, 0 on a flat face."""
-        soft = self.n("ShaderNodeBevel", samples=6)
-        soft.inputs["Radius"].default_value = radius
-        dot = self.n("ShaderNodeVectorMath", operation="DOT_PRODUCT")
-        self.put(dot.inputs[0], soft.outputs[0])
-        self.put(dot.inputs[1], self.n("ShaderNodeNewGeometry").outputs["Normal"])
-        return self.math("SUBTRACT", 1.0, dot.outputs["Value"], True)
-
-    def end(self, colour, rough, metal, bump, depth):
-        self.colour, self.rough, self.metal = colour, rough, metal
-        node = self.n("ShaderNodeBump")
-        node.inputs["Strength"].default_value = 1.0
-        node.inputs["Distance"].default_value = depth
-        self.put(node.inputs["Height"], bump)
-        self.shader = self.n("ShaderNodeBsdfPrincipled")
-        self.put(self.shader.inputs["Base Color"], colour)
-        self.put(self.shader.inputs["Roughness"], rough)
-        self.put(self.shader.inputs["Metallic"], metal)
-        self.put(self.shader.inputs["Normal"], node.outputs[0])
-        self.out = self.n("ShaderNodeOutputMaterial")
-        self.t.links.new(self.shader.outputs[0], self.out.inputs[0])
-        self.light = self.n("ShaderNodeEmission")
-        pack = self.n("ShaderNodeCombineColor")
-        for k, v in enumerate((self.math("SUBTRACT", 1.0, self.hollow(0.05)), rough, metal)):
-            self.put(pack.inputs[k], v)
-        self.packed = pack.outputs[0]
-        return self.m
-
-    def show(self, what):
-        """Shows one channel alone, or the whole paint again."""
-        if what is None:
-            self.t.links.new(self.shader.outputs[0], self.out.inputs[0])
-            return
-        self.put(self.light.inputs["Color"], what if isinstance(what, bpy.types.NodeSocket) else (what,) * 3 + (1,))
-        self.t.links.new(self.light.outputs[0], self.out.inputs[0])
-
-
-SOIL = (0.40, 0.105, 0.032)
-
-
 def steel(name, fresh):
     """Forged steel: a dark skin that the ground has worn off, rust in what is left, dried soil in the corners."""
     p = Paint(name)
@@ -498,142 +279,6 @@ def timber(name, painted):
     return p
 
 
-# ---------------------------------------------------------------- pictures
-def light_up():
-    scene = bpy.context.scene
-    world = scene.world = bpy.data.worlds.new("Dusk")
-    world.use_nodes = True
-    t = world.node_tree
-    sky = t.nodes.new("ShaderNodeTexGradient")
-    co, place, ramp = t.nodes.new("ShaderNodeTexCoord"), t.nodes.new("ShaderNodeMapping"), t.nodes.new("ShaderNodeValToRGB")
-    split = t.nodes.new("ShaderNodeSeparateXYZ")
-    t.links.new(co.outputs["Generated"], split.inputs[0])
-    shift = t.nodes.new("ShaderNodeMapRange")
-    shift.inputs["From Min"].default_value, shift.inputs["From Max"].default_value = -1, 1
-    t.links.new(split.outputs[2], shift.inputs[0])
-    t.links.new(shift.outputs[0], ramp.inputs[0])
-    for at, c in ((0.0, (0.30, 0.095, 0.035)), (0.48, (0.42, 0.15, 0.06)), (0.52, (0.95, 0.62, 0.38)), (0.66, (0.34, 0.45, 0.60)), (1.0, (0.13, 0.22, 0.38))):
-        e = ramp.color_ramp.elements.new(at)
-        e.color = (*c, 1)
-    back = [n for n in t.nodes if n.type == "BACKGROUND"][0]
-    t.links.new(ramp.outputs[0], back.inputs[0])
-    back.inputs[1].default_value = 0.8
-    for turn, power, c, size in (((52, 12, -40), 4.2, (1, 0.80, 0.56), 0.03),):
-        sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
-        sun.data.energy, sun.data.color, sun.data.angle = power, c, size
-        sun.rotation_euler = [math.radians(a) for a in turn]
-        scene.collection.objects.link(sun)
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples, scene.cycles.use_denoising = 32, True
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "HIP"
-    prefs.get_devices()
-    for d in prefs.devices:
-        d.use = d.type == "HIP"
-    scene.cycles.device = "GPU" if any(d.use for d in prefs.devices) else "CPU"
-    print("DEVICE", scene.cycles.device, [d.name for d in prefs.devices if d.use])
-    scene.view_settings.view_transform = "AgX"
-    scene.render.threads_mode, scene.render.threads = "FIXED", 9
-
-
-def picture(name, eye, target, lens, size=(1280, 720)):
-    from mathutils import Vector
-    scene = bpy.context.scene
-    cam = bpy.data.objects.new("Eye", bpy.data.cameras.new("Eye"))
-    scene.collection.objects.link(cam)
-    cam.data.lens, cam.data.clip_start = lens, 0.01
-    cam.location = eye
-    cam.rotation_euler = (Vector(target) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
-    scene.camera = cam
-    scene.render.resolution_x, scene.render.resolution_y = size
-    scene.render.filepath = os.path.join(OUT, name + ".png")
-    bpy.ops.render.render(write_still=True)
-
-
-def held(objects):
-    """The way the game holds it: seen from the player's eye."""
-    from mathutils import Euler, Matrix, Vector
-    # the game's X, Y (right) and Z are X, -Y and Z here
-    turn = Euler((0, math.radians(-18), math.radians(14)), "XYZ").to_matrix().to_4x4()
-    where = Matrix.Translation(Vector((0.48, -0.26, -0.30))) @ turn
-    before = {o: o.matrix_world.copy() for o in objects}
-    for o in objects:
-        o.matrix_world = where @ before[o]
-    picture("view", (0, 0, 0), (1, 0, 0), 36 / 2 / math.tan(math.radians(45)))
-    for o in objects:
-        o.matrix_world = before[o]
-
-
-def join(parts, name):
-    """One mesh out of the parts, with the sheets of all of them laid out side by side."""
-    for o in parts:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    obj = bpy.context.view_layer.objects.active
-    obj.name = obj.data.name = name
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="SCALED", margin=0.004)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return obj
-
-
-def bake(obj, paints, name, side=2048):
-    """Turns the paints into a texture for the colour, one for occlusion, roughness and metal, and one for the bumps."""
-    scene = bpy.context.scene
-    scene.cycles.samples, scene.cycles.use_denoising = 12, False
-    scene.render.bake.margin = 10
-    images = {}
-    for what in ("Color", "Surface", "Normal"):
-        image = bpy.data.images.new(f"T_{name}_{what}", side, side, alpha=False)
-        image.colorspace_settings.name = "sRGB" if what == "Color" else "Non-Color"
-        for p in paints:
-            node = p.t.nodes.get("Target") or p.n("ShaderNodeTexImage", name="Target")
-            node.image = image
-            for other in p.t.nodes:
-                other.select = other == node
-            p.t.nodes.active = node
-            p.show({"Color": p.colour, "Surface": p.packed, "Normal": None}[what])
-        bpy.ops.object.bake(type="NORMAL" if what == "Normal" else "EMIT", use_clear=True)
-        image.filepath_raw, image.file_format = os.path.join(OUT, image.name + ".png"), "PNG"
-        image.save()
-        images[what] = image
-    for p in paints:
-        p.show(None)
-
-    m = bpy.data.materials.new(f"M_{name}")
-    m.use_nodes = True
-    t = m.node_tree
-    shader = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
-    tex = {k: t.nodes.new("ShaderNodeTexImage") for k in images}
-    for k, n in tex.items():
-        n.image = images[k]
-    split, bump = t.nodes.new("ShaderNodeSeparateColor"), t.nodes.new("ShaderNodeNormalMap")
-    t.links.new(tex["Color"].outputs[0], shader.inputs["Base Color"])
-    t.links.new(tex["Surface"].outputs[0], split.inputs[0])
-    t.links.new(split.outputs[1], shader.inputs["Roughness"])
-    t.links.new(split.outputs[2], shader.inputs["Metallic"])
-    t.links.new(tex["Normal"].outputs[0], bump.inputs["Color"])
-    t.links.new(bump.outputs[0], shader.inputs["Normal"])
-    ready = obj.copy()
-    ready.data = obj.data.copy()
-    ready.name = ready.data.name = f"SM_{name}"
-    bpy.context.collection.objects.link(ready)
-    ready.data.materials.clear()
-    ready.data.materials.append(m)
-    ready.data.polygons.foreach_set("material_index", [0] * len(ready.data.polygons))
-    for extra in ("wear", "grain"):
-        ready.data.attributes.remove(ready.data.attributes[extra])
-    for o in bpy.context.selected_objects:
-        o.select_set(False)
-    ready.select_set(True)
-    bpy.context.view_layer.objects.active = ready
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"SM_{name}.glb"), export_format="GLB", use_selection=True, export_tangents=True, export_animations=False)
-    return ready
-
-
 bpy.ops.wm.read_factory_settings(use_empty=True)
 light_up()
 SHOVELS = {"Shovel": (steel("Worn steel", False), timber("Ash", False)), "SteelShovel": (steel("New steel", True), timber("Painted ash", True))}
@@ -643,8 +288,7 @@ for only, (name, (metal, shaft)) in enumerate(SHOVELS.items()):
         bpy.context.view_layer.update()
         picture(name + "_top", (0.36, -0.42, 0.62), (0.40, 0, 0.0), 50, (960, 540))
         picture(name + "_grip", (-0.62, -0.30, 0.34), (-0.38, 0, 0), 50, (960, 540))
-        held(parts)
-        os.replace(os.path.join(OUT, "view.png"), os.path.join(OUT, name + "_view.png"))
+        held(name + "_view", parts, *POSE)
     else:
         whole = join(parts, name)
         print("TRIS", name, sum(len(f.vertices) - 2 for f in whole.data.polygons))
@@ -652,8 +296,7 @@ for only, (name, (metal, shaft)) in enumerate(SHOVELS.items()):
         whole.hide_render = True
         bpy.context.scene.cycles.samples = 32
         bpy.context.scene.cycles.use_denoising = True
-        held([ready])
-        os.replace(os.path.join(OUT, "view.png"), os.path.join(OUT, name + "_baked.png"))
+        held(name + "_baked", [ready], *POSE)
         parts = [whole]
         bpy.data.objects.remove(ready)
     for o in parts:
@@ -662,4 +305,4 @@ for only, (name, (metal, shaft)) in enumerate(SHOVELS.items()):
 if MODE == "bake":
     for image in list(bpy.data.images):  # they can be baked again, and would only make the file heavy
         bpy.data.images.remove(image)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "shovel.blend"), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out(), "shovel.blend"), compress=True)

@@ -1,4 +1,5 @@
 #include "KraterTool.h"
+#include "KraterBeam.h"
 #include "KraterShapes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -6,9 +7,17 @@
 
 UKraterTool::UKraterTool()
 {
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Worn(TEXT("/Game/Krater/Tools/SM_Shovel.SM_Shovel"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Steel(TEXT("/Game/Krater/Tools/SM_SteelShovel.SM_SteelShovel"));
-	Shovels = { Worn.Object, Steel.Object };
+	struct FModel : ConstructorHelpers::FObjectFinder<UStaticMesh>
+	{
+		explicit FModel(const TCHAR* Name) : FObjectFinder(*FString::Printf(TEXT("/Game/Krater/Tools/%s.%s"), Name, Name)) {}
+	};
+	static FModel Shovel(TEXT("SM_Shovel")), SteelShovel(TEXT("SM_SteelShovel")), Drill(TEXT("SM_Drill")), DeepDrill(TEXT("SM_DeepDrill")), Cutter(TEXT("SM_Cutter")), DeepCutter(TEXT("SM_DeepCutter"));
+	static FModel Auger(TEXT("SM_DrillBit")), Ring(TEXT("SM_CutterRing"));
+	Shovels = { Shovel.Object, SteelShovel.Object };
+	Drills = { Drill.Object, DeepDrill.Object };
+	Cutters = { Cutter.Object, DeepCutter.Object };
+	DrillBit = Auger.Object;
+	CutterRing = Ring.Object;
 }
 
 void UKraterTool::Hold(int32 NewLevel)
@@ -27,68 +36,55 @@ void UKraterTool::Hold(int32 NewLevel)
 	Bit->SetupAttachment(this);
 	Bit->RegisterComponent();
 	Parts.Add(Bit);
-	Beam = nullptr;
-
-	using S = FKraterShape;
-	const auto InHand = [this](UStaticMeshComponent* Part)
+	if (!Beam) // from the start, so that it is ready when the first cutter is bought
 	{
+		Beam = NewObject<UKraterBeam>(GetOwner());
+		Beam->SetupAttachment(this);
+		Beam->RegisterComponent();
+	}
+
+	const auto Add = [this](USceneComponent* Parent, UStaticMesh* Model)
+	{
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(GetOwner());
+		Part->SetupAttachment(Parent);
+		Part->SetStaticMesh(Model);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetCastShadow(false);
 		Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		Part->RegisterComponent();
 		Parts.Add(Part);
 		return Part;
 	};
-	const auto Add = [InHand](USceneComponent* Parent, const S& Shape) { return InHand(UKraterShapes::Add(Parent, Shape)); };
-	const FColor Dark = FColor::FromHex("4a3a44"), Black = FColor::FromHex("2b2027"), Orange = FColor::FromHex("ff8a2b"), Steel = FColor::FromHex("8d97a3");
+	const auto Tint = [](UStaticMeshComponent* Part, const FColor& Colour, float Glow) { Part->SetMaterial(1, UKraterShapes::Paint(Part, Colour, Glow, 0.35f)); }; // the second material of a model is for the game to colour
 
 	if (Level < FirstDrill)
 	{
-		UStaticMeshComponent* Shovel = NewObject<UStaticMeshComponent>(GetOwner());
-		Shovel->SetupAttachment(this);
-		Shovel->SetStaticMesh(Shovels[Level - 1]);
-		InHand(Shovel)->RegisterComponent();
+		Add(this, Shovels[Level - 1]);
 		return;
 	}
-	Add(this, { S::Box, { 0.05, 0.045, 0.16 }, Black, { -0.08, 0, -0.12 }, { -12, 0, 0 } }); // the grip
 	if (Level < FirstBeam)
 	{
 		const int32 Step = Level - FirstDrill;
-		const double Big = 1 + Step * 0.12;
-		const TCHAR* const Points[] = { TEXT("c9d0d8"), TEXT("6fe8dc"), TEXT("c78bea"), TEXT("ff9ad8") };
-		const FColor Point = FColor::FromHex(Points[Step]);
-		Add(this, { S::Box, { 0.32, 0.15 * Big, 0.16 * Big }, Step > 1 ? FColor::FromHex("5b3a70") : Orange, { 0.04, 0, 0 } });
-		Add(this, { S::Box, { 0.23, 0.165 * Big, 0.045 }, Black, { 0.04, 0, 0.09 * Big } });
-		Add(this, { S::Cylinder, { 0.19 * Big, 0.19 * Big, 0.09 }, Dark, { 0.24, 0, 0 }, { 90, 0, 0 } });
+		const TCHAR* const Points[] = { TEXT("c9d0d8"), TEXT("3fd8cc"), TEXT("9a55e0"), TEXT("ff4fb8") };
+		Tint(Add(this, Drills[Step / 2]), FColor::FromHex(Step ? Points[Step] : TEXT("ff9a1e")), 1.5f); // the gauge on its back
 		Bit->SetRelativeLocation(FVector(28, 0, 0));
-		Add(Bit, { S::Cone, { 0.15 * Big, 0.15 * Big, 0.34 * Big }, Point, { 0.17 * Big, 0, 0 }, { -90, 0, 0 }, Step == 3 ? 0.6f : 0.f });
-		for (int32 N = 0; N < 4; N++)
-		{
-			Add(Bit, { S::Box, { 0.03, (0.17 - N * 0.036) * Big, 0.022 }, FColor::FromHex("f2f4f6"), { (0.04 + N * 0.07) * Big, 0, 0 }, { 0, 0, N * 50.0 } });
-		}
+		Bit->SetRelativeScale3D(FVector(1 + Step * 0.08)); // a bigger bit with each level
+		Tint(Add(Bit, DrillBit), FColor::FromHex(Points[Step]), Step == 3 ? 1.2f : 0.f);
 		return;
 	}
 	const int32 Step = Level - FirstBeam;
-	const TCHAR* const Bodies[] = { TEXT("e8e2ee"), TEXT("d5ecf2"), TEXT("3b3350"), TEXT("2a1c33") };
 	const TCHAR* const Beams[] = { TEXT("ff5a4a"), TEXT("5ad8ff"), TEXT("b48aff"), TEXT("ff7af0") };
 	const FColor Light = FColor::FromHex(Beams[Step]);
-	Add(this, { S::Box, { 0.34, 0.11, 0.105 }, FColor::FromHex(Bodies[Step]), { 0.04, 0, 0 } });
-	Add(this, { S::Box, { 0.24, 0.118, 0.03 }, Orange, { 0.04, 0, 0.06 } });
-	Add(this, { S::Cylinder, { 0.09, 0.09, 0.28 }, Black, { 0.33, 0, 0 }, { 90, 0, 0 } });
-	Add(this, { S::Box, { 0.2, 0.122, 0.03 }, Light, { 0.04, 0, 0.005 }, FRotator::ZeroRotator, 1.5f });
-	Add(this, { S::Cone, { 0.07, 0.07, 0.1 }, Light, { 0.51, 0, 0 }, { -90, 0, 0 }, 3.f });
-	Bit->SetRelativeLocation(FVector(23, 0, 0));
-	for (int32 N = 0; N <= Step; N++) // a collar more with each level, each with its lights
+	Tint(Add(this, Cutters[Step / 2]), Light, 1.5f);
+	Bit->SetRelativeLocation(FVector(26, 0, 0));
+	for (int32 N = 0; N <= Step; N++) // a ring more with each level
 	{
-		const double Wide = 0.17 - N * 0.018, Along = 0.03 + N * 0.065;
-		Add(Bit, { S::Cylinder, { Wide, Wide, 0.022 }, Steel, { Along, 0, 0 }, { 90, 0, 0 } });
-		Add(Bit, { S::Box, { 0.026, Wide + 0.02, 0.03 }, Light, { Along, 0, 0 }, { 0, 0, N * 45.0 }, 2.f });
+		UStaticMeshComponent* Ring = Add(Bit, CutterRing);
+		Ring->SetRelativeLocationAndRotation(FVector(N * 6.5, 0, 0), FRotator(0, 0, N * 28));
+		Ring->SetRelativeScale3D(FVector(1 - N * 0.106));
+		Tint(Ring, Light, 1.5f);
 	}
-	Beam = Add(this, { S::Cylinder, { 0.01, 0.01, 1 }, Light, FVector::ZeroVector, FRotator::ZeroRotator, 8.f });
-	Beam->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::None);
-	Beam->SetUsingAbsoluteLocation(true);
-	Beam->SetUsingAbsoluteRotation(true);
-	Beam->SetUsingAbsoluteScale(true);
-	Beam->SetVisibility(false);
+	Beam->Dress(Step);
 }
 
 void UKraterTool::Work(float Stroke, bool bCutting, const FVector& Target, float DeltaSeconds)
@@ -102,15 +98,11 @@ void UKraterTool::Work(float Stroke, bool bCutting, const FVector& Target, float
 	}
 	Run = FMath::FInterpTo(Run, bCutting ? 1.f : 0.f, DeltaSeconds, 9.f);
 	const float Shake = Run * (Level < FirstBeam ? 0.35f : 0.1f);
-	SetRelativeRotation(FRotator(13, -17, 0));
-	SetRelativeLocation(FVector(64 + 5 * Run, 33 + Shake * FMath::Sin(Time * 71), -36 + Shake * FMath::Sin(Time * 93)));
+	SetRelativeRotation(FRotator(11, -14, 0));
+	SetRelativeLocation(FVector(56 + 5 * Run, 27 + Shake * FMath::Sin(Time * 71), -27 + Shake * FMath::Sin(Time * 93)));
 	Bit->AddLocalRotation(FRotator(0, 0, FMath::Min(1500 * Run * DeltaSeconds, 170.f)));
 	if (Beam)
 	{
-		Beam->SetVisibility(bCutting);
-		const FVector From = GetComponentTransform().TransformPosition(FVector(55, 0, 0)), Way = Target - From;
-		const double Wide = 0.018 + 0.006 * (Level - FirstBeam) + 0.006 * FMath::Sin(Time * 60);
-		Beam->SetWorldLocationAndRotation(From + Way / 2, FRotationMatrix::MakeFromZ(Way).ToQuat());
-		Beam->SetWorldScale3D(FVector(Wide, Wide, Way.Size() / 100));
+		Beam->Fire(bCutting && Level >= FirstBeam, GetComponentTransform().TransformPosition(FVector(55, 0, 0)), Target, DeltaSeconds);
 	}
 }
