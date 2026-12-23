@@ -448,6 +448,7 @@ const S1 = { // every number the levels give
   catch: (l = state.lv.hoist) => tune.lift_catch + (l - 1) * tune.lift_catch_step,
   autoT: (l = state.lv.drill) => tune.auto_time * tune.auto_time_step ** (l - 1), autoR: (l = state.lv.drill) => tune.auto_radius + (l - 1) * tune.auto_radius_step,
   autoCap: (l = state.lv.drill) => tune.auto_cap * tune.auto_cap_step ** (l - 1),
+  scoopT: (l = state.lv.scoop) => tune.scoop_time * tune.scoop_time_step ** (l - 1), scoopR: (l = state.lv.scoop) => tune.scoop_radius + (l - 1) * tune.scoop_radius_step, scoopCap: (l = state.lv.scoop) => tune.scoop_cap * tune.scoop_cap_step ** (l - 1),
   beltV: (l = state.lv.belt) => tune.belt_speed * tune.belt_speed_step ** (l - 1), lump: (l = state.lv.belt) => tune.belt_lump * tune.belt_lump_step ** (l - 1),
   droneN: (l = state.lv.drone) => 1 + floor(l / 2), droneV: (l = state.lv.drone) => tune.drone_speed * tune.drone_speed_step ** (l - 1), droneCap: (l = state.lv.drone) => tune.drone_cap * tune.drone_cap_step ** (l - 1),
   dishT: (l = state.lv.dish) => tune.dish_time * tune.dish_time_step ** (l - 1), dishV: (l = state.lv.dish) => tune.dish_val * tune.dish_val_step ** (l - 1),
@@ -463,6 +464,7 @@ const UPS = {
   bag: ['Çanta', 10, l => `${fmt(S1.bag(l))} kg`], fuel: ['Yakıt tankı', 8, l => `${n0(S1.fuel(l))} birim`], jet: ['Jetpack', 7, l => `${n1(S1.jet(l))} m/sn yükselir`],
   scan: ['Cevher tarayıcı', 6, l => `${n0(S1.scanR(l))} m menzil, ${n0(S1.scanT(l))} sn bekler`],
   hoist: ['Kovalı vinç', 8, l => `${fmt(S1.lift(l))} kg kova, ${n1(S1.catch(l))} m menzil`],
+  scoop: ['Döner kepçe', 6, l => `${fmt(S1.scoopCap(l))} kg tutar, ${n1(S1.scoopT(l))} sn'de bir kazar`],
   drill: ['Otomatik matkap', 8, l => `${low(AUTOMAX[l - 1])} kırar, ${fmt(S1.autoCap(l))} kg tutar`],
   belt: ['Bant', 8, l => `${fmt(S1.beltV(l) / 0.8 * S1.lump(l))} kg/sn taşır`],
   drone: ['Dron yuvası', 8, l => `yuva başına ${S1.droneN(l)} dron, ${fmt(S1.droneCap(l))} kg taşır`],
@@ -475,8 +477,10 @@ const GROUPS = [['Elindekiler', ['tool', 'scan']], ['Üstündekiler', ['bag', 'f
 const MACH = [
   { k: 'hoist', n: 'Kovalı vinç', a: 'hoists', top: 6, d: 'Kovasına düşen yükü yukarı çeker' }, { k: 'drill', n: 'Otomatik matkap', a: 'drills', top: 8, d: 'Kendi başına kuyu açar' }, { k: 'belt', n: 'Bant', top: 6, d: 'Bir vinci fırına bağlar' },
   { k: 'drone', n: 'Dron yuvası', a: 'hubs', top: 3, d: 'Matkapları boşaltır, biteni taşır' }, { k: 'gate', n: 'Işınlanma geçidi', top: 1, d: 'Kamp ile çukur arasında ışınlar' },
-  { k: 'dish', n: 'Asteroit yakalayıcı', a: 'dishes', top: 4, d: 'Zemini tüketmeden kazandırır' }, { k: 'laser', n: 'Yörünge lazeri', a: 'lasers', top: 4, d: 'Gökten geniş kuyu açar' }];
-const mach = k => MACH.find(m => m.k === k);
+  { k: 'dish', n: 'Asteroit yakalayıcı', a: 'dishes', top: 4, d: 'Zemini tüketmeden kazandırır' }, { k: 'laser', n: 'Yörünge lazeri', a: 'lasers', top: 4, d: 'Gökten geniş kuyu açar' },
+  { k: 'scoop', n: 'Döner kepçe', a: 'scoops', top: 4, d: 'Toz ve kilde geniş çukur açar' }]; // a machine's place in this list is its number while building
+const mach = k => MACH.find(m => m.k === k), SHELF = ['hoist', 'scoop', 'drill', 'belt', 'drone', 'gate', 'dish', 'laser'].map(mach); // the order it is sold in
+const diggers = () => [...state.drills, ...state.scoops], isScoop = d => state.scoops.includes(d);
 const up = m => m.k === 'belt' ? state.belts : m.k === 'gate' ? +!!state.gate : state[m.a].length, held = m => state.stock[m.k] || 0; // standing, and on the belt
 const shut = k => !!mach(k) && !state.open[k]; // the seller keeps it locked until its fee is paid
 const upCost = k => state.lv[k] >= UPS[k][1] ? Infinity : round(tune[k + '_cost'] * tune[k + '_growth'] ** (state.lv[k] - 1));
@@ -511,9 +515,9 @@ function reset(saved = null) {
   state = { // plain numbers only: meshes live apart, found by id
     t: 0, score: 0, gained: '', money: 0, shown: 0, rate: 0,
     p: { x: 0, y: 0.1, z: -22.6, px: 0, py: 0.1, pz: -22.6, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.32, ground: true, air: 0, cool: 0, swing: 0, jet: false, bob: 0, off: 0 },
-    lv: { tool: 1, bag: 1, fuel: 1, jet: 1, scan: 1, hoist: 1, drill: 1, belt: 1, drone: 1, dish: 1, laser: 1, furnace: 1, mate: 1 },
+    lv: { tool: 1, bag: 1, fuel: 1, jet: 1, scan: 1, hoist: 1, scoop: 1, drill: 1, belt: 1, drone: 1, dish: 1, laser: 1, furnace: 1, mate: 1 },
     bag: load0(), fuel: tune.fuel_cap, ever: {}, dug: { you: 0, mate: 0, auto: 0 }, earned: { you: 0, auto: 0 },
-    hoists: [], drills: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
+    hoists: [], drills: [], scoops: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
     mate: { x: 7.5, y: 0, z: -22.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1, n: 0, bad: 0, walk: 0, jet: 0, hid: 0 },
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
     toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '', maze: { open: false, pol: 0, seen: [], sig: mazeSig() },
@@ -611,9 +615,9 @@ function camAt(k) { // k: how far between the last step and this one
 }
 function solids() { // round things to walk around: x, z, radius, top
   if (inMaze()) return maze.sw.map(c => { const q = cellAt(c); return [q.x, q.z, 0.35, 1.4]; });
-  const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2], ...[-4.6, -3.2, -1.9, -0.6, 0.6, 1.9, 3.2].map(q => [VEND.x + q, VEND.z, 1, 3.4])];
+  const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2], ...[-5.2, -3.8, -2.5, -1.2, 0.1, 1.4, 2.7, 3.8].map(q => [VEND.x + q, VEND.z, 1, 3.4])];
   for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]); for (const h of state.hubs) a.push([h.x, h.z, 1.6, 3]); for (const h of state.dishes) a.push([h.x, h.z, 2.7, 4]);
-  for (const d of state.drills) a.push([d.x, d.z, 1, d.y + 2.2]);
+  for (const d of diggers()) a.push([d.x, d.z, 1, d.y + 2.2]);
   return a;
 }
 function updatePlayer(dt) {
@@ -704,9 +708,9 @@ function target() { // the nearest thing to use, with its prompt
   if (state.gate && up && d(HOMEGATE.x, HOMEGATE.z) < 1.7) return { do: 'gate', s: `Geçitten ${n0(-state.gate.y)} metreye in`, to: state.gate };
   if (state.gate && hypot(p.x - state.gate.x, p.y - state.gate.y, p.z - state.gate.z) < 2) return { do: 'gate', s: 'Geçitten kampa çık', to: { x: HOMEGATE.x, y: 0.1, z: HOMEGATE.z }, x: state.gate, m: 4 };
   if (up && d(BENCH.x, BENCH.z) < 3) return { do: 'bench', s: 'Tezgâh: aletin, üstündekiler, kamp' };
-  if (up && abs(p.x - VEND.x) < 5.4 && abs(p.z - VEND.z) < 3.8) return { do: 'mach', s: 'Makine satıcısı' };
+  if (up && abs(p.x - VEND.x) < 5.9 && abs(p.z - VEND.z) < 3.8) return { do: 'mach', s: 'Makine satıcısı' };
   for (const h of state.hoists) if (up && d(h.hx, h.hz) < 2.4) return { do: h.hop.kg > 1 ? 'hop' : '', h, s: h.hop.kg > 1 ? `Hazneden al: ${n0(h.hop.kg)} kg` : 'Hazne boş', x: h, m: 0 };
-  for (const q of state.drills) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2.6) return { do: q.load.kg > 1 ? 'hop' : '', h: { hop: q.load }, s: q.load.kg > 1 ? `Matkaptan al: ${n0(q.load.kg)} kg` : 'Matkap boş', x: q, m: 1 };
+  for (const q of diggers()) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2.6) { const m = isScoop(q) ? 7 : 1; return { do: q.load.kg > 1 ? 'hop' : '', h: { hop: q.load }, s: q.load.kg > 1 ? `${MACH[m].n}: ${n0(q.load.kg)} kg al` : `${MACH[m].n} boş`, x: q, m }; }
   for (const q of state.hubs) if (up && d(q.x, q.z) < 3) return { do: '', s: `Dron yuvası: ${q.dr.length} dron`, x: q, m: 3 };
   for (const q of state.dishes) if (up && d(q.x, q.z) < 4.6) return { do: '', s: `Sıradaki asteroit: ${n0(ceil(S1.dishT() - q.t))} sn`, x: q, m: 5 };
   for (const q of state.lasers) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 3.4) return { do: '', s: 'Yörünge lazeri', x: q, m: 6 };
@@ -770,9 +774,10 @@ function plan() { // where the machine in hand would stand, and why it cannot
     const why = p.y < -1.2 ? 'Vinç yüzeyden kurulur' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : abs(ringTo(s, SF)) < 8 ? 'Fırına çok yakın' : state.hoists.some(o => abs(ringTo(s, o.s)) < 5) ? 'Başka bir vince çok yakın' : '';
     return { n, ...h, y: 0, why };
   }
-  if (n === 2) {
+  if (n === 2 || n === 8) {
+    const apart = o => n === 8 || isScoop(o) ? 5.2 : 3.6;
     const x = clamp(g.x, -20.5, 20.5), z = clamp(g.z, -20.5, 20.5), y = topY(x, z);
-    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Matkap kazı alanına kurulur' : y < g.y - 2 || y > g.y + 2 ? 'Üstü açık bir yer seç' : hypot(x - p.x, z - p.z) < 1.5 ? 'Biraz uzağa bak' : state.drills.some(o => hypot(o.x - x, o.z - z) < 3.6) ? 'Başka bir matkaba çok yakın' : nearLaser(x, z);
+    const why = max(abs(g.x), abs(g.z)) > 21.5 ? `${MACH[n - 1].n} kazı alanına kurulur` : y < g.y - 2 || y > g.y + 2 ? 'Üstü açık bir yer seç' : hypot(x - p.x, z - p.z) < 1.5 ? 'Biraz uzağa bak' : diggers().some(o => hypot(o.x - x, o.z - z) < apart(o)) ? 'Başka bir kazıcıya çok yakın' : n === 8 && layerAt(x, y - 0.3, z) > SOFT ? `${LAYERS[layerAt(x, y - 0.3, z)]} kepçeye sert gelir` : nearLaser(x, z);
     return { n, x, y, z, why, note: state.hubs.length || state.hoists.some(h => hypot(h.bx - x, h.bz - z) < S1.catch()) ? '' : 'Vinç menzili dışında: yükünü sen alırsın' };
   }
   if (n === 4 || n === 6) { // on the crater floor behind the ring: drones close in, the asteroid catcher further out
@@ -786,7 +791,7 @@ function plan() { // where the machine in hand would stand, and why it cannot
   }
   if (n === 7) {
     const x = clamp(g.x, -19, 19), z = clamp(g.z, -19, 19), y = topY(x, z);
-    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Lazer kazı alanına ateş eder' : y < g.y - 3 || y > g.y + 3 ? 'Üstü açık bir yer seç' : nearLaser(x, z) || (state.drills.some(o => hypot(o.x - x, o.z - z) < 5.5) ? 'Bir matkaba çok yakın' : '');
+    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Lazer kazı alanına ateş eder' : y < g.y - 3 || y > g.y + 3 ? 'Üstü açık bir yer seç' : nearLaser(x, z) || (diggers().some(o => hypot(o.x - x, o.z - z) < 5.5) ? 'Bir kazıcıya çok yakın' : '');
     return { n, x, y, z, face: 0, why };
   }
   const h = state.hoists.filter(o => !o.belt).sort((a, b) => hypot(a.hx - g.x, a.hz - g.z) - hypot(b.hx - g.x, b.hz - g.z))[0];
@@ -797,7 +802,7 @@ function plan() { // where the machine in hand would stand, and why it cannot
 function putAway() { state.hand = 1; state.build = 0; state.ghost = null; }
 function pick(i, k) { // k: the machine to take; pressing 4 again takes the next kind
   if (i < 4) { state.hand = i; state.build = 0; tone(500, 0.05, 'square', 0.06); return; }
-  const own = MACH.filter(held); if (!own.length) { toast('Elinde makine yok: makine satıcısından al', true); tone(150, 0.15, 'square', 0.12); return; }
+  const own = SHELF.filter(held); if (!own.length) { toast('Elinde makine yok: makine satıcısından al', true); tone(150, 0.15, 'square', 0.12); return; }
   const now = own.indexOf(MACH[state.build - 1]), m = k ? mach(k) : own[(now + 1) % own.length]; state.hand = 4; state.build = MACH.indexOf(m) + 1; tone(500, 0.05, 'square', 0.06);
 }
 let lampT = 0;
@@ -844,7 +849,7 @@ function updateHoist(h, dt) {
     const from = [];
     if (hypot(p.x - h.bx, p.z - h.bz) < R && abs(p.y - h.y) < 9 && state.bag.kg > 0.5 && state.selling <= 0) from.push([state.bag, p, 1]);
     if (m.load.kg > 0.5 && m.y < -0.6 && hypot(m.x - h.bx, m.z - h.bz) < R) from.push([m.load, m, 1]);
-    for (const d of state.drills) if (d.load.kg > 0.5 && hypot(d.x - h.bx, d.z - h.bz) < R) from.push([d.load, d, 1.2]);
+    for (const d of diggers()) if (d.load.kg > 0.5 && hypot(d.x - h.bx, d.z - h.bz) < R) from.push([d.load, d, 1.2]);
     for (const [L, o, up] of from) {
       const part = take(L, min(cap - h.load.kg, cap * 1.1 * dt)); if (part.kg <= 0) continue; merge(h.load, part);
       if (L === state.bag) state.ever.lift = true;
@@ -882,7 +887,7 @@ function moveOn(d, lim) { // a finished shaft: the machine goes to ground not ye
   if (d.t > 0) return; d.t = 3; // no place found: look again in a while
   for (let i = 0; i < 12; i++) {
     const x = (rng() - 0.5) * 2 * lim, z = (rng() - 0.5) * 2 * lim, y = topY(x, z);
-    if (y < core.y + 14 || [...state.drills, ...state.lasers].some(o => o !== d && hypot(o.x - x, o.z - z) < 6) || hypot(x - state.p.x, z - state.p.z) < 3) continue;
+    if (y < core.y + 14 || [...diggers(), ...state.lasers].some(o => o !== d && hypot(o.x - x, o.z - z) < 6) || hypot(x - state.p.x, z - state.p.z) < 3) continue;
     chips(d, '#8ffff0', 10, 5); Object.assign(d, { x, y, z, hx: x, hy: y, hz: z, st: 'run', bad: 0, n: 0, t: 1 }); chips(d, '#8ffff0', 10, 5); return;
   }
 }
@@ -911,11 +916,11 @@ function updateHub(h, dt) {
   const v = S1.droneV() * dt, cap = S1.droneCap(), all = state.hubs.flatMap(o => o.dr), slot = (i) => [h.x + cos(i * 2.1) * 0.85, 1.35, h.z + sin(i * 2.1) * 0.85];
   while (h.dr.length < S1.droneN()) { const [x, y, z] = slot(h.dr.length); h.dr.push({ x, y, z, yaw: 0, st: 'rest', to: 0, t: 0, load: load0() }); }
   h.dr.forEach((d, i) => {
-    d.t -= dt; const src = d.to && (state.drills.find(o => o.id === d.to) || state.hoists.find(o => o.id === d.to)), box = src && (src.hop || src.load);
+    d.t -= dt; const src = d.to && (diggers().find(o => o.id === d.to) || state.hoists.find(o => o.id === d.to)), box = src && (src.hop || src.load);
     if (d.st === 'rest') {
       const [x, y, z] = slot(i); d.home = flyTo(d, x, y, z, v); if (d.t > 0) return; d.t = 0.5;
-      const free = o => !all.some(q => q !== d && q.to === o.id), min0 = o => o.st === 'deep' ? 1 : min(cap, S1.autoCap()) * 0.4;
-      const list = [...state.drills.filter(o => o.load.kg > min0(o) && free(o)).map(o => [o.load.kg, o.id]), ...state.hoists.filter(o => !o.belt && o.hop.kg > 20 && state.mate.hid !== o.id && free(o)).map(o => [o.hop.kg, o.id])].sort((a, b) => b[0] - a[0]);
+      const free = o => !all.some(q => q !== d && q.to === o.id), min0 = o => o.st === 'deep' || o.st === 'hard' && isScoop(o) ? 1 : min(cap, isScoop(o) ? S1.scoopCap() : S1.autoCap()) * 0.4;
+      const list = [...diggers().filter(o => o.load.kg > min0(o) && free(o)).map(o => [o.load.kg, o.id]), ...state.hoists.filter(o => !o.belt && o.hop.kg > 20 && state.mate.hid !== o.id && free(o)).map(o => [o.hop.kg, o.id])].sort((a, b) => b[0] - a[0]);
       if (list.length) { d.to = list[0][1]; d.st = 'go'; }
     } else if (d.st === 'go') {
       if (!src) { d.to = 0; d.st = 'rest'; return; }
@@ -926,12 +931,22 @@ function updateHub(h, dt) {
     }
   });
 }
-function updateDrill(d, dt) {
-  const cap = S1.autoCap(), g = topY(d.x, d.z); d.y += clamp(g - d.y, -5 * dt, 5 * dt); d.t -= dt;
+function settle(d, dt) { // a digging machine sinks with its floor, and knows whether anything collects from it
+  const g = topY(d.x, d.z); d.y += clamp(g - d.y, -5 * dt, 5 * dt); d.t -= dt; d.sign = '';
   d.cov = state.hubs.length > 0 || state.hoists.some(h => hypot(h.bx - d.x, h.bz - d.z) < S1.catch());
-  d.sign = '';
+}
+function full(d, cap) { if (d.load.kg < cap) return false; d.st = 'full'; d.sign = d.cov ? 'Dolu: taşıma yetişemiyor' : 'Dolu: vinç menzili dışında'; return true; }
+const SOFT = 1; // the hardest layer the scoop breaks: clay
+function updateScoop(d, dt) {
+  const hardNow = d.st === 'hard'; settle(d, dt); if (full(d, S1.scoopCap())) return;
+  if (hardNow) { d.sign = 'Sert kayaya vardı: söküp taşı'; if (d.t > 0) return; }
+  d.st = 'run'; if (d.t > 0) return;
+  d.t = S1.scoopT(); d.n++; bore(d, tune.scoop_width, S1.scoopR(), SOFT);
+}
+function updateDrill(d, dt) {
+  settle(d, dt);
   if (d.y < core.y + 6.5) { d.st = 'deep'; d.sign = state.hubs.length ? 'Dronlar yeni yere taşıyor' : 'Dibe indi: söküp taşı'; if (state.hubs.length && d.load.kg < 1) moveOn(d, 20.5); return; }
-  if (d.load.kg >= cap) { d.st = 'full'; d.sign = d.cov ? 'Dolu: taşıma yetişemiyor' : 'Dolu: vinç menzili dışında'; return; }
+  if (full(d, S1.autoCap())) return;
   if (d.st === 'hard') { d.sign = `${LAYERS[AUTOMAX[state.lv.drill - 1] + 1]} çok sert: matkabı yükselt`; if (d.t > 0) return; d.st = 'run'; }
   else d.st = 'run';
   if (d.t > 0) return;
@@ -962,7 +977,7 @@ function updateMate(dt) {
     for (let i = 0; i < 9 && !ok; i++) {
       const a = rng() * PI * 2, r = 4.2 + rng() * 1.6, inPit = max(abs(p.x), abs(p.z)) < EDGE && i < 5 && m.bad < 4;
       x = clamp((inPit ? p.x : 4) + cos(a) * r * (inPit ? 1 : 2), -21, 21); z = clamp((inPit ? p.z : -16) + sin(a) * r * (inPit ? 1 : 2), -21, 21);
-      ok = ![...state.drills, ...state.lasers].some(d => hypot(d.x - x, d.z - z) < 4) && layerAt(x, topY(x, z) - 0.3, z) <= TOOLMAX[state.lv.tool - 1];
+      ok = ![...diggers(), ...state.lasers].some(d => hypot(d.x - x, d.z - z) < 4) && layerAt(x, topY(x, z) - 0.3, z) <= TOOLMAX[state.lv.tool - 1];
     }
     if (!ok) { m.t = 1.5; return; } m.n = 0; m.bad = 0; go([{ x, z }], 'toDig'); return;
   }
@@ -1001,7 +1016,7 @@ function updateMate(dt) {
 // ---- What to do next: one line at a time ----------------------------------------------------
 function goal() {
   const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool'), need = m => (s.open[m.k] ? 0 : tune['open_' + m.k]) + buildCost(m);
-  const say = { hoist: 'vinci çukurun kenarına kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
+  const say = { hoist: 'vinci çukurun kenarına kur', scoop: 'kepçeyi vincin kovasına yakın kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
   const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : cash() >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
   if (inMaze()) return [`Labirentin kalbindeki mührü kır · açık duvarlar: ${s.maze.pol ? 'pembe' : 'turkuaz'}`, { ...cellAt(maze.goal), y: 1.6 }];
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
@@ -1012,11 +1027,12 @@ function goal() {
   const h = s.hoists[0];
   if (!e.lift && h) return ['Vincin kovasının yanında kaz: yükünü o taşısın', { x: h.bx, y: h.y + 0.6, z: h.bz }];
   if (!e.lamp && s.p.y < -9) return ['Karanlık oldu: 3\'e bas, duvara fener tak', null];
+  if (!e.scoop && !e.drill) return get('scoop');
   if (s.lv.tool < 3) return cash() >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [s.seen >= 2 ? `Mavi kaya için Kaya matkabı gerekli: ${fmt(c)} para` : `Derine kaz, sonraki alet: ${fmt(c)} para`, null];
   if (!e.drill) return get('drill');
   if (!e.belt) return get('belt');
   if (s.won) return ['Krater senin: makineleri büyütmeye devam et', null];
-  for (const m of MACH.slice(3)) if (held(m) || !e[m.k] && cash() >= need(m)) return get(m.k);
+  for (const m of MACH.slice(3, 7)) if (held(m) || !e[m.k] && cash() >= need(m)) return get(m.k);
   if (s.lv.tool < 9) return cash() >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [`Sonraki alet ${TOOLS[s.lv.tool]}: ${fmt(c)} para`, null];
   return [s.maze.open ? 'Çekirdeğe in ve onu sök' : 'Çekirdeğe in: mührü yıldız labirentinde', s.core];
 }
@@ -1071,6 +1087,13 @@ const MODEL = {
     const heap = at3(mk([[cyl(0.36, 0.36, 1, 8), '#ffffff', 0, 0.5, 0]], 0, new T.MeshLambertMaterial({ vertexColors: true })), -0.95, 0.65, 0);
     g.add(bit, heap); return { g, bit, heap, extra: [] };
   },
+  scoop() { // a turntable, a boom that swings round, and a wheel of buckets riding along it
+    const g = mk([...[0, 1, 2, 3].map(i => { const a = i * PI / 2 + PI / 4; return [box(0.26, 0.16, 1.1), DK, sin(a) * 0.6, 0.1, cos(a) * 0.6, 0, a]; }), [cyl(0.5, 0.62, 0.4, 8), BK, 0, 0.36, 0], [cyl(0.55, 0.55, 0.12, 8), OR, 0, 0.6, 0]]);
+    const arm = mk([[cyl(0.18, 0.24, 1, 6), DK, 0, 1.05, 0], [box(0.8, 0.6, 0.8), CR, 0, 1.75, -0.1], [box(0.5, 0.26, 0.06), '#6fc9d8', 0, 1.82, 0.32], [box(0.2, 0.2, 3.6), OR, 0, 1.38, 1.5], ...stripes(1.1, 0.22, 0.22, 0, 1.38, 2.5, 5, 'z'), [box(0.7, 0.55, 0.6), ST, 0, 1.5, -0.85], [box(0.78, 0.1, 0.68), OR, 0, 1.8, -0.85]]);
+    const wheel = mk([[cyl(0.42, 0.42, 0.16, 8), ST, 0, 0, 0, 0, 0, PI / 2], ...Array.from({ length: 8 }, (_, i) => { const a = i * PI / 4; return [box(0.34, 0.2, 0.24), i % 2 ? OR : BK, 0, cos(a) * 0.52, sin(a) * 0.52, a]; })]), post = mk([[box(0.09, 1, 0.09), DK, 0.24, 0.5, 0], [box(0.09, 1, 0.09), DK, -0.24, 0.5, 0]]);
+    const heap = at3(mk([[ico(0.36), '#ffffff', 0, 0, 0], [ico(0.2), '#ffffff', 0.2, 0.12, 0]], 0, new T.MeshLambertMaterial({ vertexColors: true })), 0, 1.8, -0.85); at3(wheel, 0, 0.6, 2); at3(post, 0, 0.6, 2);
+    arm.add(wheel, post, heap); arm.rotation.y = 2.2; g.add(arm); return { g, arm, wheel, post, heap, extra: [] };
+  },
   hub() { // the drone nest: a ringed landing deck on a mast
     const g = mk([[cyl(1.5, 1.75, 0.35, 8), DK, 0, 0.17, 0], [cyl(0.5, 0.7, 0.7, 8), BK, 0, 0.6, 0], [cyl(1.45, 1.2, 0.22, 12), ST, 0, 1.05, 0], ...Array.from({ length: 12 }, (_, i) => [box(0.42, 0.16, 0.12), i % 2 ? BK : OR, sin(i * PI / 6) * 1.43, 1.12, cos(i * PI / 6) * 1.43, 0, i * PI / 6]), [cyl(0.1, 0.14, 2.6, 6), CR, 0, 2.3, 0], [new T.TorusGeometry(0.55, 0.07, 6, 14), OR, 0, 3.3, 0, PI / 2.4]]);
     const lit = mk([...[0, 1, 2].map(i => [cyl(0.34, 0.34, 0.05, 6), TQ, cos(i * 2.1) * 0.85, 1.18, sin(i * 2.1) * 0.85]), [new T.OctahedronGeometry(0.24), '#8ffff0', 0, 3.75, 0]], 0, GLOW); g.add(lit); return { g, extra: [] };
@@ -1105,16 +1128,16 @@ const MODEL = {
     return { g: mk([[box(3, 0.18, 1.3), WD, 0, 1.05, 0], ...[-1, 1].flatMap(a => [-1, 1].map(b => [box(0.18, 1, 0.18), DK, a * 1.3, 0.5, b * 0.5])), [box(3.2, 1.5, 0.14), '#3b5f79', 0, 2.1, -0.62], [box(0.12, 1, 0.1), ST, -1, 2.1, -0.5, 0, 0, 0.5], [box(0.34, 0.3, 0.1), OR, -0.75, 2.55, -0.5, 0, 0, 0.5], [box(0.9, 0.08, 0.1), ST, 0.1, 2.35, -0.5, 0, 0, -0.4], [cyl(0.2, 0.2, 0.1, 6), OR, 0.95, 2.2, -0.5, PI / 2], [box(0.7, 0.1, 0.5), CR, 0.3, 1.18, 0.1, 0, 0.3], [box(0.4, 0.4, 0.4), RD, -0.9, 1.34, 0.1, 0, 0.4], [box(3.7, 0.12, 2.3), OR, 0, 3.15, 0.15, 0.16], ...stripes(3.72, 0.13, 0.5, 0, 2.96, 1.25, 8), [box(0.14, 3, 0.14), DK, -1.6, 1.5, -0.7], [box(0.14, 3, 0.14), DK, 1.6, 1.5, -0.7]]), extra: [] };
   },
   vendor() { // the seller's stand: every machine small on its own plinth, dark behind bars until its lock is paid for
-    const g = mk([[box(8.2, 0.3, 2.3), DK, 0, 0.15, 0], [box(8.2, 3, 0.16), '#6d97b3', 0, 1.8, -1.05], [box(0.2, 3.2, 0.2), DK, -4, 1.8, 0.95], [box(0.2, 3.2, 0.2), DK, 4, 1.8, 0.95], [box(8.6, 0.14, 2.7), CR, 0, 3.42, 0.05, 0.05], ...stripes(8.62, 0.34, 0.14, 0, 3.32, 1.4, 17),
-      ...MACH.flatMap((_, i) => [[cyl(0.42, 0.48, 0.5, 8), BK, (i - 3) * 1.12, 0.55, 0], [cyl(0.46, 0.46, 0.07, 8), OR, (i - 3) * 1.12, 0.82, 0]])]);
-    const small = { hoist: () => MODEL.hoist(3.4), drill: () => MODEL.drill(), belt: () => ({ g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...q]) => [a, c, x + i, ...q]))) }), drone: () => MODEL.hub(), gate: () => MODEL.gate(), dish: () => MODEL.dish(), laser: () => ({ g: new T.Group().add(at3(MODEL.laser().sat, 0, 0, 0)) }) };
-    const bays = MACH.map((m, i) => {
+    const g = mk([[box(9.3, 0.3, 2.3), DK, 0, 0.15, 0], [box(9.3, 3, 0.16), '#6d97b3', 0, 1.8, -1.05], [box(0.2, 3.2, 0.2), DK, -4.55, 1.8, 0.95], [box(0.2, 3.2, 0.2), DK, 4.55, 1.8, 0.95], [box(9.7, 0.14, 2.7), CR, 0, 3.42, 0.05, 0.05], ...stripes(9.72, 0.34, 0.14, 0, 3.32, 1.4, 17),
+      ...SHELF.flatMap((_, i) => [[cyl(0.42, 0.48, 0.5, 8), BK, (i - 3.5) * 1.12, 0.55, 0], [cyl(0.46, 0.46, 0.07, 8), OR, (i - 3.5) * 1.12, 0.82, 0]])]);
+    const small = { hoist: () => MODEL.hoist(3.4), scoop: () => MODEL.scoop(), drill: () => MODEL.drill(), belt: () => ({ g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...q]) => [a, c, x + i, ...q]))) }), drone: () => MODEL.hub(), gate: () => MODEL.gate(), dish: () => MODEL.dish(), laser: () => ({ g: new T.Group().add(at3(MODEL.laser().sat, 0, 0, 0)) }) };
+    const bays = SHELF.map((m, i) => {
       const v = small[m.k](), hold = new T.Group(); for (const q of ['pile', 'heap', 'rock', 'pull']) if (v[q]) v[q].removeFromParent();
-      const b = new T.Box3().setFromObject(v.g), d = b.getSize(new T.Vector3()), k = min(1.3 / hypot(d.x, d.z), 1.4 / d.y), c = b.getCenter(new T.Vector3()); v.g.position.set(-c.x * k, -b.min.y * k, -c.z * k); v.g.scale.setScalar(k); hold.add(v.g); at3(hold, (i - 3) * 1.12, 0.86, 0);
-      const cage = at3(mk([...[-1, 0, 1].map(q => [cyl(0.025, 0.025, 1.9, 5), ST, q * 0.37, 1.25, 0.62]), [box(1.06, 0.07, 0.07), ST, 0, 2.2, 0.62], [box(1.06, 0.07, 0.07), ST, 0, 0.36, 0.62], [box(0.34, 0.28, 0.12), OR, 0, 0.5, 0.7], [new T.TorusGeometry(0.11, 0.03, 5, 10, PI), CR, 0, 0.64, 0.7], [box(0.06, 0.12, 0.04), BK, 0, 0.49, 0.78]], 0.015), (i - 3) * 1.12, 0, 0);
+      const b = new T.Box3().setFromObject(v.g), d = b.getSize(new T.Vector3()), k = min(1.3 / hypot(d.x, d.z), 1.4 / d.y), c = b.getCenter(new T.Vector3()); v.g.position.set(-c.x * k, -b.min.y * k, -c.z * k); v.g.scale.setScalar(k); hold.add(v.g); at3(hold, (i - 3.5) * 1.12, 0.86, 0);
+      const cage = at3(mk([...[-1, 0, 1].map(q => [cyl(0.025, 0.025, 1.9, 5), ST, q * 0.37, 1.25, 0.62]), [box(1.06, 0.07, 0.07), ST, 0, 2.2, 0.62], [box(1.06, 0.07, 0.07), ST, 0, 0.36, 0.62], [box(0.34, 0.28, 0.12), OR, 0, 0.5, 0.7], [new T.TorusGeometry(0.11, 0.03, 5, 10, PI), CR, 0, 0.64, 0.7], [box(0.06, 0.12, 0.04), BK, 0, 0.49, 0.78]], 0.015), (i - 3.5) * 1.12, 0, 0);
       const skins = []; hold.traverse(o => { if (o.isMesh && o.material !== INK) skins.push([o, o.material]); }); g.add(hold, cage); return { k: m.k, hold, cage, skins, on: null };
     });
-    const s = at3(mk([[cyl(0.42, 0.3, 0.8, 6), '#7a4bb0', 0, 1, 0], [cyl(0.2, 0.34, 0.5, 6), DK, 0, 0.4, 0], [box(0.6, 0.5, 0.5), CR, 0, 1.72, 0], [box(0.72, 0.1, 0.62), BK, 0, 1.99, 0.03], [cyl(0.24, 0.27, 0.32, 8), BK, 0, 2.18, 0], [cyl(0.28, 0.28, 0.07, 8), OR, 0, 2.08, 0], [box(0.16, 0.16, 0.6), '#7a4bb0', 0.45, 1.12, 0.22, 0.3], [box(0.16, 0.16, 0.6), '#7a4bb0', -0.45, 1.12, 0.22, 0.3], [box(0.5, 0.06, 0.36), ST, 0, 1, 0.55, 0.4]]), -4.75, 0, 0.45);
+    const s = at3(mk([[cyl(0.42, 0.3, 0.8, 6), '#7a4bb0', 0, 1, 0], [cyl(0.2, 0.34, 0.5, 6), DK, 0, 0.4, 0], [box(0.6, 0.5, 0.5), CR, 0, 1.72, 0], [box(0.72, 0.1, 0.62), BK, 0, 1.99, 0.03], [cyl(0.24, 0.27, 0.32, 8), BK, 0, 2.18, 0], [cyl(0.28, 0.28, 0.07, 8), OR, 0, 2.08, 0], [box(0.16, 0.16, 0.6), '#7a4bb0', 0.45, 1.12, 0.22, 0.3], [box(0.16, 0.16, 0.6), '#7a4bb0', -0.45, 1.12, 0.22, 0.3], [box(0.5, 0.06, 0.36), ST, 0, 1, 0.55, 0.4]]), -5.3, 0, 0.45);
     s.add(mk([[cyl(0.13, 0.13, 0.05, 10), '#ffd76a', 0.1, 1.74, 0.27, PI / 2], [box(0.12, 0.06, 0.04), '#ffd76a', -0.15, 1.74, 0.26]], 0, GLOW)); g.add(s);
     for (const x of [-2.2, 2.2]) g.add(at3(new T.PointLight('#ffe6bd', 16, 8, 1.2), x, 2.9, 1.9)); // the roof shades it from the sun
     const l = label('Makine satıcısı'), t = at3(new T.Mesh(new T.PlaneGeometry(5.4, 1), new T.MeshBasicMaterial({ map: l.material.map, transparent: true, toneMapped: false })), 0, 4, 1.35); g.add(t); return { g, bays, seller: s, extra: [] };
@@ -1358,6 +1381,12 @@ function syncWorld(dt) { // state to screen
     const run = d.st === 'run'; v.g.position.set(d.x + (run ? (vr() - 0.5) * 0.03 : 0), d.y, d.z); if (run) v.bit.rotation.y += dt * 14; v.bit.position.y = 0.95 + (run ? sin(clockT * 9) * 0.08 : 0);
     const f = clamp(d.load.kg / S1.autoCap(), 0, 1); v.heap.visible = f > 0.02; v.heap.scale.y = max(0.02, f * 0.9); if (f > 0.02) tint(v.heap, d.load); setSign(v, d.sign || '', 4);
   }
+  for (const d of s.scoops) {
+    seen.add(d.id); let v = views.get(d.id); if (!v) { v = MODEL.scoop(); views.set(d.id, v); W3.add(v.g); }
+    const run = d.st === 'run', x = (d.hx ?? d.x) - d.x, z = (d.hz ?? d.z + 2) - d.z, turn = atan2(x, z) - v.arm.rotation.y, w = v.wheel.position, k = min(1, dt * 4), dy = clamp((d.hy ?? d.y) - d.y + 0.4, -0.6, 0.8);
+    v.g.position.set(d.x, d.y, d.z); v.arm.rotation.y += atan2(sin(turn), cos(turn)) * k; w.z += (clamp(hypot(x, z), 1.2, 3.1) - w.z) * k; w.y += (dy - w.y) * k; v.post.position.copy(w); v.post.scale.y = max(0.05, 1.38 - w.y); if (run) v.wheel.rotation.x += dt * 5;
+    const f = clamp(d.load.kg / S1.scoopCap(), 0, 1); v.heap.visible = f > 0.02; v.heap.scale.setScalar(0.5 + f * 0.6); if (f > 0.02) tint(v.heap, d.load); setSign(v, d.sign || '', 3.3);
+  }
   for (const h of s.hubs) {
     seen.add(h.id); if (!views.has(h.id)) { const v = MODEL.hub(); views.set(h.id, v); W3.add(v.g); v.g.position.set(h.x, 0, h.z); v.g.rotation.y = h.face; }
     h.dr.forEach((d, i) => { const key = `${h.id}-${i}`; seen.add(key); let v = views.get(key); if (!v) { v = MODEL.drone(); views.set(key, v); W3.add(v.g); } const air = d.st !== 'rest' || !d.home;
@@ -1388,7 +1417,7 @@ function syncWorld(dt) { // state to screen
   // fire, partner, core
   fixed.furnace.fire.forEach((f, i) => { f.scale.set(1, (0.6 + 0.4 * sin(clockT * (7 + i) + i * 2)) * (1 + flare * 0.9), 1); }); fireL.intensity = 14 + sin(clockT * 11) * 2 + flare * 22;
   for (const b of fixed.vendor.bays) { const on = !!s.open[b.k]; if (b.on !== on) { b.on = on; b.cage.visible = !on; for (const [o, m] of b.skins) { o.material = on ? m : DARK; o.castShadow = false; } } b.hold.rotation.y = on ? b.hold.rotation.y + dt * 0.7 : 0.5; }
-  const sv = fixed.vendor.seller, dv = hypot(s.p.x - VEND.x + 4.75, s.p.z - VEND.z); sv.rotation.y = dv < 14 ? clamp(atan2(s.p.x - VEND.x + 4.75, s.p.z - VEND.z), -1.2, 1.2) : 0; sv.position.y = abs(sin(clockT * 1.6)) * 0.04;
+  const sv = fixed.vendor.seller, dv = hypot(s.p.x - VEND.x + 5.3, s.p.z - VEND.z); sv.rotation.y = dv < 14 ? clamp(atan2(s.p.x - VEND.x + 5.3, s.p.z - VEND.z), -1.2, 1.2) : 0; sv.position.y = abs(sin(clockT * 1.6)) * 0.04;
   // lamps: every one glows, the four nearest light the ground, fading as another takes over
   s.lamps.forEach((l, i) => { M0.compose(P0.set(l.x, l.y, l.z), Q0.setFromUnitVectors(UP, S0.set(l.nx, l.ny, l.nz)), S0.set(1, 1, 1)); for (const m of lampMesh) m.setMatrixAt(i, M0); }); for (const m of lampMesh) { m.count = s.lamps.length; m.instanceMatrix.needsUpdate = true; }
   const nl = s.lamps.map(l => [hypot(l.x - s.p.x, l.y - s.p.y - 1.5, l.z - s.p.z), l]).sort((a, b) => a[0] - b[0]), far = nl[4] ? nl[4][0] : 1e9;
@@ -1409,11 +1438,11 @@ function poseMate(v, m, dt) {
 const GOOD = new T.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.45, depthWrite: false }), BAD = new T.MeshBasicMaterial({ color: '#ff5a45', transparent: true, opacity: 0.45, depthWrite: false });
 function syncGhost() {
   const g = state.ghost, key = g && scene === 'play' ? `${g.n}` : '';
-  if (key !== ghostKey) { ghostKey = key; if (ghostView) { ghostView.removeFromParent(); ghostView = null; } if (key) { ghostView = new T.Group(); if (g.n !== 3) { const m = MODEL[{ 1: 'hoist', 2: 'drill', 4: 'hub', 5: 'gate', 6: 'dish', 7: 'laser' }[g.n]](); for (const q of ['pile', 'heap', 'rock', 'pull']) if (m[q]) m[q].removeFromParent(); if (g.n === 1 || g.n === 7) ghostView.userData.ring = new T.Mesh(new T.RingGeometry(0.93, 1, 48), GOOD); ghostView.userData.m = m; ghostView.add(m.g); if (ghostView.userData.ring) { ghostView.userData.ring.rotation.x = -PI / 2; ghostView.add(ghostView.userData.ring); } } else ghostView.userData.cells = Array.from({ length: RING / 2 + 2 }, () => { const b = new T.Mesh(box(0.96, 0.5, 1), GOOD); ghostView.add(b); return b; }); W3.add(ghostView); } }
+  if (key !== ghostKey) { ghostKey = key; if (ghostView) { ghostView.removeFromParent(); ghostView = null; } if (key) { ghostView = new T.Group(); if (g.n !== 3) { const m = MODEL[{ 1: 'hoist', 2: 'drill', 4: 'hub', 5: 'gate', 6: 'dish', 7: 'laser', 8: 'scoop' }[g.n]](); for (const q of ['pile', 'heap', 'rock', 'pull']) if (m[q]) m[q].removeFromParent(); if (g.n === 1 || g.n > 6) ghostView.userData.ring = new T.Mesh(new T.RingGeometry(0.93, 1, 48), GOOD); ghostView.userData.m = m; ghostView.add(m.g); if (ghostView.userData.ring) { ghostView.userData.ring.rotation.x = -PI / 2; ghostView.add(ghostView.userData.ring); } } else ghostView.userData.cells = Array.from({ length: RING / 2 + 2 }, () => { const b = new T.Mesh(box(0.96, 0.5, 1), GOOD); ghostView.add(b); return b; }); W3.add(ghostView); } }
   if (!ghostView) return; const mat = g.why ? BAD : GOOD, u = ghostView.userData;
   if (g.n === 3) { u.cells.forEach((b, i) => { b.visible = i < g.cells.length; if (b.visible) { const r = ringPos(g.cells[i][0]); b.position.set(r.x, 0.35, r.z); b.rotation.y = r.nx ? PI / 2 : 0; b.material = mat; } }); return; }
   u.m.g.position.set(g.x, g.y, g.z); if (g.n === 1) { u.m.g.rotation.y = g.face; u.m.boom.rotation.y = g.ang - g.face; const r = S1.catch(); u.ring.position.set(g.bx, topY(g.bx, g.bz) + 0.25, g.bz); u.ring.scale.set(r, r, 1); u.ring.material = mat; } else if (g.face !== undefined) u.m.g.rotation.y = g.face;
-  if (g.n === 7) { u.ring.position.set(g.x, g.y + 0.3, g.z); u.ring.scale.set(tune.laser_width, tune.laser_width, 1); u.ring.material = mat; }
+  if (g.n > 6) { const w = g.n === 7 ? tune.laser_width : tune.scoop_width; u.ring.position.set(g.x, g.y + 0.3, g.z); u.ring.scale.set(w, w, 1); u.ring.material = mat; }
   u.m.g.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; } });
 }
 function syncView(dt) { // the camera, the lamp and the hands
@@ -1453,7 +1482,8 @@ const ICON = ['<svg viewBox="0 0 40 40"><path d="M8 38V8h22M8 16l9-8M4 38h9" str
   '<svg viewBox="0 0 40 40"><path d="M6 10l28 20M34 10L6 30" stroke="#ff8a2b" stroke-width="4"/><path d="M13 14h14v12H13z" fill="#ffeeda"/><path d="M1 8h11M28 8h11M1 32h11M28 32h11" stroke="#43e0cf" stroke-width="4"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M20 2l13 8v20l-13 8-13-8V10z" fill="none" stroke="#ff8a2b" stroke-width="5"/><path d="M20 10l7 5v10l-7 5-7-5V15z" fill="#43e0cf"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M5 38l5-20M35 38l-5-20M4 37h32" stroke="#ff8a2b" stroke-width="4"/><path d="M13 5l10-3 7 7-2 10-11 3-7-8z" fill="#ffeeda"/><path d="M20 26v8" stroke="#43e0cf" stroke-width="4"/></svg>',
-  '<svg viewBox="0 0 40 40"><path d="M1 5h12v9H1zM27 5h12v9H27z" fill="#6fa9d8"/><path d="M14 3h12v13H14z" fill="#ffeeda"/><path d="M20 16v18" stroke="#ff5ad0" stroke-width="4"/><path d="M8 36h24" stroke="#ff8a2b" stroke-width="4"/></svg>'];
+  '<svg viewBox="0 0 40 40"><path d="M1 5h12v9H1zM27 5h12v9H27z" fill="#6fa9d8"/><path d="M14 3h12v13H14z" fill="#ffeeda"/><path d="M20 16v18" stroke="#ff5ad0" stroke-width="4"/><path d="M8 36h24" stroke="#ff8a2b" stroke-width="4"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M3 37h16M11 37V16M5 14h26" stroke="#ff8a2b" stroke-width="4"/><path d="M5 5h12v11H5z" fill="#ffeeda"/><path d="M29 14l4 4 5 1-1 5 1 5-5 1-4 4-4-4-5-1 1-5-1-5 5-1z" fill="#ffeeda"/><path d="M29 21l3 3-3 3-3-3z" fill="#43e0cf"/></svg>'];
 const BELT = ['<svg viewBox="0 0 40 40"><path d="M8 32L26 14" stroke="#ff8a2b" stroke-width="5"/><path d="M22 10l8 8 6-2 1-13-13 1z" fill="#ffeeda"/><path d="M4 30l6 6" stroke="#ff8a2b" stroke-width="5"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M3 10h18v13H3z" fill="#ff8a2b"/><path d="M7 23h7v13H7z" fill="#5a4148"/><path d="M21 9h5v15h-5z" fill="#ffeeda"/><path d="M26 11l13 5.500L26 22z" fill="#43e0cf"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M6 12h28v22H6z" fill="#ff8a2b"/><path d="M10 16h20v14H10z" fill="#251820"/><path d="M28 12V3" stroke="#ffeeda" stroke-width="3"/><path d="M17 18l4 5-4 5-4-5z" fill="#43e0cf"/><path d="M25 19l2 3-2 3-2-3z" fill="#ffb43d"/></svg>',
@@ -1477,7 +1507,7 @@ function syncHud() {
   const [gt, gp] = goal(); setT('goal', gt); setT('toolname', TOOLS[s.lv.tool - 1]); $('warp').style.opacity = max(0, s.warp);
   const bag = s.bag.kg / S1.bag(), fu = s.fuel / S1.fuel(); setT('bagtxt', `${fmt(s.bag.kg)} / ${fmt(S1.bag())} kg`); setT('fueltxt', `${n0(max(0, s.fuel))} / ${n0(S1.fuel())}`);
   $('bagbar').firstChild.style.width = min(100, bag * 100) + '%'; $('fuelbar').firstChild.style.width = clamp(fu * 100, 0, 100) + '%'; $('gear').className = 'panel' + (bag > 0.99 ? ' full' : '') + (fu < 0.25 ? ' low' : '');
-  const own = MACH.filter(held), inh = s.build ? MACH[s.build - 1] : own[0], more = own.reduce((a, m) => a + held(m), 0), left = tune.lamp_max - s.lamps.length;
+  const own = SHELF.filter(held), inh = s.build ? MACH[s.build - 1] : own[0], more = own.reduce((a, m) => a + held(m), 0), left = tune.lamp_max - s.lamps.length;
   setH('build', [[BELT[s.lv.tool < 3 ? 0 : 1], s.lv.tool < 3 ? 'Kürek' : s.lv.tool < BEAM ? 'Matkap' : 'Işın', `seviye ${s.lv.tool}`, true], [BELT[2], 'Tarayıcı', s.scanT > 0 ? `${n0(ceil(s.scanT))} sn` : 'hazır', s.scanT <= 0], [BELT[3], 'Fener', `${left} tane`, left > 0], [inh ? ICON[MACH.indexOf(inh)] : BELT[4], inh ? inh.n : 'Makine', more ? `${held(inh)} tane${more > held(inh) ? ` +${more - held(inh)}` : ''}` : 'yok', !!more]]
     .map(([ic, n, t, on], i) => `<div class="slot${on ? ' can' : ' shut'}${s.hand === i + 1 ? ' on' : ''}"><div class="row">${ic}<b class="key">${i + 1}</b></div><div class="nm">${n}</div>${t}</div>`).join(''));
   show('build', !inMaze()); const dp = inMaze() ? -core.y : max(0, -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / DMAX, 0, 1) * 100 + '%';
@@ -1492,7 +1522,7 @@ function syncHud() {
 }
 let dbg = false;
 let shopKey = '';
-const shopCols = () => state.shop === 'cheat' ? CHEATS.map(g => g[1].map(c => c[0])) : state.shop === 'bench' ? GROUPS.map(g => g[1]) : [0, 1].map(c => MACH.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
+const shopCols = () => state.shop === 'cheat' ? CHEATS.map(g => g[1].map(c => c[0])) : state.shop === 'bench' ? GROUPS.map(g => g[1]) : [0, 1].map(c => SHELF.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
 const canKey = () => state.shop === 'cheat' ? '' : shopCols().flat().map(k => +able(k)).join('');
 let bought = null; // the last machine bought goes into the hand on the way out
 function openShop(which) { putAway(); state.shop = which; bought = null; down.clear(); unlock(); drawShop(shopCols()[0][0]); }
@@ -1506,7 +1536,7 @@ function upgrade(k, title) {
 const CHEATS = [
   ['Aç / kapat', [['money', 'Sınırsız para', () => 'alırken para eksilmez'], ['fuel', 'Sınırsız yakıt', () => 'jetpack de hiç bitmez'], ['bag', 'Dolmayan çanta', () => 'istediğin kadar taşı'],
     ['dig', 'Süper kazma', () => 'her katmanı kırar, büyük ve hızlı kazar'], ['speed', 'Hızlı makineler', () => `makineler ve çırak ${n0(tune.cheat_speed)} kat hızlı`]]],
-  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'yedi makine de satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'],
+  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'bütün makineler satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'],
     ['back', 'Hileden önceki kazıya dön', () => ({ '': 'henüz hile kullanmadın', yes: 'ilk hileden önceki kaydı geri getirir', no: 'yedek alınamadı, dönülemez' })[state.cheated]]]],
   ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`], ['go7', 'Yıldız labirenti', () => 'girişi']]],
 ];
@@ -1537,7 +1567,7 @@ function drawShop(focus) {
   $('shop').className = state.shop; const at = $('shop').querySelector('.rows, .cols'), y = at ? at.scrollTop : 0;
   $('shop').innerHTML = `<header><h2>${{ bench: 'Tezgâh', mach: 'Makine satıcısı', cheat: 'Hile ekranı' }[state.shop]}</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${purse(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header>` + (state.shop === 'cheat' ? drawCheats() : state.shop === 'bench'
     ? `<div class="cols" style="grid-template-columns:repeat(${GROUPS.length}, minmax(0, 1fr))">` + GROUPS.map(([n, ks]) => `<section><h3>${n}</h3>${ks.map(k => upgrade(k)).join('')}</section>`).join('')
-    : '<div class="rows">' + MACH.map((m, i) => { const open = state.open[m.k]; return `<div class="mrow${open ? '' : ' shut'}">${ICON[i]}<div><strong>${m.n}</strong><div class="small">${m.d}</div></div>` + (open
+    : '<div class="rows">' + SHELF.map(m => { const open = state.open[m.k]; return `<div class="mrow${open ? '' : ' shut'}">${ICON[MACH.indexOf(m)]}<div><strong>${m.n}</strong><div class="small">${m.d}</div></div>` + (open
       ? button('buy-' + m.k, 'Satın al', `<span class="small">kurulu ${up(m)} · elinde ${held(m)} · en çok ${m.top}</span>`) + (UPS[m.k] ? upgrade(m.k, `Seviye ${state.lv[m.k]}`) : '')
       : button('open-' + m.k, `${LOCK} Kilidi aç`, `<span class="small">sonra tanesi ${fmt(buildCost(m))} para</span>`)) + '</div>'; }).join('')) + '</div>';
   for (const b of $('shop').querySelectorAll('button')) b.onclick = () => buy(b.dataset.k);
@@ -1563,7 +1593,7 @@ function summary() {
 // ---- Scenes --------------------------------------------------------------------------------------
 let figs = null;
 function figures() { // every unit and machine side by side, its name under it
-  const g = new T.Group(), names = [['Çırak (bot)', MODEL.mate(), 1.5, 2.2], ['Kovalı vinç', null, 0.5, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Makine satıcısı', MODEL.vendor(), 0.55, 5.4], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
+  const g = new T.Group(), names = [['Çırak (bot)', MODEL.mate(), 1.5, 2.2], ['Kovalı vinç', null, 0.5, 4], ['Döner kepçe', MODEL.scoop(), 0.85, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Makine satıcısı', MODEL.vendor(), 0.55, 5.4], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
   const h = MODEL.hoist(); at3(h.bucket, 0, 1.2, 5.5); h.g.add(h.bucket); h.g.rotation.y = 1.1; names[1][1] = { g: h.g }; const f = names[0][1]; f.jet.visible = f.heap.visible = false;
   let x = 0; for (const [n, m, s, w] of names) { x += w / 2; const o = new T.Group(); o.add(m.g); m.g.scale.setScalar(s); if (n === 'Çekirdek') m.g.position.y = 1.4; if (n === 'Dron') { m.g.position.y = 1.4; m.heap.visible = false; } if (m.rock) { m.rock.position.y = 3; m.pull.visible = false; } o.position.x = x; const l = label(n); l.position.set(0, -0.55, 1.6); o.add(l); g.add(o); x += w / 2; }
   ORES.forEach((n, i) => { x += 0.9; const c = mk(MODEL.crystal('#' + KCOL[ND + i].getHexString()), 0.02); c.scale.setScalar(1.7); c.position.set(x, 0.6, 0); const l = label(n); l.position.set(x, -0.55, 1.6); g.add(c, l); x += 0.9; });
@@ -1592,7 +1622,7 @@ const scenes = {
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
       if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop && !inMaze()) { building(); lamps(dt); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
-      for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) { for (const h of s.hoists) updateHoist(h, dt); for (const d of s.drills) updateDrill(d, dt); for (const h of s.hubs) updateHub(h, dt); for (const d of s.dishes) updateDish(d, dt); for (const d of s.lasers) updateLaser(d, dt); updateItems(dt); updateMate(dt); }
+      for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) { for (const h of s.hoists) updateHoist(h, dt); for (const d of s.scoops) updateScoop(d, dt); for (const d of s.drills) updateDrill(d, dt); for (const h of s.hubs) updateHub(h, dt); for (const d of s.dishes) updateDish(d, dt); for (const d of s.lasers) updateLaser(d, dt); updateItems(dt); updateMate(dt); }
       s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
       if ((saveT -= dt) <= 0) save();
       for (const f of flash) f.t -= dt; while (flash.length && (flash[0].t <= 0 || flash.length > 12)) flash.shift();

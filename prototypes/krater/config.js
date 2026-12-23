@@ -81,6 +81,8 @@ window.CONFIG = {
   hoist_growth: { value: 2.9, min: 1.2, max: 6, step: 0.1 },
   drill_cost: { value: 1200, min: 5, max: 2000, step: 10 },
   drill_growth: { value: 3.1, min: 1.2, max: 6, step: 0.1 },
+  scoop_cost: { value: 240, min: 5, max: 1000, step: 5 },
+  scoop_growth: { value: 2.6, min: 1.2, max: 6, step: 0.1 },
   belt_cost: { value: 550, min: 5, max: 1000, step: 5 },
   belt_growth: { value: 2.9, min: 1.2, max: 6, step: 0.1 },
   furnace_cost: { value: 900, min: 5, max: 1000, step: 5 },
@@ -102,6 +104,8 @@ window.CONFIG = {
   build_hoist_growth: { value: 5, min: 1, max: 10, step: 0.5 },
   build_drill: { value: 800, min: 10, max: 2000, step: 10 },
   build_drill_growth: { value: 2.8, min: 1, max: 6, step: 0.1 },
+  build_scoop: { value: 180, min: 10, max: 1000, step: 10 },
+  build_scoop_growth: { value: 2.4, min: 1, max: 6, step: 0.1 },
   build_belt: { value: 200, min: 10, max: 2000, step: 10 },    // one hoist's belt, whatever its length
   build_belt_growth: { value: 2, min: 1, max: 5, step: 0.1 },
   build_drone: { value: 35000, min: 5, max: 140000, step: 5 },
@@ -120,6 +124,15 @@ window.CONFIG = {
   lift_catch: { value: 6, min: 2, max: 12, step: 0.5 },        // m around the bucket it collects from
   lift_catch_step: { value: 0.6, min: 0, max: 2, step: 0.1 },
   lift_boom: { value: 11, min: 4, max: 16, step: 0.5 },         // boom length, m (new hoists)
+
+  // Turning scoop: the first digging machine, a wide pit, dust and clay only
+  scoop_time: { value: 3, min: 0.2, max: 10, step: 0.1 },      // s per bite at level 1
+  scoop_time_step: { value: 0.86, min: 0.4, max: 1, step: 0.02 },
+  scoop_radius: { value: 0.5, min: 0.3, max: 1.2, step: 0.02 }, // m
+  scoop_radius_step: { value: 0.04, min: 0, max: 0.3, step: 0.01 },
+  scoop_width: { value: 3.2, min: 2, max: 4.5, step: 0.1 },    // radius of the pit it clears, m
+  scoop_cap: { value: 60, min: 10, max: 500, step: 5 },        // kg it holds at level 1
+  scoop_cap_step: { value: 1.6, min: 1, max: 3, step: 0.1 },
 
   // Automatic drill
   auto_time: { value: 2.6, min: 0.1, max: 10, step: 0.05 },     // s per bite at level 1
@@ -145,6 +158,7 @@ window.CONFIG = {
 
   // The machine seller: the fee that opens each lock, once
   open_hoist: { value: 20, min: 0, max: 500, step: 5 },
+  open_scoop: { value: 60, min: 0, max: 1000, step: 5 },
   open_drill: { value: 600, min: 0, max: 5000, step: 50 },
   open_belt: { value: 150, min: 0, max: 2000, step: 10 },
   open_drone: { value: 30000, min: 0, max: 200000, step: 1000 },

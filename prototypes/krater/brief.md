@@ -19,6 +19,7 @@ After play: bir çıkıntıya yerleşip bakınca böyle bir bug oluyor düzelt
 After play: makineler bir makine satıcısında kilitli vaziyette dursun belirli bir ücret karşılığı açılsın makine ile alakalı geliştirmeler satın almalar tamamen oradan yönetilsin 1 2 3 4 gibi hazır şekilde kurulmasın 1 2 3 4 yerine başka bir yenilik getiririz
 After play: benim kolay test edebilmem için hile ekranı ekle bir komut ile açılsın sınırsız para veya diğer hileler olsun
 After play: çekirdeğe ulaşmak için en sona uzaysal bir bulmaca veya labirent ekleyelim bulmaca veya labirent çözülünce çekirdeğe ulaşabilsinler
+After play: başlangıç aşamalarındaki otomatik matkap gibi basit bir araç daha ekleyelim
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
@@ -59,11 +60,11 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Kaz, çantayı doldur, fırında sat, yükselt
 - [x] 48 x 48 m alan, 62 m derinlik, 6 katman (sonuncular Meteor demiri ve Boşluk camı) ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*
 - [x] Yakıt ve çanta göstergesi; yakıt bitince yük kaybı *(provisional)*
-- [x] Kademeli otomasyon: kovalı vinç, otomatik matkap, fırına giden bant; her biri seviye atlar, cevher üzerlerinde görünür
+- [x] Kademeli otomasyon: kovalı vinç, döner kepçe (toz ve kilde geniş çukur, matkaptan önceki ucuz adım), otomatik matkap, fırına giden bant; her biri seviye atlar, cevher üzerlerinde görünür
 - [x] Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler
 - [x] 10 seviye alet; son dördü ışınlı (Lazer kesici, İyon kesici, Yerçekimi kazıcısı, Tekillik delici)
 - [x] Cevher tarayıcı: yakındaki cevherler zeminin içinden parlar
-- [x] Makine satıcısı: yedi makine kilitli durur; ücretle açılır, satın alma ve makine yükseltmeleri yalnızca orada
+- [x] Makine satıcısı: sekiz makine kilitli durur; ücretle açılır, satın alma ve makine yükseltmeleri yalnızca orada
 - [x] Alet kemeri (1-4): kazma aleti, cevher tarayıcı, duvara takılan 24 fener, satın alınıp kurulmayı bekleyen makineler
 - [x] Uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
 - [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, hesapla yaklaşık 5 saatte çekirdek
