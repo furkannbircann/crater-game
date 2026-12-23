@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "KraterTool.generated.h"
 
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /** The tool in the player's hand: a shovel, then a drill, then a cutter with a beam. It looks different at every level. */
@@ -13,6 +14,8 @@ class UKraterTool : public USceneComponent
 	GENERATED_BODY()
 
 public:
+	UKraterTool();
+
 	/** Puts another tool in the hand. Does nothing when it is there already. */
 	void Hold(int32 NewLevel);
 
@@ -21,6 +24,10 @@ public:
 
 private:
 	static constexpr int32 FirstDrill = 3, FirstBeam = 7;
+
+	/** The models of the first levels, made by tools/asset-pipeline/make_shovel.py. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMesh>> Shovels;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> Parts;

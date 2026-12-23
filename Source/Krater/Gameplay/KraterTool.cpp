@@ -1,6 +1,15 @@
 #include "KraterTool.h"
 #include "KraterShapes.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
+
+UKraterTool::UKraterTool()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Worn(TEXT("/Game/Krater/Tools/SM_Shovel.SM_Shovel"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Steel(TEXT("/Game/Krater/Tools/SM_SteelShovel.SM_SteelShovel"));
+	Shovels = { Worn.Object, Steel.Object };
+}
 
 void UKraterTool::Hold(int32 NewLevel)
 {
@@ -21,26 +30,23 @@ void UKraterTool::Hold(int32 NewLevel)
 	Beam = nullptr;
 
 	using S = FKraterShape;
-	const auto Add = [this](USceneComponent* Parent, const S& Shape)
+	const auto InHand = [this](UStaticMeshComponent* Part)
 	{
-		UStaticMeshComponent* Part = UKraterShapes::Add(Parent, Shape);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetCastShadow(false);
 		Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 		Parts.Add(Part);
 		return Part;
 	};
-	const FColor Wood = FColor::FromHex("8a5535"), Dark = FColor::FromHex("4a3a44"), Black = FColor::FromHex("2b2027"), Orange = FColor::FromHex("ff8a2b"), Steel = FColor::FromHex("8d97a3");
+	const auto Add = [InHand](USceneComponent* Parent, const S& Shape) { return InHand(UKraterShapes::Add(Parent, Shape)); };
+	const FColor Dark = FColor::FromHex("4a3a44"), Black = FColor::FromHex("2b2027"), Orange = FColor::FromHex("ff8a2b"), Steel = FColor::FromHex("8d97a3");
 
 	if (Level < FirstDrill)
 	{
-		const bool bSteel = Level > 1;
-		const double Big = bSteel ? 1.2 : 1;
-		const FColor Blade = FColor::FromHex(bSteel ? "c3ced8" : "95999e");
-		Add(this, { S::Cylinder, { 0.034, 0.034, 0.62 }, Wood, { 0.08, 0, 0 }, { 90, 0, 0 } });
-		Add(this, { S::Cylinder, { 0.034, 0.034, 0.13 }, bSteel ? Orange : Wood, { -0.23, 0, 0 }, { 0, 0, 90 } });
-		Add(this, { S::Box, { 0.26 * Big, 0.18 * Big, 0.014 }, Blade, { 0.48, 0, 0.01 }, { 6, 0, 0 } });
-		Add(this, { S::Cylinder, { 0.05, 0.05, 0.09 }, bSteel ? Dark : Orange, { 0.35, 0, 0.005 }, { 90, 0, 0 } });
+		UStaticMeshComponent* Shovel = NewObject<UStaticMeshComponent>(GetOwner());
+		Shovel->SetupAttachment(this);
+		Shovel->SetStaticMesh(Shovels[Level - 1]);
+		InHand(Shovel)->RegisterComponent();
 		return;
 	}
 	Add(this, { S::Box, { 0.05, 0.045, 0.16 }, Black, { -0.08, 0, -0.12 }, { -12, 0, 0 } }); // the grip
@@ -90,8 +96,8 @@ void UKraterTool::Work(float Stroke, bool bCutting, const FVector& Target, float
 	Time += DeltaSeconds;
 	if (Level < FirstDrill) // the shovel drives forward as the bite lands and comes back before the next one
 	{
-		SetRelativeRotation(FRotator(18 - 46 * Stroke, -14, 0));
-		SetRelativeLocation(FVector(48 + 16 * Stroke, 26 - 8 * Stroke, -30 + 4 * Stroke));
+		SetRelativeRotation(FRotator(20 - 30 * Stroke, -15 + 4 * Stroke, -6));
+		SetRelativeLocation(FVector(36 + 26 * Stroke, 25 - 6 * Stroke, -28 + 2 * Stroke));
 		return;
 	}
 	Run = FMath::FInterpTo(Run, bCutting ? 1.f : 0.f, DeltaSeconds, 9.f);
