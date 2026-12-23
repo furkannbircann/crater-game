@@ -13,6 +13,7 @@ Birinci şahıs, artımlı kazı ve otomasyon simülasyonu. Steam üzerinden ço
 8. Kapsam: Baştan sona oynanan kısa bir oyun dilimi
 After play: çukura indiğimde küçük parçalara takılıyorum karakteer takılıyor hareket etmiyor
 After play: o küçük kalıntılar kalmasın onlar ilerde sorun yaratır
+After play: çok takılma yaşıyorum hatta çukura inemiyorum bile havada asılı kalıyor bu sorunu incele ve çöz takılma veya çukura inememe sorunun kaldır
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 

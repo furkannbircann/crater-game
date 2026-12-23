@@ -243,12 +243,6 @@ function sample(x, y, z) {
   const l = (o) => den[a + o] * (1 - u) + den[a + o + 1] * u;
   return (l(0) * (1 - v) + l(Y) * v) * (1 - w) + (l(Z) * (1 - v) + l(Z + Y) * v) * w;
 }
-function grad(x, y, z, out) { // points into the open
-  const e = 0.3;
-  out.set(sample(x - e, y, z) - sample(x + e, y, z), sample(x, y - e, z) - sample(x, y + e, z), sample(x, y, z - e) - sample(x, y, z + e));
-  const l = out.length(); if (l < 1e-5) out.set(0, 1, 0); else out.multiplyScalar(1 / l);
-  return out;
-}
 function topY(x, z) { // the open-sky surface
   if (abs(x) > 15.9 || abs(z) > 15.9) return groundH(x, z);
   let y = 1.5, d0 = sample(x, y, z);
@@ -426,7 +420,7 @@ function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed; nextId = 1;
   state = { // plain numbers only: meshes live apart, found by id
     t: 0, score: 0, gained: '', money: 0, shown: 0, rate: 0,
-    p: { x: 0, y: 0.1, z: -14.6, px: 0, py: 0.1, pz: -14.6, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.32, ground: true, air: 0, cool: 0, swing: 0, jet: false, bob: 0 },
+    p: { x: 0, y: 0.1, z: -14.6, px: 0, py: 0.1, pz: -14.6, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.32, ground: true, air: 0, cool: 0, swing: 0, jet: false, bob: 0, off: 0 },
     lv: { tool: 1, bag: 1, fuel: 1, jet: 1, hoist: 1, drill: 1, belt: 1, furnace: 1, mate: 1 },
     bag: load0(), fuel: tune.fuel_cap, ever: {}, dug: { you: 0, mate: 0, auto: 0 }, earned: { you: 0, auto: 0 },
     hoists: [], drills: [], belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
@@ -446,10 +440,39 @@ function sell(L, who) {
 }
 
 // ---- Player --------------------------------------------------------------------------------
-const V1 = new T.Vector3(), EYE = 1.5, eye = () => state.p.y + EYE;
+const EYE = 1.5, eye = () => state.p.y + EYE + state.p.off; // off: a step taken at once, shown smoothly
 const facing = () => { const p = state.p, c = cos(p.pitch); return [-sin(p.yaw) * c, sin(p.pitch), -cos(p.yaw) * c]; };
-const BODY = () => { const r = tune.body_radius; return [r, 0.8, 1.25]; }; // the heights the body is tested at
-const fits = (x, y, z) => BODY().every(h => sample(x, y + h, z) + tune.body_radius < 0.06);
+// The body against the ground asks one thing only: is this point solid? Voxel values are not true
+// distances once the ground has been cut, so nothing here reads how deep or how far a point is.
+const solid = (x, y, z) => sample(x, y, z) > 0;
+function floorUnder(x, z, from, to) { // the first ground met going down, or null
+  if (solid(x, from, z)) return Infinity;
+  for (let y = from; y > to; y -= 0.1) if (solid(x, y - 0.1, z)) { let a = y - 0.1, b = y; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (solid(x, m, z)) a = m; else b = m; } return b; }
+  return null;
+}
+function hitsAt(x, y, z) { // how much of the body, above stepping height, is in the ground
+  let n = 0; const q = tune.body_radius;
+  for (const h of [tune.step_up + 0.1, 1.2, 1.5]) for (let i = 0; i < 8; i++) if (solid(x + cos(i * PI / 4) * q, y + h, z + sin(i * PI / 4) * q)) n++;
+  return n;
+}
+function walk(p, dx, dz) { // straight on, else along the wall; a ledge up to step_up is climbed
+  if (abs(dx) + abs(dz) < 1e-6) return;
+  const now = hitsAt(p.x, p.y, p.z);
+  for (const a of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+    const c = cos(a), x = p.x + (dx * c - dz * sin(a)) * c, z = p.z + (dx * sin(a) + dz * c) * c, f = floorUnder(x, z, p.y + tune.step_up, p.y - 0.05);
+    if (f === Infinity) continue;
+    const y = f === null ? p.y : max(f, p.y); if (hitsAt(x, y, z) > now) continue; // never deeper into a wall, always free to leave one
+    p.off = clamp(p.off + p.y - y, -tune.step_up, tune.step_up); p.x = x; p.y = y; p.z = z; return;
+  }
+  p.vx *= 0.5; p.vz *= 0.5;
+}
+function fall(p, dt) {
+  let y = p.y + p.vy * dt;
+  if (p.vy > 0) { if (solid(p.x, y + 1.6, p.z)) { p.vy = 0; y = p.y; } p.y = y; p.ground = false; return; }
+  const f = floorUnder(p.x, p.z, p.y + 0.3, min(y, p.y - (p.ground ? 0.35 : 0)) - 0.02); // on foot, follow the ground down a slope
+  if (f === Infinity) { p.y += 0.1; p.vy = 0; p.ground = true; return; } // inside the ground: rise out of it
+  if (f !== null && (y <= f || p.ground)) { if (p.ground) p.off = clamp(p.off + p.y - f, -tune.step_up, tune.step_up); p.y = f; p.vy = 0; p.ground = true; } else { p.y = y; p.ground = false; }
+}
 function solids() { // round things to walk around: x, z, radius, top
   const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2]];
   for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]);
@@ -469,27 +492,13 @@ function updatePlayer(dt) {
   p.jet = on('Space') && p.air > 0.16 && state.fuel > 0 && p.y < 6;
   if (p.jet) { p.vy = min(S1.jet() / (state.core.held ? 1.15 : 1), p.vy + 26 * dt); state.fuel -= T0.fuel_jet * heavy * dt; if (floor(state.t * 14) !== floor((state.t - dt) * 14)) noise(420, 0.12, 0.09, 'lowpass'); }
   else p.vy = max(-17, p.vy - T0.gravity * dt);
-  const wasAir = !p.ground, fall = p.vy, sx = p.x, sy = p.y, sz = p.z, B = BODY(), rad0 = tune.body_radius; p.ground = false;
-  for (let s = 0; s < 2; s++) {
-    p.x += p.vx * dt / 2; p.y += p.vy * dt / 2; p.z += p.vz * dt / 2;
-    for (let it = 0; it < 2; it++) for (const h of B) {
-      const pen = sample(p.x, p.y + h, p.z) + rad0; if (pen <= 0) continue;
-      const n = grad(p.x, p.y + h, p.z, V1);
-      if (h === B[0] && n.y > 0.5) { p.y += min(pen / n.y, 0.35); if (p.vy < 0) p.vy = 0; p.ground = true; }
-      else { const q = min(pen, 0.4); p.x += n.x * q; p.y += n.y * q; p.z += n.z * q; const v = p.vx * n.x + p.vy * n.y + p.vz * n.z; if (v < 0) { p.vx -= n.x * v; p.vy -= n.y * v; p.vz -= n.z * v; } }
-    }
-  }
-  if (!p.ground && fall <= 0 && p.y - sy > fall * dt * 0.3) { p.ground = true; p.vy = 0; } // wedged between steep sides still counts as standing, so a jump works
-  const want = hypot(f, r) * sp; // a ledge the digging left behind: climb it instead of stopping
-  if (want > 0.5 && (p.ground || p.air < 0.25)) {
-    const ux = (-sn * f + cs * r) * sp / want, uz = (-cs * f - sn * r) * sp / want;
-    if ((p.x - sx) * ux + (p.z - sz) * uz < want * dt * 0.5) for (let up = 0.1; up <= tune.step_up; up += 0.1) if (fits(p.x, p.y + up, p.z) && fits(p.x + ux * 0.25, p.y + up, p.z + uz * 0.25)) { p.y += min(up, 5 * dt); p.vy = 0; p.ground = true; break; }
-  }
+  const wasAir = !p.ground, speed = p.vy;
+  walk(p, p.vx * dt, p.vz * dt); fall(p, dt); p.off *= Math.exp(-14 * dt);
   for (const [x, z, rad, top] of solids()) {
     const dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d < rad + 0.35 && d > 0.001 && p.y < top - 0.3 && p.y > top - 6) { p.x = x + dx / d * (rad + 0.35); p.z = z + dz / d * (rad + 0.35); }
   }
   const out = hypot(p.x, p.z); if (out > 50) { p.x *= 50 / out; p.z *= 50 / out; }
-  if (wasAir && p.ground && fall < -6) noise(180, 0.16, 0.25, 'lowpass');
+  if (wasAir && p.ground && speed < -6) noise(180, 0.16, 0.25, 'lowpass');
   if (p.ground) { const v = hypot(p.vx, p.vz) * dt; if (v > 0.01) { const b = floor(p.bob / 2.1); p.bob += v; if (floor(p.bob / 2.1) !== b) noise(320, 0.07, 0.07); } }
   // Fuel: burns below the rim, faster with depth; fills up on the surface
   const deep = -p.y;
@@ -851,7 +860,7 @@ renderer.autoClear = false; renderer.shadowMap.enabled = !CHEAP; renderer.shadow
 renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 const W3 = new T.Scene(), cam = new T.PerspectiveCamera(74, 1, 0.08, 400), V3 = new T.Scene(), vcam = new T.PerspectiveCamera(52, 1, 0.02, 10);
 W3.fog = new T.Fog('#e9a877', 45, 190); cam.rotation.order = 'YXZ';
-const sun = new T.DirectionalLight('#ffd9a8', 3.1), hemi = new T.HemisphereLight('#a9bdf0', '#a2614a', 1.75), lamp = new T.SpotLight('#ffe9c4', 0, 26, 0.85, 0.7, 1), coreL = new T.PointLight('#ffc65a', 40, 22, 1.4), fireL = new T.PointLight('#ff8a35', 14, 14, 1.4);
+const sun = new T.DirectionalLight('#ffd9a8', 3.1), hemi = new T.HemisphereLight('#a9bdf0', '#a2614a', 1.75), lamp = new T.SpotLight('#ffe9c4', 0, 26, 0.85, 0.7, 0.5), coreL = new T.PointLight('#ffc65a', 40, 22, 1.4), fireL = new T.PointLight('#ff8a35', 14, 14, 1.4);
 sun.position.set(-34, 50, -26); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
 Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -40, near: 5, far: 140 });
 fireL.position.set(0, 1.6, -16.9); W3.add(sun, hemi, lamp, lamp.target, coreL, fireL);
@@ -1023,8 +1032,8 @@ function syncGhost() {
 }
 function syncView(dt) { // the camera, the lamp and the hands
   const p = state.p, a = ALPHA, x = lerp(p.px, p.x, a), y = lerp(p.py, p.y, a), z = lerp(p.pz, p.z, a), deep = clamp(-y / 22, 0, 1);
-  cam.position.set(x, y + EYE + sin(p.bob * 3) * 0.035, z); cam.rotation.set(p.pitch, p.yaw, 0);
-  const [dx, dy, dz] = facing(); lamp.position.set(x, y + 1.8, z); lamp.target.position.set(x + dx * 5, y + 1.6 + dy * 5, z + dz * 5); lamp.intensity = lerp(0, 26, clamp((-y - 1) / 9, 0, 1)); mood(deep);
+  cam.position.set(x, y + EYE + p.off + sin(p.bob * 3) * 0.035, z); cam.rotation.set(p.pitch, p.yaw, 0);
+  const [dx, dy, dz] = facing(); lamp.position.set(x, y + 1.8, z); lamp.target.position.set(x + dx * 5, y + 1.6 + dy * 5, z + dz * 5); lamp.intensity = lerp(0, 4.5, clamp((-y - 1) / 9, 0, 1)); mood(deep);
   if (toolLv !== state.lv.tool) { if (toolView) toolView.g.removeFromParent(); toolLv = state.lv.tool; toolView = MODEL.tool(toolLv); V3.add(toolView.g); }
   const s = p.swing, dig = toolLv < 3 ? sin(s * PI) : 0, v = hypot(p.vx, p.vz), b = p.ground ? min(1, v / 5) : 0, shake = toolLv > 2 && s > 0 ? (vr() - 0.5) * 0.014 : 0;
   toolView.g.visible = !state.core.held && !state.shop; toolView.g.position.set(0.36 + sin(p.bob * 1.5) * 0.016 * b + shake - dig * 0.06, -0.3 + abs(cos(p.bob * 1.5)) * 0.018 * b + shake - (state.build ? 0.35 : 0) - dig * 0.02, -0.62 - dig * 0.22 + (toolLv > 2 && s > 0 ? -0.05 : 0));

@@ -1,2 +1,3 @@
 iteration 1	kazıdan kalan çıkıntılara takılma giderildi: 0,8 m basamak çıkma, gövde yarıçapı 0,35 -> 0,3 m, sıkışınca zıplama	errors: none	evidence/iteration-1-play.png
 iteration 2	kazı kalıntı bırakmıyor: ince sırtlar yıkılır, bağsız parçalar ve açıkta kalan kristaller toplanır, pürüzler törpülenir	errors: none	evidence/iteration-2-play.png
+iteration 3	havada asılı kalma ve takılma giderildi: çarpışma, voxel değerini uzaklık saymak yerine yalnızca dolu/boş bakan yeni hareket kodu; kask lambası yakın duvarı patlatmıyor	errors: none	evidence/iteration-3-play.png
