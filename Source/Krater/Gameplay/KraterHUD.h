@@ -4,7 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "KraterHUD.generated.h"
 
-/** The aiming mark, the depth, and a line when the ground turns the tool away. */
+/** Money, depth, the bag, what E does here, and the last thing the player was told. */
 UCLASS()
 class AKraterHUD : public AHUD
 {
@@ -18,6 +18,9 @@ private:
 	/** Has the Turkish letters. */
 	UPROPERTY()
 	TObjectPtr<UFont> Font;
+
+	/** Counts up to the crew's money, so a sale can be watched. */
+	double ShownMoney = 0;
 
 	void Write(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Color, bool bCentre);
 };

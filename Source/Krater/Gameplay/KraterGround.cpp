@@ -1,7 +1,10 @@
 #include "KraterGround.h"
+#include "KraterShapes.h"
 #include "KraterTuning.h"
 #include "Krater.h"
 #include "Async/ParallelFor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
@@ -171,6 +174,12 @@ void AKraterGround::BeginPlay()
 	Meshes.SetNum(FKraterField::NumChunks);
 	Redraw();
 	BuildCrater();
+	CrystalMesh = UKraterShapes::MakeCrystal(this);
+	for (const TCHAR* Colour : { TEXT("0fcdb9"), TEXT("ffbe1f"), TEXT("ff9fe0"), TEXT("dfe9ff"), TEXT("8dff6b") })
+	{
+		CrystalPaints.Add(UKraterShapes::Paint(this, FColor::FromHex(Colour), 0.45f, 0.2f));
+	}
+	ShowCrystals(FBox(FVector(-FKraterField::Half), FVector(FKraterField::Half)));
 	bReady = true;
 	UE_LOG(LogKrater, Display, TEXT("Ground ready in %.0f ms"), (FPlatformTime::Seconds() - Start) * 1000);
 }
@@ -179,7 +188,42 @@ FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite)
 {
 	const FKraterBiteResult Result = Field.Dig(Bite);
 	Redraw();
+	for (const int32 N : Result.Crystals)
+	{
+		TObjectPtr<UStaticMeshComponent> Crystal;
+		if (CrystalsShown.RemoveAndCopyValue(N, Crystal))
+		{
+			Crystal->DestroyComponent();
+		}
+	}
+	if (Result.Changed.IsValid)
+	{
+		ShowCrystals(Result.Changed.ExpandBy(1));
+	}
 	return Result;
+}
+
+void AKraterGround::ShowCrystals(const FBox& Space)
+{
+	const TArray<FKraterCrystal>& Crystals = Field.GetCrystals();
+	for (int32 N = 0; N < Crystals.Num(); N++)
+	{
+		const FKraterCrystal& Crystal = Crystals[N];
+		if (Crystal.bDug || !Space.IsInside(Crystal.Place) || CrystalsShown.Contains(N) || Field.Sample(Crystal.Place) > 0.8)
+		{
+			continue;
+		}
+		FRandomStream Random(N);
+		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(this);
+		Mesh->SetupAttachment(RootComponent);
+		Mesh->SetStaticMesh(CrystalMesh);
+		Mesh->SetMaterial(0, CrystalPaints[Crystal.Kind]);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetRelativeLocationAndRotation(Crystal.Place * 100, FRotator(Random.FRandRange(-25.f, 25.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(-25.f, 25.f)));
+		Mesh->SetRelativeScale3D(FVector(Random.FRandRange(0.85f, 1.45f)));
+		Mesh->RegisterComponent();
+		CrystalsShown.Add(N, Mesh);
+	}
 }
 
 bool AKraterGround::Aim(const FVector& From, const FVector& Direction, float ReachMetres, FVector& OutHit) const

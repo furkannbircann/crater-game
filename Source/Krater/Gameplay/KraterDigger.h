@@ -5,6 +5,7 @@
 #include "KraterField.h"
 #include "KraterDigger.generated.h"
 
+class AKraterFurnace;
 class AKraterGround;
 class UCameraComponent;
 class UInputAction;
@@ -12,7 +13,7 @@ class UInputMappingContext;
 class USpotLightComponent;
 struct FInputActionValue;
 
-/** The first-person player: walks, digs with the tool in hand, and climbs out with the jetpack. */
+/** The first-person player: digs with the tool in hand, carries the bag, and climbs out with the jetpack. */
 UCLASS()
 class AKraterDigger : public ACharacter
 {
@@ -31,9 +32,14 @@ public:
 	/** Metres under the crater floor, and the layer the feet stand in. */
 	float GetDepth() const;
 	int32 GetLayer() const;
-	/** What just turned the tool away: a layer that is too hard, OutsideClaim, or INDEX_NONE. */
-	int32 GetRefusal() const { return RefusalTime > 0 ? Refusal : INDEX_NONE; }
-	static constexpr int32 OutsideClaim = EKraterLayer::Count;
+	const FKraterLoad& GetBag() const { return Bag; }
+	/** The furnace, when the bag can be emptied into it from here. */
+	AKraterFurnace* GetFurnaceInReach() const;
+	/** Starts emptying the bag into the furnace in reach. Walking away stops it. */
+	void Sell();
+	/** The last thing the player was told, or an empty line once it is old. */
+	const FString& GetNotice() const { return Notice; }
+	bool IsNoticeBad() const { return bNoticeBad; }
 	AKraterGround* GetGround() const { return Ground; }
 
 protected:
@@ -42,6 +48,7 @@ protected:
 
 private:
 	void Bite();
+	void Say(const FString& Line, bool bBad);
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
 	void SetRunning(bool bOn);
@@ -57,6 +64,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
 	UPROPERTY(Transient)
+	TObjectPtr<AKraterFurnace> Furnace;
+	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> Keys;
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> MoveAction;
@@ -68,12 +77,19 @@ private:
 	TObjectPtr<UInputAction> RunAction;
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> DigAction;
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> UseAction;
+
+	FKraterLoad Bag;
+	/** Kilos a second going into the furnace, or zero. */
+	double Selling = 0;
 
 	bool bDigging = false;
 	bool bJumping = false;
 	/** Seconds until the next bite, and the seconds that bite takes in all. */
 	float Cooldown = 0;
 	float StrokeTime = 1;
-	int32 Refusal = INDEX_NONE;
-	float RefusalTime = 0;
+	FString Notice;
+	float NoticeTime = 0;
+	bool bNoticeBad = false;
 };

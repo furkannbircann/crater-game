@@ -2,22 +2,10 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-#include "KraterField.h"
-#include "KraterTuning.h"
+#include "KraterTestGround.h"
 
 namespace
 {
-	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
-
-	/** Untouched ground with the project's own tuning, nothing waiting to be drawn. */
-	FKraterField MakeGround()
-	{
-		FKraterField Field;
-		Field.Reset(*GetDefault<UKraterTuning>());
-		Field.TakeDirty();
-		return Field;
-	}
-
 	/** A fixed walk of bites through the ground: down, sideways, and against the claim's edge. */
 	TArray<FKraterBite> MakeBites(int32 Count, int32 MaxLayer)
 	{
@@ -39,10 +27,10 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundChunksTest, "Krater.Ground.OnlyChangedChunksAreRedrawn", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundChunksTest, "Krater.Ground.OnlyChangedChunksAreRedrawn", KraterTest::Kind)
 bool FKraterGroundChunksTest::RunTest(const FString& Parameters)
 {
-	FKraterField Field = MakeGround();
+	FKraterField Field = KraterTest::MakeGround();
 	const auto BuildAll = [&Field]()
 	{
 		TArray<FKraterChunkMesh> All;
@@ -77,10 +65,10 @@ bool FKraterGroundChunksTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundSeamsTest, "Krater.Ground.SurfaceIsClosedAndFacesOut", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundSeamsTest, "Krater.Ground.SurfaceIsClosedAndFacesOut", KraterTest::Kind)
 bool FKraterGroundSeamsTest::RunTest(const FString& Parameters)
 {
-	FKraterField Field = MakeGround();
+	FKraterField Field = KraterTest::MakeGround();
 	for (const FKraterBite& Bite : MakeBites(400, EKraterLayer::VoidGlass))
 	{
 		Field.Dig(Bite);
@@ -118,10 +106,10 @@ bool FKraterGroundSeamsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundShovelTest, "Krater.Ground.ShovelStopsAtBlueRock", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundShovelTest, "Krater.Ground.ShovelStopsAtBlueRock", KraterTest::Kind)
 bool FKraterGroundShovelTest::RunTest(const FString& Parameters)
 {
-	FKraterField Field = MakeGround();
+	FKraterField Field = KraterTest::MakeGround();
 	FVector Hit(2, 2, 1);
 	bool bBlocked = false;
 	for (int32 N = 0; N < 120; N++)
@@ -141,10 +129,10 @@ bool FKraterGroundShovelTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundLeftoversTest, "Krater.Ground.NothingIsLeftHanging", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundLeftoversTest, "Krater.Ground.NothingIsLeftHanging", KraterTest::Kind)
 bool FKraterGroundLeftoversTest::RunTest(const FString& Parameters)
 {
-	FKraterField Field = MakeGround();
+	FKraterField Field = KraterTest::MakeGround();
 	for (const FKraterBite& Bite : MakeBites(900, EKraterLayer::VoidGlass))
 	{
 		Field.Dig(Bite);
@@ -184,10 +172,10 @@ bool FKraterGroundLeftoversTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundEdgeTest, "Krater.Ground.ClaimWallsAndBedrockHold", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundEdgeTest, "Krater.Ground.ClaimWallsAndBedrockHold", KraterTest::Kind)
 bool FKraterGroundEdgeTest::RunTest(const FString& Parameters)
 {
-	FKraterField Field = MakeGround();
+	FKraterField Field = KraterTest::MakeGround();
 	for (double Z = 0; Z > -66; Z -= 1)
 	{
 		Field.Dig({ FVector(22.5, 0, Z), 2.f, EKraterLayer::VoidGlass });
@@ -201,10 +189,10 @@ bool FKraterGroundEdgeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundReplayTest, "Krater.Ground.SameBitesGiveTheSameGround", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundReplayTest, "Krater.Ground.SameBitesGiveTheSameGround", KraterTest::Kind)
 bool FKraterGroundReplayTest::RunTest(const FString& Parameters)
 {
-	FKraterField First = MakeGround(), Second = MakeGround();
+	FKraterField First = KraterTest::MakeGround(), Second = KraterTest::MakeGround();
 	const TArray<FKraterBite> Bites = MakeBites(500, EKraterLayer::Basalt);
 	double Volume = 0;
 	const double Start = FPlatformTime::Seconds();

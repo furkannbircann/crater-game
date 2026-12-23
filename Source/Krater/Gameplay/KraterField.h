@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KraterLoad.h"
 
 class UKraterTuning;
 
@@ -9,6 +10,23 @@ namespace EKraterLayer
 {
 	enum Type : int32 { Dust, Clay, BlueRock, Basalt, MeteorIron, VoidGlass, Bedrock, Count };
 }
+
+/** Crystals buried in the ground, cheapest first. */
+namespace EKraterCrystal
+{
+	enum Type : int32 { Turquoise, Gold, StarGlass, Iridium, Nebula, Count };
+}
+
+inline const TCHAR* const KraterLayerNames[EKraterLayer::Count] = { TEXT("Toz"), TEXT("Kil"), TEXT("Mavi kaya"), TEXT("Bazalt"), TEXT("Meteor demiri"), TEXT("Boşluk camı"), TEXT("Ana kaya") };
+inline const TCHAR* const KraterCrystalNames[EKraterCrystal::Count] = { TEXT("Turkuaz"), TEXT("Altın"), TEXT("Yıldız camı"), TEXT("İridyum"), TEXT("Nebula taşı") };
+
+struct FKraterCrystal
+{
+	/** In metres, on the field's own axes. */
+	FVector Place = FVector::ZeroVector;
+	int32 Kind = EKraterCrystal::Turquoise;
+	bool bDug = false;
+};
 
 /** One bite out of the ground. Everything a second player's game needs to cut the same hole. */
 struct FKraterBite
@@ -25,8 +43,14 @@ struct FKraterBiteResult
 {
 	/** Ground taken away, in m3. */
 	double Volume = 0.0;
+	/** Its weight and worth, crystals included. */
+	FKraterLoad Load;
+	/** The crystals that came loose, as places in the field's list. */
+	TArray<int32> Crystals;
 	/** The layer that was too hard for the tool, or INDEX_NONE. */
 	int32 BlockedLayer = INDEX_NONE;
+	/** The space the bite changed, in metres. Not valid when nothing was cut. */
+	FBox Changed = FBox(ForceInit);
 };
 
 /** The drawn surface of one chunk. Positions are in centimetres, ready for the engine. */
@@ -93,6 +117,9 @@ public:
 	/** The chunks changed since the last call. */
 	TArray<int32> TakeDirty();
 
+	/** Every crystal of this dig, the ones already dug included. */
+	const TArray<FKraterCrystal>& GetCrystals() const { return Crystals; }
+
 	static int32 Index(int32 I, int32 J, int32 K) { return I + NXY * (J + NXY * K); }
 	static FVector PointAt(int32 I, int32 J, int32 K) { return FVector(I * Cell - Half, J * Cell - Half, K * Cell + Bottom); }
 	const TArray<float>& GetDensity() const { return Density; }
@@ -104,6 +131,7 @@ private:
 		FIntVector Low = FIntVector(MAX_int32);
 		FIntVector High = FIntVector(-1);
 		double Volume = 0.0;
+		FKraterLoad Load;
 	};
 
 	double LayerTop(int32 Layer, double X, double Y) const;
@@ -111,12 +139,22 @@ private:
 	double KeepAt(const FVector& P, int32 MaxLayer) const;
 	void Lower(int32 I, int32 J, int32 K, float To, FCut& Cut);
 	void Tidy(FIntVector Low, FIntVector High, int32 MaxLayer, FCut& Cut);
+	void PlaceCrystals(const UKraterTuning& Tuning);
+	void LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Result);
+	/** How many times its surface price something is worth at this height. */
+	double Worth(double Z) const { return 1 + FMath::Max(0.0, -Z) * DepthBonus; }
 	void MarkDirty(const FCut& Cut);
 
 	TArray<float> Density;
 	TSet<int32> Dirty;
 	TArray<float> LayerDepth;
 	TArray<float> LayerHardness;
+	TArray<float> LayerValue;
+	TArray<float> CrystalValue;
+	TArray<float> CrystalKg;
+	TArray<FKraterCrystal> Crystals;
+	float KgPerCubicMetre = 0.f;
+	float DepthBonus = 0.f;
 	float BiteJag = 0.f;
 	float TidyWear = 0.f;
 	int32 TidyPiece = 0;

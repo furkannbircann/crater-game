@@ -1,11 +1,12 @@
 #include "KraterDigger.h"
+#include "KraterFurnace.h"
 #include "KraterGround.h"
+#include "KraterShapes.h"
 #include "KraterTuning.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -13,8 +14,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "UObject/ConstructorHelpers.h"
+#include "Kismet/GameplayStatics.h"
 
 AKraterDigger::AKraterDigger()
 {
@@ -43,29 +43,9 @@ AKraterDigger::AKraterDigger()
 	Lamp->SetInnerConeAngle(16.f);
 	Lamp->SetAttenuationRadius(2600.f);
 
-	// A small shovel from the engine's own shapes, until the tools get their models
 	Hand = CreateDefaultSubobject<USceneComponent>(TEXT("Hand"));
 	Hand->SetupAttachment(Camera);
 	Hand->SetRelativeLocation(FVector(48, 26, -30));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Plain(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	const auto Part = [&](const TCHAR* Name, UStaticMesh* Shape, FVector Location, FRotator Rotation, FVector Size)
-	{
-		UStaticMeshComponent* Piece = CreateDefaultSubobject<UStaticMeshComponent>(Name);
-		Piece->SetupAttachment(Hand);
-		Piece->SetStaticMesh(Shape);
-		Piece->SetMaterial(0, Plain.Object);
-		Piece->SetRelativeLocationAndRotation(Location, Rotation);
-		Piece->SetRelativeScale3D(Size / 100); // the shapes are one metre across
-		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Piece->SetCastShadow(false);
-		Piece->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-	};
-	Part(TEXT("Shaft"), Cylinder.Object, FVector(8, 0, 0), FRotator(90, 0, 0), FVector(3.4, 3.4, 62));
-	Part(TEXT("Grip"), Cylinder.Object, FVector(-23, 0, 0), FRotator(0, 0, 90), FVector(3.4, 3.4, 13));
-	Part(TEXT("Blade"), Cube.Object, FVector(48, 0, 1), FRotator(6, 0, 0), FVector(26, 18, 1.4));
-	Part(TEXT("Collar"), Cylinder.Object, FVector(35, 0, 0.5), FRotator(90, 0, 0), FVector(5, 5, 9));
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = Tune.Walk * 100;
@@ -80,24 +60,19 @@ AKraterDigger::AKraterDigger()
 void AKraterDigger::BeginPlay()
 {
 	Super::BeginPlay();
-	for (TActorIterator<AKraterGround> It(GetWorld()); It; ++It)
+	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
+
+	using S = FKraterShape;
+	const FColor Wood = FColor::FromHex("8a5535"), Steel = FColor::FromHex("95999e"), Orange = FColor::FromHex("ff8a2b");
+	for (const S& Shape : { S{ S::Cylinder, { 0.034, 0.034, 0.62 }, Wood, { 0.08, 0, 0 }, { 90, 0, 0 } }, S{ S::Cylinder, { 0.034, 0.034, 0.13 }, Wood, { -0.23, 0, 0 }, { 0, 0, 90 } },
+		S{ S::Box, { 0.26, 0.18, 0.014 }, Steel, { 0.48, 0, 0.01 }, { 6, 0, 0 } }, S{ S::Cylinder, { 0.05, 0.05, 0.09 }, Orange, { 0.35, 0, 0.005 }, { 90, 0, 0 } } })
 	{
-		Ground = *It;
-		break;
+		UStaticMeshComponent* Part = UKraterShapes::Add(Hand, Shape);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(false);
+		Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 	}
-	struct FPaint { const TCHAR* Part; FLinearColor Colour; };
-	const FPaint Paints[] = {
-		{ TEXT("Shaft"), { .22f, .09f, .035f } }, { TEXT("Grip"), { .22f, .09f, .035f } }, { TEXT("Blade"), { .30f, .32f, .35f } }, { TEXT("Collar"), { 1.f, .25f, .03f } } };
-	ForEachComponent<UStaticMeshComponent>(false, [&](UStaticMeshComponent* Piece)
-	{
-		for (const FPaint& Paint : Paints)
-		{
-			if (Piece->GetName() == Paint.Part)
-			{
-				Piece->CreateDynamicMaterialInstance(0)->SetVectorParameterValue(TEXT("Color"), Paint.Colour);
-			}
-		}
-	});
 }
 
 void AKraterDigger::PawnClientRestart()
@@ -129,6 +104,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	JumpAction = Action(EInputActionValueType::Boolean);
 	RunAction = Action(EInputActionValueType::Boolean);
 	DigAction = Action(EInputActionValueType::Boolean);
+	UseAction = Action(EInputActionValueType::Boolean);
 
 	Keys = NewObject<UInputMappingContext>(this);
 	const auto MoveKey = [&](const FKey& Key, bool bForward, bool bBack)
@@ -153,6 +129,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Keys->MapKey(JumpAction, EKeys::SpaceBar);
 	Keys->MapKey(RunAction, EKeys::LeftShift);
 	Keys->MapKey(DigAction, EKeys::LeftMouseButton);
+	Keys->MapKey(UseAction, EKeys::E);
 
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
 	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AKraterDigger::OnMove);
@@ -162,6 +139,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Started, [this](const FInputActionValue&) { SetRunning(true); });
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetRunning(false); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Started, [this](const FInputActionValue&) { SetDigging(true); });
+	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Sell(); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetDigging(false); });
 }
 
@@ -215,7 +193,23 @@ void AKraterDigger::Tick(float DeltaSeconds)
 		Movement->Velocity.Z = FMath::Min(Tune.JetSpeed * 100, Movement->Velocity.Z + Tune.JetPush * 100 * DeltaSeconds);
 	}
 
-	RefusalTime -= DeltaSeconds;
+	NoticeTime -= DeltaSeconds;
+	if (NoticeTime <= 0)
+	{
+		Notice.Reset();
+	}
+	if (Selling > 0)
+	{
+		AKraterFurnace* Open = GetFurnaceInReach();
+		if (Open && Bag.Kg > 0)
+		{
+			Open->Burn(Bag.Take(Selling * DeltaSeconds));
+		}
+		else
+		{
+			Selling = 0;
+		}
+	}
 	Cooldown = FMath::Max(0.f, Cooldown - DeltaSeconds);
 	if (bDigging && Cooldown <= 0)
 	{
@@ -238,16 +232,57 @@ void AKraterDigger::Bite()
 		return;
 	}
 	Cooldown = StrokeTime = Tune.ToolTime[Level - 1];
+	const double Room = Tune.BagCap - Bag.Kg;
+	if (Room <= 0.5)
+	{
+		Say(TEXT("Çanta dolu: fırına boşalt"), true);
+		return;
+	}
 	FKraterBite Cut;
 	Cut.Radius = Tune.ToolRadius + (Level - 1) * Tune.ToolRadiusStep;
 	Cut.Center = Hit + Way * Cut.Radius * Tune.BiteSink;
 	Cut.MaxLayer = Tune.ToolMaxLayer[Level - 1];
 	const FKraterBiteResult Result = Ground->Dig(Cut);
-	const bool bOutside = Result.Volume < 0.01 && FMath::Max(FMath::Abs(Cut.Center.X), FMath::Abs(Cut.Center.Y)) > FKraterField::Edge - Cut.Radius;
-	if (Result.BlockedLayer != INDEX_NONE || bOutside)
+	if (Result.Volume < 0.03 && Result.Crystals.IsEmpty())
 	{
-		Refusal = bOutside ? OutsideClaim : Result.BlockedLayer;
-		RefusalTime = 2;
+		if (Result.BlockedLayer == EKraterLayer::Bedrock)
+		{
+			Say(TEXT("Ana kaya: daha derine inilmez"), true);
+		}
+		else if (Result.BlockedLayer != INDEX_NONE)
+		{
+			Say(FString::Printf(TEXT("%s bu alet için çok sert"), KraterLayerNames[Result.BlockedLayer]), true);
+		}
+		else if (FMath::Max(FMath::Abs(Cut.Center.X), FMath::Abs(Cut.Center.Y)) > FKraterField::Edge - Cut.Radius)
+		{
+			Say(TEXT("Kazı alanının dışı"), true);
+		}
+	}
+	Bag.Pack(Result.Load, !Result.Crystals.IsEmpty(), Room);
+	if (!Result.Crystals.IsEmpty())
+	{
+		Say(KraterCrystalNames[Ground->GetField().GetCrystals()[Result.Crystals.Last()].Kind], false);
+	}
+}
+
+void AKraterDigger::Say(const FString& Line, bool bBad)
+{
+	Notice = Line;
+	bNoticeBad = bBad;
+	NoticeTime = 2;
+}
+
+AKraterFurnace* AKraterDigger::GetFurnaceInReach() const
+{
+	return Furnace && Furnace->IsInReach(GetActorLocation()) ? Furnace : nullptr;
+}
+
+void AKraterDigger::Sell()
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	if (GetFurnaceInReach() && Bag.Kg > 0)
+	{
+		Selling = FMath::Max<double>(Tune.SellSpeed, Bag.Kg / Tune.SellTime);
 	}
 }
 

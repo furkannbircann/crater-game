@@ -1,6 +1,7 @@
 #include "KraterPitGameMode.h"
 #include "KraterDemo.h"
 #include "KraterDigger.h"
+#include "KraterFurnace.h"
 #include "KraterGround.h"
 #include "KraterHUD.h"
 #include "KraterSky.h"
@@ -13,6 +14,7 @@ AKraterPitGameMode::AKraterPitGameMode()
 {
 	DefaultPawnClass = AKraterDigger::StaticClass();
 	HUDClass = AKraterHUD::StaticClass();
+	GameStateClass = AKraterGameState::StaticClass();
 }
 
 void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -21,8 +23,9 @@ void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options
 	UWorld* World = GetWorld();
 	World->SpawnActor<AKraterGround>();
 	World->SpawnActor<AKraterSky>();
+	World->SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
 	// Inside the claim, so the first stroke already digs, looking over it
-	Start = World->SpawnActor<APlayerStart>(FVector(0, -2000, 100), FRotator(0, 90, 0));
+	Start = World->SpawnActor<APlayerStart>(FVector(0, -2180, 100), FRotator(0, 90, 0));
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterDemo")))
 	{

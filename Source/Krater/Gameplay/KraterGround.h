@@ -7,6 +7,8 @@
 
 class UMaterialInterface;
 class UProceduralMeshComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
 class UTexture2D;
 
 /**
@@ -45,6 +47,8 @@ private:
 	/** Gives a mesh its surface, with the fine grain of the soil laid over it. */
 	void Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface) const;
 	UProceduralMeshComponent* AddMesh();
+	/** Draws the crystals in a space that the digging has come close to. */
+	void ShowCrystals(const FBox& Space);
 
 	/** The ready-made lit material the ground's texture goes into. */
 	UPROPERTY()
@@ -56,6 +60,14 @@ private:
 	/** One for each chunk, empty until the chunk has a surface. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UProceduralMeshComponent>> Meshes;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> CrystalMesh;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInterface>> CrystalPaints;
+	/** The crystals on show, by their place in the field's list. */
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UStaticMeshComponent>> CrystalsShown;
 
 	FKraterField Field;
 	bool bReady = false;

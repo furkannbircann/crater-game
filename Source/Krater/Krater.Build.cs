@@ -22,7 +22,9 @@ public class Krater : ModuleRules
 			"SlateCore",
 			"DeveloperSettings",
 			"ApplicationCore",
-			"ProceduralMeshComponent"
+			"ProceduralMeshComponent",
+			"MeshDescription",
+			"StaticMeshDescription"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

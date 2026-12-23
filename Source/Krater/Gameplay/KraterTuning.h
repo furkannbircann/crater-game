@@ -4,6 +4,24 @@
 #include "Engine/DeveloperSettings.h"
 #include "KraterTuning.generated.h"
 
+/** How the crystals of one layer are shared out. The shares of a layer add up to 1. */
+USTRUCT()
+struct FKraterCrystalMix
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Crystals")
+	float Turquoise = 0;
+	UPROPERTY(EditAnywhere, Category = "Crystals")
+	float Gold = 0;
+	UPROPERTY(EditAnywhere, Category = "Crystals")
+	float StarGlass = 0;
+	UPROPERTY(EditAnywhere, Category = "Crystals")
+	float Iridium = 0;
+	UPROPERTY(EditAnywhere, Category = "Crystals")
+	float Nebula = 0;
+};
+
 /**
  * Every tuning value of the dig, in metres, seconds and m/s.
  * Change them under Project Settings > Game > Krater; changes are saved to Config/DefaultGame.ini.
@@ -61,6 +79,52 @@ public:
 	/** A loose piece of up to this many voxels falls whole. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ground", meta = (ClampMin = 0, ClampMax = 2000))
 	int32 TidyPiece = 500;
+
+	/** Money for a kilo of each layer, dust first. */
+	UPROPERTY(Config, EditAnywhere, Category = "Value")
+	TArray<float> LayerValue = { 0.25f, 0.45f, 1.2f, 2.6f, 5.4f, 11.f };
+
+	UPROPERTY(Config, EditAnywhere, Category = "Value")
+	float KgPerCubicMetre = 6.f;
+
+	/** How much more everything is worth for each metre down, as a share. */
+	UPROPERTY(Config, EditAnywhere, Category = "Value")
+	float DepthBonus = 0.04f;
+
+	/** Which dig is laid out: another number puts the crystals elsewhere. */
+	UPROPERTY(Config, EditAnywhere, Category = "Crystals")
+	int32 Seed = 1;
+
+	/** Crystals in a cubic metre. */
+	UPROPERTY(Config, EditAnywhere, Category = "Crystals", meta = (ClampMin = 0, ClampMax = 0.12))
+	float CrystalDensity = 0.045f;
+
+	/** Money for each kind: turquoise, gold, star glass, iridium, nebula stone. */
+	UPROPERTY(Config, EditAnywhere, Category = "Crystals")
+	TArray<float> CrystalValue = { 14.f, 45.f, 150.f, 420.f, 1200.f };
+
+	UPROPERTY(Config, EditAnywhere, Category = "Crystals")
+	TArray<float> CrystalKg = { 5.f, 8.f, 10.f, 12.f, 14.f };
+
+	/** Which crystals each layer holds, dust first. */
+	UPROPERTY(Config, EditAnywhere, Category = "Crystals")
+	TArray<FKraterCrystalMix> CrystalMix = { { 1.f }, { 0.72f, 0.28f }, { 0.25f, 0.68f, 0.07f }, { 0.f, 0.42f, 0.58f }, { 0.f, 0.1f, 0.55f, 0.35f }, { 0.f, 0.f, 0.3f, 0.45f, 0.25f } };
+
+	/** Kilos the bag holds. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bag")
+	float BagCap = 100.f;
+
+	/** Seconds the furnace takes for a full bag. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bag")
+	float SellTime = 1.3f;
+
+	/** A small load goes in no slower than this many kilos a second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bag")
+	float SellSpeed = 70.f;
+
+	/** How near the furnace the bag can be emptied. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bag")
+	float FurnaceReach = 4.1f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float Walk = 5.2f;

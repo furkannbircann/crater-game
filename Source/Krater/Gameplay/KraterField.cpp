@@ -25,6 +25,14 @@ void FKraterField::Reset(const UKraterTuning& Tuning)
 	LayerHardness = Tuning.LayerHardness;
 	LayerDepth.SetNum(EKraterLayer::Bedrock - 1);
 	LayerHardness.SetNum(EKraterLayer::Bedrock);
+	LayerValue = Tuning.LayerValue;
+	LayerValue.SetNum(EKraterLayer::Count);
+	CrystalValue = Tuning.CrystalValue;
+	CrystalValue.SetNum(EKraterCrystal::Count);
+	CrystalKg = Tuning.CrystalKg;
+	CrystalKg.SetNum(EKraterCrystal::Count);
+	KgPerCubicMetre = Tuning.KgPerCubicMetre;
+	DepthBonus = Tuning.DepthBonus;
 	BiteJag = Tuning.BiteJag;
 	TidyWear = Tuning.TidyWear;
 	TidyPiece = Tuning.TidyPiece;
@@ -48,6 +56,34 @@ void FKraterField::Reset(const UKraterTuning& Tuning)
 	for (int32 Chunk = 0; Chunk < NumChunks; Chunk++)
 	{
 		Dirty.Add(Chunk);
+	}
+	PlaceCrystals(Tuning);
+}
+
+void FKraterField::PlaceCrystals(const UKraterTuning& Tuning)
+{
+	// Three by the start steer the first strokes
+	Crystals = { { FVector(0.5, -18.6, -0.12) }, { FVector(-0.9, -18.1, -0.95) }, { FVector(1.5, -17.7, -1.3) } };
+	constexpr double Wide = 44.4, Deep = 59;
+	FRandomStream Random(Tuning.Seed);
+	const int32 Count = FMath::RoundToInt32(Wide * Wide * Deep * Tuning.CrystalDensity);
+	for (int32 N = 0; N < Count; N++)
+	{
+		const double X = (Random.FRand() - 0.5) * Wide, Y = (Random.FRand() - 0.5) * Wide, Z = -0.7 - Random.FRand() * Deep;
+		float Pick = Random.FRand();
+		const int32 Layer = FMath::Min<int32>(LayerAt(FVector(X, Y, Z)), EKraterLayer::VoidGlass);
+		if (!Tuning.CrystalMix.IsValidIndex(Layer))
+		{
+			continue;
+		}
+		const FKraterCrystalMix& Mix = Tuning.CrystalMix[Layer];
+		const float Shares[EKraterCrystal::Count] = { Mix.Turquoise, Mix.Gold, Mix.StarGlass, Mix.Iridium, Mix.Nebula };
+		int32 Kind = 0;
+		while (Kind < EKraterCrystal::Nebula && (Pick -= Shares[Kind]) >= 0)
+		{
+			Kind++;
+		}
+		Crystals.Add({ FVector(X, Y, Z), Kind });
 	}
 }
 
@@ -145,7 +181,10 @@ bool FKraterField::Ray(const FVector& From, const FVector& Direction, double Rea
 void FKraterField::Lower(int32 I, int32 J, int32 K, float To, FCut& Cut)
 {
 	float& Value = Density[Index(I, J, K)];
-	Cut.Volume += FMath::Max(0.0, Fill(Value) - Fill(To)) * Cell * Cell * Cell;
+	const double Volume = FMath::Max(0.0, Fill(Value) - Fill(To)) * Cell * Cell * Cell, Kg = Volume * KgPerCubicMetre;
+	const FVector P = PointAt(I, J, K);
+	Cut.Volume += Volume;
+	Cut.Load.Add({ Kg, Kg * LayerValue[LayerAt(P)] * Worth(P.Z) });
 	Value = To;
 	Cut.Low = FIntVector(FMath::Min(Cut.Low.X, I), FMath::Min(Cut.Low.Y, J), FMath::Min(Cut.Low.Z, K));
 	Cut.High = FIntVector(FMath::Max(Cut.High.X, I), FMath::Max(Cut.High.Y, J), FMath::Max(Cut.High.Z, K));
@@ -193,9 +232,34 @@ FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
 	{
 		Tidy(Low, High, Bite.MaxLayer, Cut);
 		MarkDirty(Cut);
+		Result.Changed = FBox(PointAt(Cut.Low.X, Cut.Low.Y, Cut.Low.Z), PointAt(Cut.High.X, Cut.High.Y, Cut.High.Z));
 	}
 	Result.Volume = Cut.Volume;
+	Result.Load = Cut.Load;
+	LoosenCrystals(Bite, Result);
 	return Result;
+}
+
+/** Takes out the crystals a bite reached, and those whose ground is gone, so none is left floating. */
+void FKraterField::LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Result)
+{
+	const FBox Near = Result.Changed.IsValid ? Result.Changed.ExpandBy(Cell) : Result.Changed;
+	for (int32 N = 0; N < Crystals.Num(); N++)
+	{
+		FKraterCrystal& Crystal = Crystals[N];
+		const FVector& P = Crystal.Place;
+		if (Crystal.bDug)
+		{
+			continue;
+		}
+		const bool bReached = FVector::DistSquared(P, Bite.Center) < FMath::Square(Bite.Radius + 0.32) && LayerAt(P) <= Bite.MaxLayer;
+		if (bReached || (Near.IsValid && Near.IsInside(P) && Sample(P) < -0.12))
+		{
+			Crystal.bDug = true;
+			Result.Crystals.Add(N);
+			Result.Load.Add({ CrystalKg[Crystal.Kind], CrystalValue[Crystal.Kind] * Worth(P.Z) });
+		}
+	}
 }
 
 /** Clears what a cut leaves in and around its box, so nothing small is left to trip on. */

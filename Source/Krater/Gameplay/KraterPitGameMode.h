@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "KraterPitGameMode.generated.h"
 
-/** Builds the pit in an empty level: ground, sky and a place to start. */
+/** Builds the pit in an empty level: ground, sky, furnace and a place to start. */
 UCLASS()
 class AKraterPitGameMode : public AGameModeBase
 {

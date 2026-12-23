@@ -1,0 +1,100 @@
+#include "KraterShapes.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/ConstructorHelpers.h"
+
+UKraterShapes::UKraterShapes()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Default(TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque.MI_Default_Opaque"));
+	Forms = { Cube.Object, Cylinder.Object, Cone.Object };
+	Lit = Default.Object;
+}
+
+UMaterialInterface* UKraterShapes::Paint(UObject* Owner, const FColor& Colour, float Glow, float Roughness)
+{
+	const FLinearColor Linear = FLinearColor::FromSRGBColor(Colour);
+	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(GetDefault<UKraterShapes>()->Lit, Owner);
+	Paint->SetVectorParameterValue(TEXT("BaseColorFactor"), Linear);
+	Paint->SetVectorParameterValue(TEXT("EmissiveFactor"), Linear);
+	Paint->SetScalarParameterValue(TEXT("EmissiveStrength"), Glow);
+	Paint->SetScalarParameterValue(TEXT("RoughnessFactor"), Roughness);
+	Paint->SetScalarParameterValue(TEXT("MetallicFactor"), 0.f);
+	return Paint;
+}
+
+UStaticMeshComponent* UKraterShapes::Add(USceneComponent* Parent, const FKraterShape& Shape)
+{
+	UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Parent->GetOwner());
+	Part->SetupAttachment(Parent);
+	Part->SetStaticMesh(GetDefault<UKraterShapes>()->Forms[Shape.Form]);
+	Part->SetMaterial(0, Paint(Part, Shape.Colour, Shape.Glow, 0.7f));
+	Part->SetRelativeLocationAndRotation(Shape.Place * 100, Shape.Turn);
+	Part->SetRelativeScale3D(Shape.Size); // the engine's shapes are one metre across
+	Part->RegisterComponent();
+	return Part;
+}
+
+UStaticMesh* UKraterShapes::MakeCrystal(UObject* Owner)
+{
+	struct FSpike { FRotator Lean; double Length, Width; };
+	static const FSpike Spikes[] = { { { 4, 0, 6 }, 52, 13 }, { { 48, 20, 0 }, 40, 9 }, { { 40, 140, 0 }, 36, 8 }, { { 52, 255, 0 }, 33, 9 }, { { 150, 80, 0 }, 28, 9 }, { { 120, 310, 0 }, 30, 8 } };
+
+	FMeshDescription Description;
+	FStaticMeshAttributes Attributes(Description);
+	Attributes.Register();
+	const FPolygonGroupID Group = Description.CreatePolygonGroup();
+	const auto Face = [&](const FVector& Inside, const FVector& A, FVector B, FVector C)
+	{
+		FVector Normal = FVector::CrossProduct(C - A, B - A).GetSafeNormal();
+		if ((Normal | (A - Inside)) < 0)
+		{
+			Swap(B, C);
+			Normal = -Normal;
+		}
+		FVertexInstanceID Corners[3];
+		const FVector Points[3] = { A, B, C };
+		for (int32 N = 0; N < 3; N++)
+		{
+			const FVertexID Vertex = Description.CreateVertex();
+			Attributes.GetVertexPositions()[Vertex] = FVector3f(Points[N]);
+			Corners[N] = Description.CreateVertexInstance(Vertex);
+			Attributes.GetVertexInstanceNormals()[Corners[N]] = FVector3f(Normal);
+			Attributes.GetVertexInstanceTangents()[Corners[N]] = FVector3f((B - A).GetSafeNormal());
+			Attributes.GetVertexInstanceBinormalSigns()[Corners[N]] = 1;
+			Attributes.GetVertexInstanceUVs().Set(Corners[N], 0, FVector2f::ZeroVector);
+		}
+		Description.CreateTriangle(Group, Corners);
+	};
+	for (const FSpike& Spike : Spikes)
+	{
+		const FQuat Lean = (FQuat(FVector::UpVector, FMath::DegreesToRadians(Spike.Lean.Yaw)) * FQuat(FVector::RightVector, FMath::DegreesToRadians(Spike.Lean.Pitch)));
+		const auto At = [&](int32 Side, double Share, double Height)
+		{
+			const double Turn = Side * UE_DOUBLE_PI / 3;
+			return Lean.RotateVector(FVector(FMath::Cos(Turn) * Spike.Width * Share, FMath::Sin(Turn) * Spike.Width * Share, Height * Spike.Length));
+		};
+		const FVector Tip = Lean.RotateVector(FVector(0, 0, Spike.Length)), Middle = Tip * 0.4;
+		for (int32 Side = 0; Side < 6; Side++)
+		{
+			const FVector A = At(Side, 0.75, -0.1), B = At(Side + 1, 0.75, -0.1), C = At(Side, 1, 0.62), D = At(Side + 1, 1, 0.62);
+			Face(Middle, A, B, C);
+			Face(Middle, B, D, C);
+			Face(Middle, C, D, Tip);
+		}
+	}
+
+	UStaticMesh* Mesh = NewObject<UStaticMesh>(Owner);
+	Mesh->GetStaticMaterials().Add(FStaticMaterial());
+	UStaticMesh::FBuildMeshDescriptionsParams Params;
+	Params.bFastBuild = true;
+	Params.bMarkPackageDirty = false;
+	Params.bCommitMeshDescription = false;
+	Mesh->BuildFromMeshDescriptions({ &Description }, Params);
+	return Mesh;
+}
