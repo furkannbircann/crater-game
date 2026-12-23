@@ -16,12 +16,13 @@ After play: o küçük kalıntılar kalmasın onlar ilerde sorun yaratır
 After play: çok takılma yaşıyorum hatta çukura inemiyorum bile havada asılı kalıyor bu sorunu incele ve çöz takılma veya çukura inememe sorunun kaldır
 After play: tamam genel mantık bu daha teknolojik aletler kullanabilir daha teknolojik uzaysal makineler inşa edilebilir olsun alanı biraz daha büyütüp daha fazla geliştirme yapılabilir belirli bir süre sonra çok fazla para kazanmaya başladım geliştirmeleri hızlı hızlı açabildim o dengeyide koru uzun vakit geçirilecek bir oyun olsun
 After play: bir çıkıntıya yerleşip bakınca böyle bir bug oluyor düzelt
+After play: makineler bir makine satıcısında kilitli vaziyette dursun belirli bir ücret karşılığı açılsın makine ile alakalı geliştirmeler satın almalar tamamen oradan yönetilsin 1 2 3 4 gibi hazır şekilde kurulmasın 1 2 3 4 yerine başka bir yenilik getiririz
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
 **Genre:** Birinci şahıs artımlı kazı + otomasyon
 
-**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-7 makine seçme, R döndürme, X sökme, Q cevher tarayıcı. *(guessed)*
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama. *(guessed)*
 
 **Question:** Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
 
@@ -35,7 +36,7 @@ After play: bir çıkıntıya yerleşip bakınca böyle bir bug oluyor düzelt
 - View: 3D · Camera: birinci şahıs, eldeki alet görünür
 
 ## First minute
-Kraterin kenarında, elinde kürekle başlarsın. İlk vuruşta zemin oyulur, toz sıçrar, çanta dolar. Parlayan ilk cevheri görüp ona doğru kazarsın. Yukarıda fırına boşaltınca para sayarak artar. İlk para kovalı vince yeter: onu çukurun kenarına kurarsın ve sen kazarken yükünü kendi başına taşımaya başlar *(guessed)*.
+Kraterin kenarında, elinde kürekle başlarsın. İlk vuruşta zemin oyulur, toz sıçrar, çanta dolar. Parlayan ilk cevheri görüp ona doğru kazarsın. Yukarıda fırına boşaltınca para sayarak artar. İlk para kovalı vince yeter: kilidini makine satıcısında açar, alır, çukurun kenarına kurarsın ve sen kazarken yükünü kendi başına taşımaya başlar *(guessed)*.
 
 ## Challenge
 Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın gerektiğini söyler. Derine indikçe yakıt daha hızlı azalır. Yakıt biterse yüzeye çekilirsin ve çantadakilerin yarısını kaybedersin; para, makineler ve çukur kalır *(provisional)*.
@@ -43,7 +44,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 ## Core loop
 - Kaz: zemin oyulur, çanta cevherle dolar.
 - Yukarı çık ve sat: para artar.
-- Yükselt ya da makine kur: daha derine inersin, iş kendi kendine akar.
+- Tezgâhta kendini yükselt ya da satıcıdan makine alıp kur: daha derine inersin, iş kendi kendine akar.
 - Daha sert katmana takıl, tekrar yükselt. Yakıt biterse yükün yarısı gider, yeniden inersin.
 - Leads: kazı turu, kamera ve kayıp: mining · makineler ve akış: factory-automation · fiyatlar ve sayılar: idle-incremental · ortak: co-op *(guessed)*
 
@@ -60,7 +61,9 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler
 - [x] 10 seviye alet; son dördü ışınlı (Lazer kesici, İyon kesici, Yerçekimi kazıcısı, Tekillik delici)
 - [x] Cevher tarayıcı: yakındaki cevherler zeminin içinden parlar
-- [x] Derine indikçe açılan uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
+- [x] Makine satıcısı: yedi makine kilitli durur; ücretle açılır, satın alma ve makine yükseltmeleri yalnızca orada
+- [x] Alet kemeri (1-4): kazma aleti, cevher tarayıcı, duvara takılan 24 fener, satın alınıp kurulmayı bekleyen makineler
+- [x] Uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
 - [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, hesapla yaklaşık 5 saatte çekirdek
 - [x] Otomatik kayıt; çekirdekten sonra da oynanır
 - [x] Bot ortak: yanında kazar ve taşır (thin stand-in)
@@ -71,6 +74,8 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Otomasyon · in the slice *(guessed)*
 - Artımlı yükseltmeler · in the slice *(guessed)*
 - Uzay makineleri · in the slice
+- Makine satıcısı · in the slice
+- Alet kemeri ve fenerler · in the slice
 - Kayıt · in the slice
 - Çok oyunculu · thin stand-in *(guessed)*
 
@@ -78,6 +83,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 -
 
 ## Avoid
+- 1 2 3 4 ile makinelerin hazır kurulması *(you said)*
 - Paranın çok hızlı birikip geliştirmelerin hızlı hızlı açılması *(you said)*
 - Kazıdan sonra zeminde kalan küçük kalıntılar *(you said)*
 - Prestij ya da sıfırlama

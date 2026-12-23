@@ -98,11 +98,11 @@ window.CONFIG = {
   laser_growth: { value: 1.7, min: 1, max: 10, step: 0.05 },
 
   // Building prices: first one, and times per one standing
-  build_hoist: { value: 40, min: 5, max: 500, step: 5 },
+  build_hoist: { value: 30, min: 5, max: 500, step: 5 },
   build_hoist_growth: { value: 5, min: 1, max: 10, step: 0.5 },
   build_drill: { value: 800, min: 10, max: 2000, step: 10 },
   build_drill_growth: { value: 2.8, min: 1, max: 6, step: 0.1 },
-  build_belt: { value: 9, min: 1, max: 100, step: 1 },         // per metre
+  build_belt: { value: 200, min: 10, max: 2000, step: 10 },    // one hoist's belt, whatever its length
   build_belt_growth: { value: 2, min: 1, max: 5, step: 0.1 },
   build_drone: { value: 35000, min: 5, max: 140000, step: 5 },
   build_drone_growth: { value: 5, min: 1, max: 10, step: 0.05 },
@@ -143,11 +143,19 @@ window.CONFIG = {
   scan_wait_step: { value: 0.85, min: 0.4, max: 1, step: 0.01 },
   scan_show: { value: 7, min: 1, max: 20, step: 0.5 }, // s the crystals shine
 
-  // Space machines: the depth that opens each, m
-  open_drone: { value: 14, min: 0, max: 60, step: 1 },
-  open_gate: { value: 20, min: 0, max: 60, step: 1 },
-  open_dish: { value: 28, min: 0, max: 60, step: 1 },
-  open_laser: { value: 38, min: 0, max: 60, step: 1 },
+  // The machine seller: the fee that opens each lock, once
+  open_hoist: { value: 20, min: 0, max: 500, step: 5 },
+  open_drill: { value: 600, min: 0, max: 5000, step: 50 },
+  open_belt: { value: 150, min: 0, max: 2000, step: 10 },
+  open_drone: { value: 30000, min: 0, max: 200000, step: 1000 },
+  open_gate: { value: 15000, min: 0, max: 100000, step: 1000 },
+  open_dish: { value: 200000, min: 0, max: 1000000, step: 10000 },
+  open_laser: { value: 1000000, min: 0, max: 5000000, step: 50000 },
+
+  // Lamps for the pit walls (belt slot 3), free
+  lamp_max: { value: 24, min: 4, max: 60, step: 1 },           // how many you own (a reload applies it)
+  lamp_light: { value: 2, min: 0.5, max: 20, step: 0.5 },
+  lamp_range: { value: 12, min: 4, max: 24, step: 1 },         // m (a reload applies it)
 
   // Drone nest
   drone_speed: { value: 6, min: 1, max: 30, step: 0.5 }, // m/s at level 1

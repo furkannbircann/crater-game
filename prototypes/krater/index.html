@@ -68,6 +68,10 @@
   #shop section { position: relative; padding-left: 1.5rem; } #shop section::before { content: ''; position: absolute; left: .4rem; top: 1.7rem; bottom: 0; width: .2rem; background: #ff8a2b; }
   #shop h3 { margin-left: -1.5rem !important; } #shop button { position: relative; } #shop button::before { content: ''; position: absolute; left: -1.4rem; top: 1.2rem; width: 1.1rem; height: .2rem; background: #ff8a2b; }
   #shop .cols { align-items: start; }
+  #shop.mach { inset: 3vh 7vw; padding: .9rem 2rem .6rem; } #shop .rows { margin-top: .5rem; flex: 1; min-height: 0; overflow: auto; padding: .2rem; }
+  .mrow { display: grid; grid-template-columns: 3rem 1.15fr 1fr 1.7fr; gap: 0 1rem; align-items: center; background: #3a273080; margin-bottom: .35rem; padding: .2rem .2rem .2rem .8rem; }
+  .mrow svg { width: 2.7rem; height: 2.7rem; } .mrow.shut { background: #1c1216; } .mrow.shut > svg { filter: grayscale(1) brightness(.45); }
+  #shop .mrow button { margin: 0; padding: .2rem .8rem; line-height: 1.2; height: 100%; } #shop .mrow button::before { display: none; } .mrow.shut button { grid-column: 3 / 5; } .mrow .pips { margin: .2rem 0; }
   .pips { display: flex; gap: .25rem; margin: .35rem 0; } .pips i { height: .4rem; flex: 1; background: #5a4148; } .pips i.on { background: #ffb43d; }
 </style>
 </head>
@@ -80,7 +84,6 @@
     <div id="goal" class="panel"></div>
     <div id="gear" class="panel">
       <div class="line"><strong id="toolname"></strong></div>
-      <div class="line small"><span><span class="key">Q</span> Tarayıcı</span><span id="scantxt"></span></div>
       <div class="line small"><span>Çanta</span><span id="bagtxt"></span></div><div class="bar" id="bagbar"><i></i></div>
       <div class="line small"><span>Yakıt</span><span id="fueltxt"></span></div><div class="bar" id="fuelbar" style="margin-bottom:.1rem"><i></i></div>
     </div>
@@ -124,8 +127,8 @@ const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.wa
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 const CONTROLS = [
   ['WASD, Shift', 'yürü, koş'], ['Fare ya da ok tuşları', 'bak'], ['Sol tık ya da F', 'kaz (basılı tut)'],
-  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, al'], ['1 - 7', 'makine kur; derine indikçe yenileri açılır'], ['Q', 'cevher tarayıcı'],
-  ['R / X', 'vinci döndür / makineyi sök'], ['P / M / F3', 'mola / ses / chunk görünümü']];
+  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, makine satıcısı'], ['1 2 3 4', 'alet kemeri: kazma, tarayıcı, fener, makine'], ['Q', 'eline almadan tara'],
+  ['R / X', 'vinci döndür / makineyi ya da feneri sök'], ['P / M / F3', 'mola / ses / chunk görünümü']];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
 const MANUAL = params.get('manual') === '1';
@@ -411,16 +414,20 @@ const UPS = {
   laser: ['Yörünge lazeri', 8, l => `${low(LASMAX[l - 1])} keser, saniyede ${n1(1 / S1.lasT(l))} atış`],
   furnace: ['Fırın', 12, l => `satış fiyatı ×${n1(S1.sale(l))}`], mate: ['Çırak (bot)', 8, l => `${fmt(S1.mateCap(l))} kg taşır`],
 };
-const GROUPS = [['Sen', ['tool', 'bag', 'fuel', 'jet', 'scan']], ['Makineler', ['hoist', 'drill', 'belt']], ['Uzay', ['drone', 'dish', 'laser']], ['Kamp', ['furnace', 'mate']]];
-// The machines, by build key: what each is called, the list it stands in, how many, and the depth that opens it
+const GROUPS = [['Elindekiler', ['tool', 'scan']], ['Üstündekiler', ['bag', 'fuel', 'jet']], ['Kamp', ['furnace', 'mate']]];
+// The machines the seller keeps: what each is called, what it does, the list it stands in and how many may stand
 const MACH = [
-  { k: 'hoist', n: 'Kovalı vinç', a: 'hoists', top: 6, at: () => 0 }, { k: 'drill', n: 'Otomatik matkap', a: 'drills', top: 8, at: () => 0 }, { k: 'belt', n: 'Bant', at: () => 0 },
-  { k: 'drone', n: 'Dron yuvası', a: 'hubs', top: 3, at: () => tune.open_drone }, { k: 'gate', n: 'Işınlanma geçidi', at: () => tune.open_gate },
-  { k: 'dish', n: 'Asteroit yakalayıcı', a: 'dishes', top: 4, at: () => tune.open_dish }, { k: 'laser', n: 'Yörünge lazeri', a: 'lasers', top: 4, at: () => tune.open_laser }];
-const opened = m => state.deepest >= m.at();
-const shut = k => MACH.some(m => m.k === k) && !state.ever[k]; // a machine's branch opens with the first one built
+  { k: 'hoist', n: 'Kovalı vinç', a: 'hoists', top: 6, d: 'Kovasına düşen yükü yukarı çeker' }, { k: 'drill', n: 'Otomatik matkap', a: 'drills', top: 8, d: 'Kendi başına kuyu açar' }, { k: 'belt', n: 'Bant', top: 6, d: 'Bir vinci fırına bağlar' },
+  { k: 'drone', n: 'Dron yuvası', a: 'hubs', top: 3, d: 'Matkapları boşaltır, biteni taşır' }, { k: 'gate', n: 'Işınlanma geçidi', top: 1, d: 'Kamp ile çukur arasında ışınlar' },
+  { k: 'dish', n: 'Asteroit yakalayıcı', a: 'dishes', top: 4, d: 'Zemini tüketmeden kazandırır' }, { k: 'laser', n: 'Yörünge lazeri', a: 'lasers', top: 4, d: 'Gökten geniş kuyu açar' }];
+const mach = k => MACH.find(m => m.k === k);
+const up = m => m.k === 'belt' ? state.belts : m.k === 'gate' ? +!!state.gate : state[m.a].length, held = m => state.stock[m.k] || 0; // standing, and on the belt
+const shut = k => !!mach(k) && !state.open[k]; // the seller keeps it locked until its fee is paid
 const upCost = k => state.lv[k] >= UPS[k][1] ? Infinity : round(tune[k + '_cost'] * tune[k + '_growth'] ** (state.lv[k] - 1));
-const buildCost = MACH.map(m => () => m.k === 'belt' ? round(tune.build_belt * tune.build_belt_growth ** state.belts) : m.k === 'gate' ? (state.gate ? 0 : tune.build_gate) : round(tune['build_' + m.k] * tune['build_' + m.k + '_growth'] ** state[m.a].length));
+const buildCost = m => { const n = up(m) + held(m); return n >= m.top ? Infinity : m.k === 'gate' ? tune.build_gate : round(tune['build_' + m.k] * tune[`build_${m.k}_growth`] ** n); };
+// What a shop button costs: 'tool' is an upgrade, 'open-hoist' a lock, 'buy-hoist' one machine
+const price = id => { const [a, k] = id.split('-'); return !k ? upCost(a) : a === 'open' ? tune['open_' + k] : buildCost(mach(k)); };
+const able = id => !(id.startsWith('open-') ? 0 : shut(id.replace('buy-', ''))) && state.money >= price(id);
 function fmt(v) {
   if (v < 1e4) return n0(floor(v)); const [d, u] = v < 1e6 ? [1e3, ' bin'] : v < 1e9 ? [1e6, ' mn'] : v < 1e12 ? [1e9, ' mr'] : [1e12, ' tn'];
   return (v / d).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + u;
@@ -437,7 +444,7 @@ function ringS(x, z) { // nearest point on the ring
   return z < 0 ? clamp(x, -RR, RR) + RR : SIDE * 2 + RR - clamp(x, -RR, RR);
 }
 const ringTo = (a, b) => { let d = ((b - a) % RING + RING) % RING; return d > RING / 2 ? d - RING : d; }; // signed shortest way
-const FURN = { x: 0, z: -27.4 }, BENCH = { x: 6, z: -30.6 }, PAD = { x: -8, z: -33 }, HOMEGATE = { x: -5, z: -24.5 };
+const FURN = { x: 0, z: -27.4 }, BENCH = { x: 6, z: -30.6 }, VEND = { x: 12.6, z: -35 }, PAD = { x: -8, z: -33 }, HOMEGATE = { x: -5, z: -24.5 };
 
 // ---- State ---------------------------------------------------------------------------------
 let scene, state, nextId = 1;
@@ -448,7 +455,7 @@ function reset(saved = null) {
     p: { x: 0, y: 0.1, z: -22.6, px: 0, py: 0.1, pz: -22.6, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.32, ground: true, air: 0, cool: 0, swing: 0, jet: false, bob: 0, off: 0 },
     lv: { tool: 1, bag: 1, fuel: 1, jet: 1, scan: 1, hoist: 1, drill: 1, belt: 1, drone: 1, dish: 1, laser: 1, furnace: 1, mate: 1 },
     bag: load0(), fuel: tune.fuel_cap, ever: {}, dug: { you: 0, mate: 0, auto: 0 }, earned: { you: 0, auto: 0 },
-    hoists: [], drills: [], hubs: [], dishes: [], lasers: [], gate: null, deepest: 0, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
+    hoists: [], drills: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
     mate: { x: 7.5, y: 0, z: -22.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1, n: 0, bad: 0, walk: 0, jet: 0, hid: 0 },
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
     toast: '', toastT: 0, toastBad: false, sure: 0,
@@ -481,7 +488,7 @@ function unpack(c, text) {
 }
 function save() {
   saveT = tune.save_every; for (const c of stale) { const t = pack(c); if (t) packed[c] = t; else delete packed[c]; } stale.clear();
-  try { localStorage.setItem(SAVE, JSON.stringify({ sig: saveSig(), seed, nextId, state: { ...state, ghost: null, build: 0, shop: false, selling: 0 }, ore: ore.live.map(Number).join(''), packed })); }
+  try { localStorage.setItem(SAVE, JSON.stringify({ sig: saveSig(), seed, nextId, state: { ...state, ghost: null, build: 0, hand: 1, shop: false, selling: 0 }, ore: ore.live.map(Number).join(''), packed })); }
   catch { if (!state.saveBad) toast('Oyun kaydedilemedi: tarayıcı izin vermiyor', true, 5); state.saveBad = true; }
 }
 function readFirst() { DEPTH = depths(); return readSave(); }
@@ -489,9 +496,9 @@ function readSave() { try { const s = JSON.parse(localStorage.getItem(SAVE)); re
 function restore(s) {
   for (const c in s.packed) unpack(+c, s.packed[c]); packed = s.packed; [...s.ore].forEach((v, i) => { ore.live[i] = v === '1'; });
   Object.assign(state, s.state, { lv: { ...state.lv, ...s.state.lv } }); seed = s.seed; nextId = s.nextId;
+  if (!s.state.open) for (const m of MACH) if (state.ever[m.k]) state.open[m.k] = true; // a save from before the seller
 }
 function toast(s, bad = false, t = 2.6) { state.toast = s; state.toastT = t; state.toastBad = bad; }
-function pay(c) { if (state.money < c) { toast(`${fmt(c - state.money)} para daha gerekli`, true); tone(150, 0.15, 'square', 0.12); return false; } state.money -= c; return true; }
 function sell(L, who) {
   const v = L.val * S1.sale(); state.money += v; state.earned[who] += v; state.score = round(state.earned.you + state.earned.auto);
   if (who === 'auto') state.rate += v * 3; // the per-minute figure: a 20 s running average
@@ -543,7 +550,7 @@ function camAt(k) { // k: how far between the last step and this one
   return { x: x0, y: y0, z: z0 };
 }
 function solids() { // round things to walk around: x, z, radius, top
-  const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2]];
+  const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2], ...[-4.6, -3.2, -1.9, -0.6, 0.6, 1.9, 3.2].map(q => [VEND.x + q, VEND.z, 1, 3.4])];
   for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]); for (const h of state.hubs) a.push([h.x, h.z, 1.6, 3]); for (const h of state.dishes) a.push([h.x, h.z, 2.7, 4]);
   for (const d of state.drills) a.push([d.x, d.z, 1, d.y + 2.2]);
   return a;
@@ -571,13 +578,12 @@ function updatePlayer(dt) {
   if (p.ground) { const v = hypot(p.vx, p.vz) * dt; if (v > 0.01) { const b = floor(p.bob / 2.1); p.bob += v; if (floor(p.bob / 2.1) !== b) noise(320, 0.07, 0.07); } }
   // Fuel: burns below the rim, faster with depth; fills up on the surface
   const deep = -p.y;
-  if (deep > state.deepest) { MACH.forEach((m, i) => { if (m.at() > state.deepest && m.at() <= deep) { toast(`Yeni makine açıldı: ${m.n} (${i + 1})`, false, 5); [440, 660, 880, 1100].forEach(q => tone(q, 0.6, 'triangle', 0.14)); } }); state.deepest = deep; }
   if (deep > 1.2) {
     state.fuel -= T0.fuel_use * (1 + deep * T0.fuel_depth) * heavy * dt;
     if (state.fuel < S1.fuel() * 0.25 && floor(state.t / 1.6) !== floor((state.t - dt) / 1.6)) tone(520, 0.12, 'square', 0.08);
   } else if (deep < 0.8) state.fuel = min(S1.fuel(), state.fuel + S1.fuel() * 0.5 * dt);
   if (state.fuel <= 0 && deep > 0.8 && state.rescue <= 0) {
-    state.fuel = 0; state.rescue = 2.4; state.build = 0; state.lost = state.bag.kg * T0.fuel_lost;
+    state.fuel = 0; state.rescue = 2.4; putAway(); state.lost = state.bag.kg * T0.fuel_lost;
     take(state.bag, state.lost); tone(300, 0.9, 'sawtooth', 0.15, 60);
     if (state.core.held) { state.core.held = false; const g = ray(p.x, p.y + 1, p.z, 0, -1, 0, 60); state.core.x = p.x; state.core.z = p.z; state.core.y = (g ? g.y : p.y) + 0.8; }
   }
@@ -588,7 +594,7 @@ function updatePlayer(dt) {
 }
 function playerDig(dt) {
   const p = state.p; p.cool -= dt; p.swing = max(0, p.swing - dt / S1.toolT());
-  if (state.build || state.core.held || !(down.has('Mouse0') || down.has('KeyF')) || p.cool > 0) return;
+  if (state.hand !== 1 || state.core.held || !(down.has('Mouse0') || down.has('KeyF')) || p.cool > 0) return;
   p.cool = S1.toolT(); p.swing = 1;
   const [dx, dy, dz] = facing(), h = ray(p.x, eye(), p.z, dx, dy, dz, tune.reach), lv = state.lv.tool, space = S1.bag() - state.bag.kg;
   p.beam = h ? { x: h.x, y: h.y, z: h.z } : { x: p.x + dx * tune.reach, y: eye() + dy * tune.reach, z: p.z + dz * tune.reach };
@@ -615,7 +621,7 @@ function playerDig(dt) {
 function fly(o, n) { lumps.push({ x: o.x[n], y: o.y[n], z: o.z[n], to: 'you', t: 0, d: 0.45, k: ND + o.k[n], s: 0.24 }); }
 let marks = [], marksT = 0; // what the last scan found, for the eye only
 function scan(dt) { // Q: crystals around you shine through the ground for a while
-  state.scanT = max(0, state.scanT - dt); if (!pressed('KeyQ')) return;
+  state.scanT = max(0, state.scanT - dt); if (!(pressed('KeyQ') || state.hand === 2 && (pressed('Mouse0') || pressed('KeyF')))) return;
   if (state.scanT > 0) { toast(`Tarayıcı ${n0(ceil(state.scanT))} sn sonra hazır`, true, 1.2); return; }
   const p = state.p, R = S1.scanR(), got = []; state.scanT = S1.scanT();
   for (let n = 0; n < ore.n; n++) if (ore.live[n]) { const d = hypot(ore.x[n] - p.x, ore.y[n] - p.y - 1, ore.z[n] - p.z); if (d < R) got.push([d, n]); }
@@ -631,7 +637,8 @@ function target() { // the nearest thing to use, with its prompt
   if (up && d(FURN.x, FURN.z) < 4.1) return state.bag.kg > 0 ? { do: 'sell', s: `Fırına boşalt: ${fmt(state.bag.val * S1.sale())} para` } : { do: '', s: 'Çanta boş' };
   if (state.gate && up && d(HOMEGATE.x, HOMEGATE.z) < 1.7) return { do: 'gate', s: `Geçitten ${n0(-state.gate.y)} metreye in`, to: state.gate };
   if (state.gate && hypot(p.x - state.gate.x, p.y - state.gate.y, p.z - state.gate.z) < 2) return { do: 'gate', s: 'Geçitten kampa çık', to: { x: HOMEGATE.x, y: 0.1, z: HOMEGATE.z }, x: state.gate, m: 4 };
-  if (up && d(BENCH.x, BENCH.z) < 3) return { do: 'shop', s: 'Tezgâh: yükseltmeler' };
+  if (up && d(BENCH.x, BENCH.z) < 3) return { do: 'bench', s: 'Tezgâh: aletin, üstündekiler, kamp' };
+  if (up && abs(p.x - VEND.x) < 5.4 && abs(p.z - VEND.z) < 3.8) return { do: 'mach', s: 'Makine satıcısı' };
   for (const h of state.hoists) if (up && d(h.hx, h.hz) < 2.4) return { do: h.hop.kg > 1 ? 'hop' : '', h, s: h.hop.kg > 1 ? `Hazneden al: ${n0(h.hop.kg)} kg` : 'Hazne boş', x: h, m: 0 };
   for (const q of state.drills) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2.6) return { do: q.load.kg > 1 ? 'hop' : '', h: { hop: q.load }, s: q.load.kg > 1 ? `Matkaptan al: ${n0(q.load.kg)} kg` : 'Matkap boş', x: q, m: 1 };
   for (const q of state.hubs) if (up && d(q.x, q.z) < 3) return { do: '', s: `Dron yuvası: ${q.dr.length} dron`, x: q, m: 3 };
@@ -663,14 +670,15 @@ function interact(dt) {
   if (!g) return;
   if (pressed('KeyE')) {
     if (g.do === 'sell') { state.selling = max(70, state.bag.kg / 1.3); state.pip = 0; }
-    else if (g.do === 'shop') openShop();
+    else if (g.do === 'bench' || g.do === 'mach') openShop(g.do);
     else if (g.do === 'hop') { const s = S1.bag() - state.bag.kg; if (s < 1) toast('Çanta dolu', true); else { merge(state.bag, take(g.h.hop, s)); noise(600, 0.2, 0.25); } }
     else if (g.do === 'gate') { Object.assign(p0(), { x: g.to.x, y: g.to.y + 0.05, z: g.to.z, px: g.to.x, py: g.to.y + 0.05, pz: g.to.z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; tone(200, 0.6, 'sine', 0.25, 1600); tone(1600, 0.6, 'triangle', 0.1, 300); }
     else if (g.do === 'win') { events.push('win'); state.won = true; state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek yüzeyde'; scene = 'results'; unlock(); [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
-  } else if (pressed('KeyX') && g.x) { // taking a machine down gives its whole price back
-    const m = MACH[g.m]; if (m.k === 'gate') state.gate = null; else state[m.a].splice(state[m.a].indexOf(g.x), 1);
-    state.money += buildCost[g.m](); for (const L of [g.x.hop, g.x.load, ...(g.x.dr || []).map(d => d.load)]) if (L) sell(L, 'you');
-    toast('Makine söküldü, parası iade edildi'); noise(300, 0.3, 0.3);
+  } else if (pressed('KeyX') && g.x && state.hand !== 3) { // a machine taken down goes back on the belt
+    const m = MACH[g.m], add = k => { state.stock[k] = (state.stock[k] || 0) + 1; }; if (m.k === 'gate') state.gate = null; else state[m.a].splice(state[m.a].indexOf(g.x), 1);
+    add(m.k); if (g.x.belt) { state.belts--; add('belt'); }
+    for (const L of [g.x.hop, g.x.load, ...(g.x.dr || []).map(d => d.load)]) if (L) sell(L, 'you');
+    toast(`${m.n} söküldü: kemerinde, 4`); noise(300, 0.3, 0.3);
   }
 }
 
@@ -684,54 +692,76 @@ function hoistAt(s, rot) {
   const r = ringPos(s), x = r.x + r.nx * 1.8, z = r.z + r.nz * 1.8, ang = atan2(r.nx, r.nz) + rot;
   return { s, x, z, hx: r.x, hz: r.z, ang, face: atan2(r.nx, r.nz), bx: x + sin(ang) * tune.lift_boom, bz: z + cos(ang) * tune.lift_boom };
 }
-const full = i => state[MACH[i].a].length >= MACH[i].top ? `En çok ${MACH[i].top} tane kurulur` : '', nearLaser = (x, z) => state.lasers.some(o => hypot(o.x - x, o.z - z) < 6) ? 'Bir lazere çok yakın' : '';
+const nearLaser = (x, z) => state.lasers.some(o => hypot(o.x - x, o.z - z) < 6) ? 'Bir lazere çok yakın' : '';
 function plan() { // where the machine in hand would stand, and why it cannot
   const p = state.p, [dx, dy, dz] = facing(), n = state.build, seen = ray(p.x, eye(), p.z, dx, dy, dz, 14), g = seen || { x: p.x + dx * 7, y: p.y, z: p.z + dz * 7 };
   if (n === 1) {
     const s = round(ringS(g.x, g.z)) % RING, t = s % SIDE, h = hoistAt(s, state.rot * 0.6);
-    const why = p.y < -1.2 ? 'Vinç yüzeyden kurulur' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : abs(ringTo(s, SF)) < 8 ? 'Fırına çok yakın' : state.hoists.some(o => abs(ringTo(s, o.s)) < 5) ? 'Başka bir vince çok yakın' : full(0);
-    return { n, ...h, y: 0, cost: buildCost[0](), why };
+    const why = p.y < -1.2 ? 'Vinç yüzeyden kurulur' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : abs(ringTo(s, SF)) < 8 ? 'Fırına çok yakın' : state.hoists.some(o => abs(ringTo(s, o.s)) < 5) ? 'Başka bir vince çok yakın' : '';
+    return { n, ...h, y: 0, why };
   }
   if (n === 2) {
     const x = clamp(g.x, -20.5, 20.5), z = clamp(g.z, -20.5, 20.5), y = topY(x, z);
-    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Matkap kazı alanına kurulur' : y < g.y - 2 || y > g.y + 2 ? 'Üstü açık bir yer seç' : hypot(x - p.x, z - p.z) < 1.5 ? 'Biraz uzağa bak' : state.drills.some(o => hypot(o.x - x, o.z - z) < 3.6) ? 'Başka bir matkaba çok yakın' : nearLaser(x, z) || full(1);
-    return { n, x, y, z, cost: buildCost[1](), why, note: state.hubs.length || state.hoists.some(h => hypot(h.bx - x, h.bz - z) < S1.catch()) ? '' : 'Vinç menzili dışında: yükünü sen alırsın' };
+    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Matkap kazı alanına kurulur' : y < g.y - 2 || y > g.y + 2 ? 'Üstü açık bir yer seç' : hypot(x - p.x, z - p.z) < 1.5 ? 'Biraz uzağa bak' : state.drills.some(o => hypot(o.x - x, o.z - z) < 3.6) ? 'Başka bir matkaba çok yakın' : nearLaser(x, z);
+    return { n, x, y, z, why, note: state.hubs.length || state.hoists.some(h => hypot(h.bx - x, h.bz - z) < S1.catch()) ? '' : 'Vinç menzili dışında: yükünü sen alırsın' };
   }
   if (n === 4 || n === 6) { // on the crater floor behind the ring: drones close in, the asteroid catcher further out
     const s = round(ringS(g.x, g.z)) % RING, t = s % SIDE, r = ringPos(s, n === 4 ? 4.6 : 10), list = n === 4 ? state.hubs : state.dishes;
-    const why = p.y < -1.2 ? 'Yüzeyden kurulur' : s < SIDE && (n === 6 || abs(ringTo(s, SF)) < 17) ? 'Kampa sığmaz: başka bir kenar seç' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : list.some(o => hypot(o.x - r.x, o.z - r.z) < (n === 4 ? 6 : 9)) ? 'Bir başkasına çok yakın' : full(n - 1);
-    return { n, x: r.x, y: 0, z: r.z, face: atan2(r.nx, r.nz), cost: buildCost[n - 1](), why };
+    const why = p.y < -1.2 ? 'Yüzeyden kurulur' : s < SIDE && (n === 6 || abs(ringTo(s, SF)) < 17) ? 'Kampa sığmaz: başka bir kenar seç' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : list.some(o => hypot(o.x - r.x, o.z - r.z) < (n === 4 ? 6 : 9)) ? 'Bir başkasına çok yakın' : '';
+    return { n, x: r.x, y: 0, z: r.z, face: atan2(r.nx, r.nz), why };
   }
   if (n === 5) {
     const f = seen ? floorUnder(g.x, g.z, g.y + 0.5, g.y - 3) : null, q = f !== null && f !== Infinity ? { x: g.x, y: f, z: g.z } : p; // looking at a wall, as in a narrow shaft: where you stand
-    return { n, x: q.x, y: q.y, z: q.z, face: p.yaw, cost: buildCost[4](), why: q === p && !p.ground ? 'Önce yere bas' : max(abs(q.x), abs(q.z)) > 22 || q.y > -2 ? 'Geçit çukurun içine kurulur' : '' };
+    return { n, x: q.x, y: q.y, z: q.z, face: p.yaw, why: q === p && !p.ground ? 'Önce yere bas' : max(abs(q.x), abs(q.z)) > 22 || q.y > -2 ? 'Geçit çukurun içine kurulur' : '' };
   }
   if (n === 7) {
     const x = clamp(g.x, -19, 19), z = clamp(g.z, -19, 19), y = topY(x, z);
-    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Lazer kazı alanına ateş eder' : y < g.y - 3 || y > g.y + 3 ? 'Üstü açık bir yer seç' : nearLaser(x, z) || (state.drills.some(o => hypot(o.x - x, o.z - z) < 5.5) ? 'Bir matkaba çok yakın' : full(6));
-    return { n, x, y, z, face: 0, cost: buildCost[6](), why };
+    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Lazer kazı alanına ateş eder' : y < g.y - 3 || y > g.y + 3 ? 'Üstü açık bir yer seç' : nearLaser(x, z) || (state.drills.some(o => hypot(o.x - x, o.z - z) < 5.5) ? 'Bir matkaba çok yakın' : '');
+    return { n, x, y, z, face: 0, why };
   }
   const h = state.hoists.filter(o => !o.belt).sort((a, b) => hypot(a.hx - g.x, a.hz - g.z) - hypot(b.hx - g.x, b.hz - g.z))[0];
   const cells = h ? beltPath(h) : [];
-  return { n, h, cells, cost: round(max(3, cells.length) * tune.build_belt * tune.build_belt_growth ** state.belts), why: !h ? (state.hoists.length ? 'Bütün vinçler bantlı' : 'Önce bir vinç kur') : p.y < -1.2 ? 'Bant yüzeyden kurulur' : '' };
+  return { n, h, cells, why: !h ? (state.hoists.length ? 'Bütün vinçler bantlı' : 'Önce bir vinç kur') : p.y < -1.2 ? 'Bant yüzeyden kurulur' : '' };
+}
+// The tool belt: 1 the digging tool, 2 the scanner, 3 lamps, 4 the machines bought and not yet standing
+function putAway() { state.hand = 1; state.build = 0; state.ghost = null; }
+function pick(i, k) { // k: the machine to take; pressing 4 again takes the next kind
+  if (i < 4) { state.hand = i; state.build = 0; tone(500, 0.05, 'square', 0.06); return; }
+  const own = MACH.filter(held); if (!own.length) { toast('Elinde makine yok: makine satıcısından al', true); tone(150, 0.15, 'square', 0.12); return; }
+  const now = own.indexOf(MACH[state.build - 1]), m = k ? mach(k) : own[(now + 1) % own.length]; state.hand = 4; state.build = MACH.indexOf(m) + 1; tone(500, 0.05, 'square', 0.06);
+}
+let lampT = 0;
+function lamps(dt) { // lamps hold on to the ground they were put on; dug loose, they come back to the belt
+  const L = state.lamps, p = state.p;
+  if ((lampT -= dt) <= 0) { lampT = 0.25; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (sample(l.x - l.nx * 0.3, l.y - l.ny * 0.3, l.z - l.nz * 0.3) <= 0) { if (hypot(l.x - p.x, l.y - p.y, l.z - p.z) < 14) toast('Bir fenerin zemini kazıldı: kemerine döndü'); L.splice(i, 1); } } }
+  if (state.hand !== 3) return;
+  if (pressed('KeyX')) {
+    let b = -1, bd = 3.5; L.forEach((l, i) => { const d = hypot(l.x - p.x, l.y - p.y - 1.2, l.z - p.z); if (d < bd) { bd = d; b = i; } });
+    if (b < 0) toast('Yakında fener yok', true, 1.2); else { L.splice(b, 1); tone(420, 0.08, 'square', 0.08); }
+  } else if (pressed('Mouse0') || pressed('KeyF')) {
+    const [dx, dy, dz] = facing(), h = ray(p.x, eye(), p.z, dx, dy, dz, tune.reach + 1), e = 0.25;
+    const why = !h ? 'Duvara ya da zemine yaklaş' : L.length >= tune.lamp_max ? 'Fener kalmadı: birini X ile sök' : L.some(l => hypot(l.x - h.x, l.y - h.y, l.z - h.z) < 1) ? 'Başka bir fenere çok yakın' : '';
+    if (why) { toast(why, true, 1.6); tone(150, 0.15, 'square', 0.12); return; }
+    const g = [sample(h.x - e, h.y, h.z) - sample(h.x + e, h.y, h.z), sample(h.x, h.y - e, h.z) - sample(h.x, h.y + e, h.z), sample(h.x, h.y, h.z - e) - sample(h.x, h.y, h.z + e)], q = hypot(...g) || 1;
+    L.push({ x: h.x, y: h.y, z: h.z, nx: g[0] / q, ny: g[1] / q, nz: g[2] / q }); state.ever.lamp = true; noise(900, 0.06, 0.25); tone(880, 0.12, 'triangle', 0.15);
+  }
 }
 function building() {
-  for (let i = 1; i <= MACH.length; i++) if (pressed('Digit' + i)) {
-    const m = MACH[i - 1]; if (!opened(m)) { toast(`${m.n}: ${m.at()} metreye inince açılır`, true); tone(150, 0.15, 'square', 0.12); continue; }
-    state.build = state.core.held || state.build === i ? 0 : i; tone(500, 0.05, 'square', 0.06); hit.delete('KeyF'); }
-  if (pressed('Mouse2')) state.build = 0;
+  if (state.core.held) { putAway(); return; }
+  for (let i = 1; i <= 4; i++) if (pressed('Digit' + i)) { pick(i); hit.delete('KeyF'); }
+  if (pressed('Mouse2')) putAway();
   if (!state.build) { state.ghost = null; return; }
   if (pressed('KeyR')) state.rot = state.rot >= 1 ? -1 : state.rot + 1;
   const g = state.ghost = plan();
   if (!(pressed('Mouse0') || pressed('KeyF') || pressed('Enter'))) return;
   if (g.why) { toast(g.why, true); tone(150, 0.15, 'square', 0.12); return; }
-  if (!pay(g.cost)) return;
+  state.stock[MACH[g.n - 1].k]--;
   if (g.n === 1) { state.hoists.push({ id: nextId++, ...hoistAt(g.s, state.rot * 0.6), y: 3.4, t: 0, st: 'down', w: 0, load: load0(), hop: load0(), belt: false, rel: 0 }); state.ever.hoist = true; }
   else if (g.n === 2) { state.drills.push({ id: nextId++, x: g.x, y: g.y, z: g.z, load: load0(), n: 0, t: 0, st: 'run', bad: 0 }); state.ever.drill = true; }
   else if (g.n === 5) { state.gate = { x: g.x, y: g.y, z: g.z, face: g.face }; state.ever.gate = true; }
   else if (g.n > 3) { const m = MACH[g.n - 1]; state[m.a].push({ id: nextId++, x: g.x, y: g.y, z: g.z, face: g.face, t: 0, n: 0, bad: 0, up: 0, st: 'run', load: load0(), dr: [] }); state.ever[m.k] = true; }
   else { for (const [s, d] of g.cells) state.belt[s] = d; g.h.belt = true; state.belts++; state.ever.belt = true; }
-  toast(`${MACH[g.n - 1].n} kuruldu`); state.build = 0; state.ghost = null; state.p.cool = 0.4;
+  toast(`${MACH[g.n - 1].n} kuruldu`); putAway(); state.p.cool = 0.4;
   noise(200, 0.35, 0.5, 'lowpass'); tone(110, 0.2, 'square', 0.15); tone(660, 0.2, 'triangle', 0.15);
 }
 
@@ -900,20 +930,22 @@ function updateMate(dt) {
 
 // ---- What to do next: one line at a time ----------------------------------------------------
 function goal() {
-  const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool');
+  const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool'), need = m => (s.open[m.k] ? 0 : tune['open_' + m.k]) + buildCost(m);
+  const say = { hoist: 'vinci çukurun kenarına kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
+  const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : s.money >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
   if (!e.dug) return ['Zemini kaz: sol tıkı basılı tut', null];
   if (!e.ore) { let b = -1, bd = 1e9; for (let i = 0; i < min(3, ore.n); i++) { const d = hypot(ore.x[i] - s.p.x, ore.z[i] - s.p.z); if (ore.live[i] && d < bd) { bd = d; b = i; } } return ['Parlayan turkuaza doğru kaz', b < 0 ? null : { x: ore.x[b], y: ore.y[b], z: ore.z[b] }]; }
   if (!e.sold) return s.bag.kg < S1.bag() * 0.6 ? ['Çantanı doldur, sonra fırına boşalt', null] : ['Fırının önünde E ile boşalt', f];
-  if (!e.hoist) return s.money >= buildCost[0]() ? ['1\'e bas, kovalı vinci çukurun kenarına kur', null] : [`İlk vinç için ${buildCost[0]()} para topla`, s.bag.kg > S1.bag() * 0.9 ? f : null];
+  if (!e.hoist) return get('hoist');
   const h = s.hoists[0];
   if (!e.lift && h) return ['Vincin kovasının yanında kaz: yükünü o taşısın', { x: h.bx, y: h.y + 0.6, z: h.bz }];
+  if (!e.lamp && s.p.y < -9) return ['Karanlık oldu: 3\'e bas, duvara fener tak', null];
   if (s.lv.tool < 3) return s.money >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [s.seen >= 2 ? `Mavi kaya için Kaya matkabı gerekli: ${fmt(c)} para` : `Derine kaz, sonraki alet: ${fmt(c)} para`, null];
-  if (!e.drill) return ['2\'ye bas, çukura bir otomatik matkap kur', null];
-  if (!e.belt) return ['3\'e bas, vinci fırına bantla bağla', null];
+  if (!e.drill) return get('drill');
+  if (!e.belt) return get('belt');
   if (s.won) return ['Krater senin: makineleri büyütmeye devam et', null];
-  const say = { drone: 'matkapları boşaltacak dron yuvasını kur', gate: 'çukurun dibine ışınlanma geçidini kur', dish: 'kraterin dışına asteroit yakalayıcı kur', laser: 'çukura yörünge lazerini kur' };
-  for (let i = 3; i < MACH.length; i++) if (opened(MACH[i]) && !e[MACH[i].k] && s.money >= buildCost[i]()) return [`${i + 1}'${[, , , , 'e', 'e', 'ya', 'ye'][i + 1]} bas, ${say[MACH[i].k]}`, null];
+  for (const m of MACH.slice(3)) if (held(m) || !e[m.k] && s.money >= need(m)) return get(m.k);
   if (s.lv.tool < 9) return s.money >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [`Sonraki alet ${TOOLS[s.lv.tool]}: ${fmt(c)} para`, null];
   return ['Çekirdeğe in ve onu sök', s.core];
 }
@@ -947,8 +979,8 @@ const at3 = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 
 const beamMesh = (color, opacity) => new T.Mesh(cyl(1, 1, 1, 8), new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
 const MODEL = {
-  hoist() {
-    const g = new T.Group(), L = tune.lift_boom;
+  hoist(L = tune.lift_boom) {
+    const g = new T.Group();
     const base = mk([[box(2.4, 0.35, 2.4), DK, 0, 0.17, 0], ...stripes(2.4, 0.2, 0.08, 0, 0.42, 1.2), ...[-1, 1].flatMap(a => [-1, 1].map(b => [box(0.24, 4.1, 0.24), OR, a * 0.8, 2.2, b * 0.8, -b * 0.06, 0, a * 0.06])),
       [box(1.7, 0.16, 0.16), OR, 0, 1.7, 0.86], [box(0.16, 0.16, 1.7), OR, 0.86, 2.4, 0], [box(0.16, 0.16, 1.7), OR, -0.86, 2.4, 0], [box(1.9, 0.25, 1.9), DK, 0, 4.25, 0],
       [cyl(0.95, 0.35, 0.95, 4), ST, 0, 1.45, -1.8, 0, PI / 4], [cyl(1.02, 1.02, 0.14, 4), OR, 0, 1.95, -1.8, 0, PI / 4], ...[-1, 1].map(a => [box(0.14, 1.1, 0.14), DK, a * 0.55, 0.55, -1.8])]);
@@ -1000,6 +1032,27 @@ const MODEL = {
   },
   bench() {
     return { g: mk([[box(3, 0.18, 1.3), WD, 0, 1.05, 0], ...[-1, 1].flatMap(a => [-1, 1].map(b => [box(0.18, 1, 0.18), DK, a * 1.3, 0.5, b * 0.5])), [box(3.2, 1.5, 0.14), '#3b5f79', 0, 2.1, -0.62], [box(0.12, 1, 0.1), ST, -1, 2.1, -0.5, 0, 0, 0.5], [box(0.34, 0.3, 0.1), OR, -0.75, 2.55, -0.5, 0, 0, 0.5], [box(0.9, 0.08, 0.1), ST, 0.1, 2.35, -0.5, 0, 0, -0.4], [cyl(0.2, 0.2, 0.1, 6), OR, 0.95, 2.2, -0.5, PI / 2], [box(0.7, 0.1, 0.5), CR, 0.3, 1.18, 0.1, 0, 0.3], [box(0.4, 0.4, 0.4), RD, -0.9, 1.34, 0.1, 0, 0.4], [box(3.7, 0.12, 2.3), OR, 0, 3.15, 0.15, 0.16], ...stripes(3.72, 0.13, 0.5, 0, 2.96, 1.25, 8), [box(0.14, 3, 0.14), DK, -1.6, 1.5, -0.7], [box(0.14, 3, 0.14), DK, 1.6, 1.5, -0.7]]), extra: [] };
+  },
+  vendor() { // the seller's stand: every machine small on its own plinth, dark behind bars until its lock is paid for
+    const g = mk([[box(8.2, 0.3, 2.3), DK, 0, 0.15, 0], [box(8.2, 3, 0.16), '#6d97b3', 0, 1.8, -1.05], [box(0.2, 3.2, 0.2), DK, -4, 1.8, 0.95], [box(0.2, 3.2, 0.2), DK, 4, 1.8, 0.95], [box(8.6, 0.14, 2.7), CR, 0, 3.42, 0.05, 0.05], ...stripes(8.62, 0.34, 0.14, 0, 3.32, 1.4, 17),
+      ...MACH.flatMap((_, i) => [[cyl(0.42, 0.48, 0.5, 8), BK, (i - 3) * 1.12, 0.55, 0], [cyl(0.46, 0.46, 0.07, 8), OR, (i - 3) * 1.12, 0.82, 0]])]);
+    const small = { hoist: () => MODEL.hoist(3.4), drill: () => MODEL.drill(), belt: () => ({ g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...q]) => [a, c, x + i, ...q]))) }), drone: () => MODEL.hub(), gate: () => MODEL.gate(), dish: () => MODEL.dish(), laser: () => ({ g: new T.Group().add(at3(MODEL.laser().sat, 0, 0, 0)) }) };
+    const bays = MACH.map((m, i) => {
+      const v = small[m.k](), hold = new T.Group(); for (const q of ['pile', 'heap', 'rock', 'pull']) if (v[q]) v[q].removeFromParent();
+      const b = new T.Box3().setFromObject(v.g), d = b.getSize(new T.Vector3()), k = min(1.3 / hypot(d.x, d.z), 1.4 / d.y), c = b.getCenter(new T.Vector3()); v.g.position.set(-c.x * k, -b.min.y * k, -c.z * k); v.g.scale.setScalar(k); hold.add(v.g); at3(hold, (i - 3) * 1.12, 0.86, 0);
+      const cage = at3(mk([...[-1, 0, 1].map(q => [cyl(0.025, 0.025, 1.9, 5), ST, q * 0.37, 1.25, 0.62]), [box(1.06, 0.07, 0.07), ST, 0, 2.2, 0.62], [box(1.06, 0.07, 0.07), ST, 0, 0.36, 0.62], [box(0.34, 0.28, 0.12), OR, 0, 0.5, 0.7], [new T.TorusGeometry(0.11, 0.03, 5, 10, PI), CR, 0, 0.64, 0.7], [box(0.06, 0.12, 0.04), BK, 0, 0.49, 0.78]], 0.015), (i - 3) * 1.12, 0, 0);
+      const skins = []; hold.traverse(o => { if (o.isMesh && o.material !== INK) skins.push([o, o.material]); }); g.add(hold, cage); return { k: m.k, hold, cage, skins, on: null };
+    });
+    const s = at3(mk([[cyl(0.42, 0.3, 0.8, 6), '#7a4bb0', 0, 1, 0], [cyl(0.2, 0.34, 0.5, 6), DK, 0, 0.4, 0], [box(0.6, 0.5, 0.5), CR, 0, 1.72, 0], [box(0.72, 0.1, 0.62), BK, 0, 1.99, 0.03], [cyl(0.24, 0.27, 0.32, 8), BK, 0, 2.18, 0], [cyl(0.28, 0.28, 0.07, 8), OR, 0, 2.08, 0], [box(0.16, 0.16, 0.6), '#7a4bb0', 0.45, 1.12, 0.22, 0.3], [box(0.16, 0.16, 0.6), '#7a4bb0', -0.45, 1.12, 0.22, 0.3], [box(0.5, 0.06, 0.36), ST, 0, 1, 0.55, 0.4]]), -4.75, 0, 0.45);
+    s.add(mk([[cyl(0.13, 0.13, 0.05, 10), '#ffd76a', 0.1, 1.74, 0.27, PI / 2], [box(0.12, 0.06, 0.04), '#ffd76a', -0.15, 1.74, 0.26]], 0, GLOW)); g.add(s);
+    for (const x of [-2.2, 2.2]) g.add(at3(new T.PointLight('#ffe6bd', 16, 8, 1.2), x, 2.9, 1.9)); // the roof shades it from the sun
+    const l = label('Makine satıcısı'), t = at3(new T.Mesh(new T.PlaneGeometry(5.4, 1), new T.MeshBasicMaterial({ map: l.material.map, transparent: true, toneMapped: false })), 0, 4, 1.35); g.add(t); return { g, bays, seller: s, extra: [] };
+  },
+  lamp() { return [[[cyl(0.1, 0.13, 0.06, 6), DK, 0, 0.02, 0], [cyl(0.03, 0.03, 0.22, 5), OR, 0, 0.13, 0], [cyl(0.1, 0.06, 0.06, 6), BK, 0, 0.24, 0], [cyl(0.05, 0.1, 0.05, 6), OR, 0, 0.47, 0]], [[cyl(0.075, 0.085, 0.18, 6), '#ffe9b0', 0, 0.36, 0]]]; },
+  inHand(n) { // belt slots 2 and 3, held where the tool is held
+    const glove = [[box(0.12, 0.11, 0.15), RD, 0, -0.06, 0], [box(0.11, 0.11, 0.4), '#5a3d36', 0.03, -0.11, 0.26, 0.22]], g = new T.Group();
+    if (n === 3) { const [a, b] = MODEL.lamp(); g.add(at3(mk([...a, ...glove.map(q => [q[0], q[1], q[2], q[3] + 0.02, q[4], q[5] || 0])], 0.01), 0, 0, -0.3), at3(mk(b, 0, GLOW), 0, 0, -0.3)); g.scale.setScalar(0.55); return g; }
+    g.add(mk([[box(0.3, 0.22, 0.07), OR, 0, 0.1, -0.32, -0.35], [box(0.34, 0.05, 0.09), BK, 0, 0.21, -0.36, -0.35], [cyl(0.015, 0.015, 0.28, 5), ST, 0.12, 0.34, -0.4], ...glove.map(q => [q[0], q[1], q[2], q[3], q[4] - 0.22, q[5] || 0])], 0.01), mk([[box(0.24, 0.15, 0.02), '#1f6d68', 0, 0.1, -0.283, -0.35], [new T.OctahedronGeometry(0.035), TQ, 0.05, 0.12, -0.27], [new T.OctahedronGeometry(0.025), '#ffbe1f', -0.06, 0.08, -0.262], [new T.OctahedronGeometry(0.03), TQ, 0.12, 0.49, -0.4]], 0, GLOW)); g.scale.setScalar(0.75); return g;
   },
   pad() {
     const lit = mk([[cyl(1.5, 1.5, 0.06, 8), '#7ff7ea', 0, 0.47, 0]], 0, GLOW);
@@ -1136,8 +1189,8 @@ function surroundings() {
   sky.renderOrder = -1; W3.add(sky); W3.userData.sky = sky;
   // Camp: tent, crates, barrels, lamp posts, claim flags, fallen meteor stones
   const c = [], add = (list, x, z, r = 0) => { const q = mk(list); q.position.set(x, groundH(x, z), z); q.rotation.y = r; W3.add(q); };
-  add([[new T.ConeGeometry(2.4, 2.4, 4), CR, 0, 1.2, 0, 0, PI / 4], [box(0.9, 1.3, 0.1), BK, 0, 0.62, 1.12, -0.5], [box(0.12, 2.9, 0.12), WD, 0, 1.45, 0]], 13, -33, 0.3);
-  add([[box(1.1, 1.1, 1.1), WD, 0, 0.55, 0], [box(1.16, 0.16, 1.16), BK, 0, 0.55, 0], [box(0.8, 0.8, 0.8), WD, 1.15, 0.4, 0.2, 0, 0.4], [box(0.7, 0.7, 0.7), OR, 0.1, 1.45, 0, 0, 0.5]], 9.6, -32, 0.2);
+  add([[new T.ConeGeometry(2.4, 2.4, 4), CR, 0, 1.2, 0, 0, PI / 4], [box(0.9, 1.3, 0.1), BK, 0, 0.62, 1.12, -0.5], [box(0.12, 2.9, 0.12), WD, 0, 1.45, 0]], 1.5, -38, 0.3);
+  add([[box(1.1, 1.1, 1.1), WD, 0, 0.55, 0], [box(1.16, 0.16, 1.16), BK, 0, 0.55, 0], [box(0.8, 0.8, 0.8), WD, 1.15, 0.4, 0.2, 0, 0.4], [box(0.7, 0.7, 0.7), OR, 0.1, 1.45, 0, 0, 0.5]], 4.6, -35.4, 0.2);
   add([0, 1, 2].flatMap(i => [[cyl(0.4, 0.4, 1.1, 9), i === 1 ? OR : '#3fb5b0', i * 0.86, 0.55, (i % 2) * 0.4], [cyl(0.43, 0.43, 0.12, 9), BK, i * 0.86, 0.72, (i % 2) * 0.4]]), -4.6, -31.2);
   for (const [x, z] of [[-15.4, -30.4], [15.4, -30.4], [30.6, 21], [-30.6, 21]]) { add([[box(0.5, 0.2, 0.5), DK, 0, 0.1, 0], [cyl(0.08, 0.12, 4.4, 6), DK, 0, 2.2, 0], [box(0.9, 0.12, 0.3), DK, 0.35, 4.4, 0], [box(0.45, 0.26, 0.34), CR, 0.7, 4.25, 0]], x, z, x > 0 ? PI : 0); }
   for (const x of [-23.5, 23.5]) for (const z of [-23.5, 23.5]) add([[cyl(0.06, 0.06, 2.2, 5), WD, 0, 1.1, 0], [box(0.9, 0.45, 0.05), OR, 0.48, 1.9, 0], [box(0.3, 0.45, 0.06), BK, 0.48, 1.9, 0]], x, z, vr() * 0.6);
@@ -1176,7 +1229,7 @@ function resetLooks() { // a new dig: the crystals of this ground, and no machin
   redrawChunks(999); toolLv = 0;
 }
 function tint(m, L) { m.children[0].material.color.copy(KCOL[L.k.indexOf(max(...L.k))]); }
-const UP = new T.Vector3(0, 1, 0); let ALPHA = 1, clockT = 0, scanMesh, toolBeam;
+const UP = new T.Vector3(0, 1, 0); let ALPHA = 1, clockT = 0, scanMesh, toolBeam, lampMesh; const lampL = [], inHand = {}, DARK = new T.MeshBasicMaterial({ color: '#2b2440' });
 function syncWorld(dt) { // state to screen
   clockT += dt; flare = max(0, flare - dt * 2.5); const s = state;
   redrawChunks(8);
@@ -1222,6 +1275,12 @@ function syncWorld(dt) { // state to screen
   chipL.forEach((c, i) => { const q = c.s * min(1, c.t * 3); chipMesh.setMatrixAt(i, M0.compose(P0.set(c.x, c.y, c.z), Q0.setFromEuler(E0.set(c.r + c.t * 6, c.r, 0)), S0.set(q, q, q))); chipMesh.setColorAt(i, c.c); }); chipMesh.count = chipL.length; chipMesh.instanceMatrix.needsUpdate = true; if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true;
   // fire, partner, core
   fixed.furnace.fire.forEach((f, i) => { f.scale.set(1, (0.6 + 0.4 * sin(clockT * (7 + i) + i * 2)) * (1 + flare * 0.9), 1); }); fireL.intensity = 14 + sin(clockT * 11) * 2 + flare * 22;
+  for (const b of fixed.vendor.bays) { const on = !!s.open[b.k]; if (b.on !== on) { b.on = on; b.cage.visible = !on; for (const [o, m] of b.skins) { o.material = on ? m : DARK; o.castShadow = false; } } b.hold.rotation.y = on ? b.hold.rotation.y + dt * 0.7 : 0.5; }
+  const sv = fixed.vendor.seller, dv = hypot(s.p.x - VEND.x + 4.75, s.p.z - VEND.z); sv.rotation.y = dv < 14 ? clamp(atan2(s.p.x - VEND.x + 4.75, s.p.z - VEND.z), -1.2, 1.2) : 0; sv.position.y = abs(sin(clockT * 1.6)) * 0.04;
+  // lamps: every one glows, the four nearest light the ground, fading as another takes over
+  s.lamps.forEach((l, i) => { M0.compose(P0.set(l.x, l.y, l.z), Q0.setFromUnitVectors(UP, S0.set(l.nx, l.ny, l.nz)), S0.set(1, 1, 1)); for (const m of lampMesh) m.setMatrixAt(i, M0); }); for (const m of lampMesh) { m.count = s.lamps.length; m.instanceMatrix.needsUpdate = true; }
+  const nl = s.lamps.map(l => [hypot(l.x - s.p.x, l.y - s.p.y - 1.5, l.z - s.p.z), l]).sort((a, b) => a[0] - b[0]), far = nl[4] ? nl[4][0] : 1e9;
+  lampL.forEach((L, i) => { const q = nl[i]; L.intensity = q ? tune.lamp_light * clamp((far - q[0]) / 3, 0, 1) : 0; if (q) L.position.set(q[1].x + q[1].nx * 1.1, q[1].y + q[1].ny * 1.1, q[1].z + q[1].nz * 1.1); });
   poseMate(mateView, s.mate, dt);
   const c = s.core, held = c.held; coreView.g.visible = !held || scene !== 'play'; coreView.g.position.set(c.x, c.y + sin(clockT * 1.4) * 0.12, c.z); coreView.shell.rotation.y += dt * (0.4 + c.pull * 9); coreView.orbit.rotation.y -= dt * 0.9; coreView.g.scale.setScalar(1 - c.pull * 0.25);
   if (held) coreL.position.set(s.p.x - sin(s.p.yaw), s.p.y + 1.2, s.p.z - cos(s.p.yaw)); else coreL.position.set(c.x, c.y + 0.2, c.z);
@@ -1238,7 +1297,7 @@ const GOOD = new T.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opac
 function syncGhost() {
   const g = state.ghost, key = g && scene === 'play' ? `${g.n}` : '';
   if (key !== ghostKey) { ghostKey = key; if (ghostView) { ghostView.removeFromParent(); ghostView = null; } if (key) { ghostView = new T.Group(); if (g.n !== 3) { const m = MODEL[{ 1: 'hoist', 2: 'drill', 4: 'hub', 5: 'gate', 6: 'dish', 7: 'laser' }[g.n]](); for (const q of ['pile', 'heap', 'rock', 'pull']) if (m[q]) m[q].removeFromParent(); if (g.n === 1 || g.n === 7) ghostView.userData.ring = new T.Mesh(new T.RingGeometry(0.93, 1, 48), GOOD); ghostView.userData.m = m; ghostView.add(m.g); if (ghostView.userData.ring) { ghostView.userData.ring.rotation.x = -PI / 2; ghostView.add(ghostView.userData.ring); } } else ghostView.userData.cells = Array.from({ length: RING / 2 + 2 }, () => { const b = new T.Mesh(box(0.96, 0.5, 1), GOOD); ghostView.add(b); return b; }); W3.add(ghostView); } }
-  if (!ghostView) return; const mat = g.why || state.money < g.cost ? BAD : GOOD, u = ghostView.userData;
+  if (!ghostView) return; const mat = g.why ? BAD : GOOD, u = ghostView.userData;
   if (g.n === 3) { u.cells.forEach((b, i) => { b.visible = i < g.cells.length; if (b.visible) { const r = ringPos(g.cells[i][0]); b.position.set(r.x, 0.35, r.z); b.rotation.y = r.nx ? PI / 2 : 0; b.material = mat; } }); return; }
   u.m.g.position.set(g.x, g.y, g.z); if (g.n === 1) { u.m.g.rotation.y = g.face; u.m.boom.rotation.y = g.ang - g.face; const r = S1.catch(); u.ring.position.set(g.bx, topY(g.bx, g.bz) + 0.25, g.bz); u.ring.scale.set(r, r, 1); u.ring.material = mat; } else if (g.face !== undefined) u.m.g.rotation.y = g.face;
   if (g.n === 7) { u.ring.position.set(g.x, g.y + 0.3, g.z); u.ring.scale.set(tune.laser_width, tune.laser_width, 1); u.ring.material = mat; }
@@ -1250,7 +1309,7 @@ function syncView(dt) { // the camera, the lamp and the hands
   const [dx, dy, dz] = facing(); lamp.position.set(x, y + 1.8, z); lamp.target.position.set(x + dx * 5, y + 1.6 + dy * 5, z + dz * 5); lamp.intensity = lerp(0, 4.5, clamp((-y - 1) / 9, 0, 1)); mood(deep);
   if (toolLv !== state.lv.tool) { if (toolView) toolView.g.removeFromParent(); toolLv = state.lv.tool; toolView = MODEL.tool(toolLv); V3.add(toolView.g); }
   const s = p.swing, dig = toolLv < 3 ? sin(s * PI) : 0, v = hypot(p.vx, p.vz), b = p.ground ? min(1, v / 5) : 0, shake = toolLv > 2 && s > 0 ? (vr() - 0.5) * 0.014 : 0;
-  toolView.g.visible = !state.core.held && !state.shop; toolView.g.position.set(0.36 + sin(p.bob * 1.5) * 0.016 * b + shake - dig * 0.06, -0.3 + abs(cos(p.bob * 1.5)) * 0.018 * b + shake - (state.build ? 0.35 : 0) - dig * 0.02, -0.62 - dig * 0.22 + (toolLv > 2 && s > 0 ? -0.05 : 0));
+  const bare = !state.core.held && !state.shop; toolView.g.visible = bare && (state.hand === 1 || state.hand === 4); for (const n of [2, 3]) { inHand[n].visible = bare && state.hand === n; inHand[n].position.set(0.3 + sin(p.bob * 1.5) * 0.016 * b, -0.27 + abs(cos(p.bob * 1.5)) * 0.018 * b, -0.42); } toolView.g.position.set(0.36 + sin(p.bob * 1.5) * 0.016 * b + shake - dig * 0.06, -0.3 + abs(cos(p.bob * 1.5)) * 0.018 * b + shake - (state.build ? 0.35 : 0) - dig * 0.02, -0.62 - dig * 0.22 + (toolLv > 2 && s > 0 ? -0.05 : 0));
   toolView.g.rotation.set(0.12 - dig * 0.55, 0.16, 0.05 + dig * 0.12); if (toolView.bit && s > 0) toolView.bit.rotation.z += dt * 26;
   const bm = p.beam, lit = toolLv >= BEAM && s > 0 && bm && toolView.g.visible; toolBeam.visible = !!lit;
   if (lit) { const c0 = cos(p.yaw), s0 = sin(p.yaw), ox = x + c0 * 0.3 + dx * 0.9, oy = y + EYE - 0.24 + dy * 0.9, oz = z - s0 * 0.3 + dz * 0.9, w = (0.03 + (toolLv - BEAM) * 0.012) * (0.7 + 0.3 * sin(clockT * 60)); P0.set(bm.x - ox, bm.y - oy, bm.z - oz); toolBeam.scale.set(w, P0.length(), w); toolBeam.quaternion.setFromUnitVectors(UP, S0.copy(P0).normalize()); toolBeam.position.set((bm.x + ox) / 2, (bm.y + oy) / 2, (bm.z + oz) / 2); toolBeam.material.color.set(BEAMC[toolLv - BEAM]); }
@@ -1264,8 +1323,10 @@ function render(second = true) {
 
 function setup() {
   surroundings(); fit();
-  for (const [k, p] of [['furnace', FURN], ['bench', BENCH], ['pad', PAD]]) { fixed[k] = MODEL[k](); fixed[k].g.position.set(p.x, 0, p.z); W3.add(fixed[k].g); }
+  for (const [k, p] of [['furnace', FURN], ['bench', BENCH], ['pad', PAD], ['vendor', VEND]]) { fixed[k] = MODEL[k](); fixed[k].g.position.set(p.x, 0, p.z); W3.add(fixed[k].g); }
   mateView = MODEL.mate(); const nm = sign('Çırak · bot'); nm.scale.set(1.9, 0.38, 1); nm.position.y = 2.35; mateView.g.add(nm); coreView = MODEL.core(); W3.add(mateView.g, coreView.g);
+  const [lb, lg] = MODEL.lamp(); lampMesh = [instanced(lb, tune.lamp_max), instanced(lg, tune.lamp_max, GLOW)]; for (let i = 0; i < 4; i++) { const l = new T.PointLight('#ffd49a', 0, tune.lamp_range, 1.3); lampL.push(l); W3.add(l); }
+  for (const n of [2, 3]) { inHand[n] = MODEL.inHand(n); V3.add(inHand[n]); }
   heldCore = MODEL.core().g; heldCore.scale.setScalar(0.24); V3.add(heldCore);
   chipMesh = instanced([[new T.TetrahedronGeometry(1), '#ffffff']], 460, new T.MeshLambertMaterial()); lumpMesh = instanced([[ico(1), '#ffffff']], 1600, new T.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.012 })); beltMesh = instanced(MODEL.beltCell(), RING); beltMesh.castShadow = true;
   scanMesh = instanced([[new T.OctahedronGeometry(1), '#ffffff']], 120, new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.85, fog: false })); scanMesh.renderOrder = 4; toolBeam = beamMesh('#ffffff', 0.85); toolBeam.visible = false; W3.add(toolBeam);
@@ -1280,6 +1341,12 @@ const ICON = ['<svg viewBox="0 0 40 40"><path d="M8 38V8h22M8 16l9-8M4 38h9" str
   '<svg viewBox="0 0 40 40"><path d="M20 2l13 8v20l-13 8-13-8V10z" fill="none" stroke="#ff8a2b" stroke-width="5"/><path d="M20 10l7 5v10l-7 5-7-5V15z" fill="#43e0cf"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M5 38l5-20M35 38l-5-20M4 37h32" stroke="#ff8a2b" stroke-width="4"/><path d="M13 5l10-3 7 7-2 10-11 3-7-8z" fill="#ffeeda"/><path d="M20 26v8" stroke="#43e0cf" stroke-width="4"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M1 5h12v9H1zM27 5h12v9H27z" fill="#6fa9d8"/><path d="M14 3h12v13H14z" fill="#ffeeda"/><path d="M20 16v18" stroke="#ff5ad0" stroke-width="4"/><path d="M8 36h24" stroke="#ff8a2b" stroke-width="4"/></svg>'];
+const BELT = ['<svg viewBox="0 0 40 40"><path d="M8 32L26 14" stroke="#ff8a2b" stroke-width="5"/><path d="M22 10l8 8 6-2 1-13-13 1z" fill="#ffeeda"/><path d="M4 30l6 6" stroke="#ff8a2b" stroke-width="5"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M3 10h18v13H3z" fill="#ff8a2b"/><path d="M7 23h7v13H7z" fill="#5a4148"/><path d="M21 9h5v15h-5z" fill="#ffeeda"/><path d="M26 11l13 5.500L26 22z" fill="#43e0cf"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M6 12h28v22H6z" fill="#ff8a2b"/><path d="M10 16h20v14H10z" fill="#251820"/><path d="M28 12V3" stroke="#ffeeda" stroke-width="3"/><path d="M17 18l4 5-4 5-4-5z" fill="#43e0cf"/><path d="M25 19l2 3-2 3-2-3z" fill="#ffb43d"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M4 4v32" stroke="#ff8a2b" stroke-width="5"/><path d="M4 12h18v5" stroke="#ff8a2b" stroke-width="4" fill="none"/><path d="M16 17h12l3 13H13z" fill="#ffe9b0"/><path d="M14 33h16" stroke="#ffeeda" stroke-width="3"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M6 14l14-8 14 8v14l-14 8-14-8z" fill="none" stroke="#a58f97" stroke-width="3" stroke-dasharray="6 4"/></svg>'];
+const LOCK = '<svg viewBox="0 0 40 40" style="width:1.3rem;height:1.3rem;display:inline-block;vertical-align:-.25rem"><path d="M12 18v-6a8 8 0 0116 0v6" stroke="#ffeeda" stroke-width="4" fill="none"/><path d="M7 18h26v18H7z" fill="#ff8a2b"/><path d="M20 24v6" stroke="#251820" stroke-width="4"/></svg>';
 const seenText = new Map(), setT = (id, s) => { if (seenText.get(id) !== s) { seenText.set(id, s); $(id).textContent = s; } }, setH = (id, s) => { if (seenText.get(id) !== s) { seenText.set(id, s); $(id).innerHTML = s; } };
 const show = (id, on) => { const e = $(id); if (e.hidden === on) e.hidden = !on; };
 const keyRows = CONTROLS.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); $('keys').innerHTML = $('keys2').innerHTML = keyRows;
@@ -1292,15 +1359,16 @@ function syncHud() {
   if (scene === 'title') { setT('start', hasSave ? 'Kaldığın yerden devam için Enter ya da tık' : 'Başlamak için Enter ya da tık'); setT('fresh', !hasSave ? '' : state.sure ? 'Emin misin? Kayıtlı kazıyı silmek için bir kez daha R' : 'R: kaydı sil, baştan başla'); }
   if (scene === 'pause') setT('again', s.sure ? 'Emin misin? Baştan başlamak için bir kez daha R' : 'Oyun kendiliğinden kaydedilir. R: kazıya baştan başla');
   if (!play || scene !== 'play') return;
-  if (s.shop) { if (canKey() !== shopKey) drawShop((document.activeElement && document.activeElement.dataset.k) || 'tool'); $('shopcash').textContent = fmt(s.money); }
+  if (s.shop) { if (canKey() !== shopKey) drawShop((document.activeElement && document.activeElement.dataset.k) || shopCols()[0][0]); $('shopcash').textContent = fmt(s.money); }
   setT('money', fmt(s.shown)); setT('rate', s.rate > 1 ? `kendiliğinden ${fmt(s.rate)} / dk` : s.lv.furnace > 1 ? `satış ×${n1(S1.sale())}` : 'para');
-  const [gt, gp] = goal(); setT('goal', gt); setT('toolname', TOOLS[s.lv.tool - 1]); setT('scantxt', s.scanT > 0 ? `${n0(ceil(s.scanT))} sn` : 'hazır'); $('warp').style.opacity = max(0, s.warp);
+  const [gt, gp] = goal(); setT('goal', gt); setT('toolname', TOOLS[s.lv.tool - 1]); $('warp').style.opacity = max(0, s.warp);
   const bag = s.bag.kg / S1.bag(), fu = s.fuel / S1.fuel(); setT('bagtxt', `${fmt(s.bag.kg)} / ${fmt(S1.bag())} kg`); setT('fueltxt', `${n0(max(0, s.fuel))} / ${n0(S1.fuel())}`);
   $('bagbar').firstChild.style.width = min(100, bag * 100) + '%'; $('fuelbar').firstChild.style.width = clamp(fu * 100, 0, 100) + '%'; $('gear').className = 'panel' + (bag > 0.99 ? ' full' : '') + (fu < 0.25 ? ' low' : '');
-  const last = MACH.findIndex(m => !opened(m)); // what is open, and the next one with its depth
-  setH('build', MACH.slice(0, last < 0 ? MACH.length : last + 1).map((m, i) => { const off = i === last, c = s.ghost && s.ghost.n === i + 1 ? s.ghost.cost : buildCost[i](); return `<div class="slot${off ? ' shut' : s.money >= c ? ' can' : ''}${s.build === i + 1 ? ' on' : ''}"><div class="row">${ICON[i]}<b class="key">${i + 1}</b></div><div class="nm">${m.n}</div>${off ? `${m.at()} m'de` : i === 4 && s.gate ? 'taşı' : fmt(c) + (i === 2 && !(s.ghost && s.ghost.n === 3) ? ' / m' : '')}</div>`; }).join(''));
+  const own = MACH.filter(held), inh = s.build ? MACH[s.build - 1] : own[0], more = own.reduce((a, m) => a + held(m), 0), left = tune.lamp_max - s.lamps.length;
+  setH('build', [[BELT[s.lv.tool < 3 ? 0 : 1], s.lv.tool < 3 ? 'Kürek' : s.lv.tool < BEAM ? 'Matkap' : 'Işın', `seviye ${s.lv.tool}`, true], [BELT[2], 'Tarayıcı', s.scanT > 0 ? `${n0(ceil(s.scanT))} sn` : 'hazır', s.scanT <= 0], [BELT[3], 'Fener', `${left} tane`, left > 0], [inh ? ICON[MACH.indexOf(inh)] : BELT[4], inh ? inh.n : 'Makine', more ? `${held(inh)} tane${more > held(inh) ? ` +${more - held(inh)}` : ''}` : 'yok', !!more]]
+    .map(([ic, n, t, on], i) => `<div class="slot${on ? ' can' : ' shut'}${s.hand === i + 1 ? ' on' : ''}"><div class="row">${ic}<b class="key">${i + 1}</b></div><div class="nm">${n}</div>${t}</div>`).join(''));
   const dp = max(0, -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / DMAX, 0, 1) * 100 + '%';
-  let pr = ''; const g = s.ghost; if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur: ${fmt(g.cost)} para${g.n === 1 ? ' · <b>R</b> döndür' : ''} · <b>${g.n}</b> vazgeç${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX ? ' · <b>X</b> sök' : ''}`;
+  let pr = ''; const g = s.ghost; if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur${g.n === 1 ? ' · <b>R</b> döndür' : ''}${own.length > 1 ? ' · <b>4</b> sıradaki' : ''} · <b>1</b> bırak${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX && s.hand !== 3 ? ' · <b>X</b> sök' : ''}`; else if (s.hand === 2) pr = '<b>Sol tık</b> tara'; else if (s.hand === 3) pr = `<b>Sol tık</b> tak${s.lamps.length ? ' · <b>X</b> yakındakini sök' : ''}`;
   if (s.core.pull > 0) pr = `Sökülüyor: %${n0(s.core.pull * 100)}`; show('prompt', !!pr && !s.shop); setH('prompt', pr);
   show('toast', s.toastT > 0 && !s.shop); setT('toast', s.toast); $('toast').className = s.toastBad ? 'bad' : '';
   show('mark', !!gp && !s.shop && s.rescue <= 0);
@@ -1310,21 +1378,35 @@ function syncHud() {
   boxes.forEach((b, i) => { const f = dbg && flash[i]; b.visible = !!f; if (f) { const a = f.c % CX, e = floor(f.c / CX) % CY, d = floor(f.c / (CX * CY)); b.position.set(a * 8 + 4 - HALF, e * 8 + Y0 + 4, d * 8 + 4 - HALF); b.material.opacity = f.t / 0.35; } });
 }
 let dbg = false;
-let shopKey = ''; const canKey = () => Object.keys(UPS).map(k => +(!shut(k) && state.money >= upCost(k))).join('');
-function openShop() { state.shop = true; state.build = 0; down.clear(); unlock(); drawShop('tool'); }
-function closeShop() { state.shop = false; hit.clear(); lock(); }
-function drawShop(focus) {
-  $('shop').innerHTML = `<header><h2>Tezgâh</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${fmt(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header><div class="cols">` + GROUPS.map(([n, ks]) => `<section><h3>${n}</h3>` + ks.map(k => {
-    const [name, top, say] = UPS[k], l = state.lv[k], c = upCost(k), end = l >= top; return `<button data-k="${k}" class="${!end && !shut(k) && state.money >= c ? 'can' : ''}"><span class="t"><span>${name}</span><span class="p">${end ? 'en üst' : shut(k) ? (opened(MACH.find(m => m.k === k)) ? 'önce kur' : `${MACH.find(m => m.k === k).at()} m'de`) : fmt(c)}</span></span><span class="pips">${Array.from({ length: top }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><span class="small">${say(l)}${end ? '' : '<br>sonraki: ' + say(l + 1)}</span></button>`; }).join('') + '</section>').join('') + '</div>';
-  for (const b of $('shop').querySelectorAll('button')) b.onclick = () => buy(b.dataset.k);
-  shopKey = canKey(); $('shop').hidden = false; const f = $('shop').querySelector(`[data-k="${focus}"]`); if (f) f.focus();
+let shopKey = '';
+const shopCols = () => state.shop === 'bench' ? GROUPS.map(g => g[1]) : [0, 1].map(c => MACH.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
+const canKey = () => shopCols().flat().map(k => +able(k)).join('');
+let bought = null; // the last machine bought goes into the hand on the way out
+function openShop(which) { putAway(); state.shop = which; bought = null; down.clear(); unlock(); drawShop(shopCols()[0][0]); }
+function closeShop() { state.shop = false; hit.clear(); if (bought) pick(4, bought); lock(); }
+function button(id, title, body) { const c = price(id); return `<button data-k="${id}" class="${able(id) ? 'can' : ''}"><span class="t"><span>${title}</span><span class="p">${c < Infinity ? fmt(c) : id.startsWith('buy') ? 'hepsi alındı' : 'en üst'}</span></span>${body}</button>`; }
+function upgrade(k, title) {
+  const [name, top, say] = UPS[k], l = state.lv[k];
+  return button(k, title || name, `<span class="pips">${Array.from({ length: top }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><span class="small">${say(l)}${l >= top ? '' : '<br>sonraki: ' + say(l + 1)}</span>`);
 }
-function buy(k) {
-  const c = upCost(k); if (c === Infinity) return; if (shut(k) || state.money < c) { tone(150, 0.15, 'square', 0.12); return; }
-  state.money -= c; state.lv[k]++; if (k === 'fuel') state.fuel = S1.fuel(); [523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.18, 'triangle', 0.22), i * 60)); drawShop(k); save();
+function drawShop(focus) {
+  $('shop').className = state.shop; const at = $('shop').querySelector('.rows, .cols'), y = at ? at.scrollTop : 0;
+  $('shop').innerHTML = `<header><h2>${state.shop === 'bench' ? 'Tezgâh' : 'Makine satıcısı'}</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${fmt(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header>` + (state.shop === 'bench'
+    ? `<div class="cols" style="grid-template-columns:repeat(${GROUPS.length}, minmax(0, 1fr))">` + GROUPS.map(([n, ks]) => `<section><h3>${n}</h3>${ks.map(k => upgrade(k)).join('')}</section>`).join('')
+    : '<div class="rows">' + MACH.map((m, i) => { const open = state.open[m.k]; return `<div class="mrow${open ? '' : ' shut'}">${ICON[i]}<div><strong>${m.n}</strong><div class="small">${m.d}</div></div>` + (open
+      ? button('buy-' + m.k, 'Satın al', `<span class="small">kurulu ${up(m)} · elinde ${held(m)} · en çok ${m.top}</span>`) + (UPS[m.k] ? upgrade(m.k, `Seviye ${state.lv[m.k]}`) : '')
+      : button('open-' + m.k, `${LOCK} Kilidi aç`, `<span class="small">sonra tanesi ${fmt(buildCost(m))} para</span>`)) + '</div>'; }).join('')) + '</div>';
+  for (const b of $('shop').querySelectorAll('button')) b.onclick = () => buy(b.dataset.k);
+  shopKey = canKey(); $('shop').hidden = false; $('shop').querySelector('.rows, .cols').scrollTop = y; const f = $('shop').querySelector(`[data-k="${focus}"]`); if (f) f.focus();
+}
+function buy(id) {
+  if (!able(id)) { tone(150, 0.15, 'square', 0.12); return; }
+  const [a, k] = id.split('-'); state.money -= price(id); let next = id;
+  if (a === 'open') { state.open[k] = true; next = 'buy-' + k; } else if (k) { state.stock[k] = held(mach(k)) + 1; bought = k; } else { state.lv[a]++; if (a === 'fuel') state.fuel = S1.fuel(); }
+  [523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.18, 'triangle', 0.22), i * 60)); drawShop(next); save();
 }
 function shopMove(code) {
-  const flat = GROUPS.map(g => g[1]), k = document.activeElement && document.activeElement.dataset.k; let c = flat.findIndex(g => g.includes(k)); if (c < 0) c = 0; let r = max(0, flat[c].indexOf(k));
+  const flat = shopCols(), k = document.activeElement && document.activeElement.dataset.k; let c = flat.findIndex(g => g.includes(k)); if (c < 0) c = 0; let r = max(0, flat[c].indexOf(k));
   if (code === 'ArrowDown') r = min(flat[c].length - 1, r + 1); if (code === 'ArrowUp') r = max(0, r - 1); if (code === 'ArrowRight') c = min(flat.length - 1, c + 1); if (code === 'ArrowLeft') c = max(0, c - 1);
   r = min(r, flat[c].length - 1); const b = $('shop').querySelector(`[data-k="${flat[c][r]}"]`); if (b) b.focus();
 }
@@ -1336,7 +1418,7 @@ function summary() {
 // ---- Scenes --------------------------------------------------------------------------------------
 let figs = null;
 function figures() { // every unit and machine side by side, its name under it
-  const g = new T.Group(), names = [['Çırak (bot)', MODEL.mate(), 1.5, 2.2], ['Kovalı vinç', null, 0.5, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
+  const g = new T.Group(), names = [['Çırak (bot)', MODEL.mate(), 1.5, 2.2], ['Kovalı vinç', null, 0.5, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Makine satıcısı', MODEL.vendor(), 0.55, 5.4], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
   const h = MODEL.hoist(); at3(h.bucket, 0, 1.2, 5.5); h.g.add(h.bucket); h.g.rotation.y = 1.1; names[1][1] = { g: h.g }; const f = names[0][1]; f.jet.visible = f.heap.visible = false;
   let x = 0; for (const [n, m, s, w] of names) { x += w / 2; const o = new T.Group(); o.add(m.g); m.g.scale.setScalar(s); if (n === 'Çekirdek') m.g.position.y = 1.4; if (n === 'Dron') { m.g.position.y = 1.4; m.heap.visible = false; } if (m.rock) { m.rock.position.y = 3; m.pull.visible = false; } o.position.x = x; const l = label(n); l.position.set(0, -0.55, 1.6); o.add(l); g.add(o); x += w / 2; }
   ORES.forEach((n, i) => { x += 0.9; const c = mk(MODEL.crystal('#' + KCOL[ND + i].getHexString()), 0.02); c.scale.setScalar(1.7); c.position.set(x, 0.6, 0); const l = label(n); l.position.set(x, -0.55, 1.6); g.add(c, l); x += 0.9; });
@@ -1364,7 +1446,7 @@ const scenes = {
       if (pressed('F3')) dbg = !dbg;
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
-      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop) { building(); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
+      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop) { building(); lamps(dt); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
       for (const h of s.hoists) updateHoist(h, dt); for (const d of s.drills) updateDrill(d, dt); for (const h of s.hubs) updateHub(h, dt); for (const d of s.dishes) updateDish(d, dt); for (const d of s.lasers) updateLaser(d, dt); updateItems(dt); updateMate(dt);
       s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
       if ((saveT -= dt) <= 0) save();
