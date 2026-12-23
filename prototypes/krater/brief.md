@@ -23,12 +23,13 @@ After play: başlangıç aşamalarındaki otomatik matkap gibi basit bir araç d
 After play: derinde zaman yavaşlar olayını sevdim ama co-op modunda nasıl işleyecek olay veya oyuncuya ne gibi bir deneyim kazandıracak
 After play: ozaman roller ekleyelim bu olayı daha da geliştirelim
 After play: operatörler en başta oyun kurulurken seçilsin ve bir daha değişmesin 4 kişiye kadar oynanabilir olsun ve 2 farklı rol daha ekleyelim
+After play: 2. Sattığın toprak gökte bir ay olur buda hoşuma gitti çekirdeği çıkardığımız zaman başka bir olay olsun ve ayı kazmaya gidelim
 
-**Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
+**Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret, en dipteki çekirdeği yüzeye çıkar ve sattığın topraktan büyüyen aya çıkıp onu da kaz. *(guessed)*
 
 **Genre:** Birinci şahıs artımlı kazı + otomasyon
 
-**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, oynarken `hile` yazmak hile ekranını açar. *(guessed)*
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim (satış, tezgâh, satıcı, platformdaki ışıkla aya çıkış ve iniş), 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, oynarken `hile` yazmak hile ekranını açar. *(guessed)*
 
 **Question:** Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
 
@@ -55,7 +56,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Leads: kazı turu, kamera ve kayıp: mining · makineler ve akış: factory-automation · fiyatlar ve sayılar: idle-incremental · ortak: co-op *(guessed)*
 
 ## Goal & fail state
-- Kazanma: Çekirdeğin mührünü yıldız labirentinde kırıp en derin katmandaki çekirdeği söküp yüzeydeki platforma taşımak.
+- Kazanma: Çekirdeğin mührünü yıldız labirentinde kırıp en derin katmandaki çekirdeği söküp yüzeydeki platforma taşımak. Çekirdek ayı uyandırır; ayın altı ışık damarını ve kalbini yakmak son sahnedir.
 - Kayıp: Yakıt bitince çantanın yarısı gider; oyun bitmez. *(provisional)*
 
 ## Features
@@ -77,6 +78,9 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Bükülen zaman: en derindeki oyuncu makinelerin hızını belirler (yüzeyde 1 kat, çekirdekte 5 kat); oyuncuların kendi hızı değişmez. Hızlanan zaman ara sıra bir makineyi çatlatır, onarılana dek durur
 - [x] Ekip kurma: kazı başlarken 1-4 kişilik ekip ve rol seçilir, rol o kazı boyunca değişmez; üç ve dört kişide fiyatlar kişi başı %10 artar *(guessed)*
 - [x] Dört rol: Dalgıç zamanı tam büker ve az yakıt harcar; Operatör çatlak makineyi onarırken ayarlarsa makine bir süre 1,5 kat hızlı çalışır; Jeolog'un işaretlediği cevher herkese 1,5 kat para eder; Taşıyıcı dipteki arkadaşına yakıt indirir, yükünü alır, çantası 1,5 kat büyüktür *(guessed)*
+- [x] Gökte büyüyen ay: satılan her toprak göğe yükselir, ay sattığın miktarla büyür ve sattığın katmanların rengini alır
+- [x] Çekirdek olayı: platforma konan çekirdek aya uçar, ay uyanır, kraterin üstüne iner ve platformda aya çıkan bir ışık yanar
+- [x] Ayı kazma: ay, üstünde her yöne yürünen küçük bir gezegendir; düşük yerçekimi, tersine dizilmiş katmanlar (son sattığın en üstte), iniş ışığından satış. Altı ışık damarı yakılınca ay hafifler, kalbi ateşlenince yıldız olur. Krater ve makineler çalışmayı sürdürür, hiçbir şey sıfırlanmaz *(guessed)*
 - [x] Bot ekip: boş rolleri botlar oynar, her biri kendi rolünün işini yapar, arada kazar ve taşır (thin stand-in)
 
 ## Your systems
@@ -89,10 +93,12 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Alet kemeri ve fenerler · in the slice
 - Yıldız labirenti · in the slice
 - Bükülen zaman, ekip ve dört rol · in the slice
+- Büyüyen ay ve aya kazı · in the slice
 - Kayıt · in the slice
 - Çok oyunculu · thin stand-in *(guessed)*
 
 ## Keep
+- Sattığın toprak gökte bir ay olur buda hoşuma gitti *(you said)*
 - derinde zaman yavaşlar olayını sevdim *(you said)* · pins: time_max 5
 
 ## Avoid

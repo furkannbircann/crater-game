@@ -60,6 +60,7 @@
   .cover p { font-size: 1.25rem; max-width: 30rem; margin: .2rem 0 1.4rem; line-height: 1.45; }
   .cover table { align-self: flex-start; border-spacing: 0 .22rem; font-size: 1.1rem; margin-bottom: 1.8rem; }
   .cover td:first-child { color: #ffd27a; padding-right: 1.4rem; white-space: nowrap; }
+  #rise { position: absolute; inset: 0; } #flash { position: absolute; inset: 0; background: #fff3cf; opacity: 0; } #say { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); margin: 0; background: #251820ee; padding: .6rem 1.4rem; font-size: 1.5rem; border-top: .2rem solid #ffd76a; text-align: center; }
   .go { font-size: 1.45rem; background: #ff8a2b; color: #1c1216; font-weight: 700; padding: .5rem 1.3rem; align-self: flex-start; }
   #shop { position: absolute; inset: 6vh 7vw; background: #251820f7; border-top: .4rem solid #ff8a2b; padding: 1.4rem 2rem; pointer-events: auto; display: flex; flex-direction: column; box-sizing: border-box; }
   #shop header { display: flex; justify-content: space-between; align-items: baseline; }
@@ -119,6 +120,7 @@
     <div class="go" id="start"></div>
     <p id="fresh" style="margin:.8rem 0 0"></p>
   </div>
+  <div id="rise" hidden><div id="flash"></div><p id="say"></p></div>
   <div id="team" hidden></div>
   <div id="pause" class="cover" hidden>
     <h1>Mola</h1>
@@ -127,9 +129,9 @@
     <div class="go">Devam için Enter ya da tık</div>
   </div>
   <div id="results" class="cover" hidden>
-    <h1>Çekirdek yüzeyde</h1>
+    <h1 id="won"></h1>
     <table id="sum"></table>
-    <div class="go">Kazıya devam için Enter</div>
+    <div class="go" id="next"></div>
   </div>
 </div>
 <script src="vendor/three.js"></script>
@@ -142,7 +144,7 @@ const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.wa
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 const CONTROLS = [
   ['WASD, Shift', 'yürü, koş'], ['Fare ya da ok tuşları', 'bak'], ['Sol tık ya da F', 'kaz (basılı tut)'],
-  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, makine satıcısı'], ['1 2 3 4', 'alet kemeri: kazma, tarayıcı, fener, makine'], ['Q', 'eline almadan tara'],
+  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, makine satıcısı, aya çık'], ['1 2 3 4', 'alet kemeri: kazma, tarayıcı, fener, makine'], ['Q', 'eline almadan tara'],
   ['R / X', 'vinci döndür / makineyi ya da feneri sök'], ['P / M / F3', 'mola / ses / chunk görünümü']];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
@@ -267,13 +269,16 @@ function groundH(x, z) { // the crater floor around the claim, rising to its wal
   const t = clamp((r - 42) / 46, 0, 1), a = atan2(z, x);
   return t * t * (3 - 2 * t) * (21 + 5 * sin(a * 3 + 1) + 3 * sin(a * 7)) + t * (1.6 * sin(x * 0.21) * cos(z * 0.17) + 0.8 * sin(x * 0.53 + z * 0.4));
 }
+function tri(den, NX, NY, gx, gy, gz) { // the density between eight lattice points
+  const i = floor(gx), j = floor(gy), k = floor(gz), u = gx - i, v = gy - j, w = gz - k, a = i + NX * (j + NY * k), Y = NX, Z = NX * NY;
+  const l = (o) => den[a + o] * (1 - u) + den[a + o + 1] * u;
+  return (l(0) * (1 - v) + l(Y) * v) * (1 - w) + (l(Z) * (1 - v) + l(Z + Y) * v) * w;
+}
 function sample(x, y, z) {
   if (abs(x) > OUT || abs(z) > OUT) return groundH(x, z) - y;
   const gx = (x + HALF) / CELL, gy = (y - Y0) / CELL, gz = (z + HALF) / CELL;
   if (gy >= NY - 1) return -y; if (gy < 0) return 5;
-  const i = floor(gx), j = floor(gy), k = floor(gz), u = gx - i, v = gy - j, w = gz - k, a = at(i, j, k), Y = NX, Z = NX * NY;
-  const l = (o) => den[a + o] * (1 - u) + den[a + o + 1] * u;
-  return (l(0) * (1 - v) + l(Y) * v) * (1 - w) + (l(Z) * (1 - v) + l(Z + Y) * v) * w;
+  return tri(den, NX, NY, gx, gy, gz);
 }
 function topY(x, z) { // the open-sky surface
   if (abs(x) > OUT || abs(z) > OUT) return groundH(x, z);
@@ -282,9 +287,9 @@ function topY(x, z) { // the open-sky surface
   return Y0;
 }
 function ray(ox, oy, oz, dx, dy, dz, reach) {
-  for (let t = 0.2; t < reach; t += 0.12) if (sample(ox + dx * t, oy + dy * t, oz + dz * t) > 0) {
+  for (let t = 0.2; t < reach; t += 0.12) if (solid(ox + dx * t, oy + dy * t, oz + dz * t)) {
     let a = t - 0.12, b = t;
-    for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (sample(ox + dx * m, oy + dy * m, oz + dz * m) > 0) b = m; else a = m; }
+    for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (solid(ox + dx * m, oy + dy * m, oz + dz * m)) b = m; else a = m; }
     return { x: ox + dx * a, y: oy + dy * a, z: oz + dz * a, t: a };
   }
   return null;
@@ -317,23 +322,26 @@ function makeGround() {
     while (k < 4 && (r -= mix[L][k]) >= 0) k++;
     put(x, y, z, k);
   }
-  for (let c = 0; c < CX * CY * CZ; c++) dirty.add(c);
+  for (let c = 0; c < CX * CY * CZ; c++) PIT.dirty.add(c);
   makeMaze();
 }
 
-const dirty = new Set(), stale = new Set(); // chunks to draw again, nothing else is ever rebuilt; and chunks to save again
-function touch(i0, i1, j0, j1, k0, k1) {
+// A field: a box of voxels in chunks, with its own layers. The pit is one, the moon another; digging, drawing and saving take either.
+// dirty: chunks to draw again, nothing else is ever rebuilt; stale: chunks to save again; stop: how deep a point lies in ground too hard to dig
+const PIT = { den, den0, NX, NY, NZ, CX, CY, CZ, HALF, Y0, sides: [1, NX, NX * NY], at, ore, dirty: new Set(), stale: new Set(), packed: {}, meshes: [], sample, layerAt,
+  rich: (L, y) => rich(y), wall: (x, y, z) => max(abs(x), abs(z)) - EDGE, stop: (L, x, y, z) => layerTop(L, x, z) - y };
+function touch(i0, i1, j0, j1, k0, k1, { CX, CY, CZ, dirty, stale }) {
   const lo = v => max(0, floor((v - 1) / S)), hi = (v, n) => min(n - 1, floor((v + 1) / S));
   for (let c = lo(k0); c <= hi(k1, CZ); c++) for (let b = lo(j0); b <= hi(j1, CY); b++) for (let a = lo(i0); a <= hi(i1, CX); a++) { const n = a + CX * (b + CY * c); dirty.add(n); stale.add(n); }
 }
 const fr = d => clamp(d / CELL + 0.5, 0, 1);
 // Clears what a cut leaves behind, in and just around the cut's box: bumps are worn down, ridges and pillars one
 // cell thick fall, and pieces joined to nothing go whole. Ground the tool cannot break stays.
-const SIDES = [1, NX, NX * NY];
-function tidy(i0, i1, j0, j1, k0, k1, maxL, cut) {
+function tidy(i0, i1, j0, j1, k0, k1, maxL, cut, F) {
+  const { den, NX, NY, NZ, HALF, Y0, at, layerAt, sides: SIDES } = F;
   i0 = max(1, i0 - 2); j0 = max(1, j0 - 2); k0 = max(1, k0 - 2); i1 = min(NX - 2, i1 + 2); j1 = min(NY - 2, j1 + 2); k1 = min(NZ - 2, k1 + 2);
   const each = f => { for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const id = at(i, j, k); if (den[id] > 0) f(i, j, k, id); } };
-  const floorOf = (i, j, k) => { const x = i * CELL - HALF, z = k * CELL - HALF; return max(layerTop(maxL + 1, x, z) - (Y0 + j * CELL), max(abs(x), abs(z)) - EDGE); };
+  const floorOf = (i, j, k) => { const x = i * CELL - HALF, y = Y0 + j * CELL, z = k * CELL - HALF; return max(F.stop(maxL + 1, x, y, z), F.wall(x, y, z)); };
   const lower = (i, j, k, id, to) => { const nd = max(to, floorOf(i, j, k)); if (nd < den[id]) { cut(i, j, k, id, nd, layerAt(i * CELL - HALF, Y0 + j * CELL, k * CELL - HALF)); return true; } return false; };
   const c1 = v => clamp(v, -CELL, CELL);
   each((i, j, k, id) => { let a = 0, open = false; for (const s of SIDES) { a += c1(den[id - s]) + c1(den[id + s]); open = open || den[id - s] <= 0 || den[id + s] <= 0; } if (open && a / 6 < c1(den[id])) lower(i, j, k, id, lerp(c1(den[id]), a / 6, tune.tidy_wear)); });
@@ -344,7 +352,7 @@ function tidy(i0, i1, j0, j1, k0, k1, maxL, cut) {
     const got = new Set([id]), list = [id]; let safe = false;
     for (let n = 0; n < list.length && !safe; n++) {
       const q = list[n], qi = q % NX, qj = floor(q / NX) % NY, qk = floor(q / (NX * NY));
-      if (qi < 1 || qj < 1 || qk < 1 || qi > NX - 2 || qj > NY - 2 || qk > NZ - 2 || list.length > tune.tidy_piece) { safe = true; break; }
+      if (qi < 1 || qj < 1 || qk < 1 || qi > NX - 2 || qj > NY - 2 || qk > NZ - 2 || list.length > tune.tidy_piece || F === MOON && floorOf(qi, qj, qk) > 0) { safe = true; break; } // the moon's heart hangs free, and stays
       for (const s of SIDES) for (const o of [q - s, q + s]) { if (held.has(o)) { safe = true; break; } if (den[o] > 0 && !got.has(o)) { got.add(o); list.push(o); } }
     }
     if (safe) { for (const q of list) held.add(q); return; }
@@ -352,7 +360,8 @@ function tidy(i0, i1, j0, j1, k0, k1, maxL, cut) {
   });
 }
 // Cuts a ball out of the ground, down to the first layer the tool cannot break.
-function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
+function dig(x, y, z, r, maxL, load, who, jag = 0.12, F = PIT) {
+  const { den, NX, NY, NZ, HALF, Y0, at, ore, layerAt, sample } = F, lode = state.lode && state.lode.t > 0 && !!state.lode.moon === (F !== PIT) ? state.lode.ids : [];
   const R = r + CELL * 1.6, I = (v, o) => (v - o) / CELL;
   const i0 = max(0, ceil(I(x - R, -HALF))), i1 = min(NX - 1, floor(I(x + R, -HALF)));
   const j0 = max(0, ceil(I(y - R, Y0))), j1 = min(NY - 1, floor(I(y + R, Y0)));
@@ -360,30 +369,30 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
   let vol = 0, blocked = -1, a0 = 1e9, a1 = -1, b0 = 1e9, b1 = -1, c0 = 1e9, c1 = -1, big = 0, bigV = 0;
   const cut = (i, j, k, id, nd, L) => { // lowers one lattice point and pays out what it held
     const v = (fr(den[id]) - fr(nd)) * C3, wy = Y0 + j * CELL; den[id] = nd;
-    if (v > 0) { vol += v; const kg = v * tune.kg_per_m3; put(load, L, kg, kg * dirt(L) * rich(wy)); if (v > bigV) { bigV = v; big = L; } }
+    if (v > 0) { vol += v; const kg = v * tune.kg_per_m3; put(load, L, kg, kg * dirt(L) * F.rich(L, wy)); if (v > bigV) { bigV = v; big = L; } }
     a0 = min(a0, i); a1 = max(a1, i); b0 = min(b0, j); b1 = max(b1, j); c0 = min(c0, k); c1 = max(c1, k);
   };
   for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
-    const wx = i * CELL - HALF, wz = k * CELL - HALF, stop = layerTop(maxL + 1, wx, wz), wall = max(abs(wx), abs(wz)) - EDGE;
+    const wx = i * CELL - HALF, wz = k * CELL - HALF;
     for (let j = j0; j <= j1; j++) {
       const wy = Y0 + j * CELL, dist = hypot(wx - x, wy - y, wz - z), id = at(i, j, k), d = den[id];
       if (dist > R) continue;
-      const L = layerAt(wx, wy, wz), ball = dist - r * hard(min(L, ND - 1)) * (1 + jag * sin(wx * 5.1 + wy * 3.7) * cos(wz * 4.3));
-      const nd = max(ball, stop - wy, wall);
-      if (d > 0 && ball < 0 && stop - wy > 0) blocked = L > maxL ? L : maxL + 1;
+      const stop = F.stop(maxL + 1, wx, wy, wz), wall = F.wall(wx, wy, wz), L = layerAt(wx, wy, wz), ball = dist - r * hard(min(L, ND - 1)) * (1 + jag * sin(wx * 5.1 + wy * 3.7) * cos(wz * 4.3));
+      const nd = max(ball, stop, wall);
+      if (d > 0 && ball < 0 && stop > 0) blocked = L > maxL ? L : maxL + 1;
       if (nd >= d) continue;
       cut(i, j, k, id, nd, L);
     }
   }
-  if (a1 >= 0) tidy(i0, i1, j0, j1, k0, k1, maxL, cut);
-  if (a1 >= 0) touch(a0, a1, b0, b1, c0, c1);
+  if (a1 >= 0) tidy(i0, i1, j0, j1, k0, k1, maxL, cut, F);
+  if (a1 >= 0) touch(a0, a1, b0, b1, c0, c1, F);
   const got = [];
   const box1 = [a0, b0, c0].map((v, i) => v * CELL - [HALF, -Y0, HALF][i] - 0.5), box2 = [a1, b1, c1].map((v, i) => v * CELL - [HALF, -Y0, HALF][i] + 0.5);
   const bare = n => ore.x[n] > box1[0] && ore.x[n] < box2[0] && ore.y[n] > box1[1] && ore.y[n] < box2[1] && ore.z[n] > box1[2] && ore.z[n] < box2[2] && sample(ore.x[n], ore.y[n], ore.z[n]) < -0.12; // its ground is gone: never leave it floating
   for (let n = 0; n < ore.n; n++) if (ore.live[n] && (bare(n) || hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z) < r + 0.32 && layerAt(ore.x[n], ore.y[n], ore.z[n]) <= maxL)) {
-    const o = ore.k[n]; ore.live[n] = false; hideOre(n); got.push(n);
-    put(load, ND + o, OREKG[o], oreVal(o) * rich(ore.y[n]) * (state.lode.t > 0 && state.lode.ids.includes(n) ? tune.geo_bonus : 1));
-  } else if (ore.live[n] && oreSlot[n] === undefined && ore.x[n] > box1[0] - 1 && ore.x[n] < box2[0] + 1 && ore.z[n] > box1[2] - 1 && ore.z[n] < box2[2] + 1 && ore.y[n] > box1[1] - 1 && ore.y[n] < box2[1] + 1) showOre(n);
+    const o = ore.k[n]; ore.live[n] = false; hideOre(n, F); got.push(n);
+    put(load, ND + o, OREKG[o], oreVal(o) * F.rich(layerAt(ore.x[n], ore.y[n], ore.z[n]), ore.y[n]) * (lode.includes(n) ? tune.geo_bonus : 1));
+  } else if (F === PIT && ore.live[n] && oreSlot[n] === undefined && ore.x[n] > box1[0] - 1 && ore.x[n] < box2[0] + 1 && ore.z[n] > box1[2] - 1 && ore.z[n] < box2[2] + 1 && ore.y[n] > box1[1] - 1 && ore.y[n] < box2[1] + 1) showOre(n);
   state.dug[who] += vol;
   return { vol, blocked, layer: big, got };
 }
@@ -391,7 +400,7 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
 // ---- The star maze: it hangs far off the claim, and its heart holds the core's seal ------------
 // Turquoise light walls let you through while pol is 0, pink ones while it is 1; every switch turns both.
 const MAZE_X = 300, maze = { N: 0, V: [], H: [], sw: [], goal: 0, presses: 0, steps: 0 }; // V, H: the edges, 0 open, 1 wall, 2 turquoise, 3 pink
-const inMaze = () => state.p.x > 200, mazeSig = () => [CONFIG.seed, params.get('seed'), ...['size', 'cell', 'loops', 'gates', 'switches', 'presses', 'steps'].map(k => tune['maze_' + k])].join();
+const inMaze = () => state.p.x > 200 && state.p.x < 500, mazeSig = () => [CONFIG.seed, params.get('seed'), ...['size', 'cell', 'loops', 'gates', 'switches', 'presses', 'steps'].map(k => tune['maze_' + k])].join();
 const shutEdge = (e, pol) => e === 1 || e > 1 && e - 2 !== pol, cellAt = c => ({ x: MAZE_X + (c % maze.N + 0.5) * tune.maze_cell, y: 0, z: (floor(c / maze.N) + 0.5) * tune.maze_cell });
 const mazeCell = () => floor((state.p.x - MAZE_X) / tune.maze_cell) + maze.N * floor(state.p.z / tune.maze_cell);
 function edgeOf(c, d) { const N = maze.N, i = c % N, j = floor(c / N); return d < 2 ? [maze.V, i + d + (N + 1) * j, c + (d ? 1 : -1)] : [maze.H, i + N * (j + d - 2), c + (d === 3 ? N : -N)]; } // d: left, right, up, down
@@ -437,6 +446,66 @@ function goTo(x, y, z) { Object.assign(state.p, { x, y, z, px: x, py: y, pz: z, 
 function coreRoom() { const x = core.x + 2.4; goTo(x, floorUnder(x, core.z, core.y, core.y - 6) + 0.05, core.z); state.p.yaw = PI / 2; }
 function enterMaze() { putAway(); const c = cellAt(0); goTo(c.x, 0.05, c.z); state.p.yaw = shutEdge(maze.V[1], 0) ? PI : -PI / 2; state.p.pitch = 0; toast('Turkuaz açıkken pembe kapalı. Şalterler ikisini değiştirir.', false, 5); }
 function breakSeal() { state.maze.open = true; coreRoom(); toast('Mühür kırıldı: çekirdeği sök', false, 4); [262, 392, 523, 784, 1046].forEach((q, i) => setTimeout(() => tone(q, 0.8, 'triangle', 0.2), i * 110)); chips(core, '#d9b8ff', 26, 6); }
+
+// ---- The moon: what is sold rises and gathers there; the core wakes it, and then it is walked and dug -----------
+// It is a ball of voxels of its own round 0,0,0. You stay upright in a frame that turns with you: x about MOON_X, y the
+// way from its middle; moon.q turns that frame into the moon's. So walking, falling and looking need no code of their own.
+const MOON_X = 600, HEART = 2, ROOM = 4.2, onMoon = () => state.p.x > 500; // the heart's ball, and the hollow round it
+const qmul = ([a, b, c, d], [e, f, g, h]) => [d * e + a * h + b * g - c * f, d * f - a * g + b * h + c * e, d * g + a * f - b * e + c * h, d * h - a * e - b * f - c * g]; // x, y, z, w
+function qrot([x, y, z, w], [a, b, c]) { const i = 2 * (y * c - z * b), j = 2 * (z * a - x * c), k = 2 * (x * b - y * a); return [a + w * i + y * k - z * j, b + w * j + z * i - x * k, c + w * k + x * j - y * i]; }
+const toMoon = (x, y, z) => qrot(state.moon.q, [x - MOON_X, y, z]);
+function fromMoon(x, y, z) { const [a, b, c, w] = state.moon.q, v = qrot([-a, -b, -c, w], [x, y, z]); return { x: v[0] + MOON_X, y: v[1], z: v[2] }; }
+function upright() { // the ground curves away under each step: turn the frame until you stand straight again
+  const p = state.p, m = state.moon, v = [p.x - MOON_X, p.y, p.z], r = hypot(...v) || 1, l = hypot(v[2] / r, v[0] / r, 1 + v[1] / r) || 1;
+  const d = [v[2] / r / l, 0, -v[0] / r / l, (1 + v[1] / r) / l], back = [-d[0], 0, -d[2], d[3]], a = qrot(back, [p.px - MOON_X, p.py, p.pz]);
+  [p.vx, p.vy, p.vz] = qrot(back, [p.vx, p.vy, p.vz]); Object.assign(p, { x: MOON_X, y: r, z: 0, px: a[0] + MOON_X, py: a[1], pz: a[2] });
+  m.q0 = m.q; const q = qmul(m.q, d), n = hypot(...q); m.q = q.map(i => i / n);
+}
+const MN = 81, MOON = { den: null, den0: null, NX: MN, NY: MN, NZ: MN, CX: 5, CY: 5, CZ: 5, HALF: 20, Y0: -20, sides: [1, MN, MN * MN], at: (i, j, k) => i + MN * (j + MN * k), ore: { n: 0, x: [], y: [], z: [], k: [], live: [] },
+  dirty: new Set(), stale: new Set(), packed: {}, meshes: [], veins: [], base: 15, fresh: false, sample: sampleMoon,
+  layerAt(x, y, z) { const r = hypot(x, y, z), b = state.moon.b; let L = 0; while (L < ND - 1 && r > b[L]) L++; return L; }, // the crater upside down: what was sold last lies on top
+  rich: L => rich(-(DEPTH[L] + DEPTH[L + 1]) / 2), wall: () => -99, stop: (L, x, y, z) => max(HEART - hypot(x, y, z), y < 2.5 - MOON.base ? 1.8 - hypot(x, z) : -9) }; // the heart and the landing place cannot be dug
+function sampleMoon(x, y, z) { return !MOON.den || max(abs(x), abs(y), abs(z)) > 19.4 ? -5 : tri(MOON.den, MN, MN, (x + 20) / CELL, (y + 20) / CELL, (z + 20) / CELL); }
+const moonSolid = (x, y, z) => sampleMoon(...toMoon(x, y, z)) > 0, moonKg = () => state.moon.k.slice(0, ND).reduce((a, v) => a + v, 0);
+function pitLoad() { // what a pit dug before there was a moon had sent up
+  const k = state.moon.k; for (let c = 0; c < NZ; c++) for (let b = 0; b < NY; b++) for (let a = 0; a < NX; a++) { const id = at(a, b, c); if (den[id] !== den0[id]) k[min(ND - 1, layerAt(a * CELL - HALF, Y0 + b * CELL, c * CELL - HALF))] += max(0, fr(den0[id]) - fr(den[id])) * C3 * tune.kg_per_m3; }
+  ore.live.forEach((v, n) => { if (!v) k[ND + ore.k[n]] += OREKG[ore.k[n]]; });
+}
+function wakeMoon() { // its size and its layers come from what you sold
+  const m = state.moon, w = m.k.slice(0, ND), all = w.reduce((a, v) => a + v, 0), top = all ? w.reduce((a, v, i) => v > 0 ? i : a, 0) : ND - 1; if (!all) w.fill(1);
+  m.r = clamp(tune.moon_max * Math.cbrt(all / tune.moon_full), tune.moon_min, tune.moon_max); m.seed = seed; let sum = 0; const total = w.reduce((a, v) => a + v, 0);
+  m.b = w.map((v, i) => { sum += v; return i >= top ? 99 : Math.cbrt(ROOM ** 3 + (m.r ** 3 - ROOM ** 3) * sum / total); }); m.st = 'awake'; state.won = true; makeMoon();
+}
+function makeMoon() { // the same ball every time for the same moon: only what is dug out of it is saved
+  const m = state.moon, F = MOON, R = m.r, keep = seed; seed = (m.seed * 31 + 7) | 0; F.den ||= new Float32Array(MN ** 3); F.den0 ||= new Float32Array(MN ** 3);
+  const way = () => { const y = rng() * 2 - 1, a = rng() * PI * 2, r = sqrt(1 - y * y); return [cos(a) * r, y, sin(a) * r]; };
+  const dents = Array.from({ length: 16 }, () => { const s = 1.6 + rng() * rng() * 5; return [...way(), s, s * 0.32]; }).filter(d => d[1] > -0.8);
+  for (let k = 0; k < MN; k++) for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) {
+    const x = i * CELL - 20, y = j * CELL - 20, z = k * CELL - 20, r = hypot(x, y, z); let h = R;
+    if (abs(r - R) < 2.6) { const a = x / r, b = y / r, c = z / r; h += 0.35 * sin(a * 7 + 1) * cos(c * 6) + 0.2 * sin(b * 13 + a * 5); for (const [p, q, t, s, deep] of dents) { const d = sqrt(max(0, 2 - 2 * (a * p + b * q + c * t))) * R / s; if (d < 1.25) h += d < 1 ? deep * (d * d - 0.8) : deep * 0.8 * (1.25 - d); } }
+    F.den[F.at(i, j, k)] = max(HEART - r, min(h - r, r - ROOM));
+  }
+  F.den0.set(F.den); F.base = R + 3; while (sampleMoon(0, -F.base, 0) <= 0 && F.base > 1) F.base -= 0.05;
+  const n = tune.moon_veins, turn = rng() * 6; F.veins = Array.from({ length: n }, (_, i) => { const y = 0.95 - 1.5 * i / (n - 1), a = turn + i * 2.4, q = sqrt(1 - y * y), r = R * (0.62 + rng() * 0.16); return { x: cos(a) * q * r, y: y * r, z: sin(a) * q * r }; }); // round the ball, clear of the landing place
+  const kinds = m.k.slice(ND), sum = kinds.reduce((a, v) => a + v, 0) || kinds.fill(1).length, o = F.ore; Object.assign(o, { n: 0, x: [], y: [], z: [], k: [], live: [] });
+  for (let c = round(4.19 * R ** 3 * tune.moon_ore); c > 0; c--) { const v = way(), r = Math.cbrt(lerp((ROOM + 1) ** 3, (R - 1) ** 3, rng())); let q = rng() * sum, k = 0; while (k < 4 && (q -= kinds[k]) >= 0) k++; o.x.push(v[0] * r); o.y.push(v[1] * r); o.z.push(v[2] * r); o.k.push(k); o.live.push(true); o.n++; }
+  for (let c = 0; c < F.CX * F.CY * F.CZ; c++) F.dirty.add(c); F.packed = {}; F.stale.clear(); F.fresh = true; seed = keep;
+}
+function enterMoon() { putAway(); state.moon.q = state.moon.q0 = [1, 0, 0, 0]; goTo(MOON_X, MOON.base + 0.1, 0); state.p.yaw = 0; state.p.pitch = -0.3; tone(200, 0.9, 'sine', 0.25, 1600); if (!state.ever.moon) { state.ever.moon = true; toast('Sattığın toprağın üstündesin: yürü, ay altında döner. Krater başının üstünde.', false, 7); } }
+function leaveMoon() { goTo(PAD.x + 2.2, 0.3, PAD.z + 2.2); state.p.yaw = -2.4; state.p.pitch = 0; tone(1600, 0.6, 'sine', 0.2, 300); }
+const veinsLeft = () => MOON.veins.map((v, i) => ({ ...v, i })).filter(v => !state.moon.lit.includes(v.i));
+function moonTarget() { // what E does up there
+  const p = state.p, [x, y, z] = toMoon(p.x, p.y + 0.9, p.z), left = veinsLeft(), star = state.moon.st === 'star', n = MOON.veins.length;
+  if (hypot(x, y + MOON.base, z) < 2.8) return state.bag.kg > 1 ? { do: 'sell', s: `Yükü ışıktan fırına yolla: ${fmt(state.bag.val * S1.sale())} para` } : { do: 'down', s: 'Işığa gir: kampa in' };
+  const v = left.find(q => hypot(q.x - x, q.y - y, q.z - z) < 2.6); if (v) return { do: 'vein', i: v.i, s: `Işık damarını yak: ${n - left.length + 1} / ${n}` };
+  return hypot(x, y, z) < ROOM + 0.6 && !star ? left.length ? { do: '', s: `Kalp uyuyor: ${left.length} damar daha yak` } : { do: 'ignite', s: 'Yıldızı ateşle' } : null;
+}
+function moonGoal() {
+  const m = state.moon, left = veinsLeft(), at1 = toMoon(state.p.x, state.p.y, state.p.z), n = MOON.veins.length, far = v => hypot(v.x - at1[0], v.y - at1[1], v.z - at1[2]);
+  if (room() < 1) return ['Çantan dolu: iniş ışığından aşağı yolla', { x: 0, y: -MOON.base - 1, z: 0 }];
+  if (m.st === 'star') return ['Burası artık bir yıldız: dilediğin gibi kaz', null];
+  return left.length ? [`Toprağa gömülü ışık damarını kaz ve yak: ${n - left.length} / ${n}`, left.sort((a, b) => far(a) - far(b))[0]] : ['Damarlar yandı: ayın kalbine kaz, yıldızı ateşle', { x: 0, y: 0, z: 0 }];
+}
 
 // ---- Loads: what a bag, bucket, hopper or belt lump holds ---------------------------------
 const load0 = () => ({ kg: 0, val: 0, k: Array(NK).fill(0) });
@@ -538,19 +607,19 @@ function reset(saved = null) {
     lv: { tool: 1, bag: 1, fuel: 1, jet: 1, scan: 1, hoist: 1, scoop: 1, drill: 1, belt: 1, drone: 1, dish: 1, laser: 1, furnace: 1, mate: 1 },
     bag: load0(), fuel: tune.fuel_cap, ever: {}, dug: { you: 0, mate: 0, auto: 0 }, earned: { you: 0, auto: 0 },
     hoists: [], drills: [], scoops: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
-    role: '', crew: [], can: 1, lode: { t: 0, ids: [] }, // role: '' until the crew is chosen; can: the carrier's fuel; lode: ore a geologist marked
+    moon: { k: Array(NK).fill(0), st: '', r: 0, b: [], seed: 1, lit: [], q: [1, 0, 0, 0], q0: [1, 0, 0, 0], ring: 0, shot: 0 }, role: '', crew: [], can: 1, lode: { t: 0, ids: [] }, // role: '' until the crew is chosen; can: the carrier's fuel; lode: ore a geologist marked
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
     toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '', clock: 1, turns: 0, beat: 0, crackIn: tune.crack_every, fix: null, maze: { open: false, pol: 0, seen: [], sig: mazeSig() },
   };
   makeGround();
-  state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1; packed = {}; stale.clear(); saveT = tune.save_every;
+  state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1; PIT.packed = {}; PIT.stale.clear(); MOON.den = null; MOON.packed = {}; for (const q of [MOON.stale, MOON.dirty]) q.clear(); saveT = tune.save_every;
   if (saved) restore(saved);
   resetLooks();
 }
 // ---- Saving: the pit chunk by chunk, only what was dug, and the state as it stands ------------
-const SAVE = 'krater-save'; let packed = {}, saveT = 0;
+const SAVE = 'krater-save'; let saveT = 0;
 const saveSig = () => [1, NX, NY, NZ, ...DEPTH, tune.ore_density].join(); // a save from another ground is not read
-function pack(c) { // one chunk as text: 0 as made, 1 open air, 3-255 the density from -2 to 2 m; 0 and 1 carry a run length
+function pack(c, { den, den0, NX, NY, NZ, CX, CY, at }) { // one chunk as text: 0 as made, 1 open air, 3-255 the density from -2 to 2 m; 0 and 1 carry a run length
   const ox = c % CX * S, oy = floor(c / CX) % CY * S, oz = floor(c / (CX * CY)) * S, out = []; let run = -1, any = false;
   for (let k = oz; k < oz + S; k++) for (let j = oy; j < oy + S; j++) for (let i = ox; i < ox + S; i++) {
     const id = at(i, j, k), d = den[id]; let v = 0;
@@ -563,29 +632,35 @@ function pack(c) { // one chunk as text: 0 as made, 1 open air, 3-255 the densit
   }
   return any ? btoa(String.fromCharCode(...out)) : '';
 }
-function unpack(c, text) {
+function unpack(c, text, { den, CX, CY, at }) {
   const ox = c % CX * S, oy = floor(c / CX) % CY * S, oz = floor(c / (CX * CY)) * S, b = atob(text); let n = 0;
   const set = v => { if (v) den[at(ox + n % S, oy + (floor(n / S) % S), oz + floor(n / (S * S)))] = v === 1 ? -2 : (v - 129) / 63 || -0.001; n++; };
   for (let i = 0; i < b.length; i++) { const v = b.charCodeAt(i); if (v > 1) set(v); else for (let q = b.charCodeAt(++i); q > 0; q--) set(v); }
 }
 function save() {
-  saveT = tune.save_every; for (const c of stale) { const t = pack(c); if (t) packed[c] = t; else delete packed[c]; } stale.clear();
-  try { localStorage.setItem(SAVE, JSON.stringify({ sig: saveSig(), seed, nextId, state: { ...state, ghost: null, fix: null, build: 0, hand: 1, shop: false, selling: 0 }, ore: ore.live.map(Number).join(''), packed })); }
+  saveT = tune.save_every; for (const F of [PIT, MOON]) { for (const c of F.stale) { const t = pack(c, F); if (t) F.packed[c] = t; else delete F.packed[c]; } F.stale.clear(); }
+  try { localStorage.setItem(SAVE, JSON.stringify({ sig: saveSig(), seed, nextId, state: { ...state, ghost: null, fix: null, build: 0, hand: 1, shop: false, selling: 0 }, ore: ore.live.map(Number).join(''), packed: PIT.packed, moon: { ore: MOON.ore.live.map(Number).join(''), packed: MOON.packed } })); }
   catch { if (!state.saveBad) toast('Oyun kaydedilemedi: tarayıcı izin vermiyor', true, 5); state.saveBad = true; }
 }
 function readFirst() { DEPTH = depths(); return readSave(); }
 function readSave(key = SAVE) { try { const s = JSON.parse(localStorage.getItem(key)); return s && s.sig === saveSig() ? s : null; } catch { return null; } }
 function restore(s) {
-  for (const c in s.packed) unpack(+c, s.packed[c]); packed = s.packed; [...s.ore].forEach((v, i) => { ore.live[i] = v === '1'; });
+  for (const c in s.packed) unpack(+c, s.packed[c], PIT); PIT.packed = s.packed; [...s.ore].forEach((v, i) => { ore.live[i] = v === '1'; });
   Object.assign(state, s.state, { lv: { ...state.lv, ...s.state.lv } }); seed = s.seed; nextId = s.nextId;
+  if (!s.state.moon) pitLoad(); // a save from before the moon
+  if (state.moon.st) { makeMoon(); if (s.moon) { for (const c in s.moon.packed) unpack(+c, s.moon.packed[c], MOON); MOON.packed = s.moon.packed; [...s.moon.ore].forEach((v, i) => { MOON.ore.live[i] = v === '1'; }); } } else if (state.won) wakeMoon();
   if (!s.state.maze && (state.won || state.core.held || state.ever.core)) state.maze.open = true; // a save from before the maze
   if (state.maze.sig !== mazeSig()) { Object.assign(state.maze, { pol: 0, seen: [], sig: mazeSig() }); if (inMaze()) enterMaze(); }
   if (!s.state.crew) { team.me = ROLE[state.role] ? state.role : 'diver'; state.role = ''; if (state.mate) sell(state.mate.load, 'auto'); delete state.mate; } // a save from before the crew chooses it once
   if (!s.state.open) for (const m of MACH) if (state.ever[m.k]) state.open[m.k] = true; // a save from before the seller
 }
+const moonAt = () => state.moon.st ? { x: 36, y: 80, z: 62 } : { x: 58, y: 84, z: 150 }; // where it hangs over the crater: far and growing, then low once awake
 function toast(s, bad = false, t = 2.6) { state.toast = s; state.toastT = t; state.toastBad = bad; }
 function sell(L, who) {
   const v = L.val * S1.sale(); state.money += v; state.earned[who] += v; state.score = round(state.earned.you + state.earned.auto);
+  const m = state.moon; if (L.k) { if (m.st) m.ring += L.kg; else for (let i = 0; i < NK; i++) m.k[i] += L.k[i]; // all of it rises to the moon, and to its ring once it is awake
+    if (L.kg > 0 && state.t - m.shot > 0.35) { m.shot = state.t; const M = moonAt(); lumps.push({ x: -0.9, y: 6, z: -27.8, to: M, t: 0, d: 2.6, k: kindOf(L), s: 0.5, arc: 14 }); }
+    if (!state.ever.sky && !m.st && moonKg() > 250) { state.ever.sky = true; toast('Göğe bak: sattığın toprak orada bir ay oluyor', false, 6); } }
   if (who === 'auto') state.rate += v * 3; // the per-minute figure: a 20 s running average
 }
 
@@ -594,7 +669,7 @@ const EYE = 1.5, eye = () => state.p.y + EYE + state.p.off; // off: a step taken
 const facing = () => { const p = state.p, c = cos(p.pitch); return [-sin(p.yaw) * c, sin(p.pitch), -cos(p.yaw) * c]; };
 // The body against the ground asks one thing only: is this point solid? Voxel values are not true
 // distances once the ground has been cut, so nothing here reads how deep or how far a point is.
-const solid = (x, y, z) => x > 200 ? mazeSolid(x, y, z) : sample(x, y, z) > 0;
+const solid = (x, y, z) => x > 500 ? moonSolid(x, y, z) : x > 200 ? mazeSolid(x, y, z) : sample(x, y, z) > 0;
 function floorUnder(x, z, from, to) { // the first ground met going down, or null
   if (solid(x, from, z)) return Infinity;
   for (let y = from; y > to; y -= 0.1) if (solid(x, y - 0.1, z)) { let a = y - 0.1, b = y; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (solid(x, m, z)) a = m; else b = m; } return b; }
@@ -635,6 +710,7 @@ function camAt(k) { // k: how far between the last step and this one
   return { x: x0, y: y0, z: z0 };
 }
 function solids() { // round things to walk around: x, z, radius, top
+  if (onMoon()) return [];
   if (inMaze()) return maze.sw.map(c => { const q = cellAt(c); return [q.x, q.z, 0.35, 1.4]; });
   const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2], ...[-5.2, -3.8, -2.5, -1.2, 0.1, 1.4, 2.7, 3.8].map(q => [VEND.x + q, VEND.z, 1, 3.4])];
   for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]); for (const h of state.hubs) a.push([h.x, h.z, 1.6, 3]); for (const h of state.dishes) a.push([h.x, h.z, 2.7, 4]);
@@ -646,25 +722,26 @@ function updatePlayer(dt) {
   const act = !state.shop && state.rescue <= 0, on = c => act && down.has(c);
   if (act) { const l = 1.9 * dt; look((on('ArrowLeft') - on('ArrowRight')) * l, (on('ArrowUp') - on('ArrowDown')) * l); }
   let f = on('KeyW') - on('KeyS'), r = on('KeyD') - on('KeyA'); const m = hypot(f, r) || 1; f /= m; r /= m;
-  const sp = T0.walk * (on('ShiftLeft') ? T0.run_mult : 1) * (state.core.held ? 0.8 : 1), sn = sin(p.yaw), cs = cos(p.yaw), k = 1 - Math.exp(-(p.ground ? 14 : 5) * dt);
+  const sp = T0.walk * (on('ShiftLeft') ? T0.run_mult : 1) * (state.core.held ? 0.8 : 1) * (onMoon() ? clamp(p.y / 7, 0.35, 1) : 1), sn = sin(p.yaw), cs = cos(p.yaw), k = 1 - Math.exp(-(p.ground ? 14 : 5) * dt);
   p.vx += ((-sn * f + cs * r) * sp - p.vx) * k; p.vz += ((-cs * f - sn * r) * sp - p.vz) * k;
   p.air = p.ground ? 0 : p.air + dt;
   if (act && pressed('Space') && p.ground) { p.vy = T0.jump; p.ground = false; noise(500, 0.08, 0.1); }
   const heavy = (state.core.held ? T0.fuel_core : 1) * (state.role === 'diver' ? T0.diver_fuel : 1); if (state.cheat.fuel) state.fuel = S1.fuel();
-  p.jet = !inMaze() && on('Space') && p.air > 0.16 && state.fuel > 0 && p.y < 6;
+  p.jet = !inMaze() && on('Space') && p.air > 0.16 && state.fuel > 0 && p.y < 6 + (onMoon() ? state.moon.r : 0);
   if (p.jet) { p.vy = min(S1.jet() / (state.core.held ? 1.15 : 1), p.vy + 26 * dt); state.fuel -= T0.fuel_jet * heavy * dt; if (floor(state.t * 14) !== floor((state.t - dt) * 14)) noise(420, 0.12, 0.09, 'lowpass'); }
-  else p.vy = max(-17, p.vy - T0.gravity * dt);
+  else p.vy = max(-17, p.vy - T0.gravity * (onMoon() ? T0.moon_gravity * (1 - T0.moon_lighter * state.moon.lit.length) : 1) * dt);
   const wasAir = !p.ground, speed = p.vy;
   walk(p, p.vx * dt, p.vz * dt); fall(p, dt); p.off *= Math.exp(-14 * dt);
   for (const [x, z, rad, top] of solids()) {
     const dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d < rad + 0.35 && d > 0.001 && p.y < top - 0.3 && p.y > top - 6) { p.x = x + dx / d * (rad + 0.35); p.z = z + dz / d * (rad + 0.35); }
   }
-  const out = inMaze() ? 0 : hypot(p.x, p.z); if (out > 62) { p.x *= 62 / out; p.z *= 62 / out; }
+  const out = p.x > 200 ? 0 : hypot(p.x, p.z); if (out > 62) { p.x *= 62 / out; p.z *= 62 / out; }
   if (wasAir && p.ground && speed < -6) noise(180, 0.16, 0.25, 'lowpass');
   if (p.ground) { const v = hypot(p.vx, p.vz) * dt; if (v > 0.01) { const b = floor(p.bob / 2.1); p.bob += v; if (floor(p.bob / 2.1) !== b) noise(320, 0.07, 0.07); } }
   if (inMaze()) { const c = mazeCell(); if (!state.maze.seen.includes(c)) state.maze.seen.push(c); return; } // no fuel burns there: take your time
+  if (onMoon()) upright();
   // Fuel: burns below the rim, faster with depth; fills up on the surface
-  const deep = -p.y;
+  const deep = onMoon() ? state.moon.r - 1.5 - p.y : -p.y;
   if (deep > 1.2) {
     state.fuel -= T0.fuel_use * (1 + deep * T0.fuel_depth) * heavy * dt;
     if (state.fuel < S1.fuel() * 0.25 && floor(state.t / 1.6) !== floor((state.t - dt) / 1.6)) tone(520, 0.12, 'square', 0.08);
@@ -688,12 +765,12 @@ function playerDig(dt) {
   p.beam = h ? { x: h.x, y: h.y, z: h.z } : { x: p.x + dx * tune.reach, y: eye() + dy * tune.reach, z: p.z + dz * tune.reach };
   if (!h) { if (lv < 3) noise(900, 0.09, 0.05); return; }
   if (space <= 0.5) { toast('Çanta dolu: fırına ya da vincin kovasına boşalt', true); tone(130, 0.12, 'triangle', 0.25); p.cool = 0.5; return; }
-  const got = load0(), r = all ? tune.cheat_dig_radius : S1.toolR(), res = dig(h.x + dx * r * 0.3, h.y + dy * r * 0.3, h.z + dz * r * 0.3, r, all ? ND - 1 : TOOLMAX[lv - 1], got, 'you');
+  const F = onMoon() ? MOON : PIT, got = load0(), r = all ? tune.cheat_dig_radius : S1.toolR(), c = [h.x + dx * r * 0.3, h.y + dy * r * 0.3, h.z + dz * r * 0.3], res = dig(...(F === MOON ? toMoon(...c) : c), r, all || F === MOON ? ND - 1 : TOOLMAX[lv - 1], got, 'you', 0.12, F);
   if (res.vol < 0.03 && !res.got.length) {
     if (res.blocked >= 0) {
       const b = res.blocked; chips(h, '#ffe08a', 7, 5); tone(1900 + vr() * 500, 0.09, 'square', 0.12); noise(3200, 0.08, 0.2); p.cool = max(p.cool, 0.35);
-      if (b === ND) toast('Ana kaya: daha derine inilmez', true); else { state.seen = max(state.seen, b); toast(`${LAYERS[b]} çok sert: ${TOOLS[TOOLMAX.findIndex(m => m >= b)]} gerekli`, true); }
-    } else if (max(abs(h.x), abs(h.z)) > EDGE - 0.8) toast('Kazı alanının sınırı', true);
+      if (F === MOON) toast(hypot(...toMoon(h.x, h.y, h.z)) < ROOM ? 'Ayın kalbi: kazılmaz' : 'İniş yeri: başka yerden kaz', true); else if (b === ND) toast('Ana kaya: daha derine inilmez', true); else { state.seen = max(state.seen, b); toast(`${LAYERS[b]} çok sert: ${TOOLS[TOOLMAX.findIndex(m => m >= b)]} gerekli`, true); }
+    } else if (F === PIT && max(abs(h.x), abs(h.z)) > EDGE - 0.8) toast('Kazı alanının sınırı', true);
     return;
   }
   const extra = got.kg - space; if (extra > 0 && !res.got.length) take(got, extra); // the bag closes; ore always fits
@@ -701,19 +778,19 @@ function playerDig(dt) {
   const L = res.layer; chips(h, LCOL[L], 5 + min(9, round(res.vol * 9)), 3.4);
   noise([700, 480, 1500, 1100, 2100, 2700][L], lv < 3 ? 0.16 : 0.1, 0.32); if (lv >= BEAM) tone(420 + lv * 40 + vr() * 30, 0.14, 'sine', 0.14, 180); else if (lv >= 3) tone(70 + lv * 14 + vr() * 12, 0.16, 'sawtooth', 0.09); else tone([95, 80, 120, 100, 100, 100][L], 0.08, 'triangle', 0.25);
   for (const n of res.got) {
-    state.ever.ore = true; fly(ore, n); const o = ore.k[n];
+    state.ever.ore = true; fly(F, n); const o = F.ore.k[n];
     [0, 1, 2].forEach(i => setTimeout(() => tone([620, 780, 930, 1040, 1170][o] * [1, 1.25, 1.5][i], 0.22, 'triangle', 0.22), i * 70)); // sound only
   }
   if (room() <= 0.5) toast('Çanta dolu');
 }
-const oreNear = (x, y, z, R) => { const got = []; for (let n = 0; n < ore.n; n++) if (ore.live[n]) { const d = hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z); if (d < R) got.push([d, n]); } return got.sort((a, b) => a[0] - b[0]).slice(0, 120).map(g => g[1]); };
-function fly(o, n) { lumps.push({ x: o.x[n], y: o.y[n], z: o.z[n], to: 'you', t: 0, d: 0.45, k: ND + o.k[n], s: 0.24 }); }
-let marks = [], marksT = 0; // what the last scan found, for the eye only
+const oreNear = (x, y, z, R, ore = PIT.ore) => { const got = []; for (let n = 0; n < ore.n; n++) if (ore.live[n]) { const d = hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z); if (d < R) got.push([d, n]); } return got.sort((a, b) => a[0] - b[0]).slice(0, 120).map(g => g[1]); };
+function fly(F, n) { const o = F.ore, a = F === MOON ? fromMoon(o.x[n], o.y[n], o.z[n]) : { x: o.x[n], y: o.y[n], z: o.z[n] }; lumps.push({ ...a, to: 'you', t: 0, d: 0.45, k: ND + o.k[n], s: 0.24 }); }
+let marks = [], marksT = 0, marksF = PIT; // what the last scan found, for the eye only
 function scan(dt) { // Q: crystals around you shine through the ground for a while
   state.scanT = max(0, state.scanT - dt); if (!(pressed('KeyQ') || state.hand === 2 && (pressed('Mouse0') || pressed('KeyF')))) return;
   if (state.scanT > 0) { toast(`Tarayıcı ${n0(ceil(state.scanT))} sn sonra hazır`, true, 1.2); return; }
-  const p = state.p, geo = state.role === 'geo'; state.scanT = S1.scanT(); marks = oreNear(p.x, p.y + 1, p.z, S1.scanR() * (geo ? tune.geo_range : 1)); marksT = tune.scan_show; if (geo) state.lode = { t: tune.geo_show, ids: marks };
-  const best = max(-1, ...marks.map(n => ore.k[n]));
+  const p = state.p, geo = state.role === 'geo'; state.scanT = S1.scanT(); marksF = onMoon() ? MOON : PIT; marks = oreNear(...(onMoon() ? toMoon(p.x, p.y + 1, p.z) : [p.x, p.y + 1, p.z]), S1.scanR() * (geo ? tune.geo_range : 1), marksF.ore); marksT = tune.scan_show; if (geo) state.lode = { t: tune.geo_show, ids: marks, moon: onMoon() };
+  const best = max(-1, ...marks.map(n => marksF.ore.k[n]));
   toast(marks.length ? `Tarayıcı: ${marks.length} cevher, en değerlisi ${ORES[best].toLocaleLowerCase('tr')}${geo ? `. İşaretliyken ×${n1(tune.geo_bonus)} para` : ''}` : 'Tarayıcı: yakında cevher yok', false, 2.2); tone(1400, 0.5, 'sine', 0.2, 500); tone(700, 0.7, 'sine', 0.12, 1800);
 }
 
@@ -724,7 +801,9 @@ function target() { // the nearest thing to use, with its prompt
     const near1 = (c, r) => { const q = cellAt(c); return d(q.x, q.z) < r; }, sw = maze.sw.find(c => c === mazeCell() && near1(c, 1.2)); // from inside its own cell, so no light wall can close on you
     return near1(maze.goal, 1.7) ? { do: 'heart', s: 'Mührü kır' } : sw ? { do: 'flip', s: `Şalter: ${state.maze.pol ? 'turkuazı aç, pembeyi' : 'pembeyi aç, turkuazı'} kapat` } : near1(0, 1.3) ? { do: 'leave', s: 'Çekirdek odasına dön' } : null;
   }
+  if (onMoon()) return moonTarget();
   if (state.core.held) return up && d(PAD.x, PAD.z) < 3.4 ? { do: 'win', s: 'Çekirdeği platforma yerleştir' } : null;
+  if (state.moon.st && up && d(PAD.x, PAD.z) < 3.4) return { do: 'up', s: 'Işığa gir: aya çık' };
   if (!state.won && hypot(p.x - state.core.x, p.y + 0.8 - state.core.y, p.z - state.core.z) < 3) return !state.maze.open ? { do: 'maze', s: 'Çekirdek mühürlü: yıldız labirentine gir' } : { do: 'core', s: 'Çekirdeği sök (basılı tut)' };
   if (up && d(FURN.x, FURN.z) < 4.1) return state.bag.kg > 0 ? { do: 'sell', s: `Fırına boşalt: ${fmt(state.bag.val * S1.sale())} para` } : { do: '', s: 'Çanta boş' };
   if (state.gate && up && d(HOMEGATE.x, HOMEGATE.z) < 1.7) return { do: 'gate', s: `Geçitten ${n0(-state.gate.y)} metreye in`, to: state.gate };
@@ -748,7 +827,7 @@ function interact(dt) {
     else {
       const part = take(state.bag, state.selling * dt); sell(part, 'you'); state.ever.sold = true;
       if (floor(state.t * 16) !== floor((state.t - dt) * 16)) {
-        const p = state.p; lumps.push({ x: p.x - sin(p.yaw) * 0.5, y: p.y + 1.2, z: p.z - cos(p.yaw) * 0.5, to: { x: (vr() - 0.5) * 1.4, y: 1.3, z: -26.2 }, t: 0, d: 0.4, k: kindOf(part), s: 0.2, arc: 0.8 });
+        const p = state.p; lumps.push({ x: p.x - sin(p.yaw) * 0.5, y: p.y + 1.2, z: p.z - cos(p.yaw) * 0.5, to: onMoon() ? { x: p.x + vr() - 0.5, y: p.y + 16, z: p.z + vr() - 0.5 } : { x: (vr() - 0.5) * 1.4, y: 1.3, z: -26.2 }, t: 0, d: onMoon() ? 0.9 : 0.4, k: kindOf(part), s: 0.2, arc: 0.8 });
         state.pip = (state.pip || 0) + 1; tone(440 * 1.035 ** min(24, state.pip), 0.1, 'triangle', 0.2); flare = 1;
       }
       if (state.bag.kg <= 0.01) { state.selling = 0; state.pip = 0; tone(880, 0.3, 'triangle', 0.25); tone(1320, 0.4, 'triangle', 0.18); }
@@ -781,7 +860,11 @@ function interact(dt) {
     else if (g.do === 'leave') { coreRoom(); tone(1600, 0.6, 'sine', 0.2, 300); }
     else if (g.do === 'flip') { state.maze.pol ^= 1; tone(state.maze.pol ? 520 : 390, 0.35, 'triangle', 0.25, state.maze.pol ? 780 : 260); noise(900, 0.2, 0.15); }
     else if (g.do === 'heart') breakSeal();
-    else if (g.do === 'win') { events.push('win'); state.won = true; state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek yüzeyde'; scene = 'results'; unlock(); [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
+    else if (g.do === 'up') enterMoon();
+    else if (g.do === 'down') leaveMoon();
+    else if (g.do === 'vein') { state.moon.lit.push(g.i); const n = veinsLeft().length; toast(n ? `Damar yandı, ay hafifledi. Kalan: ${n}` : 'Bütün damarlar yandı: kalp uyandı', false, 4); [392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q * (1 + state.moon.lit.length * 0.06), 0.6, 'triangle', 0.2), i * 90)); }
+    else if (g.do === 'ignite') { events.push('star'); state.moon.st = 'star'; state.gained = 'Ay bir yıldız oldu'; leaveMoon(); state.t2 = 0; scene = 'rise'; tone(80, 3, 'sawtooth', 0.12, 900); }
+    else if (g.do === 'win') { events.push('win'); state.won = true; state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek aya kavuştu'; state.t2 = 0; scene = 'rise'; [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
   } else if (pressed('KeyX') && g.x && state.hand !== 3) { // a machine taken down goes back on the belt
     const m = MACH[g.m], add = k => { state.stock[k] = (state.stock[k] || 0) + 1; }; if (m.k === 'gate') state.gate = null; else state[m.a].splice(state[m.a].indexOf(g.x), 1);
     add(m.k); if (g.x.belt) { state.belts--; add('belt'); }
@@ -1003,8 +1086,8 @@ function updateMate(m, dt) {
   m.t -= dt; m.moving = false;
   const go = (path, st) => { m.path = path; m.st = st; }, free = m.st === 'idle' || m.st === 'toDig' && !m.path.length, hurt = m.role === 'oper' && free ? rig().filter(o => o.d.crack).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0] : null; m.air = min(m.air ?? S1.mateAir(), S1.mateAir());
   if (m.role === 'geo' && (m.scan = (m.scan ?? 5) - dt) <= 0) { // the geologist marks ore around you, or around itself while you are up
-    const at = p.y < -1.2 && !inMaze() ? p : m, ids = oreNear(at.x, at.y + 1, at.z, S1.scanR() * tune.geo_range); m.scan = ids.length ? tune.geo_every : 5;
-    if (ids.length) { state.lode = { t: tune.geo_show, ids }; if (at === p) tone(1400, 0.4, 'sine', 0.1, 700); if (!state.ever.lode) { state.ever.lode = true; toast(`Jeolog ${ids.length} cevher işaretledi: söndürmeden kaz, ×${n1(tune.geo_bonus)} para eder`, false, 5); } }
+    const up = onMoon(), at = up || p.y < -1.2 && !inMaze() ? p : m, ids = oreNear(...(up ? toMoon(p.x, p.y + 1, p.z) : [at.x, at.y + 1, at.z]), S1.scanR() * tune.geo_range, up ? MOON.ore : ore); m.scan = ids.length ? tune.geo_every : 5;
+    if (ids.length) { state.lode = { t: tune.geo_show, ids, moon: up }; if (at === p) tone(1400, 0.4, 'sine', 0.1, 700); if (!state.ever.lode) { state.ever.lode = true; toast(`Jeolog ${ids.length} cevher işaretledi: söndürmeden kaz, ×${n1(tune.geo_bonus)} para eder`, false, 5); } }
   }
   if (m.role === 'carrier' && (free && m.can || m.st === 'toHelp')) { // the carrier goes to whoever is running dry, and follows them
     const to = inNeed(); if (to) { if (free) { m.hid = 0; m.wait = 0; } m.st = 'toHelp'; m.path = hypot(to.x - m.x, to.z - m.z) > 2 ? [{ x: to.x, z: to.z }] : []; } else if (m.st === 'toHelp') { m.st = 'idle'; m.t = 0; m.path = []; }
@@ -1105,7 +1188,7 @@ const rig = () => [...state.hoists.map(d => ({ d, m: 0, x: d.hx, y: 0, z: d.hz, 
   ...state.hubs.map(d => ({ d, m: 3, x: d.x, y: 0, z: d.z, r: 3.4 })), ...state.dishes.map(d => ({ d, m: 5, x: d.x, y: 0, z: d.z, r: 4.8 })), ...state.lasers.map(d => ({ d, m: 6, x: d.x, y: d.y, z: d.z, r: 3.6 }))]; // everything time can crack, and from how near it is mended
 const runs = d => d.st === 'run' && !d.crack;
 function bend() { // times faster, from the deepest of the crew; in the star maze no time passes outside
-  const of = (y, role) => max(0, -y - 2) * (role === 'diver' ? 1 : tune.time_oper), deep = max(inMaze() ? 0 : of(state.p.y, state.role), ...state.crew.map(m => of(m.y, m.role)));
+  const of = (y, role) => max(0, -y - 2) * (role === 'diver' ? 1 : tune.time_oper), deep = max(inMaze() ? 0 : of(onMoon() ? (state.p.y - state.moon.r) / (state.moon.r - HEART) * -core.y : state.p.y, state.role), ...state.crew.map(m => of(m.y, m.role)));
   return 1 + (tune.time_max - 1) * clamp(deep / (-core.y - 2), 0, 1);
 }
 function crackOne() {
@@ -1130,9 +1213,11 @@ function goal() {
   const say = { hoist: 'vinci çukurun kenarına kur', scoop: 'kepçeyi vincin kovasına yakın kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
   const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : cash() >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
   if (inMaze()) return [`Labirentin kalbindeki mührü kır · açık duvarlar: ${s.maze.pol ? 'pembe' : 'turkuaz'}`, { ...cellAt(maze.goal), y: 1.6 }];
+  if (onMoon()) return moonGoal();
   const hurt = s.role === 'oper' && rig().filter(o => o.d.crack).sort((a, b) => hypot(a.x - s.p.x, a.z - s.p.z) - hypot(b.x - s.p.x, b.z - s.p.z))[0]; if (hurt && !s.core.held) return [`${MACH[hurt.m].n} çatladı: yanına git, E ile onar`, { x: hurt.x, y: hurt.y + 1.8, z: hurt.z }];
   const dry = s.role === 'carrier' && s.can && !s.core.held && inNeed(); if (dry) return ['Dalgıcın yakıtı azaldı: yanına in, E ile ikmal yap', { x: dry.x, y: dry.y + 1.8, z: dry.z }];
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
+  if (s.moon.st === 'awake') return ['Platformdaki ışığa gir: ay seni bekliyor', { x: PAD.x, y: 2, z: PAD.z }];
   if (!e.dug) return ['Zemini kaz: sol tıkı basılı tut', null];
   if (!e.ore) { let b = -1, bd = 1e9; for (let i = 0; i < min(3, ore.n); i++) { const d = hypot(ore.x[i] - s.p.x, ore.z[i] - s.p.z); if (ore.live[i] && d < bd) { bd = d; b = i; } } return ['Parlayan turkuaza doğru kaz', b < 0 ? null : { x: ore.x[b], y: ore.y[b], z: ore.z[b] }]; }
   if (!e.sold) return s.bag.kg < S1.bag() * 0.6 ? ['Çantanı doldur, sonra fırına boşalt', null] : ['Fırının önünde E ile boşalt', f];
@@ -1355,9 +1440,9 @@ ground.onBeforeCompile = s => {
 
 // Naive surface nets, one chunk at a time. A chunk owns the faces of its own lattice edges and
 // works out its neighbours' border corners itself, so rebuilding one never opens a seam.
-const chunkMesh = [], cellV = new Int32Array(17 * 17 * 17), flash = [];
+const cellV = new Int32Array(17 * 17 * 17), flash = [];
 const CORNER = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-function buildChunk(c) {
+function buildChunk(c, { den, NX, NY, NZ, CX, CY, HALF, Y0, at, meshes: chunkMesh, mat, into }) {
   const a = c % CX, b = floor(c / CX) % CY, d = floor(c / (CX * CY)), ox = a * S, oy = b * S, oz = d * S, P = [], N = [], I = [], v = new Float32Array(8);
   const D = (i, j, k) => den[at(clamp(i, 0, NX - 1), clamp(j, 0, NY - 1), clamp(k, 0, NZ - 1))], cid = (i, j, k) => (i + 1) + 17 * ((j + 1) + 17 * (k + 1));
   for (let k = -1; k < S; k++) for (let j = -1; j < S; j++) for (let i = -1; i < S; i++) {
@@ -1375,14 +1460,14 @@ function buildChunk(c) {
     if (s !== D(ox + i, oy + j + 1, oz + k) > 0) quad(V(-1, 0, -1), V(-1, 0, 0), V(0, 0, 0), V(0, 0, -1), !s);
     if (s !== D(ox + i, oy + j, oz + k + 1) > 0) quad(V(-1, -1, 0), V(0, -1, 0), V(0, 0, 0), V(-1, 0, 0), !s);
   }
-  let mesh = chunkMesh[c]; if (!mesh) { mesh = chunkMesh[c] = new T.Mesh(new T.BufferGeometry(), ground); mesh.castShadow = mesh.receiveShadow = true; W3.add(mesh); }
+  let mesh = chunkMesh[c]; if (!mesh) { mesh = chunkMesh[c] = new T.Mesh(new T.BufferGeometry(), mat); mesh.castShadow = mesh.receiveShadow = true; into.add(mesh); }
   mesh.geometry.dispose(); const g = mesh.geometry = new T.BufferGeometry(); mesh.visible = I.length > 0; if (!I.length) return;
   g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere();
 }
-let sunDirty = true;
+PIT.mat = ground; PIT.into = W3; let sunDirty = true;
 function redrawChunks(limit) { // only the changed ones; the rest keep the mesh they have
-  if (!dirty.size) return; let n = 0;
-  for (const c of dirty) { if (n >= limit) break; dirty.delete(c); buildChunk(c); n++; if (limit < 99) flash.push({ c, t: 0.35 }); }
+  if (!PIT.dirty.size && !MOON.dirty.size) return; let n = 0;
+  for (const F of [PIT, MOON]) for (const c of F.dirty) { if (n >= limit) break; F.dirty.delete(c); buildChunk(c, F); n++; if (F === PIT && limit < 99) flash.push({ c, t: 0.35 }); }
   state.chunks.last = n; if (limit < 99) state.chunks.total += n; sunDirty = true;
 }
 
@@ -1413,10 +1498,12 @@ function surroundings() {
 // The star maze has a sky of its own, and is drawn in place of the crater
 const M3 = new T.Scene(), mazeView = {}; M3.background = new T.Color('#0d0a24'); M3.fog = new T.Fog('#0d0a24', 14, 70);
 const TQL = '#2ff0dc', PKL = '#ff5ad0', ring3 = (r, w) => [[new T.TorusGeometry(r, w, 6, 6), '#d9b8ff'], [new T.TorusGeometry(r * 0.82, w, 6, 6), '#ffd76a', 0, 0, 0, PI / 2], [new T.TorusGeometry(r * 0.66, w, 6, 6), '#d9b8ff', 0, 0, 0, 0, PI / 2]];
-function mazeSky() {
+const starField = () => {
   const P = [], C = [], c = new T.Color(); for (let i = 0; i < 1600; i++) { const y = vr() * 2 - 1, a = vr() * 6.28, r = sqrt(1 - y * y) * 240; P.push(cos(a) * r, y * 240, sin(a) * r); c.set(['#ffffff', '#bcd4ff', '#ffe2b0', '#d9b8ff'][i % 4]).multiplyScalar(0.35 + vr() * 0.65); C.push(c.r, c.g, c.b); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
-  const sky = mazeView.sky = new T.Group(); sky.add(new T.Points(g, new T.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false })));
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return new T.Points(g, new T.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false }));
+};
+function mazeSky() {
+  const sky = mazeView.sky = new T.Group(); sky.add(starField());
   const far = new T.MeshLambertMaterial({ vertexColors: true, fog: false }), world = mk([[ico(34, 3), '#b8402c'], [new T.TorusGeometry(52, 3.2, 3, 40), '#dba040', 0, 0, 0, 1.35, 0.2], [new T.TorusGeometry(60, 1.6, 3, 40), '#8350a3', 0, 0, 0, 1.35, 0.2]], 0, far); world.position.set(90, 62, 170); sky.add(world);
   const moon = mk([[ico(12, 2), '#5f83a4'], [ico(4, 1), '#4a6a88', 7, 7, -4]], 0, far); moon.position.set(-150, 70, -90); sky.add(moon); M3.add(sky);
   const stones = []; for (let i = 0; i < 46; i++) { const a = vr() * 6.28, r = 32 + vr() * 34, s = 0.5 + vr() * vr() * 3.5; stones.push([new T.DodecahedronGeometry(s), ['#4a3a6a', '#6b3f86', '#3d4a72'][i % 3], cos(a) * r, -9 + vr() * 20, sin(a) * r, vr() * 3, vr() * 3, vr() * 3]); }
@@ -1451,18 +1538,75 @@ function syncMaze(dt) {
   if (v.n !== s.seen.length) { v.n = s.seen.length; for (let i = 0; i < maze.N ** 2; i++) v.floor.setColorAt(i, c.set(i === maze.goal ? '#ffd76a' : s.seen.includes(i) ? '#8f7be0' : '#2d2552')); v.floor.instanceColor.needsUpdate = true; } // the tiles you have walked stay lit
 }
 
+// ---- The moon, seen from the crater and stood on ---------------------------------------------
+const MS = new T.Scene(), moonG = new T.Group(), moonL = new T.Group(), moonV = { made: null }; // its own sky; the ball with all that is on it; what is given in your upright frame
+let at3d = W3, moonK = 0, starK = 0, ballKg = -1, moonSlot = []; // the scene the eye is in; how far the moon has come down, and caught fire
+const uB = { value: [1, 1, 1, 1, 1, 1] }, moonMat = new T.MeshLambertMaterial({ side: T.DoubleSide, shadowSide: T.BackSide, fog: false, emissive: '#000000' }); MOON.mat = moonMat; MOON.into = moonG;
+moonMat.customProgramCacheKey = () => 'moon'; moonMat.onBeforeCompile = s => { // the crater's strata, wrapped round the ball from the inside out
+  s.uniforms.uD = uD; s.uniforms.uB = uB;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GLSL + `
+    uniform float uB[6]; vec3 unroll(vec3 p){ float r = length(p), lo = ${ROOM}, y = 0.;
+      for (int i = 0; i < 6; i++) { if (r < uB[i] || i == 5) { float a = i == 0 ? .5 : uD[i-1] + .2, b = i == 5 ? ${BED}. : uD[i] - .2; y = -mix(a, b, clamp((r - lo) / max(uB[i] - lo, .01), 0., 1.)); break; } lo = uB[i]; }
+      return vec3(p.x, y + .9*sin(p.x*.23+1.3)*cos(p.z*.19) + .5*sin((p.x+p.z)*.41), p.z); }`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = strata(unroll(vWp));')
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), gFacet));');
+};
+const lampM = new T.SpotLight('#ffe9c4', 0, 26, 0.85, 0.7, 0.5);
+function moonSky() { // stars, the sun, and the crater overhead: the landing place looks straight down on it
+  const sunM = new T.DirectionalLight('#ffe2b8', 2.8); sunM.position.set(-40, -20, -34); sunM.castShadow = true; sunM.shadow.mapSize.set(2048, 2048); sunM.shadow.bias = -0.0006; sunM.shadow.normalBias = 0.06; Object.assign(sunM.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 10, far: 90 });
+  MS.background = new T.Color('#0b0818'); MS.add(starField(), sunM, new T.HemisphereLight('#aeb8ff', '#ffb48a', 1.7), at3(new T.DirectionalLight('#ffd9b0', 2), 0, 30, 0), at3(new T.DirectionalLight('#ff9a62', 1.1), 0, -30, 0), lampM, lampM.target, moonL);
+  const dust = new T.MeshLambertMaterial({ vertexColors: true }), top = -58, cols = ['#8f3d2a', LCOL[0], LCOL[1], LCOL[2], LCOL[3], LCOL[4], LCOL[5], '#120a10']; // the pit as a set of coloured steps
+  MS.add(mk([[ico(90, 5), '#a8442f', 0, top - 90, 0], [new T.TorusGeometry(29, 4, 5, 26), '#c4704a', 0, top - 4, 0, PI / 2], ...cols.map((c, i) => [box(25 - i * 2.9, 1, 25 - i * 2.9), c, 0, top - 0.5 + i * 0.12, 0]), [box(1.6, 1, 1.2), '#ff8a2b', 0, top + 0.6, -14.6], [box(1, 0.8, 1), '#f3d9b0', 3, top + 0.6, -16.5], [box(3.2, 0.9, 1), '#b8402c', 6.6, top + 0.6, -18]], 0, dust));
+  MS.add(at3(mk([[ico(9, 3), '#fff3cf']], 0, GLOW), -150, -75, -128)); const b = beamMesh('#8ffff0', 0.35); MS.add(b); moonV.up = b;
+}
+const laid = (m, a, b, w) => { P0.subVectors(b, a); m.scale.set(w, P0.length(), w); m.quaternion.setFromUnitVectors(UP, S0.copy(P0).normalize()); m.position.addVectors(a, b).multiplyScalar(0.5); }; // a beam from one point to another
+function moonLooks() { // a moon just made: its crystals, veins, heart and landing place
+  if (!moonV.up) moonSky(); if (moonV.made) { moonV.made.traverse(o => { if (o.geometry) o.geometry.dispose(); }); moonV.made.removeFromParent(); }
+  const g = moonV.made = new T.Group(), b = state.moon.b, o = MOON.ore, base = MOON.base; uB.value = b.map(v => v > 90 ? state.moon.r + 2 : v); moonSlot = [];
+  const list = ORES.map((_, k) => { const c = KCOL[ND + k], m = instanced(MODEL.crystal('#ffffff'), max(1, o.k.filter(q => q === k).length), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.38, fog: false })); g.add(m); return m; });
+  for (let n = 0; n < o.n; n++) if (o.live[n]) { const m = list[o.k[n]], i = m.count++; m.setMatrixAt(i, M0.compose(P0.set(o.x[n], o.y[n], o.z[n]), Q0.setFromEuler(E0.set(vr() * 6, vr() * 6, 0)), S0.setScalar(0.9 + vr() * 0.5))); moonSlot[n] = [m, i]; }
+  moonV.veins = MOON.veins.map(v => { const q = new T.Group(), gem = [PKL, '#ffe08a'].map(c => mk([[new T.OctahedronGeometry(0.62), c], [new T.OctahedronGeometry(0.34), '#ffffff', 0.5, 0.3, 0.1], [new T.OctahedronGeometry(0.3), c, -0.45, -0.3, 0.25]], 0, GLOW)), cable = [beamMesh(PKL, 0.5), beamMesh('#ffd76a', 0.9)], ray1 = beamMesh('#ffe9b0', 0.4); q.add(...gem); q.position.set(v.x, v.y, v.z); const a = new T.Vector3(v.x, v.y, v.z), n = a.clone().normalize(); laid(cable[0], a, n.clone().multiplyScalar(HEART), 0.06); laid(cable[1], a, n.clone().multiplyScalar(HEART), 0.12); laid(ray1, a, n.clone().multiplyScalar(state.moon.r + 26), 0.16); g.add(q, ...cable, ray1); return { q, gem, cable, ray1 }; });
+  moonV.heart = mk([[ico(HEART + 0.06, 2), '#ffb43d']], 0, new T.MeshLambertMaterial({ vertexColors: true, emissive: '#ff9a2a', emissiveIntensity: 0.25, fog: false })); moonV.shell = mk(ring3(HEART + 0.55, 0.05), 0, GLOW);
+  g.add(moonV.heart, moonV.shell, mk([[cyl(1.9, 2.1, 0.3, 12), BK, 0, -base + 0.02, 0], [new T.TorusGeometry(1.7, 0.1, 5, 24), OR, 0, -base - 0.16, 0, PI / 2], ...[0, 1, 2, 3].map(i => [box(0.22, 0.7, 0.22), OR, cos((i + 0.5) * PI / 2) * 1.9, -base - 0.2, sin((i + 0.5) * PI / 2) * 1.9])])); laid(moonV.up, new T.Vector3(0, -base, 0), new T.Vector3(-1.5, -58, -17), 0.9); moonG.add(g);
+}
+function paintBall() { // the growing moon: patches of each ground in the shares you sold
+  if (!moonV.ball) { moonV.ball = new T.Mesh(ico(1, 4), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false })); W3.add(moonV.ball); }
+  const g = moonV.ball.geometry, p = g.attributes.position, C = [], k = state.moon.k.slice(0, ND), all = k.reduce((a, v) => a + v, 0) || 1;
+  for (let i = 0; i < p.count; i += 3) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let q = clamp(0.5 + 0.34 * (sin(x * 4 + y * 3) + cos(z * 5 - x * 2) * 0.7 + sin(y * 7 + z * 3) * 0.4), 0, 0.999) * all, L = 0; while (L < ND - 1 && (q -= k[L]) >= 0) L++; for (let n = 0; n < 3; n++) C.push(KCOL[L].r, KCOL[L].g, KCOL[L].b); }
+  g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+}
+function syncMoon(dt) {
+  const s = state, m = s.moon, here = at3d === MS, home = here ? MS : W3, v = moonV; if (!v.halo) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const f = x.createRadialGradient(64, 64, 20, 64, 64, 64); f.addColorStop(0, '#fff3cf'); f.addColorStop(0.35, '#ffb43d99'); f.addColorStop(1, '#ff8a2b00'); x.fillStyle = f; x.fillRect(0, 0, 128, 128);
+    v.halo = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), color: '#ffc27a', transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); v.col = beamMesh('#8ffff0', 0.3); W3.add(v.halo, v.col);
+    v.ring = new T.InstancedMesh(new T.TetrahedronGeometry(0.5), new T.MeshLambertMaterial({ fog: false }), 160); v.ring.frustumCulled = false; moonG.add(v.ring);
+    for (let i = 0; i < 160; i++) { const a = vr() * 6.28, r = 1.42 + vr() * 0.42; v.ring.setMatrixAt(i, M0.compose(P0.set(cos(a) * r * 15, (vr() - 0.5) * 0.7, sin(a) * r * 15), Q0.setFromEuler(E0.set(vr() * 6, vr() * 6, 0)), S0.setScalar(0.5 + vr() * 1.3))); v.ring.setColorAt(i, KCOL[i % ND]); } v.ring.rotation.set(0.5, 0, 0.3);
+  }
+  if (MOON.fresh) { MOON.fresh = false; moonLooks(); for (const c of MOON.dirty) buildChunk(c, MOON); MOON.dirty.clear(); } // the whole ball at once, under the flash
+  if (moonG.parent !== home) { home.add(moonG, chipMesh, scanMesh); (here ? moonL : W3).add(lumpMesh, toolBeam); for (const q of MOON.meshes) if (q) q.castShadow = here; }
+  const kg = moonKg(), size = min(26, 26 * Math.cbrt(kg / tune.moon_full)), ball = !m.st && kg > 20; if (ball && abs(kg - ballKg) > ballKg * 0.04) { ballKg = kg; paintBall(); }
+  const star = m.st === 'star', since = (at, d) => scene === 'rise' ? clamp((s.t2 - at) / d, 0, 1) : 1; moonK = star ? 1 : m.st ? since(COREHIT, 4.5) : 0; starK = star ? since(STARHIT, 2.5) : 0;
+  if (v.ball) { v.ball.visible = ball; v.ball.scale.setScalar(size); v.ball.position.set(58, 84, 150); v.ball.rotation.y += dt * 0.02; }
+  moonG.visible = !!m.st; v.halo.visible = starK > 0 || !m.st && scene === 'rise'; v.col.visible = !!m.st && moonK === 1; if (!m.st) { v.halo.position.copy(s.core); v.halo.scale.setScalar(5 + s.t2 * 7); return; } // the core flies as a comet
+  const e = moonK * moonK * (3 - 2 * moonK), big = here ? 1 : lerp(max(size, 6) / m.r, 2, e); moonG.scale.setScalar(big); if (here) moonG.position.set(0, 0, 0); else moonG.position.set(lerp(58, 36, e), lerp(84, 80, e), lerp(150, 62, e));
+  if (here) { moonL.quaternion.set(...m.q); moonL.position.set(...qrot(m.q, [-MOON_X, 0, 0])); }
+  v.halo.position.copy(moonG.position).multiplyScalar(1.12); v.halo.scale.setScalar(150 * starK * (1 + 0.03 * sin(clockT * 2))); laid(v.col, new T.Vector3(PAD.x, 0, PAD.z), new T.Vector3(36, 80 - MOON.base * 2, 62), 0.45 + 0.05 * sin(clockT * 3));
+  const beat = 0.5 + 0.5 * sin(clockT * (1.5 + m.lit.length * 0.6)); moonMat.emissive.setRGB(0.9 * starK, 0.36 * starK, 0.06 * starK); v.heart.children[0].material.emissiveIntensity = 0.25 + m.lit.length * 0.12 + beat * 0.3; v.shell.rotation.set(clockT * 0.4, clockT * 0.6, 0); v.shell.scale.setScalar(1 + beat * 0.05);
+  v.veins.forEach((q, i) => { const on = m.lit.includes(i); q.gem[0].visible = q.cable[0].visible = !on; q.gem[1].visible = q.cable[1].visible = q.ray1.visible = on; q.q.rotation.y += dt * (on ? 1.6 : 0.5); }); v.ring.count = min(160, floor(m.ring / tune.moon_ring)); v.ring.rotation.y += dt * 0.03;
+}
+
 // Figures that move, found by id
 const views = new Map(), fixed = {}; const mateViews = {}; let coreView, toolView, toolLv = 0, flare = 0, ghostView = null, ghostKey = '';
 const M0 = new T.Matrix4(), Q0 = new T.Quaternion(), E0 = new T.Euler(), P0 = new T.Vector3(), S0 = new T.Vector3(), HIDE = new T.Matrix4().makeScale(0, 0, 0);
 const instanced = (parts, n, mat = MAT) => { const m = new T.InstancedMesh(mk(parts, 0).children[0].geometry, mat, n); m.frustumCulled = false; m.count = 0; W3.add(m); return m; };
 let crackMesh, oreMesh = [], oreSlot = [], chipMesh, lumpMesh, beltMesh, boxes = [];
 const chipL = [], lumps = [];
-function chips(p, color, n, v) { for (let i = 0; i < n && chipL.length < 420; i++) chipL.push({ x: p.x, y: p.y + 0.05, z: p.z, vx: (vr() - 0.5) * v, vy: 1 + vr() * v * 0.7, vz: (vr() - 0.5) * v, t: 0.5 + vr() * 0.45, s: 0.045 + vr() * 0.08, r: vr() * 6, c: new T.Color(color).offsetHSL(0, 0, (vr() - 0.4) * 0.12) }); }
+function chips(p, color, n, v) { if (onMoon()) { const [x, y, z] = toMoon(p.x, p.y, p.z), c = new T.Color(color); for (let i = 0; i < n && chipL.length < 420; i++) { const u = qrot(state.moon.q, [(vr() - 0.5) * v, 1 + vr() * v * 0.7, (vr() - 0.5) * v]); chipL.push({ x, y, z, vx: u[0], vy: u[1], vz: u[2], t: 0.8 + vr() * 0.7, s: 0.045 + vr() * 0.08, r: vr() * 6, c, m: true }); } return; } for (let i = 0; i < n && chipL.length < 420; i++) chipL.push({ x: p.x, y: p.y + 0.05, z: p.z, vx: (vr() - 0.5) * v, vy: 1 + vr() * v * 0.7, vz: (vr() - 0.5) * v, t: 0.5 + vr() * 0.45, s: 0.045 + vr() * 0.08, r: vr() * 6, c: new T.Color(color).offsetHSL(0, 0, (vr() - 0.4) * 0.12) }); }
 function showOre(n) { // a crystal is drawn once the digging comes near it
   if (sample(ore.x[n], ore.y[n], ore.z[n]) > 0.8) return; const m = oreMesh[ore.k[n]], i = m.count++, s = 0.85 + vr() * 0.6;
   m.setMatrixAt(i, M0.compose(P0.set(ore.x[n], ore.y[n], ore.z[n]), Q0.setFromEuler(E0.set(vr() * 0.8, vr() * 6, vr() * 0.8)), S0.set(s, s, s))); m.instanceMatrix.needsUpdate = true; oreSlot[n] = [m, i];
 }
-function hideOre(n) { if (!oreSlot[n]) return; const [m, i] = oreSlot[n]; m.setMatrixAt(i, HIDE); m.instanceMatrix.needsUpdate = true; }
+function hideOre(n, F) { const slot = F === MOON ? moonSlot : oreSlot; if (!slot[n]) return; const [m, i] = slot[n]; m.setMatrixAt(i, HIDE); m.instanceMatrix.needsUpdate = true; }
 function sign(text) { // a small board over a machine that needs you
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 640; c.height = 128;
   x.font = '600 46px Bahnschrift, "Segoe UI", sans-serif'; const w = min(630, x.measureText(text).width + 100), o = (640 - w) / 2;
@@ -1475,7 +1619,7 @@ function setSign(v, text, y) { if (v.signText !== text) { if (v.sign) { v.g.remo
 function drop(v) { v.g.removeFromParent(); for (const e of v.extra) e.removeFromParent(); }
 
 function resetLooks() { // a new dig: the crystals of this ground, and no machines
-  for (const v of views.values()) drop(v); views.clear(); chipL.length = lumps.length = 0; uD.value = DEPTH.slice(1, 6); marks = [];
+  for (const v of views.values()) drop(v); views.clear(); chipL.length = lumps.length = 0; uD.value = DEPTH.slice(1, 6); marks = []; ballKg = -1;
   for (const m of oreMesh) { m.removeFromParent(); m.dispose(); } oreSlot = [];
   oreMesh = ORES.map((_, k) => { const c = KCOL[ND + k]; return instanced(MODEL.crystal('#ffffff'), max(1, ore.k.filter(o => o === k).length), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.38 })); });
   for (let n = 0; n < ore.n; n++) if (ore.live[n]) showOre(n);
@@ -1485,7 +1629,7 @@ function tint(m, L) { m.children[0].material.color.copy(KCOL[L.k.indexOf(max(...
 const UP = new T.Vector3(0, 1, 0); let ALPHA = 1, clockT = 0, scanMesh, toolBeam, lampMesh; const lampL = [], inHand = {}, DARK = new T.MeshBasicMaterial({ color: '#2b2440' });
 function syncWorld(dt) { // state to screen
   clockT += dt; flare = max(0, flare - dt * 2.5); const s = state;
-  redrawChunks(8); let n = 0;
+  syncMoon(dt); redrawChunks(8); let n = 0;
   const seen = new Set();
   for (const h of s.hoists) {
     seen.add(h.id); let v = views.get(h.id); if (!v) { v = MODEL.hoist(); views.set(h.id, v); W3.add(v.g, ...v.extra); v.g.position.set(h.x, 0, h.z); v.g.rotation.y = h.face; v.boom.rotation.y = h.ang - h.face; }
@@ -1531,9 +1675,9 @@ function syncWorld(dt) { // state to screen
   for (const l of lumps) { l.t += dt; if (l.t < 0) continue; const f = min(1, l.t / l.d), to = l.to === 'you' ? { x: s.p.x + cos(s.p.yaw) * 0.3, y: s.p.y + 1.1, z: s.p.z - sin(s.p.yaw) * 0.3 } : l.to; lump(lerp(l.x, to.x, f), lerp(l.y, to.y, f) + sin(f * PI) * (l.arc || 0.4), lerp(l.z, to.z, f), l.s, l.k, l.t * 9); }
   for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i].t >= lumps[i].d) lumps.splice(i, 1);
   lumpMesh.count = n; lumpMesh.instanceMatrix.needsUpdate = true; if (lumpMesh.instanceColor) lumpMesh.instanceColor.needsUpdate = true;
-  for (let i = chipL.length - 1; i >= 0; i--) { const c = chipL[i]; c.t -= dt; c.vy -= 11 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.t <= 0) chipL.splice(i, 1); }
+  for (let i = chipL.length - 1; i >= 0; i--) { const c = chipL[i]; c.t -= dt; if (c.m) { const l = hypot(c.x, c.y, c.z) / 4 / dt || 1; c.vx -= c.x / l; c.vy -= c.y / l; c.vz -= c.z / l; } else c.vy -= 11 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.t <= 0) chipL.splice(i, 1); }
   if (floor(clockT * 5) !== floor((clockT - dt) * 5)) chipL.push({ x: -0.9 + (vr() - 0.5) * 0.4, y: 5.8, z: -27.8, vx: 0.5, vy: 13, vz: 0.1, t: 1.6, s: 0.22 + vr() * 0.2, r: vr() * 6, c: new T.Color('#5b4450') });
-  chipL.forEach((c, i) => { const q = c.s * min(1, c.t * 3); chipMesh.setMatrixAt(i, M0.compose(P0.set(c.x, c.y, c.z), Q0.setFromEuler(E0.set(c.r + c.t * 6, c.r, 0)), S0.set(q, q, q))); chipMesh.setColorAt(i, c.c); }); chipMesh.count = chipL.length; chipMesh.instanceMatrix.needsUpdate = true; if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true;
+  chipL.forEach((c, i) => { const q = !!c.m === (at3d === MS) ? c.s * min(1, c.t * 3) : 0; chipMesh.setMatrixAt(i, M0.compose(P0.set(c.x, c.y, c.z), Q0.setFromEuler(E0.set(c.r + c.t * 6, c.r, 0)), S0.set(q, q, q))); chipMesh.setColorAt(i, c.c); }); chipMesh.count = chipL.length; chipMesh.instanceMatrix.needsUpdate = true; if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true;
   // fire, partner, core
   fixed.furnace.fire.forEach((f, i) => { f.scale.set(1, (0.6 + 0.4 * sin(clockT * (7 + i) + i * 2)) * (1 + flare * 0.9), 1); }); fireL.intensity = 14 + sin(clockT * 11) * 2 + flare * 22;
   for (const b of fixed.vendor.bays) { const on = !!s.open[b.k]; if (b.on !== on) { b.on = on; b.cage.visible = !on; for (const [o, m] of b.skins) { o.material = on ? m : DARK; o.castShadow = false; } } b.hold.rotation.y = on ? b.hold.rotation.y + dt * 0.7 : 0.5; }
@@ -1543,10 +1687,10 @@ function syncWorld(dt) { // state to screen
   const nl = s.lamps.map(l => [hypot(l.x - s.p.x, l.y - s.p.y - 1.5, l.z - s.p.z), l]).sort((a, b) => a[0] - b[0]), far = nl[4] ? nl[4][0] : 1e9;
   lampL.forEach((L, i) => { const q = nl[i]; L.intensity = q ? tune.lamp_light * clamp((far - q[0]) / 3, 0, 1) : 0; if (q) L.position.set(q[1].x + q[1].nx * 1.1, q[1].y + q[1].ny * 1.1, q[1].z + q[1].nz * 1.1); });
   const bots = s.role ? s.crew : ROLES.map(newMate); for (const r of ROLES) { const m = bots.find(q => q.role === r), v = mateViews[r]; v.g.visible = !!m; if (m) poseMate(v, m, dt); } // before the crew is chosen, all four stand at the camp
-  const c = s.core, held = c.held; coreView.g.visible = !held || scene !== 'play'; coreView.g.position.set(c.x, c.y + sin(clockT * 1.4) * 0.12, c.z); coreView.shell.rotation.y += dt * (0.4 + c.pull * 9); coreView.orbit.rotation.y -= dt * 0.9; coreView.g.scale.setScalar(1 - c.pull * 0.25);
-  sealView.visible = !s.maze.open; if (sealView.visible) { sealView.position.set(c.x, c.y, c.z); sealView.rotation.set(clockT * 0.3, clockT * 0.5, 0); }
+  const c = s.core, held = c.held; coreView.g.visible = (!held || scene !== 'play') && !s.moon.st; coreView.g.position.set(c.x, c.y + sin(clockT * 1.4) * 0.12, c.z); coreView.shell.rotation.y += dt * (0.4 + c.pull * 9); coreView.orbit.rotation.y -= dt * 0.9; coreView.g.scale.setScalar(1 - c.pull * 0.25);
+  coreL.visible = !s.moon.st; sealView.visible = !s.maze.open && !s.won; if (sealView.visible) { sealView.position.set(c.x, c.y, c.z); sealView.rotation.set(clockT * 0.3, clockT * 0.5, 0); }
   if (held) coreL.position.set(s.p.x - sin(s.p.yaw), s.p.y + 1.2, s.p.z - cos(s.p.yaw)); else coreL.position.set(c.x, c.y + 0.2, c.z);
-  marksT -= dt; n = 0; const rich1 = s.lode.t > 0 ? s.lode.ids : []; for (const id of new Set([...rich1, ...(marksT > 0 ? marks : [])])) if (ore.live[id]) { const hot = rich1.includes(id), q = (hot ? 1.45 : 1) * (0.2 + 0.05 * sin(clockT * 6 + id)) * min(1, hot ? s.lode.t : marksT) * clamp(hypot(ore.x[id] - s.p.x, ore.y[id] - s.p.y - 1.5, ore.z[id] - s.p.z) / 7, 0.12, 1); scanMesh.setMatrixAt(n, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.identity(), S0.set(q, q * 1.5, q))); scanMesh.setColorAt(n++, KCOL[ND + ore.k[id]]); } scanMesh.count = n; if (n) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
+  marksT -= dt; n = 0; const oF = at3d === MS ? MOON : PIT, ore = oF.ore, by = at3d === MS ? cam.position : { x: s.p.x, y: s.p.y + 1.5, z: s.p.z }, rich1 = s.lode.t > 0 && !!s.lode.moon === (oF === MOON) ? s.lode.ids : []; for (const id of new Set([...rich1, ...(marksT > 0 && marksF === oF ? marks : [])])) if (ore.live[id]) { const hot = rich1.includes(id), q = (hot ? 1.45 : 1) * (0.2 + 0.05 * sin(clockT * 6 + id)) * min(1, hot ? s.lode.t : marksT) * clamp(hypot(ore.x[id] - by.x, ore.y[id] - by.y, ore.z[id] - by.z) / 7, 0.12, 1); scanMesh.setMatrixAt(n, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.identity(), S0.set(q, q * 1.5, q))); scanMesh.setColorAt(n++, KCOL[ND + ore.k[id]]); } scanMesh.count = n; if (n) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
   syncGhost();
 }
 function poseMate(v, m, dt) {
@@ -1575,12 +1719,16 @@ function syncView(dt) { // the camera, the lamp and the hands
   toolView.g.rotation.set(0.12 - dig * 0.55, 0.16, 0.05 + dig * 0.12); if (toolView.bit && s > 0) toolView.bit.rotation.z += dt * 26;
   const bm = p.beam, lit = toolLv >= BEAM && s > 0 && bm && toolView.g.visible; toolBeam.visible = !!lit;
   if (lit) { const c0 = cos(p.yaw), s0 = sin(p.yaw), ox = x + c0 * 0.3 + dx * 0.9, oy = y + EYE - 0.24 + dy * 0.9, oz = z - s0 * 0.3 + dz * 0.9, w = (0.03 + (toolLv - BEAM) * 0.012) * (0.7 + 0.3 * sin(clockT * 60)); P0.set(bm.x - ox, bm.y - oy, bm.z - oz); toolBeam.scale.set(w, P0.length(), w); toolBeam.quaternion.setFromUnitVectors(UP, S0.copy(P0).normalize()); toolBeam.position.set((bm.x + ox) / 2, (bm.y + oy) / 2, (bm.z + oz) / 2); toolBeam.material.color.set(BEAMC[toolLv - BEAM]); }
+  at3d = onMoon() ? MS : inMaze() ? M3 : W3; if (at3d === MS) { // out of your upright frame, into the moon's
+    const m = state.moon, v = toMoon(cam.position.x, cam.position.y, cam.position.z), q = new T.Quaternion(...m.q0).slerp(new T.Quaternion(...m.q), a); cam.position.set(...v); cam.quaternion.premultiply(q);
+    lampM.position.copy(cam.position); lampM.target.position.set(0, 0, -5).applyQuaternion(cam.quaternion).add(cam.position); lampM.intensity = lerp(0.6, 4.5, clamp((m.r - y) / 5, 0, 1));
+  }
   heldCore.visible = state.core.held; heldCore.position.set(0, -0.34, -0.85); heldCore.rotation.y += dt * 0.6;
 }
 let heldCore, sealView; const FAR = new T.Color('#e9a877'), DEEPC = new T.Color('#1a1226');
-function mood(deep) { hemi.intensity = lerp(1.75, 0.85, deep); W3.fog.color.copy(FAR).lerp(DEEPC, deep); W3.fog.near = lerp(45, 9, deep); W3.fog.far = lerp(190, 48, deep); if (audio && audio.wind) audio.wind.gain.value = lerp(0.05, 0.012, deep); }
+function mood(deep) { deep *= 1 - starK * 0.55; hemi.intensity = lerp(1.75, 0.85, deep); W3.fog.color.copy(FAR).lerp(DEEPC, deep); W3.fog.near = lerp(45, 9, deep); W3.fog.far = lerp(190, 48, deep); if (audio && audio.wind) audio.wind.gain.value = lerp(0.05, 0.012, deep); }
 function render(second = true) {
-  const off = cam.position.x > 200; if (!CHEAP) { renderer.shadowMap.autoUpdate = true; } renderer.clear(); renderer.render(off ? M3 : W3, cam); if (second && !off) { renderer.clearDepth(); renderer.render(V3, vcam); }
+  const off = at3d === M3; if (!CHEAP) { renderer.shadowMap.autoUpdate = true; } renderer.clear(); renderer.render(at3d, cam); if (second && !off) { renderer.clearDepth(); renderer.render(V3, vcam); }
 }
 
 function setup() {
@@ -1620,11 +1768,19 @@ const seenText = new Map(), setT = (id, s) => { if (seenText.get(id) !== s) { se
 const show = (id, on) => { const e = $(id); if (e.hidden === on) e.hidden = !on; };
 const keyRows = CONTROLS.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); $('keys').innerHTML = $('keys2').innerHTML = keyRows;
 const DMAX = BED + 2;
-function drawStrata() { $('strata').innerHTML = LAYERS.map((n, i) => { const a = DEPTH[i], b = i < ND ? DEPTH[i + 1] : DMAX; return `<div class="col" style="top:${a / DMAX * 100}%;height:${(b - a) / DMAX * 100}%;background:${LCOL[i]}"></div>` + (i < ND ? `<div class="nm" style="top:${(a + b) / 2 / DMAX * 100}%">${n}</div>` : ''); }).join('') + `<svg style="top:${57.6 / DMAX * 100}%" viewBox="0 0 20 20"><path d="M10 0l2.5 7L20 10l-7.500 3L10 20l-2.500-7L0 10l7.500-3z" fill="#ffd76a" stroke="#1c1216"/></svg><div class="ln" id="ln"></div><div class="me" id="me"></div>`; seenText.delete('me'); }
+let barMoon = false, barMax = DMAX;
+function drawStrata() { barMoon = onMoon(); if (barMoon) { drawMoonBar(); return; } barMax = DMAX; $('strata').innerHTML = LAYERS.map((n, i) => { const a = DEPTH[i], b = i < ND ? DEPTH[i + 1] : DMAX; return `<div class="col" style="top:${a / DMAX * 100}%;height:${(b - a) / DMAX * 100}%;background:${LCOL[i]}"></div>` + (i < ND ? `<div class="nm" style="top:${(a + b) / 2 / DMAX * 100}%">${n}</div>` : ''); }).join('') + `<svg style="top:${57.6 / DMAX * 100}%" viewBox="0 0 20 20"><path d="M10 0l2.5 7L20 10l-7.500 3L10 20l-2.500-7L0 10l7.500-3z" fill="#ffd76a" stroke="#1c1216"/></svg><div class="ln" id="ln"></div><div class="me" id="me"></div>`; seenText.delete('me'); }
+function drawMoonBar() { // the ball from its skin to its middle
+  const m = state.moon, r = m.r; barMax = r; let lo = 0; const rows = m.b.map((v, L) => { const hi = min(v, r), row = hi - lo > 0.05 ? [L, r - hi, r - lo] : null; lo = max(lo, hi); return row; }).filter(Boolean);
+  $('strata').innerHTML = rows.map(([L, a, b]) => `<div class="col" style="top:${a / r * 100}%;height:${(b - a) / r * 100}%;background:${LCOL[L]}"></div>${b - a > r * 0.07 ? `<div class="nm" style="top:${(a + b) / 2 / r * 100}%">${LAYERS[L]}</div>` : ''}`).join('') + `<svg style="top:98%" viewBox="0 0 20 20"><path d="M10 0l2.5 7L20 10l-7.500 3L10 20l-2.500-7L0 10l7.500-3z" fill="#ffd76a" stroke="#1c1216"/></svg><div class="ln" id="ln"></div><div class="me" id="me"></div>`; seenText.delete('me');
+}
 const PJ = new T.Vector3();
 function syncHud() {
   const s = state, play = scene === 'play' || scene === 'pause' || scene === 'results';
-  show('hud', scene === 'play'); show('title', scene === 'title'); show('team', scene === 'crew'); show('pause', scene === 'pause'); show('results', scene === 'results'); show('shop', scene === 'play' && s.shop); $('hud').style.visibility = s.shop ? 'hidden' : ''; 
+  show('hud', scene === 'play'); show('title', scene === 'title'); show('team', scene === 'crew'); show('pause', scene === 'pause'); show('results', scene === 'results'); show('rise', scene === 'rise');
+  if (scene === 'results') { const star = s.moon.st === 'star'; setT('won', star ? 'Yıldız doğdu' : 'Ay uyandı'); setT('next', star ? 'Kazıya devam için Enter' : 'Devam için Enter: ay seni bekliyor'); }
+  if (scene === 'rise') { const star = s.moon.st === 'star', t = s.t2 - (star ? STARHIT : COREHIT); $('flash').style.opacity = t > 0 ? Math.exp(-t * 1.5) : max(0, 1 + t * 3); setT('say', star ? t > 0 ? 'Kendi kazdığın topraktan bir yıldız yaptın' : 'Ayın kalbi tutuşuyor' : t > 0 ? 'Ay uyandı ve kraterin üstüne iniyor' : 'Çekirdek, sattığın topraktan büyüyen aya uçuyor'); }
+  show('shop', scene === 'play' && s.shop); $('hud').style.visibility = s.shop ? 'hidden' : ''; 
   if (scene === 'title') { setT('start', hasSave ? 'Kaldığın yerden devam için Enter ya da tık' : 'Başlamak için Enter ya da tık'); setT('fresh', !hasSave ? '' : state.sure ? 'Emin misin? Kayıtlı kazıyı silmek için bir kez daha R' : 'R: kaydı sil, baştan başla'); }
   if (scene === 'pause') setT('again', s.sure ? 'Emin misin? Baştan başlamak için bir kez daha R' : 'Oyun kendiliğinden kaydedilir. R: kazıya baştan başla');
   if (!play || scene !== 'play') return;
@@ -1638,7 +1794,8 @@ function syncHud() {
     .map(([ic, n, t, on], i) => `<div class="slot${on ? ' can' : ' shut'}${s.hand === i + 1 ? ' on' : ''}"><div class="row">${ic}<b class="key">${i + 1}</b></div><div class="nm">${n}</div>${t}</div>`).join(''));
   const does = m => ({ toFix: 'onarıyor', dive: m.path.length ? 'iniyor' : 'zamanı büküyor', toHelp: 'yakıt getiriyor', toSell: 'yük taşıyor', toHop: 'yük taşıyor' })[m.st] || (m.t > 1 ? 'dinleniyor' : 'kazıyor');
   show('crew', !inMaze()); setT('clock', `Zaman ×${n1(s.clock)}`); setT('roleme', `Sen: ${ROLE[s.role] ? ROLE[s.role].n : ''}${s.role === 'carrier' ? `, bidon ${s.can ? 'dolu' : 'boş'}` : ''}`); setH('rolebot', s.crew.map(m => `<div><i style="background:${ROLE[m.role].c}"></i>${ROLE[m.role].n}: ${does(m)}</div>`).join('')); $('bent').style.opacity = inMaze() ? 0 : clamp((s.clock - 1) / 4, 0, 1) * 0.45;
-  show('build', !inMaze()); const dp = inMaze() ? -core.y : max(0, -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / DMAX, 0, 1) * 100 + '%';
+  if (barMoon !== onMoon()) drawStrata();
+  show('build', !inMaze() && !onMoon()); const dp = inMaze() ? -core.y : max(0, onMoon() ? s.moon.r - s.p.y : -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / barMax, 0, 1) * 100 + '%';
   let pr = ''; const g = s.ghost; if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur${g.n === 1 ? ' · <b>R</b> döndür' : ''}${own.length > 1 ? ' · <b>4</b> sıradaki' : ''} · <b>1</b> bırak${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX && s.hand !== 3 ? ' · <b>X</b> sök' : ''}`; else if (s.hand === 2) pr = '<b>Sol tık</b> tara'; else if (s.hand === 3) pr = `<b>Sol tık</b> tak${s.lamps.length ? ' · <b>X</b> yakındakini sök' : ''}`;
   if (s.fix) { const f = s.fix; pr = `${s.role === 'oper' ? f.hit === 1 ? 'Ayarlandı' : f.hit ? 'Kaçırdın' : 'Parlak yerde <b>E</b>' : 'Onarılıyor'}<div class="fix">${s.role === 'oper' ? `<i style="left:${tune.fix_from * 100}%;right:${100 - tune.fix_to * 100}%"></i>` : ''}<u style="left:${n0(f.t / tune.fix_time * 98)}%"></u></div>`; }
   if (s.core.pull > 0) pr = `Sökülüyor: %${n0(s.core.pull * 100)}`; show('prompt', !!pr && !s.shop); setH('prompt', pr);
@@ -1665,9 +1822,9 @@ function upgrade(k, title) {
 const CHEATS = [
   ['Aç / kapat', [['money', 'Sınırsız para', () => 'alırken para eksilmez'], ['fuel', 'Sınırsız yakıt', () => 'jetpack de hiç bitmez'], ['bag', 'Dolmayan çanta', () => 'istediğin kadar taşı'],
     ['dig', 'Süper kazma', () => 'her katmanı kırar, büyük ve hızlı kazar'], ['speed', 'Hızlı makineler', () => `makineler ve botlar ${n0(tune.cheat_speed)} kat hızlı`]]],
-  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'bütün makineler satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['crack', 'Bir makineyi çatlat', () => 'en az iki makine kuruluyken'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'], ['team', 'Ekibi yeniden kur', () => 'rolünü değiştir, kazın kalır'],
+  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'bütün makineler satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['crack', 'Bir makineyi çatlat', () => 'en az iki makine kuruluyken'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'], ['soil', 'Aya toprak yolla', () => 'gökteki ay büyür'], ['team', 'Ekibi yeniden kur', () => 'rolünü değiştir, kazın kalır'],
     ['back', 'Hileden önceki kazıya dön', () => ({ '': 'henüz hile kullanmadın', yes: 'ilk hileden önceki kaydı geri getirir', no: 'yedek alınamadı, dönülemez' })[state.cheated]]]],
-  ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`], ['go7', 'Yıldız labirenti', () => 'girişi']]],
+  ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`], ['go7', 'Yıldız labirenti', () => 'girişi'], ['go8', 'Ayın üstü', () => 'uyumuyorsa uyandırır']]],
 ];
 function cheat(k) {
   const s = state;
@@ -1683,6 +1840,8 @@ function cheat(k) {
   else if (k === 'seal') s.maze.open = true;
   else if (k === 'go6') coreRoom();
   else if (k === 'go7') enterMaze();
+  else if (k === 'go8') { s.core.held = false; if (!s.moon.st) wakeMoon(); enterMoon(); }
+  else if (k === 'soil') { for (let L = 0; L < ND; L++) s.moon.k[L] += 100000 * (DEPTH[L + 1] - DEPTH[L]) / BED; for (let i = ND; i < NK; i++) s.moon.k[i] += 500; }
   else if (k.startsWith('go')) {
     const L = +k[2], x = clamp(s.p.x, -18, 18), z = clamp(s.p.z, -18, 18), y = layerTop(L, x, z) - 3;
     dig(x, y, z, 2.4 / hard(L), ND - 1, load0(), 'auto'); goTo(x, floorUnder(x, z, y, y - 6) + 0.05, z);
@@ -1733,7 +1892,7 @@ function teamMove(code) { // cards side by side, two buttons each, and the start
 }
 function summary() {
   const s = state, d = s.dug, t = d.you + d.mate + d.auto || 1, m = floor(s.t / 60), pc = v => `%${n0(v / t * 100)}`, e = s.earned.you + s.earned.auto || 1;
-  $('sum').innerHTML = [['Süre', `${m} dk ${n0(s.t % 60)} sn`], ['Kazanç', `${fmt(e)} (%${n0(s.earned.auto / e * 100)} kendiliğinden)`], ['Kazılan', `${n0(t)} m³`], ['Sen', pc(d.you)], ['Ekip', pc(d.mate)], ['Makineler', pc(d.auto)]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  $('sum').innerHTML = [['Süre', `${m} dk ${n0(s.t % 60)} sn`], ['Kazanç', `${fmt(e)} (%${n0(s.earned.auto / e * 100)} kendiliğinden)`], ['Kazılan', `${n0(t)} m³`], ['Sen', pc(d.you)], ['Ekip', pc(d.mate)], ['Makineler', pc(d.auto)], ['Ay', `${fmt(moonKg())} kg toprak`]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 }
 
 // ---- Scenes --------------------------------------------------------------------------------------
@@ -1746,7 +1905,18 @@ function figures() { // every unit and machine side by side, its name under it
   g.position.x = -x / 2; figs = new T.Scene(); figs.background = new T.Color('#c98a63'); const fl = new T.Mesh(new T.PlaneGeometry(160, 60), new T.MeshLambertMaterial({ color: '#a4553c' })); fl.rotation.x = -PI / 2; figs.add(g, fl, new T.HemisphereLight('#c9d4ff', '#a2614a', 2), at3(new T.DirectionalLight('#ffe0b8', 3), -6, 10, 9)); figs.userData.w = x;
 }
 function label(t) { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 96; x.font = '600 58px Bahnschrift, "Segoe UI", sans-serif'; const w = min(500, x.measureText(t).width + 30); x.fillStyle = '#251820'; x.fillRect(256 - w / 2, 8, w, 80); x.fillStyle = '#ffeeda'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 256, 50); const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: m, depthTest: false, toneMapped: false })); s.scale.set(2.7, 0.5, 1); return s; }
+const COREHIT = 4.6, STARHIT = 1.8; // s into it when the core reaches the moon, and when the moon catches fire
+function overPad(aim) { at3d = W3; const m = moonG.position; cam.position.set(PAD.x - 3, 2.6, PAD.z - 10); cam.lookAt(aim || PJ.set(m.x + 42, m.y - 12, m.z - 20)); mood(0); lamp.intensity = 0; }
 const scenes = {
+  rise: { // the core flies home and the moon wakes; later, the moon catches fire
+    update(dt) {
+      const s = state, m = s.moon, star = m.st === 'star', t0 = s.t2; s.t += dt; s.t2 += dt; const t = s.t2, skip = pressed('Enter') && t > 0.6;
+      if (!star) { const k = clamp((t - 0.8) / (COREHIT - 0.8), 0, 1), e = k * k * (3 - 2 * k), M = { x: 58, y: 84, z: 150 }; Object.assign(s.core, { x: lerp(PAD.x, M.x, e * e), y: lerp(1.5, M.y, e) + sin(e * PI) * 16, z: lerp(PAD.z, M.z, e * e) }); if (floor(t * 9) !== floor(t0 * 9) && t < COREHIT) tone(220 + t * 130, 0.25, 'triangle', 0.12); if (!m.st && (t >= COREHIT || skip)) { wakeMoon(); tone(60, 2.4, 'sawtooth', 0.2, 30); noise(200, 1.6, 0.5, 'lowpass'); } }
+      if (star && t0 < STARHIT && t >= STARHIT) { noise(300, 2, 0.6, 'lowpass'); [262, 392, 523, 784, 1046, 1568].forEach((q, i) => setTimeout(() => tone(q, 1.6, 'triangle', 0.18), i * 160)); }
+      if (skip || t > (star ? 7 : 10.5)) { summary(); s.t2 = 0; scene = 'results'; unlock(); save(); }
+    },
+    draw(dt) { at3d = W3; syncWorld(dt); const s = state, c = s.core, m = moonG.position; overPad(s.moon.st ? PJ.set(m.x, m.y - 14, m.z) : PJ.set(c.x, c.y, c.z).lerp(P0.set(58, 84, 150), clamp(s.t2 / COREHIT, 0, 0.7))); render(false); syncHud(); },
+  },
   figures: {
     update(dt) { state.t += dt; },
     draw() { if (!figs) figures(); const w = figs.userData.w; cam.position.set(0, 4, w / 2 / Math.tan(cam.fov * PI / 360) / cam.aspect + 1.5); cam.lookAt(0, 1.4, 0); renderer.clear(); renderer.render(figs, cam); syncHud(); },
@@ -1757,7 +1927,7 @@ const scenes = {
       if (hasSave && pressed('KeyR')) { if (!state.sure) { state.sure = 1; return; } state.sure = 0; hasSave = false; reset(); drawStrata(); save(); }
       else if (go) { state.sure = 0; if (!hasSave) reset(); drawStrata(); if (state.role) { scene = 'play'; toast('Kazın bıraktığın gibi.', false, 3); } else openTeam(); hasSave = false; }
     },
-    draw(dt) { syncWorld(dt); const a = 0.5 + sin(clockT * 0.05) * 0.5; cam.position.set(sin(a) * 19 + 2, 6.5, cos(a) * 15 - 14); cam.lookAt(-3.5, 1.2, -25); mood(0); lamp.intensity = 0; render(false); syncHud(); },
+    draw(dt) { at3d = W3; syncWorld(dt); const a = 0.5 + sin(clockT * 0.05) * 0.5; cam.position.set(sin(a) * 19 + 2, 6.5, cos(a) * 15 - 14); cam.lookAt(-3.5, 1.2, -25); mood(0); lamp.intensity = 0; render(false); syncHud(); },
   },
   crew: {
     update() { const k = document.activeElement && document.activeElement.dataset.k; if (pressed('Enter')) teamKey(k || 'me-' + team.me); },
@@ -1771,7 +1941,7 @@ const scenes = {
       if (pressed('F3')) dbg = !dbg;
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
-      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop && !inMaze()) { building(); lamps(dt); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
+      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') return; if (!s.shop && !inMaze()) { if (!onMoon()) { building(); lamps(dt); } playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
       updateMachines(dt); for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) for (const m of s.crew) updateMate(m, dt); s.lode.t = max(0, s.lode.t - dt);
       s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
       if ((saveT -= dt) <= 0) save();
@@ -1788,7 +1958,7 @@ const scenes = {
   },
   results: {
     update(dt) { state.t2 = (state.t2 || 0) + dt; if (pressed('Enter') && state.t2 > 0.6) { scene = 'play'; Object.assign(state.p, { x: -4, z: -23.8, px: -4, pz: -23.8, y: 0.3, py: 0.3, vx: 0, vz: 0, yaw: 0.4, pitch: 0 }); lock(); save(); } },
-    draw(dt) { syncWorld(dt); const a = (state.t2 || 0) * 0.12 + 0.6; cam.position.set(PAD.x + sin(a) * 8 - 1, 3.6, PAD.z + cos(a) * 8); cam.lookAt(PAD.x - 2.4, 1.4, PAD.z); mood(0); lamp.intensity = 0; render(false); syncHud(); },
+    draw(dt) { at3d = W3; syncWorld(dt); overPad(); render(false); syncHud(); },
   },
 };
 

@@ -195,6 +195,16 @@ window.CONFIG = {
   mate_air_step: { value: 12, min: 0, max: 60, step: 1 },
   mate_rest: { value: 12, min: 2, max: 60, step: 1 },          // s it rests after a dive
 
+  // The moon: it grows from what you sell, and is walked and dug once the core has woken it
+  moon_full: { value: 600000, min: 50000, max: 2000000, step: 10000 }, // kg sold for a full moon
+  moon_min: { value: 10, min: 8, max: 14, step: 0.5 },         // m, the smallest ball you can land on
+  moon_max: { value: 15, min: 10, max: 16, step: 0.5 },        // m, the largest
+  moon_gravity: { value: 0.34, min: 0.1, max: 1, step: 0.02 }, // share of the crater's pull
+  moon_lighter: { value: 0.1, min: 0, max: 0.14, step: 0.01 }, // share of that lost with every vein lit
+  moon_veins: { value: 6, min: 2, max: 7, step: 1 },
+  moon_ore: { value: 0.012, min: 0, max: 0.05, step: 0.002 },  // crystals per m3
+  moon_ring: { value: 1500, min: 100, max: 20000, step: 100 }, // kg sold later for each stone of its ring
+
   // The star maze that seals the core (a reload applies these; a changed maze starts over)
   maze_size: { value: 10, min: 6, max: 13, step: 1 },           // cells a side
   maze_cell: { value: 3.2, min: 2.8, max: 4.5, step: 0.1 },    // m
