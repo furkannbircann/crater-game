@@ -70,7 +70,7 @@ window.CONFIG = {
 
   // Upgrade prices: first price, and times per level bought
   tool_cost: { value: 220, min: 10, max: 500, step: 5 },
-  tool_growth: { value: 4.4, min: 1.5, max: 8, step: 0.1 },
+  tool_growth: { value: 4.6, min: 1.5, max: 8, step: 0.1 },
   bag_cost: { value: 220, min: 5, max: 500, step: 5 },
   bag_growth: { value: 2.7, min: 1.2, max: 6, step: 0.1 },
   fuel_cost: { value: 180, min: 5, max: 500, step: 5 },
@@ -171,6 +171,21 @@ window.CONFIG = {
   lamp_light: { value: 2, min: 0.5, max: 20, step: 0.5 },
   lamp_range: { value: 12, min: 4, max: 24, step: 1 },         // m (a reload applies it)
 
+  // Bent time: the deepest of you two sets the speed of the machines; people always move at their own
+  time_max: { value: 5, min: 1, max: 10, step: 0.5 },          // times faster with a diver at the core
+  time_base: { value: 0.55, min: 0.2, max: 1.5, step: 0.05 },   // the machines' own pace, which the screen calls x1
+  time_oper: { value: 0.5, min: 0, max: 1, step: 0.05 },       // share of the bend an operator makes
+  diver_fuel: { value: 0.75, min: 0.3, max: 1, step: 0.05 },   // a diver's fuel use
+  crack_every: { value: 60, min: 10, max: 300, step: 5 },      // s to the next cracked machine at x2, half that at x3
+  crack_share: { value: 0.5, min: 0.1, max: 1, step: 0.05 },   // never more of the machines cracked at once
+  fix_time: { value: 1.6, min: 0.5, max: 5, step: 0.1 },       // s to mend one
+  fix_from: { value: 0.55, min: 0.1, max: 0.9, step: 0.05 },   // the bright part of the bar, where an operator tunes the machine
+  fix_to: { value: 0.8, min: 0.2, max: 1, step: 0.05 },
+  tune_time: { value: 25, min: 5, max: 120, step: 5 },         // s a tuned machine runs half as fast again
+  mate_air: { value: 50, min: 10, max: 300, step: 5 },         // s the partner stays down as a diver at level 1
+  mate_air_step: { value: 12, min: 0, max: 60, step: 1 },
+  mate_rest: { value: 12, min: 2, max: 60, step: 1 },          // s it rests after a dive
+
   // The star maze that seals the core (a reload applies these; a changed maze starts over)
   maze_size: { value: 10, min: 6, max: 13, step: 1 },           // cells a side
   maze_cell: { value: 3.2, min: 2.8, max: 4.5, step: 0.1 },    // m
@@ -196,11 +211,11 @@ window.CONFIG = {
   // Asteroid catcher
   dish_time: { value: 60, min: 5, max: 300, step: 5 }, // s an asteroid at level 1
   dish_time_step: { value: 0.95, min: 0.5, max: 1, step: 0.01 },
-  dish_val: { value: 2600, min: 50, max: 50000, step: 50 }, // money an asteroid at level 1, before the furnace
+  dish_val: { value: 1300, min: 50, max: 50000, step: 50 }, // money an asteroid at level 1, before the furnace
   dish_val_step: { value: 1.5, min: 1, max: 4, step: 0.05 },
 
   // Orbital laser
-  laser_time: { value: 1.5, min: 0.1, max: 3, step: 0.05 }, // s a bite at level 1
+  laser_time: { value: 2.6, min: 0.1, max: 3, step: 0.05 }, // s a bite at level 1
   laser_time_step: { value: 0.9, min: 0.4, max: 1, step: 0.02 },
   laser_radius: { value: 0.75, min: 0.3, max: 2, step: 0.05 },
   laser_radius_step: { value: 0.05, min: 0, max: 0.3, step: 0.01 },

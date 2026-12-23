@@ -20,12 +20,14 @@ After play: makineler bir makine satıcısında kilitli vaziyette dursun belirli
 After play: benim kolay test edebilmem için hile ekranı ekle bir komut ile açılsın sınırsız para veya diğer hileler olsun
 After play: çekirdeğe ulaşmak için en sona uzaysal bir bulmaca veya labirent ekleyelim bulmaca veya labirent çözülünce çekirdeğe ulaşabilsinler
 After play: başlangıç aşamalarındaki otomatik matkap gibi basit bir araç daha ekleyelim
+After play: derinde zaman yavaşlar olayını sevdim ama co-op modunda nasıl işleyecek olay veya oyuncuya ne gibi bir deneyim kazandıracak
+After play: ozaman roller ekleyelim bu olayı daha da geliştirelim
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
 **Genre:** Birinci şahıs artımlı kazı + otomasyon
 
-**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, oynarken `hile` yazmak hile ekranını açar. *(guessed)*
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, T rol değiştirme (yalnızca yüzeyde), oynarken `hile` yazmak hile ekranını açar. *(guessed)*
 
 **Question:** Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
 
@@ -67,11 +69,13 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Makine satıcısı: sekiz makine kilitli durur; ücretle açılır, satın alma ve makine yükseltmeleri yalnızca orada
 - [x] Alet kemeri (1-4): kazma aleti, cevher tarayıcı, duvara takılan 24 fener, satın alınıp kurulmayı bekleyen makineler
 - [x] Uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
-- [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, hesapla yaklaşık 5 saatte çekirdek
+- [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, alımların hepsi hesapla yaklaşık 6 saat
 - [x] Otomatik kayıt; çekirdekten sonra da oynanır
 - [x] Yıldız labirenti: çekirdek mühürlü; uzayda duran 10 x 10 odalı labirentte şalterler turkuaz ve pembe ışık duvarlarını değiştirir, kalbe ulaşınca mühür kırılır. Orada yakıt azalmaz, jetpack çalışmaz, yürünen karolar ışıklı kalır; hiçbir hamle oyuncuyu kilitlemez *(guessed)*
 - [x] Hile ekranı (yalnızca deneme için): sınırsız para ve yakıt, dolmayan çanta, süper kazma, hızlı makineler, kilit ve seviye açma, katmanlara ışınlanma, hileden önceki kazıya dönüş
-- [x] Bot ortak: yanında kazar ve taşır (thin stand-in)
+- [x] Bükülen zaman: en derindeki oyuncu makinelerin hızını belirler (yüzeyde 1 kat, çekirdekte 5 kat); oyuncuların kendi hızı değişmez. Hızlanan zaman ara sıra bir makineyi çatlatır, onarılana dek durur
+- [x] İki rol: Dalgıç zamanı tam büker ve daha az yakıt harcar; Operatör zamanı yarım büker, onarırken tam zamanında E'ye basarsa makine bir süre 1,5 kat hızlı çalışır *(guessed)*
+- [x] Bot ortak: her zaman öbür rolü alır; operatörken makineleri onarır, kazar ve taşır, dalgıçken dibe iner (thin stand-in)
 
 ## Your systems
 - Kazılabilen voxel zemin · in the slice
@@ -82,11 +86,12 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Makine satıcısı · in the slice
 - Alet kemeri ve fenerler · in the slice
 - Yıldız labirenti · in the slice
+- Bükülen zaman ve roller · in the slice
 - Kayıt · in the slice
 - Çok oyunculu · thin stand-in *(guessed)*
 
 ## Keep
--
+- derinde zaman yavaşlar olayını sevdim *(you said)* · pins: time_max 5
 
 ## Avoid
 - 1 2 3 4 ile makinelerin hazır kurulması *(you said)*
