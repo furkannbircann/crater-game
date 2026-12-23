@@ -22,12 +22,13 @@ After play: çekirdeğe ulaşmak için en sona uzaysal bir bulmaca veya labirent
 After play: başlangıç aşamalarındaki otomatik matkap gibi basit bir araç daha ekleyelim
 After play: derinde zaman yavaşlar olayını sevdim ama co-op modunda nasıl işleyecek olay veya oyuncuya ne gibi bir deneyim kazandıracak
 After play: ozaman roller ekleyelim bu olayı daha da geliştirelim
+After play: operatörler en başta oyun kurulurken seçilsin ve bir daha değişmesin 4 kişiye kadar oynanabilir olsun ve 2 farklı rol daha ekleyelim
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
 **Genre:** Birinci şahıs artımlı kazı + otomasyon
 
-**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, T rol değiştirme (yalnızca yüzeyde), oynarken `hile` yazmak hile ekranını açar. *(guessed)*
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-4 alet kemeri (kazma aleti, cevher tarayıcı, fener, satın alınan makine), R döndürme, X sökme, Q hızlı tarama, oynarken `hile` yazmak hile ekranını açar. *(guessed)*
 
 **Question:** Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
 
@@ -74,8 +75,9 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Yıldız labirenti: çekirdek mühürlü; uzayda duran 10 x 10 odalı labirentte şalterler turkuaz ve pembe ışık duvarlarını değiştirir, kalbe ulaşınca mühür kırılır. Orada yakıt azalmaz, jetpack çalışmaz, yürünen karolar ışıklı kalır; hiçbir hamle oyuncuyu kilitlemez *(guessed)*
 - [x] Hile ekranı (yalnızca deneme için): sınırsız para ve yakıt, dolmayan çanta, süper kazma, hızlı makineler, kilit ve seviye açma, katmanlara ışınlanma, hileden önceki kazıya dönüş
 - [x] Bükülen zaman: en derindeki oyuncu makinelerin hızını belirler (yüzeyde 1 kat, çekirdekte 5 kat); oyuncuların kendi hızı değişmez. Hızlanan zaman ara sıra bir makineyi çatlatır, onarılana dek durur
-- [x] İki rol: Dalgıç zamanı tam büker ve daha az yakıt harcar; Operatör zamanı yarım büker, onarırken tam zamanında E'ye basarsa makine bir süre 1,5 kat hızlı çalışır *(guessed)*
-- [x] Bot ortak: her zaman öbür rolü alır; operatörken makineleri onarır, kazar ve taşır, dalgıçken dibe iner (thin stand-in)
+- [x] Ekip kurma: kazı başlarken 1-4 kişilik ekip ve rol seçilir, rol o kazı boyunca değişmez; üç ve dört kişide fiyatlar kişi başı %10 artar *(guessed)*
+- [x] Dört rol: Dalgıç zamanı tam büker ve az yakıt harcar; Operatör çatlak makineyi onarırken ayarlarsa makine bir süre 1,5 kat hızlı çalışır; Jeolog'un işaretlediği cevher herkese 1,5 kat para eder; Taşıyıcı dipteki arkadaşına yakıt indirir, yükünü alır, çantası 1,5 kat büyüktür *(guessed)*
+- [x] Bot ekip: boş rolleri botlar oynar, her biri kendi rolünün işini yapar, arada kazar ve taşır (thin stand-in)
 
 ## Your systems
 - Kazılabilen voxel zemin · in the slice
@@ -86,7 +88,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Makine satıcısı · in the slice
 - Alet kemeri ve fenerler · in the slice
 - Yıldız labirenti · in the slice
-- Bükülen zaman ve roller · in the slice
+- Bükülen zaman, ekip ve dört rol · in the slice
 - Kayıt · in the slice
 - Çok oyunculu · thin stand-in *(guessed)*
 
@@ -101,7 +103,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - 50 Trillion Grains Of Sand ve Lost Bitcoin'in adı, çizimleri, karakterleri ve arayüzü
 
 ## Out of scope
-- Online: session: needs a server, so not built; built instead: aynı madende, bot olduğu belli bir ortak
+- Online: session: needs a server, so not built; built instead: aynı madende, bot olduğu belli en çok üç ortak
 - Patlayıcılar, göçükler ve düşen kaya: change it after play
 - Makineleri açan araştırma: grow it
 - Güç, sıvılar ve ikinci bir ağ: add it as a feature

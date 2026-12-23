@@ -171,10 +171,10 @@ window.CONFIG = {
   lamp_light: { value: 2, min: 0.5, max: 20, step: 0.5 },
   lamp_range: { value: 12, min: 4, max: 24, step: 1 },         // m (a reload applies it)
 
-  // Bent time: the deepest of you two sets the speed of the machines; people always move at their own
+  // Bent time: the deepest of the crew sets the speed of the machines; people always move at their own
   time_max: { value: 5, min: 1, max: 10, step: 0.5 },          // times faster with a diver at the core
   time_base: { value: 0.55, min: 0.2, max: 1.5, step: 0.05 },   // the machines' own pace, which the screen calls x1
-  time_oper: { value: 0.5, min: 0, max: 1, step: 0.05 },       // share of the bend an operator makes
+  time_oper: { value: 0.5, min: 0, max: 1, step: 0.05 },       // share of the bend every other role makes
   diver_fuel: { value: 0.75, min: 0.3, max: 1, step: 0.05 },   // a diver's fuel use
   crack_every: { value: 60, min: 10, max: 300, step: 5 },      // s to the next cracked machine at x2, half that at x3
   crack_share: { value: 0.5, min: 0.1, max: 1, step: 0.05 },   // never more of the machines cracked at once
@@ -182,6 +182,15 @@ window.CONFIG = {
   fix_from: { value: 0.55, min: 0.1, max: 0.9, step: 0.05 },   // the bright part of the bar, where an operator tunes the machine
   fix_to: { value: 0.8, min: 0.2, max: 1, step: 0.05 },
   tune_time: { value: 25, min: 5, max: 120, step: 5 },         // s a tuned machine runs half as fast again
+  // The crew: up to four, each with a role of its own
+  crew_price: { value: 0.1, min: 0, max: 1, step: 0.05 },     // dearer per head from the third on
+  geo_range: { value: 1.5, min: 1, max: 3, step: 0.1 },        // a geologist's scan reaches this much further
+  geo_bonus: { value: 1.5, min: 1, max: 3, step: 0.1 },        // times the price of ore a geologist marked
+  geo_show: { value: 20, min: 5, max: 90, step: 1 },           // s its marks last
+  geo_every: { value: 30, min: 5, max: 120, step: 1 },         // s between a geologist bot's scans
+  carry_cap: { value: 1.5, min: 1, max: 4, step: 0.1 },        // times the load a carrier takes
+  can_share: { value: 0.5, min: 0.1, max: 1, step: 0.05 },     // of a full tank in the carrier's can
+  help_at: { value: 0.45, min: 0.1, max: 0.9, step: 0.05 },    // a carrier comes when a tank falls below this
   mate_air: { value: 50, min: 10, max: 300, step: 5 },         // s the partner stays down as a diver at level 1
   mate_air_step: { value: 12, min: 0, max: 60, step: 1 },
   mate_rest: { value: 12, min: 2, max: 60, step: 1 },          // s it rests after a dive

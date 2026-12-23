@@ -21,6 +21,7 @@
   #cash { left: 1.4rem; top: 1.4rem; min-width: 11rem; }
   #cash b { font-size: 2.1rem; font-weight: 700; line-height: 1.1; }
   #crew { left: 1.4rem; top: 7.1rem; min-width: 11rem; border-color: #c79bff; padding: .4rem 1rem; } #crew b { font-size: 1.25rem; }
+  #rolebot i { display: inline-block; width: .55rem; height: .55rem; margin-right: .4rem; } #roleme { color: #ffd27a; }
   #bent { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #0000 52%, #8a4dff 130%); opacity: 0; }
   .fix { position: relative; width: 14rem; height: .8rem; background: #0b0709; margin: .35rem auto .1rem; } .fix i { position: absolute; top: 0; bottom: 0; background: #c79bff; } .fix u { position: absolute; top: -.25rem; bottom: -.25rem; width: .25rem; background: #ffeeda; }
   #goal { left: 50%; top: 1.4rem; transform: translateX(-50%); max-width: 34rem; text-align: center; border-left: 0; border-bottom: .22rem solid #43e0cf; font-size: 1.1rem; }
@@ -76,6 +77,13 @@
   .mrow { display: grid; grid-template-columns: 3rem 1.15fr 1fr 1.7fr; gap: 0 1rem; align-items: center; background: #3a273080; margin-bottom: .35rem; padding: .2rem .2rem .2rem .8rem; }
   .mrow svg { width: 2.7rem; height: 2.7rem; } .mrow.shut { background: #1c1216; } .mrow.shut > svg { filter: grayscale(1) brightness(.45); }
   #shop .mrow button { margin: 0; padding: .2rem .8rem; line-height: 1.2; height: 100%; } #shop .mrow button::before { display: none; } .mrow.shut button { grid-column: 3 / 5; } .mrow .pips { margin: .2rem 0; }
+  #team { position: absolute; inset: 0; background: #1c1216b8; padding: 5vh 6vw; box-sizing: border-box; pointer-events: auto; display: flex; flex-direction: column; justify-content: center; }
+  #team h1 { font-size: 3.2rem; line-height: 1; margin: 0; color: #ffb43d; } #team > p { font-size: 1.15rem; margin: .5rem 0 1.1rem; }
+  #team .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; } #team .card { background: #251820f7; border-top: .4rem solid var(--c); padding: .9rem; display: flex; flex-direction: column; } #team .card.me { background: #4d3036; }
+  #team .card svg { width: 3.4rem; height: 3.4rem; } #team h2 { margin: .3rem 0; font-size: 1.5rem; } #team .card p { margin: 0 0 .9rem; font-size: 1rem; line-height: 1.35; flex: 1; }
+  #team button { font: inherit; font-weight: 600; color: inherit; background: #3a2730; border: 0; border-left: .3rem solid #5a4148; padding: .5rem .7rem; margin-top: .4rem; text-align: left; cursor: pointer; } #team button.on { border-color: var(--c); background: #1c1216; } #team button:focus { outline: .18rem solid #ffd27a; }
+  #team button[disabled] { opacity: .45; cursor: default; } #team .foot { display: flex; align-items: center; gap: 1.2rem; margin-top: 1.1rem; } #team .foot button { font-size: 1.35rem; font-weight: 700; background: #ff8a2b; color: #1c1216; border: 0; margin: 0; padding: .55rem 1.3rem; }
+  @media (max-width: 900px) { #team { padding: 2vh 4vw; } #team h1 { font-size: 2rem; } #team > p { font-size: 1rem; margin: .2rem 0 .6rem; } #team .cards { gap: .5rem; } #team .card { padding: .5rem .6rem; } #team .card svg { width: 2.2rem; height: 2.2rem; } #team h2 { font-size: 1.2rem; margin: .1rem 0; } #team .card p { font-size: .88rem; line-height: 1.25; margin-bottom: .4rem; } #team button { font-size: .88rem; padding: .35rem .5rem; margin-top: .25rem; } #team .foot { margin-top: .6rem; } #team .foot button { font-size: 1.1rem; padding: .4rem 1rem; } }
   .pips { display: flex; gap: .25rem; margin: .35rem 0; } .pips i { height: .4rem; flex: 1; background: #5a4148; } .pips i.on { background: #ffb43d; }
 </style>
 </head>
@@ -111,6 +119,7 @@
     <div class="go" id="start"></div>
     <p id="fresh" style="margin:.8rem 0 0"></p>
   </div>
+  <div id="team" hidden></div>
   <div id="pause" class="cover" hidden>
     <h1>Mola</h1>
     <table id="keys2"></table>
@@ -133,7 +142,7 @@ const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.wa
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 const CONTROLS = [
   ['WASD, Shift', 'yürü, koş'], ['Fare ya da ok tuşları', 'bak'], ['Sol tık ya da F', 'kaz (basılı tut)'],
-  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, makine satıcısı'], ['1 2 3 4', 'alet kemeri: kazma, tarayıcı, fener, makine'], ['Q / T', 'hemen tara / rol değiştir'],
+  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, makine satıcısı'], ['1 2 3 4', 'alet kemeri: kazma, tarayıcı, fener, makine'], ['Q', 'eline almadan tara'],
   ['R / X', 'vinci döndür / makineyi ya da feneri sök'], ['P / M / F3', 'mola / ses / chunk görünümü']];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
@@ -178,12 +187,14 @@ addEventListener('keydown', e => {
   if (state.shop && e.code.startsWith('Arrow')) shopMove(e.code);
   if (state.shop && e.code === 'Enter') e.preventDefault(); // the step buys; the button must not click too
   if (['Space', 'Tab', 'F3'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
-  if (e.code === 'Enter' && scene !== 'play') lock();
+  if (scene === 'crew') { if (e.code.startsWith('Arrow')) teamMove(e.code); if (e.code === 'Enter') e.preventDefault(); return; }
+  if (e.code === 'Enter' && scene !== 'play' && state.role) lock(); // the crew screen needs the pointer
 });
 addEventListener('keyup', e => down.delete(e.code));
 addEventListener('mousedown', e => {
   startAudio();
-  if (scene !== 'play') { hit.add('Enter'); lock(); return; }
+  if (scene === 'crew') return; // its buttons answer for themselves
+  if (scene !== 'play') { hit.add('Enter'); if (state.role) lock(); return; }
   if (state.shop) return;
   if (locked() || noLock) { down.add('Mouse' + e.button); hit.add('Mouse' + e.button); } else lock();
 });
@@ -371,7 +382,7 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
   const bare = n => ore.x[n] > box1[0] && ore.x[n] < box2[0] && ore.y[n] > box1[1] && ore.y[n] < box2[1] && ore.z[n] > box1[2] && ore.z[n] < box2[2] && sample(ore.x[n], ore.y[n], ore.z[n]) < -0.12; // its ground is gone: never leave it floating
   for (let n = 0; n < ore.n; n++) if (ore.live[n] && (bare(n) || hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z) < r + 0.32 && layerAt(ore.x[n], ore.y[n], ore.z[n]) <= maxL)) {
     const o = ore.k[n]; ore.live[n] = false; hideOre(n); got.push(n);
-    put(load, ND + o, OREKG[o], oreVal(o) * rich(ore.y[n]));
+    put(load, ND + o, OREKG[o], oreVal(o) * rich(ore.y[n]) * (state.lode.t > 0 && state.lode.ids.includes(n) ? tune.geo_bonus : 1));
   } else if (ore.live[n] && oreSlot[n] === undefined && ore.x[n] > box1[0] - 1 && ore.x[n] < box2[0] + 1 && ore.z[n] > box1[2] - 1 && ore.z[n] < box2[2] + 1 && ore.y[n] > box1[1] - 1 && ore.y[n] < box2[1] + 1) showOre(n);
   state.dug[who] += vol;
   return { vol, blocked, layer: big, got };
@@ -448,7 +459,7 @@ const TOOLMAX = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5], AUTOMAX = [1, 1, 2, 2, 3, 3, 4, 
 const S1 = { // every number the levels give
   toolR: (l = state.lv.tool) => tune.tool_radius + (l - 1) * tune.tool_radius_step,
   toolT: (l = state.lv.tool) => l < 3 ? tune.shovel_time * (l === 1 ? 1 : 0.88) : tune.drill_time * 0.93 ** (l - 3),
-  bag: (l = state.lv.bag) => tune.bag_cap * tune.bag_step ** (l - 1), fuel: (l = state.lv.fuel) => tune.fuel_cap * tune.fuel_step ** (l - 1),
+  bag: (l = state.lv.bag) => tune.bag_cap * tune.bag_step ** (l - 1) * (state.role === 'carrier' ? tune.carry_cap : 1), fuel: (l = state.lv.fuel) => tune.fuel_cap * tune.fuel_step ** (l - 1),
   jet: (l = state.lv.jet) => tune.jet_speed + (l - 1) * tune.jet_speed_step,
   lift: (l = state.lv.hoist) => tune.lift_cap * tune.lift_step ** (l - 1), liftV: (l = state.lv.hoist) => tune.lift_speed * tune.lift_speed_step ** (l - 1),
   catch: (l = state.lv.hoist) => tune.lift_catch + (l - 1) * tune.lift_catch_step,
@@ -477,8 +488,9 @@ const UPS = {
   drone: ['Dron yuvası', 8, l => `yuva başına ${S1.droneN(l)} dron, ${fmt(S1.droneCap(l))} kg taşır`],
   dish: ['Asteroit yakalayıcı', 10, l => `${n0(S1.dishT(l))} sn'de bir ${fmt(S1.dishV(l))} paralık asteroit`],
   laser: ['Yörünge lazeri', 8, l => `${low(LASMAX[l - 1])} keser, saniyede ${n1(1 / S1.lasT(l))} atış`],
-  furnace: ['Fırın', 12, l => `satış fiyatı ×${n1(S1.sale(l))}`], mate: ['Çırak (bot)', 8, l => `${fmt(S1.mateCap(l))} kg taşır, ${n0(S1.mateAir(l))} sn dalar`],
+  furnace: ['Fırın', 12, l => `satış fiyatı ×${n1(S1.sale(l))}`], mate: ['Ekip botları', 8, l => `${fmt(S1.mateCap(l))} kg taşır, ${n0(S1.mateAir(l))} sn dalar`],
 };
+const groups = () => state.crew.length ? GROUPS : GROUPS.map(([n, ks]) => [n, ks.filter(k => k !== 'mate')]); // alone, there are no bots to train
 const GROUPS = [['Elindekiler', ['tool', 'scan']], ['Üstündekiler', ['bag', 'fuel', 'jet']], ['Kamp', ['furnace', 'mate']]];
 // The machines the seller keeps: what each is called, what it does, the list it stands in and how many may stand
 const MACH = [
@@ -490,10 +502,11 @@ const mach = k => MACH.find(m => m.k === k), SHELF = ['hoist', 'scoop', 'drill',
 const diggers = () => [...state.drills, ...state.scoops], isScoop = d => state.scoops.includes(d);
 const up = m => m.k === 'belt' ? state.belts : m.k === 'gate' ? +!!state.gate : state[m.a].length, held = m => state.stock[m.k] || 0; // standing, and on the belt
 const shut = k => !!mach(k) && !state.open[k]; // the seller keeps it locked until its fee is paid
-const upCost = k => state.lv[k] >= UPS[k][1] ? Infinity : round(tune[k + '_cost'] * tune[k + '_growth'] ** (state.lv[k] - 1));
-const buildCost = m => { const n = up(m) + held(m); return n >= m.top ? Infinity : m.k === 'gate' ? tune.build_gate : round(tune['build_' + m.k] * tune[`build_${m.k}_growth`] ** n); };
+const crewPrice = (n = state.crew.length + 1) => 1 + tune.crew_price * max(0, n - 2); // a bigger crew earns faster, so it pays more
+const upCost = k => state.lv[k] >= UPS[k][1] ? Infinity : round(crewPrice() * tune[k + '_cost'] * tune[k + '_growth'] ** (state.lv[k] - 1));
+const buildCost = m => { const n = up(m) + held(m); return n >= m.top ? Infinity : round(crewPrice() * (m.k === 'gate' ? tune.build_gate : tune['build_' + m.k] * tune[`build_${m.k}_growth`] ** n)); };
 // What a shop button costs: 'tool' is an upgrade, 'open-hoist' a lock, 'buy-hoist' one machine
-const price = id => { const [a, k] = id.split('-'); return !k ? upCost(a) : a === 'open' ? tune['open_' + k] : buildCost(mach(k)); };
+const price = id => { const [a, k] = id.split('-'); return !k ? upCost(a) : a === 'open' ? round(tune['open_' + k] * crewPrice()) : buildCost(mach(k)); };
 const able = id => !(id.startsWith('open-') ? 0 : shut(id.replace('buy-', ''))) && price(id) < Infinity && cash() >= price(id);
 const cash = () => state.cheat.money ? Infinity : state.money, purse = v => state.cheat.money ? '∞' : fmt(v);
 const room = () => state.cheat.bag ? Infinity : S1.bag() - state.bag.kg; // kg the bag still takes
@@ -525,9 +538,9 @@ function reset(saved = null) {
     lv: { tool: 1, bag: 1, fuel: 1, jet: 1, scan: 1, hoist: 1, scoop: 1, drill: 1, belt: 1, drone: 1, dish: 1, laser: 1, furnace: 1, mate: 1 },
     bag: load0(), fuel: tune.fuel_cap, ever: {}, dug: { you: 0, mate: 0, auto: 0 }, earned: { you: 0, auto: 0 },
     hoists: [], drills: [], scoops: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
-    mate: { x: 7.5, y: 0, z: -22.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1, n: 0, bad: 0, walk: 0, jet: 0, hid: 0 },
+    role: '', crew: [], can: 1, lode: { t: 0, ids: [] }, // role: '' until the crew is chosen; can: the carrier's fuel; lode: ore a geologist marked
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
-    toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '', role: 'diver', clock: 1, turns: 0, beat: 0, crackIn: tune.crack_every, fix: null, maze: { open: false, pol: 0, seen: [], sig: mazeSig() },
+    toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '', clock: 1, turns: 0, beat: 0, crackIn: tune.crack_every, fix: null, maze: { open: false, pol: 0, seen: [], sig: mazeSig() },
   };
   makeGround();
   state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1; packed = {}; stale.clear(); saveT = tune.save_every;
@@ -567,6 +580,7 @@ function restore(s) {
   Object.assign(state, s.state, { lv: { ...state.lv, ...s.state.lv } }); seed = s.seed; nextId = s.nextId;
   if (!s.state.maze && (state.won || state.core.held || state.ever.core)) state.maze.open = true; // a save from before the maze
   if (state.maze.sig !== mazeSig()) { Object.assign(state.maze, { pol: 0, seen: [], sig: mazeSig() }); if (inMaze()) enterMaze(); }
+  if (!s.state.crew) { team.me = ROLE[state.role] ? state.role : 'diver'; state.role = ''; if (state.mate) sell(state.mate.load, 'auto'); delete state.mate; } // a save from before the crew chooses it once
   if (!s.state.open) for (const m of MACH) if (state.ever[m.k]) state.open[m.k] = true; // a save from before the seller
 }
 function toast(s, bad = false, t = 2.6) { state.toast = s; state.toastT = t; state.toastBad = bad; }
@@ -654,7 +668,8 @@ function updatePlayer(dt) {
   if (deep > 1.2) {
     state.fuel -= T0.fuel_use * (1 + deep * T0.fuel_depth) * heavy * dt;
     if (state.fuel < S1.fuel() * 0.25 && floor(state.t / 1.6) !== floor((state.t - dt) / 1.6)) tone(520, 0.12, 'square', 0.08);
-  } else if (deep < 0.8) state.fuel = min(S1.fuel(), state.fuel + S1.fuel() * 0.5 * dt);
+  } else if (deep < 0.8) state.can = 1, state.fuel = min(S1.fuel(), state.fuel + S1.fuel() * 0.5 * dt);
+  if (state.fuel <= 0 && deep > 0.8 && state.role === 'carrier' && state.can) { state.can = 0; giveFuel(p); toast('Bidonu kendi tankına boşalttın', false, 3); }
   if (state.fuel <= 0 && deep > 0.8 && state.rescue <= 0) {
     state.fuel = 0; state.rescue = 2.4; putAway(); state.lost = state.bag.kg * T0.fuel_lost;
     take(state.bag, state.lost); tone(300, 0.9, 'sawtooth', 0.15, 60);
@@ -691,15 +706,15 @@ function playerDig(dt) {
   }
   if (room() <= 0.5) toast('Çanta dolu');
 }
+const oreNear = (x, y, z, R) => { const got = []; for (let n = 0; n < ore.n; n++) if (ore.live[n]) { const d = hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z); if (d < R) got.push([d, n]); } return got.sort((a, b) => a[0] - b[0]).slice(0, 120).map(g => g[1]); };
 function fly(o, n) { lumps.push({ x: o.x[n], y: o.y[n], z: o.z[n], to: 'you', t: 0, d: 0.45, k: ND + o.k[n], s: 0.24 }); }
 let marks = [], marksT = 0; // what the last scan found, for the eye only
 function scan(dt) { // Q: crystals around you shine through the ground for a while
   state.scanT = max(0, state.scanT - dt); if (!(pressed('KeyQ') || state.hand === 2 && (pressed('Mouse0') || pressed('KeyF')))) return;
   if (state.scanT > 0) { toast(`Tarayıcı ${n0(ceil(state.scanT))} sn sonra hazır`, true, 1.2); return; }
-  const p = state.p, R = S1.scanR(), got = []; state.scanT = S1.scanT();
-  for (let n = 0; n < ore.n; n++) if (ore.live[n]) { const d = hypot(ore.x[n] - p.x, ore.y[n] - p.y - 1, ore.z[n] - p.z); if (d < R) got.push([d, n]); }
-  marks = got.sort((a, b) => a[0] - b[0]).slice(0, 120).map(g => g[1]); marksT = tune.scan_show; const best = max(-1, ...marks.map(n => ore.k[n]));
-  toast(marks.length ? `Tarayıcı: ${marks.length} cevher, en değerlisi ${ORES[best].toLocaleLowerCase('tr')}` : 'Tarayıcı: yakında cevher yok', false, 2.2); tone(1400, 0.5, 'sine', 0.2, 500); tone(700, 0.7, 'sine', 0.12, 1800);
+  const p = state.p, geo = state.role === 'geo'; state.scanT = S1.scanT(); marks = oreNear(p.x, p.y + 1, p.z, S1.scanR() * (geo ? tune.geo_range : 1)); marksT = tune.scan_show; if (geo) state.lode = { t: tune.geo_show, ids: marks };
+  const best = max(-1, ...marks.map(n => ore.k[n]));
+  toast(marks.length ? `Tarayıcı: ${marks.length} cevher, en değerlisi ${ORES[best].toLocaleLowerCase('tr')}${geo ? `. İşaretliyken ×${n1(tune.geo_bonus)} para` : ''}` : 'Tarayıcı: yakında cevher yok', false, 2.2); tone(1400, 0.5, 'sine', 0.2, 500); tone(700, 0.7, 'sine', 0.12, 1800);
 }
 
 // ---- What E does ---------------------------------------------------------------------------
@@ -722,6 +737,7 @@ function target() { // the nearest thing to use, with its prompt
   for (const q of state.hubs) if (up && d(q.x, q.z) < 3) return { do: '', s: `Dron yuvası: ${q.dr.length} dron`, x: q, m: 3 };
   for (const q of state.dishes) if (up && d(q.x, q.z) < 4.6) return { do: '', s: `Sıradaki asteroit: ${n0(ceil(S1.dishT() - q.t))} sn`, x: q, m: 5 };
   for (const q of state.lasers) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 3.4) return { do: '', s: 'Yörünge lazeri', x: q, m: 6 };
+  if (state.role === 'carrier') for (const m of state.crew) if (m.y < -1.2 && hypot(p.x - m.x, p.y - m.y, p.z - m.z) < 3) { const f = state.can && m.role === 'diver' && m.air < S1.mateAir() * 0.9, kg = min(m.load.kg, room()); if (f || kg > 5) return { do: 'supply', m, f, s: `${ROLE[m.role].n}: ${[f && 'yakıt ver', kg > 5 && `${n0(kg)} kg al`].filter(Boolean).join(', ')}` }; }
   return null;
 }
 const p0 = () => state.p;
@@ -759,6 +775,7 @@ function interact(dt) {
     else if (g.do === 'bench' || g.do === 'mach') openShop(g.do);
     else if (g.do === 'hop') { const s = room(); if (s < 1) toast('Çanta dolu', true); else { merge(state.bag, take(g.h.hop, s)); noise(600, 0.2, 0.25); } }
     else if (g.do === 'gate') { Object.assign(p0(), { x: g.to.x, y: g.to.y + 0.05, z: g.to.z, px: g.to.x, py: g.to.y + 0.05, pz: g.to.z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; tone(200, 0.6, 'sine', 0.25, 1600); tone(1600, 0.6, 'triangle', 0.1, 300); }
+    else if (g.do === 'supply') { if (g.f) { state.can = 0; giveFuel(g.m); } merge(state.bag, take(g.m.load, room())); noise(600, 0.2, 0.25); tone(520, 0.3, 'triangle', 0.2, 900); }
     else if (g.do === 'fix') { state.fix = { id: g.q.id, t: 0, hit: 0 }; tone(300, 0.2, 'sawtooth', 0.08, 500); }
     else if (g.do === 'maze') { enterMaze(); tone(200, 0.9, 'sine', 0.25, 1600); }
     else if (g.do === 'leave') { coreRoom(); tone(1600, 0.6, 'sine', 0.2, 300); }
@@ -859,13 +876,13 @@ function building() {
 
 // ---- Machines ------------------------------------------------------------------------------
 function updateHoist(h, dt) {
-  const v = S1.liftV(), cap = S1.lift(), R = S1.catch(), p = state.p, m = state.mate;
+  const v = S1.liftV(), cap = S1.lift(), R = S1.catch(), p = state.p;
   if (h.st === 'down') { const g = topY(h.bx, h.bz) + 0.1; h.y = max(g, h.y - v * 1.4 * dt); if (h.y <= g) { h.st = 'fill'; h.w = 0; if (near(h.bx, h.y, h.bz)) noise(240, 0.12, 0.2 * near(h.bx, h.y, h.bz), 'lowpass'); } }
   else if (h.st === 'fill') {
     const g = topY(h.bx, h.bz) + 0.1; h.y += clamp(g - h.y, -v * dt, v * dt);
     const from = [];
     if (hypot(p.x - h.bx, p.z - h.bz) < R && abs(p.y - h.y) < 9 && state.bag.kg > 0.5 && state.selling <= 0) from.push([state.bag, p, 1]);
-    if (m.load.kg > 0.5 && m.y < -0.6 && hypot(m.x - h.bx, m.z - h.bz) < R) from.push([m.load, m, 1]);
+    for (const m of state.crew) if (m.load.kg > 0.5 && m.y < -0.6 && hypot(m.x - h.bx, m.z - h.bz) < R) from.push([m.load, m, 1]);
     for (const d of diggers()) if (d.load.kg > 0.5 && hypot(d.x - h.bx, d.z - h.bz) < R) from.push([d.load, d, 1.2]);
     for (const [L, o, up] of from) {
       const part = take(L, min(cap - h.load.kg, cap * 1.1 * dt)); if (part.kg <= 0) continue; merge(h.load, part);
@@ -890,7 +907,7 @@ function updateHoist(h, dt) {
       if (!state.items.some(o => o.dir === dir && abs(ringTo(o.s, h.s)) < 0.7)) { const L = take(h.hop, S1.lump()); state.items.push({ s: h.s, dir, load: L, k: kindOf(L) }); h.rel = 0.8 / S1.beltV(); }
     }
   }
-  h.sign = h.hop.kg >= cap * 6 ? 'Hazne dolu' : !h.belt && h.hop.kg > 20 && m.hid !== h.id ? 'Taşınmayı bekliyor' : '';
+  h.sign = h.hop.kg >= cap * 6 ? 'Hazne dolu' : !h.belt && h.hop.kg > 20 && !state.crew.some(m => m.hid === h.id) ? 'Taşınmayı bekliyor' : '';
 }
 function bore(d, width, r, maxL) { // one bite of a machine's shaft, spiralling over its floor
   const rad = width * sqrt((d.n * 0.618) % 1), a = d.n * 2.4, x = d.x + cos(a) * rad, z = d.z + sin(a) * rad, y = topY(x, z);
@@ -937,7 +954,7 @@ function updateHub(h, dt) {
     if (d.st === 'rest') {
       const [x, y, z] = slot(i); d.home = flyTo(d, x, y, z, v); if (d.t > 0) return; d.t = 0.5;
       const free = o => !all.some(q => q !== d && q.to === o.id), min0 = o => o.st === 'deep' || o.st === 'hard' && isScoop(o) ? 1 : min(cap, isScoop(o) ? S1.scoopCap() : S1.autoCap()) * 0.4;
-      const list = [...diggers().filter(o => o.load.kg > min0(o) && free(o)).map(o => [o.load.kg, o.id]), ...state.hoists.filter(o => !o.belt && o.hop.kg > 20 && state.mate.hid !== o.id && free(o)).map(o => [o.hop.kg, o.id])].sort((a, b) => b[0] - a[0]);
+      const list = [...diggers().filter(o => o.load.kg > min0(o) && free(o)).map(o => [o.load.kg, o.id]), ...state.hoists.filter(o => !o.belt && o.hop.kg > 20 && !state.crew.some(m => m.hid === o.id) && free(o)).map(o => [o.hop.kg, o.id])].sort((a, b) => b[0] - a[0]);
       if (list.length) { d.to = list[0][1]; d.st = 'go'; }
     } else if (d.st === 'go') {
       if (!src) { d.to = 0; d.st = 'rest'; return; }
@@ -976,33 +993,40 @@ function updateItems(dt) {
   state.items = state.items.filter(o => { if (abs(ringTo(o.s, SF)) > 1.7) return true; sell(o.load, 'auto'); flare = max(flare, 0.6); const q = near(FURN.x, 1, FURN.z, 20); if (q) tone(700 + vr() * 60, 0.05, 'triangle', 0.07 * q); return false; });
 }
 
-// The bot partner: carries what waits in a hopper, and digs beside you when nothing does.
+// The crew's bots: each has the first duty of its role; with nothing to do there it empties a hopper, or digs beside you.
 function matePath(from, to) { // along the outer lane of the rim, corners included
   const way = ringTo(from, to), n = max(1, ceil(abs(way) / 4)), a = []; for (let i = 0; i <= n; i++) { const r = ringPos(from + way * i / n, 1.7); a.push({ x: r.x, z: r.z }); } return a;
 }
 const mateSide = s => { const w = ringTo(SF, s); return SF + (w > 0 ? 3 : -3); };
-function updateMate(dt) {
-  const m = state.mate, p = state.p, cap = S1.mateCap(), onRim = max(abs(m.x), abs(m.z)) > EDGE + 0.6;
+function updateMate(m, dt) {
+  const p = state.p, cap = mateCap(m), others = state.crew.filter(o => o !== m), home = { x: 2.6 + state.crew.indexOf(m) * 1.1, z: -24.8 }, onRim = max(abs(m.x), abs(m.z)) > EDGE + 0.6;
   m.t -= dt; m.moving = false;
-  const go = (path, st) => { m.path = path; m.st = st; }, oper = state.role === 'diver', hurt = oper ? rig().filter(o => o.d.crack).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0] : null; m.air = min(m.air ?? S1.mateAir(), S1.mateAir());
-  if (hurt && (m.st === 'idle' || m.st === 'toDig' && !m.path.length)) { // the operator's first duty
+  const go = (path, st) => { m.path = path; m.st = st; }, free = m.st === 'idle' || m.st === 'toDig' && !m.path.length, hurt = m.role === 'oper' && free ? rig().filter(o => o.d.crack).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0] : null; m.air = min(m.air ?? S1.mateAir(), S1.mateAir());
+  if (m.role === 'geo' && (m.scan = (m.scan ?? 5) - dt) <= 0) { // the geologist marks ore around you, or around itself while you are up
+    const at = p.y < -1.2 && !inMaze() ? p : m, ids = oreNear(at.x, at.y + 1, at.z, S1.scanR() * tune.geo_range); m.scan = ids.length ? tune.geo_every : 5;
+    if (ids.length) { state.lode = { t: tune.geo_show, ids }; if (at === p) tone(1400, 0.4, 'sine', 0.1, 700); if (!state.ever.lode) { state.ever.lode = true; toast(`Jeolog ${ids.length} cevher işaretledi: söndürmeden kaz, ×${n1(tune.geo_bonus)} para eder`, false, 5); } }
+  }
+  if (m.role === 'carrier' && (free && m.can || m.st === 'toHelp')) { // the carrier goes to whoever is running dry, and follows them
+    const to = inNeed(); if (to) { if (free) { m.hid = 0; m.wait = 0; } m.st = 'toHelp'; m.path = hypot(to.x - m.x, to.z - m.z) > 2 ? [{ x: to.x, z: to.z }] : []; } else if (m.st === 'toHelp') { m.st = 'idle'; m.t = 0; m.path = []; }
+  }
+  if (hurt) { // the operator's first duty
     const pit = max(abs(hurt.x), abs(hurt.z)) < EDGE, s = round(ringS(m.x, m.z)); m.hid = 0; m.fix = hurt.d.id; m.wait = 0;
     const back = hypot(hurt.x, hurt.z), k = pit ? 0 : (back - 2.4) / back; go(pit ? [{ x: clamp(hurt.x + 1.7, -22, 22), z: hurt.z }] : [...matePath(s, ringS(hurt.x, hurt.z)), ...(hurt.m ? [{ x: hurt.x * k, z: hurt.z * k }] : [])], 'toFix');
   }
   if (m.st === 'idle') {
     if (m.t > 0) return; m.hid = 0;
-    if (!oper && m.load.kg <= cap * 0.8) { // the diver: down to the lowest open floor, to hold time there
+    if (m.role === 'diver' && m.load.kg <= cap * 0.8) { // the diver: down to the lowest open floor, to hold time there
       let low = null; for (let x = -20; x <= 20; x += 2.5) for (let z = -20; z <= 20; z += 2.5) { const y = topY(x, z); if (y < (low ? low.y : -2.5) && !rig().some(o => hypot(o.x - x, o.z - z) < 4)) low = { x, y, z }; }
       if (low) { m.n = 0; go([{ x: low.x, z: low.z }], 'dive'); return; }
     }
-    const h = state.hoists.filter(o => !o.belt && o.hop.kg > 20).sort((a, b) => b.hop.kg - a.hop.kg)[0];
-    if (m.load.kg > cap * 0.8) { go([{ x: 2.6, z: -24.8 }], 'toSell'); return; }
+    const h = state.hoists.filter(o => !o.belt && o.hop.kg > 20 && !others.some(q => q.hid === o.id)).sort((a, b) => b.hop.kg - a.hop.kg)[0];
+    if (m.load.kg > cap * 0.8) { go([home], 'toSell'); return; }
     if (h) { m.hid = h.id; const s = onRim ? mateSide(h.s) : round(ringS(m.x, m.z)); go(matePath(s, h.s), 'toHop'); return; }
     let x, z, ok = false; // a spot by the player, never under their feet
     for (let i = 0; i < 9 && !ok; i++) {
       const a = rng() * PI * 2, r = 4.2 + rng() * 1.6, inPit = max(abs(p.x), abs(p.z)) < EDGE && p.y > -8 && i < 5 && m.bad < 4;
       x = clamp((inPit ? p.x : 4) + cos(a) * r * (inPit ? 1 : 2), -21, 21); z = clamp((inPit ? p.z : -16) + sin(a) * r * (inPit ? 1 : 2), -21, 21);
-      ok = ![...diggers(), ...state.lasers].some(d => hypot(d.x - x, d.z - z) < 4) && layerAt(x, topY(x, z) - 0.3, z) <= TOOLMAX[state.lv.tool - 1];
+      ok = !others.some(o => hypot(o.x - x, o.z - z) < 2.5) && ![...diggers(), ...state.lasers].some(d => hypot(d.x - x, d.z - z) < 4) && layerAt(x, topY(x, z) - 0.3, z) <= TOOLMAX[state.lv.tool - 1];
     }
     if (!ok) { m.t = 1.5; return; } m.n = 0; m.bad = 0; go([{ x, z }], 'toDig'); return;
   }
@@ -1019,17 +1043,22 @@ function updateMate(dt) {
     const o = rig().find(q => q.d.id === m.fix); if (!o || !o.d.crack) { m.st = 'idle'; m.t = 0; return; } m.yaw = atan2(o.x - m.x, o.z - m.z); m.swing = 1;
     if ((m.wait += dt) >= tune.fix_time) { m.wait = 0; mend(o.d, false); m.st = 'idle'; m.t = 0.2; } return;
   }
+  if (m.st === 'toHelp') { // hands the fuel over and takes the load; under a roof it lets both down on a rope, so only the way across counts
+    const to = inNeed(); if (!to || m.y > y + 0.5) return; const L = to === p ? state.bag : to.load, kg = L.kg; m.can = 0; giveFuel(to); merge(m.load, take(L, max(0, cap - m.load.kg))); m.swing = 1;
+    if (to === p) toast(`Taşıyıcı yetişti: yakıt geldi${kg - L.kg > 1 ? `, ${n0(kg - L.kg)} kg yükünü aldı` : ''}`, false, 3); const q = near(m.x, m.y, m.z, 20); if (q) tone(520, 0.3, 'triangle', 0.2 * q, 900);
+    go([home], 'toSell'); return;
+  }
   if (m.st === 'dive') { // digs while there is room, then only holds on, until the air runs out
-    if ((m.air -= dt) <= 0) { m.dove = true; go([{ x: 2.6, z: -24.8 }], 'toSell'); return; }
+    if ((m.air -= dt) <= 0) { m.dove = true; go([home], 'toSell'); return; }
     if (m.t > 0 || m.load.kg >= cap) return; m.t = tune.mate_time * 0.92 ** (state.lv.mate - 1); m.n++; const a = m.n * 2.4, x = m.x + sin(a) * 0.9, z = m.z + cos(a) * 0.9; m.yaw = a; m.swing = 1;
     if (hypot(x - p.x, z - p.z) > 1.6) dig(x, topY(x, z) - 0.12, z, 0.6 + state.lv.mate * 0.05, TOOLMAX[state.lv.tool - 1], m.load, 'mate'); return;
   }
   if (m.st === 'toDig') {
     if (m.load.kg >= cap) { // a bucket in reach takes it; otherwise walk it to the furnace
-      if (!state.hoists.some(h => hypot(h.bx - m.x, h.bz - m.z) < S1.catch()) || (m.wait = (m.wait || 0) + dt) > 9) { m.wait = 0; go([{ x: 2.6, z: -24.8 }], 'toSell'); }
+      if (!state.hoists.some(h => hypot(h.bx - m.x, h.bz - m.z) < S1.catch()) || (m.wait = (m.wait || 0) + dt) > 9) { m.wait = 0; go([home], 'toSell'); }
       return;
     }
-    m.wait = 0; if (state.hoists.some(h => !h.belt && h.hop.kg > 60) && m.n > 3) { m.st = 'idle'; m.t = 0; return; }
+    m.wait = 0; if (state.hoists.some(h => !h.belt && h.hop.kg > 60 && !others.some(q => q.hid === h.id)) && m.n > 3) { m.st = 'idle'; m.t = 0; return; }
     if (m.t > 0) return; m.t = tune.mate_time * 0.92 ** (state.lv.mate - 1); m.n++;
     const a = m.n * 2.4, x = m.x + sin(a) * 0.9, z = m.z + cos(a) * 0.9, ty = topY(x, z); m.yaw = a; m.swing = 1;
     if (hypot(x - p.x, z - p.z) < 1.6 || ty < m.y - 1) { m.bad++; if (m.bad > 5) m.st = 'idle'; return; }
@@ -1043,25 +1072,46 @@ function updateMate(dt) {
   } else if (m.st === 'toSell') {
     for (let i = 0; i < 7; i++) lumps.push({ x: m.x, y: m.y + 1.3, z: m.z, to: { x: clamp(m.x, -1.2, 1.2), y: 1.6, z: -26.6 }, t: -i * 0.05, d: 0.4, k: kindOf(m.load), s: 0.18, arc: 1 });
     if (m.load.kg > 0.5) { sell(m.load, 'auto'); flare = 1; tone(660, 0.12, 'triangle', 0.14 * near(m.x, 0, m.z, 25)); }
-    m.load = load0(); m.st = 'idle'; m.t = m.dove ? tune.mate_rest : 0.5; m.hid = 0; if (m.dove) { m.dove = false; m.air = S1.mateAir(); }
+    m.load = load0(); m.can = 1; m.st = 'idle'; m.t = m.dove ? tune.mate_rest : 0.5; m.hid = 0; if (m.dove) { m.dove = false; m.air = S1.mateAir(); }
   }
 }
 
-// ---- Bent time and the two roles ------------------------------------------------------------
-// The diver bends time by going down; the operator keeps the machines whole while they race. The partner always
-// takes the role you leave. With two real players each would hold one: the rule reads depths, not who is a bot.
-const ROLE = { diver: 'Dalgıç', oper: 'Operatör' }, other = r => r === 'diver' ? 'oper' : 'diver';
+// ---- The crew: up to four, a role each, chosen as the dig starts and kept for good -------------
+// The diver bends time, the operator keeps racing machines whole, the geologist makes ore worth more, the carrier
+// keeps the others down there. Bots fill the seats; with real players each would hold one: the rules read roles, not who is a bot.
+const ROLE = {
+  diver: { n: 'Dalgıç', c: '#4a86d8', d: () => `Derine indikçe makineleri ${n1(tune.time_max)} kata kadar hızlandırır; öbür roller bunun yarısını yapar. Yakıtı yavaş biter.`, go: 'Dalgıçsın: derine in, makineler hızlansın' },
+  oper: { n: 'Operatör', c: '#3fb5b0', d: () => 'Hızlanan zamanın çatlattığı makineyi onarır. Tam zamanında E\'ye basarsa makine bir süre daha hızlı çalışır.', go: 'Operatörsün: çatlayan makineleri onar, tam zamanında E ile ayarla' },
+  geo: { n: 'Jeolog', c: '#e0b03a', d: () => `Taraması cevheri işaretler. İşaretli cevheri kim kazarsa kazsın ${n1(tune.geo_bonus)} kat para eder.`, go: 'Jeologsun: Q ile cevheri işaretle, sönmeden kazılsın' },
+  carrier: { n: 'Taşıyıcı', c: '#d0503c', d: () => `Dipteki arkadaşına yakıt indirir, yükünü yukarı alır. Kendi çantası ${n1(tune.carry_cap)} kat büyük.`, go: 'Taşıyıcısın: dipteki dalgıca yakıt indir, yükünü al' },
+}, ROLES = Object.keys(ROLE);
+const team = { me: 'diver', bots: { diver: true, oper: true, geo: true, carrier: true } }; // what the crew screen shows now
+const newMate = (role, i) => ({ role, x: 7.5 + i * 2.2, y: topY(7.5 + i * 2.2, -22.2), z: -22.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1 + i * 0.4, n: 0, bad: 0, walk: 0, jet: 0, hid: 0, can: 1 });
+const mateCap = m => S1.mateCap() * (m.role === 'carrier' ? tune.carry_cap : 1), teamBots = () => ROLES.filter(r => r !== team.me && team.bots[r]);
+function openTeam() { putAway(); state.shop = false; down.clear(); unlock(); scene = 'crew'; drawTeam(); }
+function pickTeam(k) { // 'me-geo' takes that seat, 'bot-geo' fills or empties it
+  const [a, r] = k.split('-'); if (a === 'me') { if (r !== team.me) { team.bots[team.me] = team.bots[r]; team.me = r; } } else if (r !== team.me) team.bots[r] = !team.bots[r]; drawTeam();
+}
+function startTeam() {
+  const s = state; for (const m of s.crew) sell(m.load, 'auto'); s.role = team.me; s.crew = teamBots().map(newMate); s.lode = { t: 0, ids: [] }; s.fix = null; s.can = 1; s.fuel = min(s.fuel, S1.fuel());
+  scene = 'play'; lock(); toast(ROLE[s.role].go, false, 6); save();
+}
+function inNeed() { // who waits below for the carrier: you first, then a diver bot
+  const s = state, p = s.p; if (s.role !== 'carrier' && !inMaze() && s.rescue <= 0 && p.y < -4 && (s.fuel < S1.fuel() * tune.help_at || s.bag.kg > S1.bag() * 0.85)) return p;
+  return s.crew.find(m => m.role === 'diver' && m.st === 'dive' && !m.path.length && m.y < -4 && m.air < S1.mateAir() * tune.help_at) || null;
+}
+function giveFuel(to) { if (to === state.p) state.fuel = min(S1.fuel(), max(0, state.fuel) + S1.fuel() * tune.can_share); else to.air = min(S1.mateAir(), to.air + S1.mateAir() * tune.can_share); }
 const rig = () => [...state.hoists.map(d => ({ d, m: 0, x: d.hx, y: 0, z: d.hz, r: 2.6 })), ...state.drills.map(d => ({ d, m: 1, x: d.x, y: d.y, z: d.z, r: 2.8 })), ...state.scoops.map(d => ({ d, m: 7, x: d.x, y: d.y, z: d.z, r: 2.8 })),
   ...state.hubs.map(d => ({ d, m: 3, x: d.x, y: 0, z: d.z, r: 3.4 })), ...state.dishes.map(d => ({ d, m: 5, x: d.x, y: 0, z: d.z, r: 4.8 })), ...state.lasers.map(d => ({ d, m: 6, x: d.x, y: d.y, z: d.z, r: 3.6 }))]; // everything time can crack, and from how near it is mended
 const runs = d => d.st === 'run' && !d.crack;
-function bend() { // times faster, from the deeper of the two; in the star maze no time passes outside
-  const of = (y, role) => max(0, -y - 2) * (role === 'diver' ? 1 : tune.time_oper), deep = max(inMaze() ? 0 : of(state.p.y, state.role), of(state.mate.y, other(state.role)));
+function bend() { // times faster, from the deepest of the crew; in the star maze no time passes outside
+  const of = (y, role) => max(0, -y - 2) * (role === 'diver' ? 1 : tune.time_oper), deep = max(inMaze() ? 0 : of(state.p.y, state.role), ...state.crew.map(m => of(m.y, m.role)));
   return 1 + (tune.time_max - 1) * clamp(deep / (-core.y - 2), 0, 1);
 }
 function crackOne() {
   const all = rig(), whole = all.filter(o => !o.d.crack); if (all.length < 2 || all.length - whole.length + 1 > max(1, all.length * tune.crack_share)) return;
   const o = whole[floor(rng() * whole.length)]; o.d.crack = true; o.d.tuned = 0; [1500, 1130, 760].forEach((q, i) => setTimeout(() => tone(q, 0.18, 'square', 0.09, q * 0.6), i * 70)); chips({ x: o.x, y: o.y + 1.5, z: o.z }, '#c79bff', 14, 5);
-  toast(state.ever.crack ? `Zaman çatladı: ${MACH[o.m].n} durdu` : `Zaman çatladı: ${MACH[o.m].n} durdu. Operatör onarır; T ile rol değişir`, true, state.ever.crack ? 2.6 : 6); state.ever.crack = true;
+  toast(state.ever.crack ? `Zaman çatladı: ${MACH[o.m].n} durdu` : `Zaman çatladı: ${MACH[o.m].n} durdu. ${state.crew.some(m => m.role === 'oper') ? 'Operatör onaracak, istersen sen de E ile onar' : 'Yanına git, E ile onar'}`, true, state.ever.crack ? 2.6 : 6); state.ever.crack = true;
 }
 function mend(d, tuned) { d.crack = false; if (tuned) d.tuned = tune.tune_time; tone(tuned ? 988 : 660, 0.25, 'triangle', 0.2, tuned ? 1480 : 880); }
 function updateMachines(dt) { // as many steps as bent time asks for
@@ -1073,19 +1123,15 @@ function updateMachines(dt) { // as many steps as bent time asks for
   while (s.turns >= 1) { s.turns--; s.beat++; on(s.hoists, updateHoist); on(s.scoops, updateScoop); on(s.drills, updateDrill); on(s.hubs, updateHub); on(s.dishes, updateDish); on(s.lasers, updateLaser); updateItems(dt); }
   for (const { d } of all) if (d.tuned > 0 && !d.sign) d.sign = 'Ayarlı';
 }
-function swapRoles() {
-  const s = state; if (s.p.y < -1.2 || s.core.held) { toast('Rol yüzeyde değişir', true, 1.6); return; }
-  s.role = other(s.role); s.ever.role = true; Object.assign(s.mate, { st: 'idle', path: [], t: 0.4, hid: 0 }); s.fix = null; tone(520, 0.15, 'triangle', 0.2, 780);
-  toast(s.role === 'diver' ? 'Dalgıçsın: zamanı bükersin, yakıtın yavaş biter. Çırak makineleri onarır' : 'Operatörsün: çatlayan makineleri onar, tam zamanında E ile ayarla. Çırak dalar', false, 5);
-}
 
 // ---- What to do next: one line at a time ----------------------------------------------------
 function goal() {
-  const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool'), need = m => (s.open[m.k] ? 0 : tune['open_' + m.k]) + buildCost(m);
+  const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool'), need = m => (s.open[m.k] ? 0 : price('open-' + m.k)) + buildCost(m);
   const say = { hoist: 'vinci çukurun kenarına kur', scoop: 'kepçeyi vincin kovasına yakın kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
   const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : cash() >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
   if (inMaze()) return [`Labirentin kalbindeki mührü kır · açık duvarlar: ${s.maze.pol ? 'pembe' : 'turkuaz'}`, { ...cellAt(maze.goal), y: 1.6 }];
   const hurt = s.role === 'oper' && rig().filter(o => o.d.crack).sort((a, b) => hypot(a.x - s.p.x, a.z - s.p.z) - hypot(b.x - s.p.x, b.z - s.p.z))[0]; if (hurt && !s.core.held) return [`${MACH[hurt.m].n} çatladı: yanına git, E ile onar`, { x: hurt.x, y: hurt.y + 1.8, z: hurt.z }];
+  const dry = s.role === 'carrier' && s.can && !s.core.held && inNeed(); if (dry) return ['Dalgıcın yakıtı azaldı: yanına in, E ile ikmal yap', { x: dry.x, y: dry.y + 1.8, z: dry.z }];
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
   if (!e.dug) return ['Zemini kaz: sol tıkı basılı tut', null];
   if (!e.ore) { let b = -1, bd = 1e9; for (let i = 0; i < min(3, ore.n); i++) { const d = hypot(ore.x[i] - s.p.x, ore.z[i] - s.p.z); if (ore.live[i] && d < bd) { bd = d; b = i; } } return ['Parlayan turkuaza doğru kaz', b < 0 ? null : { x: ore.x[b], y: ore.y[b], z: ore.z[b] }]; }
@@ -1220,12 +1266,17 @@ const MODEL = {
     const g = mk([[cyl(2.6, 2.9, 0.45, 8), DK, 0, 0.2, 0], [cyl(1.9, 1.9, 0.12, 8), CR, 0, 0.42, 0], ...[0, 1, 2, 3].flatMap(i => { const a = i * PI / 2 + PI / 4; return [[box(0.4, 1.7, 0.4), OR, sin(a) * 2.1, 1, cos(a) * 2.1, cos(a) * -0.2, 0, sin(a) * 0.2], [box(0.3, 0.3, 1), BK, sin(a) * 1.7, 1.85, cos(a) * 1.7, 0, a]]; })]);
     g.add(lit); return { g, extra: [] };
   },
-  mate() { // the bot: a squat miner robot with a basket on its back
-    const g = new T.Group();
-    const body = mk([[box(0.78, 0.7, 0.6), '#3fb5b0', 0, 0.86, 0], [box(0.8, 0.14, 0.62), BK, 0, 0.62, 0], [box(0.62, 0.42, 0.5), CR, 0, 1.42, 0], [box(0.5, 0.2, 0.08), BK, 0, 1.44, 0.26], [cyl(0.3, 0.42, 0.24, 8), OR, 0, 1.73, 0], [box(0.98, 0.06, 0.8), OR, 0, 1.63, 0.05], [box(0.2, 0.16, 0.16), BK, 0, 1.78, 0.32], [cyl(0.4, 0.3, 0.75, 6), WD, 0, 1.05, -0.56], [cyl(0.44, 0.44, 0.1, 6), OR, 0, 1.44, -0.56]]);
+  mate(role) { // a bot: a squat miner robot with a basket on its back, in the colour and with the gear of its role
+    const g = new T.Group(), c = ROLE[role].c, gear = {
+      diver: [-1, 1].flatMap(a => [[cyl(0.15, 0.15, 0.62, 7), '#ffd27a', a * 0.5, 1, -0.22], [cyl(0.06, 0.06, 0.14, 6), BK, a * 0.5, 1.38, -0.22]]),
+      oper: [[box(0.12, 1.25, 0.08), ST, 0.3, 1.5, -0.32, 0, 0, -0.5], [box(0.36, 0.14, 0.1), ST, 0.6, 2.04, -0.32, 0, 0, -0.5], [box(0.12, 0.24, 0.1), ST, 0.55, 2.22, -0.32, 0, 0, -0.5], [box(0.12, 0.24, 0.1), ST, 0.76, 2.1, -0.32, 0, 0, -0.5]],
+      geo: [[cyl(0.035, 0.035, 0.6, 5), BK, 0.2, 2.1, -0.1], [cone(0.3, 0.2, 8), '#ffeeda', 0.2, 2.42, -0.02, -2.2], [new T.OctahedronGeometry(0.1), TQ, 0.2, 2.56, 0.16]],
+      carrier: [-1, 1].flatMap(a => [[box(0.26, 0.56, 0.46), '#ffd27a', a * 0.56, 0.98, -0.08], [box(0.28, 0.1, 0.48), BK, a * 0.56, 0.98, -0.08], [box(0.1, 0.12, 0.1), BK, a * 0.56, 1.32, 0.04]]),
+    }[role];
+    const body = mk([...gear, [box(0.78, 0.7, 0.6), c, 0, 0.86, 0], [box(0.8, 0.14, 0.62), BK, 0, 0.62, 0], [box(0.62, 0.42, 0.5), CR, 0, 1.42, 0], [box(0.5, 0.2, 0.08), BK, 0, 1.44, 0.26], [cyl(0.3, 0.42, 0.24, 8), OR, 0, 1.73, 0], [box(0.98, 0.06, 0.8), OR, 0, 1.63, 0.05], [box(0.2, 0.16, 0.16), BK, 0, 1.78, 0.32], [cyl(0.4, 0.3, 0.75, 6), WD, 0, 1.05, -0.56], [cyl(0.44, 0.44, 0.1, 6), OR, 0, 1.44, -0.56]]);
     const eyes = mk([[box(0.13, 0.1, 0.04), '#8ffff0', -0.12, 1.44, 0.31], [box(0.13, 0.1, 0.04), '#8ffff0', 0.12, 1.44, 0.31], [box(0.14, 0.1, 0.04), '#fff3b8', 0, 1.78, 0.41]], 0, GLOW);
     const legs = [-1, 1].map(a => { const l = at3(mk([[box(0.22, 0.5, 0.24), DK, 0, -0.22, 0], [box(0.28, 0.14, 0.42), OR, 0, -0.45, 0.06]]), a * 0.22, 0.54, 0); g.add(l); return l; });
-    const arm = at3(mk([[box(0.18, 0.18, 0.6), '#3fb5b0', 0, 0, 0.25], [cyl(0.05, 0.05, 1.2, 5), WD, 0, -0.1, 0.7, 1.2], [box(0.4, 0.08, 0.5), ST, 0, -0.32, 1.35, 0.35]]), 0.5, 1.05, 0.05);
+    const arm = at3(mk([[box(0.18, 0.18, 0.6), c, 0, 0, 0.25], [cyl(0.05, 0.05, 1.2, 5), WD, 0, -0.1, 0.7, 1.2], [box(0.4, 0.08, 0.5), ST, 0, -0.32, 1.35, 0.35]]), 0.5, 1.05, 0.05);
     const heap = at3(mk([[ico(0.34), '#ffffff', 0, 0, 0], [ico(0.2), '#ffffff', 0.15, 0.18, 0]], 0, new T.MeshLambertMaterial({ vertexColors: true })), 0, 1.5, -0.56);
     const jet = mk([[cone(0.16, 0.7, 5), '#ffb43d', -0.2, 0.2, -0.45, PI], [cone(0.16, 0.7, 5), '#ffb43d', 0.2, 0.2, -0.45, PI]], 0, GLOW);
     g.add(body, eyes, arm, heap, jet); return { g, legs, arm, heap, jet, extra: [] };
@@ -1401,7 +1452,7 @@ function syncMaze(dt) {
 }
 
 // Figures that move, found by id
-const views = new Map(), fixed = {}; let mateView, coreView, toolView, toolLv = 0, flare = 0, ghostView = null, ghostKey = '';
+const views = new Map(), fixed = {}; const mateViews = {}; let coreView, toolView, toolLv = 0, flare = 0, ghostView = null, ghostKey = '';
 const M0 = new T.Matrix4(), Q0 = new T.Quaternion(), E0 = new T.Euler(), P0 = new T.Vector3(), S0 = new T.Vector3(), HIDE = new T.Matrix4().makeScale(0, 0, 0);
 const instanced = (parts, n, mat = MAT) => { const m = new T.InstancedMesh(mk(parts, 0).children[0].geometry, mat, n); m.frustumCulled = false; m.count = 0; W3.add(m); return m; };
 let crackMesh, oreMesh = [], oreSlot = [], chipMesh, lumpMesh, beltMesh, boxes = [];
@@ -1491,18 +1542,18 @@ function syncWorld(dt) { // state to screen
   s.lamps.forEach((l, i) => { M0.compose(P0.set(l.x, l.y, l.z), Q0.setFromUnitVectors(UP, S0.set(l.nx, l.ny, l.nz)), S0.set(1, 1, 1)); for (const m of lampMesh) m.setMatrixAt(i, M0); }); for (const m of lampMesh) { m.count = s.lamps.length; m.instanceMatrix.needsUpdate = true; }
   const nl = s.lamps.map(l => [hypot(l.x - s.p.x, l.y - s.p.y - 1.5, l.z - s.p.z), l]).sort((a, b) => a[0] - b[0]), far = nl[4] ? nl[4][0] : 1e9;
   lampL.forEach((L, i) => { const q = nl[i]; L.intensity = q ? tune.lamp_light * clamp((far - q[0]) / 3, 0, 1) : 0; if (q) L.position.set(q[1].x + q[1].nx * 1.1, q[1].y + q[1].ny * 1.1, q[1].z + q[1].nz * 1.1); });
-  poseMate(mateView, s.mate, dt);
+  const bots = s.role ? s.crew : ROLES.map(newMate); for (const r of ROLES) { const m = bots.find(q => q.role === r), v = mateViews[r]; v.g.visible = !!m; if (m) poseMate(v, m, dt); } // before the crew is chosen, all four stand at the camp
   const c = s.core, held = c.held; coreView.g.visible = !held || scene !== 'play'; coreView.g.position.set(c.x, c.y + sin(clockT * 1.4) * 0.12, c.z); coreView.shell.rotation.y += dt * (0.4 + c.pull * 9); coreView.orbit.rotation.y -= dt * 0.9; coreView.g.scale.setScalar(1 - c.pull * 0.25);
   sealView.visible = !s.maze.open; if (sealView.visible) { sealView.position.set(c.x, c.y, c.z); sealView.rotation.set(clockT * 0.3, clockT * 0.5, 0); }
   if (held) coreL.position.set(s.p.x - sin(s.p.yaw), s.p.y + 1.2, s.p.z - cos(s.p.yaw)); else coreL.position.set(c.x, c.y + 0.2, c.z);
-  marksT -= dt; n = 0; if (marksT > 0) for (const id of marks) if (ore.live[id]) { const q = (0.2 + 0.05 * sin(clockT * 6 + id)) * min(1, marksT) * clamp(hypot(ore.x[id] - s.p.x, ore.y[id] - s.p.y - 1.5, ore.z[id] - s.p.z) / 7, 0.12, 1); scanMesh.setMatrixAt(n, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.identity(), S0.set(q, q * 1.5, q))); scanMesh.setColorAt(n++, KCOL[ND + ore.k[id]]); } scanMesh.count = n; if (n) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
+  marksT -= dt; n = 0; const rich1 = s.lode.t > 0 ? s.lode.ids : []; for (const id of new Set([...rich1, ...(marksT > 0 ? marks : [])])) if (ore.live[id]) { const hot = rich1.includes(id), q = (hot ? 1.45 : 1) * (0.2 + 0.05 * sin(clockT * 6 + id)) * min(1, hot ? s.lode.t : marksT) * clamp(hypot(ore.x[id] - s.p.x, ore.y[id] - s.p.y - 1.5, ore.z[id] - s.p.z) / 7, 0.12, 1); scanMesh.setMatrixAt(n, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.identity(), S0.set(q, q * 1.5, q))); scanMesh.setColorAt(n++, KCOL[ND + ore.k[id]]); } scanMesh.count = n; if (n) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
   syncGhost();
 }
 function poseMate(v, m, dt) {
   m.swing = max(0, (m.swing || 0) - dt * 2.6); v.g.position.set(m.x, m.y + (m.moving ? abs(sin(m.walk * 3.2)) * 0.07 : 0), m.z);
   let d = m.yaw - v.g.rotation.y; d = atan2(sin(d), cos(d)); v.g.rotation.y += d * min(1, dt * 10);
   v.legs[0].rotation.x = m.moving ? sin(m.walk * 3.2) * 0.7 : 0; v.legs[1].rotation.x = -v.legs[0].rotation.x; v.arm.rotation.x = -0.5 + sin(m.swing * PI) * 1.1; v.jet.visible = m.jet > 0.3;
-  const f = m.load.kg / S1.mateCap(); v.heap.visible = f > 0.05; v.heap.scale.setScalar(0.6 + min(1, f) * 0.5); if (f > 0.05) tint(v.heap, m.load);
+  const f = m.load.kg / mateCap(m); v.heap.visible = f > 0.05; v.heap.scale.setScalar(0.6 + min(1, f) * 0.5); if (f > 0.05) tint(v.heap, m.load);
 }
 const GOOD = new T.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.45, depthWrite: false }), BAD = new T.MeshBasicMaterial({ color: '#ff5a45', transparent: true, opacity: 0.45, depthWrite: false });
 function syncGhost() {
@@ -1535,13 +1586,13 @@ function render(second = true) {
 function setup() {
   surroundings(); fit();
   for (const [k, p] of [['furnace', FURN], ['bench', BENCH], ['pad', PAD], ['vendor', VEND]]) { fixed[k] = MODEL[k](); fixed[k].g.position.set(p.x, 0, p.z); W3.add(fixed[k].g); }
-  mateView = MODEL.mate(); const nm = sign('Çırak · bot'); nm.scale.set(1.9, 0.38, 1); nm.position.y = 2.35; mateView.g.add(nm); coreView = MODEL.core(); sealView = mk(ring3(1.75, 0.09), 0.03); W3.add(mateView.g, coreView.g, sealView);
+  for (const r of ROLES) { const v = mateViews[r] = MODEL.mate(r), nm = sign(`${ROLE[r].n} · bot`); nm.scale.set(1.9, 0.38, 1); nm.position.y = 2.75; v.g.add(nm); W3.add(v.g); } coreView = MODEL.core(); sealView = mk(ring3(1.75, 0.09), 0.03); W3.add(coreView.g, sealView);
   const [lb, lg] = MODEL.lamp(); lampMesh = [instanced(lb, tune.lamp_max), instanced(lg, tune.lamp_max, GLOW)]; for (let i = 0; i < 4; i++) { const l = new T.PointLight('#ffd49a', 0, tune.lamp_range, 1.3); lampL.push(l); W3.add(l); }
   for (const n of [2, 3]) { inHand[n] = MODEL.inHand(n); V3.add(inHand[n]); }
   heldCore = MODEL.core().g; heldCore.scale.setScalar(0.24); V3.add(heldCore);
   chipMesh = instanced([[new T.TetrahedronGeometry(1), '#ffffff']], 460, new T.MeshLambertMaterial()); lumpMesh = instanced([[ico(1), '#ffffff']], 1600, new T.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.012 })); beltMesh = instanced(MODEL.beltCell(), RING); beltMesh.castShadow = true;
   crackMesh = instanced(Array.from({ length: 9 }, (_, i) => { const a = i * 0.7, r = 1.5 + (i % 3) * 0.35; return [new T.TetrahedronGeometry(0.09 + (i % 4) * 0.035), i % 3 ? '#a56bff' : '#f0dcff', cos(a) * r, 0.5 + (i * 0.37) % 2.4, sin(a) * r, i, i * 2, i * 3]; }), 40, GLOW);
-  scanMesh = instanced([[new T.OctahedronGeometry(1), '#ffffff']], 120, new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.85, fog: false })); scanMesh.renderOrder = 4; toolBeam = beamMesh('#ffffff', 0.85); toolBeam.visible = false; W3.add(toolBeam);
+  scanMesh = instanced([[new T.OctahedronGeometry(1), '#ffffff']], 240, new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.85, fog: false })); scanMesh.renderOrder = 4; toolBeam = beamMesh('#ffffff', 0.85); toolBeam.visible = false; W3.add(toolBeam);
   for (let i = 0; i < 12; i++) { const b = new T.LineSegments(new T.EdgesGeometry(box(8, 8, 8)), new T.LineBasicMaterial({ color: '#7dffb0', transparent: true, depthTest: false, fog: false })); b.visible = false; W3.add(b); boxes.push(b); }
 }
 
@@ -1559,6 +1610,11 @@ const BELT = ['<svg viewBox="0 0 40 40"><path d="M8 32L26 14" stroke="#ff8a2b" s
   '<svg viewBox="0 0 40 40"><path d="M6 12h28v22H6z" fill="#ff8a2b"/><path d="M10 16h20v14H10z" fill="#251820"/><path d="M28 12V3" stroke="#ffeeda" stroke-width="3"/><path d="M17 18l4 5-4 5-4-5z" fill="#43e0cf"/><path d="M25 19l2 3-2 3-2-3z" fill="#ffb43d"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M4 4v32" stroke="#ff8a2b" stroke-width="5"/><path d="M4 12h18v5" stroke="#ff8a2b" stroke-width="4" fill="none"/><path d="M16 17h12l3 13H13z" fill="#ffe9b0"/><path d="M14 33h16" stroke="#ffeeda" stroke-width="3"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M6 14l14-8 14 8v14l-14 8-14-8z" fill="none" stroke="#a58f97" stroke-width="3" stroke-dasharray="6 4"/></svg>'];
+const RICON = { // the roles, in the hand of the machine drawings
+  diver: '<svg viewBox="0 0 40 40"><path d="M9 12l11-9 11 9v12H9z" fill="#4a86d8"/><path d="M13 13h14v8H13z" fill="#ffeeda"/><path d="M20 26v9M14 30l6 7 6-7" stroke="#ff8a2b" stroke-width="4" fill="none"/></svg>',
+  oper: '<svg viewBox="0 0 40 40"><path d="M8 34L25 17" stroke="#ff8a2b" stroke-width="6"/><path d="M22 6l6 1-1 7 6 1 3-5 1 9-8 6-9-3-4-8z" fill="#3fb5b0"/><path d="M4 8l8 3-3 5 8 3" stroke="#c79bff" stroke-width="3" fill="none"/></svg>',
+  geo: '<svg viewBox="0 0 40 40"><path d="M20 13l9 9-9 15-9-15z" fill="#e0b03a"/><path d="M20 13l3 9-3 15" stroke="#251820" stroke-width="2" fill="none"/><path d="M9 13l11-8 11 8M3 10L20-2l17 12" stroke="#43e0cf" stroke-width="3" fill="none"/></svg>',
+  carrier: '<svg viewBox="0 0 40 40"><path d="M8 11h16l8 8v18H8z" fill="#d0503c"/><path d="M12 11V4h10v7" stroke="#ff8a2b" stroke-width="4" fill="none"/><path d="M13 18l14 14M27 18L13 32" stroke="#ffeeda" stroke-width="3"/></svg>' };
 const LOCK = '<svg viewBox="0 0 40 40" style="width:1.3rem;height:1.3rem;display:inline-block;vertical-align:-.25rem"><path d="M12 18v-6a8 8 0 0116 0v6" stroke="#ffeeda" stroke-width="4" fill="none"/><path d="M7 18h26v18H7z" fill="#ff8a2b"/><path d="M20 24v6" stroke="#251820" stroke-width="4"/></svg>';
 const seenText = new Map(), setT = (id, s) => { if (seenText.get(id) !== s) { seenText.set(id, s); $(id).textContent = s; } }, setH = (id, s) => { if (seenText.get(id) !== s) { seenText.set(id, s); $(id).innerHTML = s; } };
 const show = (id, on) => { const e = $(id); if (e.hidden === on) e.hidden = !on; };
@@ -1568,7 +1624,7 @@ function drawStrata() { $('strata').innerHTML = LAYERS.map((n, i) => { const a =
 const PJ = new T.Vector3();
 function syncHud() {
   const s = state, play = scene === 'play' || scene === 'pause' || scene === 'results';
-  show('hud', scene === 'play'); show('title', scene === 'title'); show('pause', scene === 'pause'); show('results', scene === 'results'); show('shop', scene === 'play' && s.shop); $('hud').style.visibility = s.shop ? 'hidden' : ''; 
+  show('hud', scene === 'play'); show('title', scene === 'title'); show('team', scene === 'crew'); show('pause', scene === 'pause'); show('results', scene === 'results'); show('shop', scene === 'play' && s.shop); $('hud').style.visibility = s.shop ? 'hidden' : ''; 
   if (scene === 'title') { setT('start', hasSave ? 'Kaldığın yerden devam için Enter ya da tık' : 'Başlamak için Enter ya da tık'); setT('fresh', !hasSave ? '' : state.sure ? 'Emin misin? Kayıtlı kazıyı silmek için bir kez daha R' : 'R: kaydı sil, baştan başla'); }
   if (scene === 'pause') setT('again', s.sure ? 'Emin misin? Baştan başlamak için bir kez daha R' : 'Oyun kendiliğinden kaydedilir. R: kazıya baştan başla');
   if (!play || scene !== 'play') return;
@@ -1580,8 +1636,8 @@ function syncHud() {
   const own = SHELF.filter(held), inh = s.build ? MACH[s.build - 1] : own[0], more = own.reduce((a, m) => a + held(m), 0), left = tune.lamp_max - s.lamps.length;
   setH('build', [[BELT[s.lv.tool < 3 ? 0 : 1], s.lv.tool < 3 ? 'Kürek' : s.lv.tool < BEAM ? 'Matkap' : 'Işın', `seviye ${s.lv.tool}`, true], [BELT[2], 'Tarayıcı', s.scanT > 0 ? `${n0(ceil(s.scanT))} sn` : 'hazır', s.scanT <= 0], [BELT[3], 'Fener', `${left} tane`, left > 0], [inh ? ICON[MACH.indexOf(inh)] : BELT[4], inh ? inh.n : 'Makine', more ? `${held(inh)} tane${more > held(inh) ? ` +${more - held(inh)}` : ''}` : 'yok', !!more]]
     .map(([ic, n, t, on], i) => `<div class="slot${on ? ' can' : ' shut'}${s.hand === i + 1 ? ' on' : ''}"><div class="row">${ic}<b class="key">${i + 1}</b></div><div class="nm">${n}</div>${t}</div>`).join(''));
-  const mt = s.mate, does = { toFix: 'onarıyor', dive: mt.path.length ? 'iniyor' : 'zamanı büküyor', toSell: 'yük taşıyor', toHop: 'yük taşıyor' }[mt.st] || (mt.t > 1 ? 'dinleniyor' : 'kazıyor');
-  show('crew', !inMaze()); setT('clock', `Zaman ×${n1(s.clock)}`); setT('roleme', `Sen: ${ROLE[s.role]} · T değiştir`); setT('rolebot', `Çırak: ${ROLE[other(s.role)]}, ${does}`); $('bent').style.opacity = inMaze() ? 0 : clamp((s.clock - 1) / 4, 0, 1) * 0.45;
+  const does = m => ({ toFix: 'onarıyor', dive: m.path.length ? 'iniyor' : 'zamanı büküyor', toHelp: 'yakıt getiriyor', toSell: 'yük taşıyor', toHop: 'yük taşıyor' })[m.st] || (m.t > 1 ? 'dinleniyor' : 'kazıyor');
+  show('crew', !inMaze()); setT('clock', `Zaman ×${n1(s.clock)}`); setT('roleme', `Sen: ${ROLE[s.role] ? ROLE[s.role].n : ''}${s.role === 'carrier' ? `, bidon ${s.can ? 'dolu' : 'boş'}` : ''}`); setH('rolebot', s.crew.map(m => `<div><i style="background:${ROLE[m.role].c}"></i>${ROLE[m.role].n}: ${does(m)}</div>`).join('')); $('bent').style.opacity = inMaze() ? 0 : clamp((s.clock - 1) / 4, 0, 1) * 0.45;
   show('build', !inMaze()); const dp = inMaze() ? -core.y : max(0, -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / DMAX, 0, 1) * 100 + '%';
   let pr = ''; const g = s.ghost; if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur${g.n === 1 ? ' · <b>R</b> döndür' : ''}${own.length > 1 ? ' · <b>4</b> sıradaki' : ''} · <b>1</b> bırak${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX && s.hand !== 3 ? ' · <b>X</b> sök' : ''}`; else if (s.hand === 2) pr = '<b>Sol tık</b> tara'; else if (s.hand === 3) pr = `<b>Sol tık</b> tak${s.lamps.length ? ' · <b>X</b> yakındakini sök' : ''}`;
   if (s.fix) { const f = s.fix; pr = `${s.role === 'oper' ? f.hit === 1 ? 'Ayarlandı' : f.hit ? 'Kaçırdın' : 'Parlak yerde <b>E</b>' : 'Onarılıyor'}<div class="fix">${s.role === 'oper' ? `<i style="left:${tune.fix_from * 100}%;right:${100 - tune.fix_to * 100}%"></i>` : ''}<u style="left:${n0(f.t / tune.fix_time * 98)}%"></u></div>`; }
@@ -1595,7 +1651,7 @@ function syncHud() {
 }
 let dbg = false;
 let shopKey = '';
-const shopCols = () => state.shop === 'cheat' ? CHEATS.map(g => g[1].map(c => c[0])) : state.shop === 'bench' ? GROUPS.map(g => g[1]) : [0, 1].map(c => SHELF.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
+const shopCols = () => state.shop === 'cheat' ? CHEATS.map(g => g[1].map(c => c[0])) : state.shop === 'bench' ? groups().map(g => g[1]) : [0, 1].map(c => SHELF.map(m => !state.open[m.k] ? 'open-' + m.k : c && UPS[m.k] ? m.k : 'buy-' + m.k)); // the buttons, column by column
 const canKey = () => state.shop === 'cheat' ? '' : shopCols().flat().map(k => +able(k)).join('');
 let bought = null; // the last machine bought goes into the hand on the way out
 function openShop(which) { putAway(); state.shop = which; bought = null; down.clear(); unlock(); drawShop(shopCols()[0][0]); }
@@ -1608,15 +1664,16 @@ function upgrade(k, title) {
 // ---- Cheats: only for testing. The dig as it was before the first one is kept, and can be brought back ----
 const CHEATS = [
   ['Aç / kapat', [['money', 'Sınırsız para', () => 'alırken para eksilmez'], ['fuel', 'Sınırsız yakıt', () => 'jetpack de hiç bitmez'], ['bag', 'Dolmayan çanta', () => 'istediğin kadar taşı'],
-    ['dig', 'Süper kazma', () => 'her katmanı kırar, büyük ve hızlı kazar'], ['speed', 'Hızlı makineler', () => `makineler ve çırak ${n0(tune.cheat_speed)} kat hızlı`]]],
-  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'bütün makineler satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['crack', 'Bir makineyi çatlat', () => 'en az iki makine kuruluyken'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'],
+    ['dig', 'Süper kazma', () => 'her katmanı kırar, büyük ve hızlı kazar'], ['speed', 'Hızlı makineler', () => `makineler ve botlar ${n0(tune.cheat_speed)} kat hızlı`]]],
+  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'bütün makineler satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['crack', 'Bir makineyi çatlat', () => 'en az iki makine kuruluyken'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'], ['team', 'Ekibi yeniden kur', () => 'rolünü değiştir, kazın kalır'],
     ['back', 'Hileden önceki kazıya dön', () => ({ '': 'henüz hile kullanmadın', yes: 'ilk hileden önceki kaydı geri getirir', no: 'yedek alınamadı, dönülemez' })[state.cheated]]]],
   ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`], ['go7', 'Yıldız labirenti', () => 'girişi']]],
 ];
 function cheat(k) {
   const s = state;
-  if (k === 'back') { const old = s.cheated === 'yes' && readSave(SAVE + '-once'); if (!old) { tone(150, 0.15, 'square', 0.12); return; } reset(old); drawStrata(); save(); lock(); toast('Hileden önceki kazına döndün'); return; }
+  if (k === 'back') { const old = s.cheated === 'yes' && readSave(SAVE + '-once'); if (!old) { tone(150, 0.15, 'square', 0.12); return; } reset(old); drawStrata(); save(); lock(); toast('Hileden önceki kazına döndün'); if (!state.role) openTeam(); return; }
   if (!s.cheated) { save(); try { localStorage.setItem(SAVE + '-once', localStorage.getItem(SAVE)); s.cheated = readSave(SAVE + '-once') ? 'yes' : 'no'; } catch { s.cheated = 'no'; } }
+  if (k === 'team') { team.me = s.role || 'diver'; openTeam(); return; }
   if (k === 'cash') s.money += tune.cheat_cash;
   else if (k === 'open') for (const m of MACH) s.open[m.k] = true;
   else if (k === 'stock') { for (const m of MACH) if (buildCost(m) < Infinity) s.stock[m.k] = held(m) + 1; }
@@ -1640,7 +1697,7 @@ function drawCheats() {
 function drawShop(focus) {
   $('shop').className = state.shop; const at = $('shop').querySelector('.rows, .cols'), y = at ? at.scrollTop : 0;
   $('shop').innerHTML = `<header><h2>${{ bench: 'Tezgâh', mach: 'Makine satıcısı', cheat: 'Hile ekranı' }[state.shop]}</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${purse(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header>` + (state.shop === 'cheat' ? drawCheats() : state.shop === 'bench'
-    ? `<div class="cols" style="grid-template-columns:repeat(${GROUPS.length}, minmax(0, 1fr))">` + GROUPS.map(([n, ks]) => `<section><h3>${n}</h3>${ks.map(k => upgrade(k)).join('')}</section>`).join('')
+    ? `<div class="cols" style="grid-template-columns:repeat(${GROUPS.length}, minmax(0, 1fr))">` + groups().map(([n, ks]) => `<section><h3>${n}</h3>${ks.map(k => upgrade(k)).join('')}</section>`).join('')
     : '<div class="rows">' + SHELF.map(m => { const open = state.open[m.k]; return `<div class="mrow${open ? '' : ' shut'}">${ICON[MACH.indexOf(m)]}<div><strong>${m.n}</strong><div class="small">${m.d}</div></div>` + (open
       ? button('buy-' + m.k, 'Satın al', `<span class="small">kurulu ${up(m)} · elinde ${held(m)} · en çok ${m.top}</span>`) + (UPS[m.k] ? upgrade(m.k, `Seviye ${state.lv[m.k]}`) : '')
       : button('open-' + m.k, `${LOCK} Kilidi aç`, `<span class="small">sonra tanesi ${fmt(buildCost(m))} para</span>`)) + '</div>'; }).join('')) + '</div>';
@@ -1659,16 +1716,31 @@ function shopMove(code) {
   if (code === 'ArrowDown') r = min(flat[c].length - 1, r + 1); if (code === 'ArrowUp') r = max(0, r - 1); if (code === 'ArrowRight') c = min(flat.length - 1, c + 1); if (code === 'ArrowLeft') c = max(0, c - 1);
   r = min(r, flat[c].length - 1); const b = $('shop').querySelector(`[data-k="${flat[c][r]}"]`); if (b) b.focus();
 }
+// ---- The crew screen: one seat for you, a bot or nobody in each of the others -------------------
+function drawTeam() {
+  const at = document.activeElement && document.activeElement.dataset.k || 'me-' + team.me, n = teamBots().length + 1;
+  $('team').innerHTML = `<h1>Ekibini kur</h1><p>Rolünü şimdi seç: bu kazı boyunca bir daha değişmez. Boş rollere bot koyabilirsin.</p><div class="cards">` + ROLES.map(r => { const me = r === team.me, bot = !me && team.bots[r];
+    return `<div class="card${me ? ' me' : ''}" style="--c:${ROLE[r].c}">${RICON[r]}<h2>${ROLE[r].n}</h2><p>${ROLE[r].d()}</p><button data-k="me-${r}" class="${me ? 'on' : ''}">${me ? 'Bu sensin' : 'Bunu ben oynayayım'}</button><button data-k="bot-${r}" class="${bot ? 'on' : ''}"${me ? ' disabled' : ''}>${me ? 'Bot yok' : bot ? 'Bot oynuyor' : 'Boş: bot ekle'}</button></div>`; }).join('')
+    + `</div><div class="foot"><button data-k="go">Kazıya başla</button><span>${n === 1 ? 'Tek başına' : `${n} kişilik ekip`}${crewPrice(n) > 1 ? ` · kalabalık ekip: fiyatlar ×${crewPrice(n).toLocaleString('tr-TR')}` : ''}</span></div>`;
+  for (const b of $('team').querySelectorAll('button')) b.onclick = () => teamKey(b.dataset.k); $('team').hidden = false; $('team').querySelector(`[data-k="${at}"]`)?.focus();
+}
+function teamKey(k) { tone(k === 'go' ? 784 : 523, 0.15, 'triangle', 0.2); if (k === 'go') startTeam(); else pickTeam(k); }
+function teamMove(code) { // cards side by side, two buttons each, and the start below them
+  const k = document.activeElement && document.activeElement.dataset.k || 'me-' + team.me; let [a, r] = k.split('-'), i = ROLES.indexOf(r);
+  if (code === 'ArrowDown') a = a === 'me' && r !== team.me ? 'bot' : 'go'; else if (code === 'ArrowUp') { if (a === 'go') { a = 'me'; i = ROLES.indexOf(team.me); } else a = 'me'; }
+  else if (a !== 'go') { i = clamp(i + (code === 'ArrowRight' ? 1 : -1), 0, 3); if (ROLES[i] === team.me) a = 'me'; }
+  $('team').querySelector(`[data-k="${a === 'go' ? 'go' : a + '-' + ROLES[i]}"]`)?.focus();
+}
 function summary() {
   const s = state, d = s.dug, t = d.you + d.mate + d.auto || 1, m = floor(s.t / 60), pc = v => `%${n0(v / t * 100)}`, e = s.earned.you + s.earned.auto || 1;
-  $('sum').innerHTML = [['Süre', `${m} dk ${n0(s.t % 60)} sn`], ['Kazanç', `${fmt(e)} (%${n0(s.earned.auto / e * 100)} kendiliğinden)`], ['Kazılan', `${n0(t)} m³`], ['Sen', pc(d.you)], ['Çırak', pc(d.mate)], ['Makineler', pc(d.auto)]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  $('sum').innerHTML = [['Süre', `${m} dk ${n0(s.t % 60)} sn`], ['Kazanç', `${fmt(e)} (%${n0(s.earned.auto / e * 100)} kendiliğinden)`], ['Kazılan', `${n0(t)} m³`], ['Sen', pc(d.you)], ['Ekip', pc(d.mate)], ['Makineler', pc(d.auto)]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 }
 
 // ---- Scenes --------------------------------------------------------------------------------------
 let figs = null;
 function figures() { // every unit and machine side by side, its name under it
-  const g = new T.Group(), names = [['Çırak (bot)', MODEL.mate(), 1.5, 2.2], ['Kovalı vinç', null, 0.5, 4], ['Döner kepçe', MODEL.scoop(), 0.85, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Makine satıcısı', MODEL.vendor(), 0.55, 5.4], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
-  const h = MODEL.hoist(); at3(h.bucket, 0, 1.2, 5.5); h.g.add(h.bucket); h.g.rotation.y = 1.1; names[1][1] = { g: h.g }; const f = names[0][1]; f.jet.visible = f.heap.visible = false;
+  const g = new T.Group(), names = [...ROLES.map(r => [ROLE[r].n, MODEL.mate(r), 1.3, 2.2]), ['Kovalı vinç', null, 0.5, 4], ['Döner kepçe', MODEL.scoop(), 0.85, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Makine satıcısı', MODEL.vendor(), 0.55, 5.4], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
+  const h = MODEL.hoist(); at3(h.bucket, 0, 1.2, 5.5); h.g.add(h.bucket); h.g.rotation.y = 1.1; names[4][1] = { g: h.g }; for (const [, f] of names.slice(0, 4)) f.jet.visible = f.heap.visible = false;
   let x = 0; for (const [n, m, s, w] of names) { x += w / 2; const o = new T.Group(); o.add(m.g); m.g.scale.setScalar(s); if (n === 'Çekirdek') m.g.position.y = 1.4; if (n === 'Dron') { m.g.position.y = 1.4; m.heap.visible = false; } if (m.rock) { m.rock.position.y = 3; m.pull.visible = false; } o.position.x = x; const l = label(n); l.position.set(0, -0.55, 1.6); o.add(l); g.add(o); x += w / 2; }
   ORES.forEach((n, i) => { x += 0.9; const c = mk(MODEL.crystal('#' + KCOL[ND + i].getHexString()), 0.02); c.scale.setScalar(1.7); c.position.set(x, 0.6, 0); const l = label(n); l.position.set(x, -0.55, 1.6); g.add(c, l); x += 0.9; });
   g.position.x = -x / 2; figs = new T.Scene(); figs.background = new T.Color('#c98a63'); const fl = new T.Mesh(new T.PlaneGeometry(160, 60), new T.MeshLambertMaterial({ color: '#a4553c' })); fl.rotation.x = -PI / 2; figs.add(g, fl, new T.HemisphereLight('#c9d4ff', '#a2614a', 2), at3(new T.DirectionalLight('#ffe0b8', 3), -6, 10, 9)); figs.userData.w = x;
@@ -1683,21 +1755,24 @@ const scenes = {
     update() {
       const go = pressed('Enter') || pressed('Space');
       if (hasSave && pressed('KeyR')) { if (!state.sure) { state.sure = 1; return; } state.sure = 0; hasSave = false; reset(); drawStrata(); save(); }
-      else if (go) { state.sure = 0; if (!hasSave) reset(); drawStrata(); scene = 'play'; toast(hasSave ? 'Kazın bıraktığın gibi.' : 'Kraterin kenarındasın. Çekirdek aşağıda.', false, 3); hasSave = false; }
+      else if (go) { state.sure = 0; if (!hasSave) reset(); drawStrata(); if (state.role) { scene = 'play'; toast('Kazın bıraktığın gibi.', false, 3); } else openTeam(); hasSave = false; }
     },
     draw(dt) { syncWorld(dt); const a = 0.5 + sin(clockT * 0.05) * 0.5; cam.position.set(sin(a) * 19 + 2, 6.5, cos(a) * 15 - 14); cam.lookAt(-3.5, 1.2, -25); mood(0); lamp.intensity = 0; render(false); syncHud(); },
+  },
+  crew: {
+    update() { const k = document.activeElement && document.activeElement.dataset.k; if (pressed('Enter')) teamKey(k || 'me-' + team.me); },
+    draw(dt) { scenes.title.draw(dt); },
   },
   play: {
     update(dt) {
       const s = state;
       if (s.shop) { const k = document.activeElement && document.activeElement.dataset.k; if (pressed('Enter') && k) { buy(k); if (state !== s) return; } if (s.shop && (pressed('KeyE') || pressed('Escape'))) closeShop(); }
       else if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; s.sure = 0; unlock(); save(); return; }
-      if (pressed('KeyT') && !s.shop && s.rescue <= 0 && !inMaze()) swapRoles();
       if (pressed('F3')) dbg = !dbg;
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
       if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop && !inMaze()) { building(); lamps(dt); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
-      updateMachines(dt); for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) updateMate(dt);
+      updateMachines(dt); for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) for (const m of s.crew) updateMate(m, dt); s.lode.t = max(0, s.lode.t - dt);
       s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
       if ((saveT -= dt) <= 0) save();
       for (const f of flash) f.t -= dt; while (flash.length && (flash[0].t <= 0 || flash.length > 12)) flash.shift();
@@ -1706,7 +1781,7 @@ const scenes = {
   },
   pause: {
     update() {
-      if (pressed('KeyR')) { if (state.sure) { reset(); drawStrata(); scene = 'play'; lock(); save(); } else state.sure = 1; }
+      if (pressed('KeyR')) { if (state.sure) { reset(); drawStrata(); openTeam(); } else state.sure = 1; }
       else if (pressed('KeyP') || pressed('Escape') || pressed('Enter')) { scene = 'play'; lock(); }
     },
     draw() { syncView(0); render(false); syncHud(); },
@@ -1751,7 +1826,7 @@ window.game = {
 
 setup();
 let hasSave = false; { const s = params.get('seed') ? null : readFirst(); hasSave = !!s; reset(s); state.sure = 0; } drawStrata();
-addEventListener('pagehide', () => { if (scene !== 'title' && scene !== 'figures') save(); });
+addEventListener('pagehide', () => { if (!['title', 'crew', 'figures'].includes(scene)) save(); });
 scene = params.get('scene') || 'title';
 last = clock.now();
 if (MANUAL) drawFrame();
