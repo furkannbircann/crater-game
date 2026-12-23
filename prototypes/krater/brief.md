@@ -14,14 +14,16 @@ Birinci şahıs, artımlı kazı ve otomasyon simülasyonu. Steam üzerinden ço
 After play: çukura indiğimde küçük parçalara takılıyorum karakteer takılıyor hareket etmiyor
 After play: o küçük kalıntılar kalmasın onlar ilerde sorun yaratır
 After play: çok takılma yaşıyorum hatta çukura inemiyorum bile havada asılı kalıyor bu sorunu incele ve çöz takılma veya çukura inememe sorunun kaldır
+After play: tamam genel mantık bu daha teknolojik aletler kullanabilir daha teknolojik uzaysal makineler inşa edilebilir olsun alanı biraz daha büyütüp daha fazla geliştirme yapılabilir belirli bir süre sonra çok fazla para kazanmaya başladım geliştirmeleri hızlı hızlı açabildim o dengeyide koru uzun vakit geçirilecek bir oyun olsun
+After play: bir çıkıntıya yerleşip bakınca böyle bir bug oluyor düzelt
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
 **Genre:** Birinci şahıs artımlı kazı + otomasyon
 
-**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-3 makine seçme, R döndürme. *(guessed)*
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-7 makine seçme, R döndürme, X sökme, Q cevher tarayıcı. *(guessed)*
 
-**Question:** Elle kazmaktan makinelere geçiş, 20 dakika boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
+**Question:** Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
 
 **Hooks:** Zemin gerçekten oyulur ve çukur kalıcıdır. Kazma, taşıma ve satışın her biri zamanla makineye geçer.
 
@@ -36,7 +38,7 @@ After play: çok takılma yaşıyorum hatta çukura inemiyorum bile havada asıl
 Kraterin kenarında, elinde kürekle başlarsın. İlk vuruşta zemin oyulur, toz sıçrar, çanta dolar. Parlayan ilk cevheri görüp ona doğru kazarsın. Yukarıda fırına boşaltınca para sayarak artar. İlk para kovalı vince yeter: onu çukurun kenarına kurarsın ve sen kazarken yükünü kendi başına taşımaya başlar *(guessed)*.
 
 ## Challenge
-Yaklaşık 4. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın gerektiğini söyler. Derine indikçe yakıt daha hızlı azalır. Yakıt biterse yüzeye çekilirsin ve çantadakilerin yarısını kaybedersin; para, makineler ve çukur kalır *(provisional)*.
+Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın gerektiğini söyler. Derine indikçe yakıt daha hızlı azalır. Yakıt biterse yüzeye çekilirsin ve çantadakilerin yarısını kaybedersin; para, makineler ve çukur kalır *(provisional)*.
 
 ## Core loop
 - Kaz: zemin oyulur, çanta cevherle dolar.
@@ -52,10 +54,15 @@ Yaklaşık 4. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın ge
 ## Features
 - [x] Chunk'lı voxel zemin: her yönde gerçekten kazılır, yalnızca değişen chunk'lar yeniden çizilir
 - [x] Kaz, çantayı doldur, fırında sat, yükselt
-- [x] 4 katman ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*
+- [x] 48 x 48 m alan, 62 m derinlik, 6 katman (sonuncular Meteor demiri ve Boşluk camı) ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*
 - [x] Yakıt ve çanta göstergesi; yakıt bitince yük kaybı *(provisional)*
 - [x] Kademeli otomasyon: kovalı vinç, otomatik matkap, fırına giden bant; her biri seviye atlar, cevher üzerlerinde görünür
 - [x] Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler
+- [x] 10 seviye alet; son dördü ışınlı (Lazer kesici, İyon kesici, Yerçekimi kazıcısı, Tekillik delici)
+- [x] Cevher tarayıcı: yakındaki cevherler zeminin içinden parlar
+- [x] Derine indikçe açılan uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
+- [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, hesapla yaklaşık 5 saatte çekirdek
+- [x] Otomatik kayıt; çekirdekten sonra da oynanır
 - [x] Bot ortak: yanında kazar ve taşır (thin stand-in)
 
 ## Your systems
@@ -63,12 +70,15 @@ Yaklaşık 4. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın ge
 - Kazı turu ve satış · in the slice *(guessed)*
 - Otomasyon · in the slice *(guessed)*
 - Artımlı yükseltmeler · in the slice *(guessed)*
+- Uzay makineleri · in the slice
+- Kayıt · in the slice
 - Çok oyunculu · thin stand-in *(guessed)*
 
 ## Keep
 -
 
 ## Avoid
+- Paranın çok hızlı birikip geliştirmelerin hızlı hızlı açılması *(you said)*
 - Kazıdan sonra zeminde kalan küçük kalıntılar *(you said)*
 - Prestij ya da sıfırlama
 - 50 Trillion Grains Of Sand ve Lost Bitcoin'in adı, çizimleri, karakterleri ve arayüzü

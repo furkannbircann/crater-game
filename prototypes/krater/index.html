@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION -->
-<!-- Question: Elle kazmaktan makinelere geçiş, 20 dakika boyunca "bir yükseltme daha" dedirtiyor mu? -->
+<!-- Question: Elle kazmaktan uzay makinelerine geçiş, saatler boyunca "bir yükseltme daha" dedirtiyor mu? -->
 <!-- Date: 2026-12-23 -->
 <html lang="tr">
 <head>
@@ -27,10 +27,12 @@
   #bagbar i { background: #ffb43d; } #fuelbar i { background: #43e0cf; }
   .low #fuelbar i, .full #bagbar i { background: #ff5a45; }
   #gear .line { display: flex; justify-content: space-between; }
-  #build { position: absolute; left: 50%; bottom: 1.4rem; transform: translateX(-50%); display: flex; gap: .5rem; }
-  .slot { background: #251820ee; padding: .45rem .7rem; width: 11.2rem; white-space: nowrap; border-bottom: .25rem solid #5a4148; }
+  #build { position: absolute; left: calc(50% + 2.6rem); bottom: 1.4rem; transform: translateX(-50%); display: flex; gap: .5rem; }
+  .slot { background: #251820ee; padding: .4rem .45rem; width: 5.6rem; white-space: nowrap; overflow: hidden; border-bottom: .25rem solid #5a4148; }
   .slot.can { border-color: #ff8a2b; } .slot.on { background: #5b3018; border-color: #ffd27a; }
-  .slot svg { width: 2.1rem; height: 2.1rem; flex: none; }
+  .slot svg { width: 1.7rem; height: 1.7rem; flex: none; } .slot .row { gap: .4rem; } .slot .nm { font-size: .8rem; color: #e6cdb4; white-space: normal; line-height: 1.05; height: 1.7rem; margin-top: .2rem; } .slot.shut { opacity: .75; }
+  #warp { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #d8fff9 0, #43e0cf 45%, #251820 100%); opacity: 0; }
+  @media (max-width: 1150px) { #build { left: auto; right: 1.4rem; transform: none; gap: .3rem; } .slot { width: 3.9rem; padding: .35rem .3rem; font-size: .85rem; } .slot .nm { display: none; } .slot svg { width: 1.3rem; height: 1.3rem; } #gear { width: 13rem; } }
   #strata { position: absolute; right: 1.4rem; top: 50%; transform: translateY(-50%); width: 7rem; height: 46vh; }
   #strata .col { position: absolute; right: 0; width: 1.3rem; }
   #strata .ln { position: absolute; right: 0; width: 7.4rem; height: .14rem; background: #ffeeda; z-index: 2; }
@@ -57,11 +59,11 @@
   #shop { position: absolute; inset: 6vh 7vw; background: #251820f7; border-top: .4rem solid #ff8a2b; padding: 1.4rem 2rem; pointer-events: auto; display: flex; flex-direction: column; box-sizing: border-box; }
   #shop header { display: flex; justify-content: space-between; align-items: baseline; }
   #shop h2 { margin: 0; font-size: 2rem; } #shop h3 { margin: 0 0 .5rem; font-size: 1.15rem; color: #ffd27a; font-weight: 600; }
-  #shop .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6rem; margin-top: 1rem; flex: 1; min-height: 0; overflow: auto; }
+  #shop .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; flex: 1; min-height: 0; overflow: auto; }
   #shop button { font: inherit; color: inherit; text-align: left; display: block; width: 100%; background: #3a2730; border: 0; border-left: .3rem solid #5a4148; padding: .6rem .8rem; margin: 0 0 .6rem; cursor: pointer; }
   #shop button.can { border-color: #ff8a2b; } #shop button.can:hover { background: #4d3036; }
   #shop button:focus { outline: .18rem solid #ffd27a; outline-offset: -.05rem; }
-  #shop button .t { display: flex; justify-content: space-between; font-size: 1.12rem; font-weight: 600; }
+  #shop button .t { display: flex; justify-content: space-between; font-size: 1.08rem; font-weight: 600; gap: .4rem; } #shop button .p { white-space: nowrap; }
   #shop button .p { color: #e6cdb4; font-weight: 600; } #shop button.can .p { color: #ffb43d; }
   #shop section { position: relative; padding-left: 1.5rem; } #shop section::before { content: ''; position: absolute; left: .4rem; top: 1.7rem; bottom: 0; width: .2rem; background: #ff8a2b; }
   #shop h3 { margin-left: -1.5rem !important; } #shop button { position: relative; } #shop button::before { content: ''; position: absolute; left: -1.4rem; top: 1.2rem; width: 1.1rem; height: .2rem; background: #ff8a2b; }
@@ -78,6 +80,7 @@
     <div id="goal" class="panel"></div>
     <div id="gear" class="panel">
       <div class="line"><strong id="toolname"></strong></div>
+      <div class="line small"><span><span class="key">Q</span> Tarayıcı</span><span id="scantxt"></span></div>
       <div class="line small"><span>Çanta</span><span id="bagtxt"></span></div><div class="bar" id="bagbar"><i></i></div>
       <div class="line small"><span>Yakıt</span><span id="fueltxt"></span></div><div class="bar" id="fuelbar" style="margin-bottom:.1rem"><i></i></div>
     </div>
@@ -88,14 +91,16 @@
     <div id="prompt" hidden></div>
     <div id="toast" hidden></div>
     <div id="debug" hidden></div>
+    <div id="warp"></div>
     <div id="black"></div>
   </div>
   <div id="shop" hidden></div>
   <div id="title" class="cover" hidden>
     <h1>Krater</h1>
-    <p>Göktaşının çekirdeği kırk metre aşağıda. Elinde küçük bir kürek var. Kaz, sat, büyü; sonra işi makinelere bırak.</p>
+    <p>Göktaşının çekirdeği altmış metre aşağıda. Elinde küçük bir kürek var. Kaz, sat, büyü; sonra işi makinelere, en sonunda uzaya bırak.</p>
     <table id="keys"></table>
-    <div class="go">Başlamak için Enter ya da tık</div>
+    <div class="go" id="start"></div>
+    <p id="fresh" style="margin:.8rem 0 0"></p>
   </div>
   <div id="pause" class="cover" hidden>
     <h1>Mola</h1>
@@ -106,7 +111,7 @@
   <div id="results" class="cover" hidden>
     <h1>Çekirdek yüzeyde</h1>
     <table id="sum"></table>
-    <div class="go">Yeni kazı için Enter</div>
+    <div class="go">Kazıya devam için Enter</div>
   </div>
 </div>
 <script src="vendor/three.js"></script>
@@ -119,7 +124,7 @@ const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.wa
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 const CONTROLS = [
   ['WASD, Shift', 'yürü, koş'], ['Fare ya da ok tuşları', 'bak'], ['Sol tık ya da F', 'kaz (basılı tut)'],
-  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, al'], ['1 2 3', 'vinç, otomatik matkap, bant kur'],
+  ['Space', 'zıpla; havada basılı tut: jetpack'], ['E', 'sat, tezgâh, al'], ['1 - 7', 'makine kur; derine indikçe yenileri açılır'], ['Q', 'cevher tarayıcı'],
   ['R / X', 'vinci döndür / makineyi sök'], ['P / M / F3', 'mola / ses / chunk görünümü']];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
@@ -164,7 +169,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => down.delete(e.code));
 addEventListener('mousedown', e => {
   startAudio();
-  if (scene !== 'play') { if (scene !== 'results') { hit.add('Enter'); lock(); } return; }
+  if (scene !== 'play') { hit.add('Enter'); lock(); return; }
   if (state.shop) return;
   if (locked() || noLock) { down.add('Mouse' + e.button); hit.add('Mouse' + e.button); } else lock();
 });
@@ -214,29 +219,31 @@ function noise(freq, dur, vol, type = 'bandpass') {
 const near = (x, y, z, r = 22) => { const p = state.p; return clamp(1 - hypot(x - p.x, y - p.y, z - p.z) / r, 0, 1); };
 
 // ---- The ground: a voxel density field in chunks -----------------------------------------
-// den > 0 is solid, in metres to the surface. The claim is 32 x 32 m; x and z run -16..16.
-const CELL = 0.5, S = 16, CX = 4, CY = 6, CZ = 4, NX = CX * S + 1, NY = CY * S + 1, NZ = CZ * S + 1;
-const HALF = 16, Y0 = -46, EDGE = 14.9, BED = 41, C3 = CELL ** 3;
-const den = new Float32Array(NX * NY * NZ), at = (i, j, k) => i + NX * (j + NY * k);
-const LAYERS = ['Toz', 'Kil', 'Mavi kaya', 'Bazalt', 'Ana kaya'];
-const LCOL = ['#c4553a', '#dba040', '#5f83a4', '#6b3f86', '#2c2430'];
-const KCOL = ['#c4553a', '#dba040', '#6f93b2', '#8350a3', '#0fcdb9', '#ffbe1f', '#ff9fe0'].map(c => new T.Color(c));
-const ORES = ['Turkuaz', 'Altın', 'Yıldız camı'], OREKG = [5, 8, 10];
-let DEPTH = [0, 6, 14, 24, BED];
+// den > 0 is solid, in metres to the surface. The claim is 48 x 48 m; x and z run -24..24.
+const CELL = 0.5, S = 16, CX = 6, CY = 9, CZ = 6, NX = CX * S + 1, NY = CY * S + 1, NZ = CZ * S + 1;
+const HALF = 24, Y0 = -70, EDGE = 22.9, BED = 62, OUT = HALF - 0.1, C3 = CELL ** 3;
+const ND = 6, NK = 11; // kinds of ground above the bedrock, and with the five crystals
+const den = new Float32Array(NX * NY * NZ), den0 = new Float32Array(NX * NY * NZ), at = (i, j, k) => i + NX * (j + NY * k);
+const LAYERS = ['Toz', 'Kil', 'Mavi kaya', 'Bazalt', 'Meteor demiri', 'Boşluk camı', 'Ana kaya'];
+const LCOL = ['#c4553a', '#dba040', '#5f83a4', '#6b3f86', '#2b7f74', '#b8346f', '#2c2430'];
+const KCOL = ['#c4553a', '#dba040', '#6f93b2', '#8350a3', '#2f9a8a', '#d0407f', '#0fcdb9', '#ffbe1f', '#ff9fe0', '#dfe9ff', '#8dff6b'].map(c => new T.Color(c));
+const ORES = ['Turkuaz', 'Altın', 'Yıldız camı', 'İridyum', 'Nebula taşı'], OREKG = [5, 8, 10, 12, 14];
+let DEPTH = [0, 6, 14, 24, 36, 48, BED];
 const wob = (x, z) => 0.9 * sin(x * 0.23 + 1.3) * cos(z * 0.19) + 0.5 * sin((x + z) * 0.41);
-const layerTop = (L, x, z) => L === 4 ? -BED : -DEPTH[L] + wob(x, z);
-function layerAt(x, y, z) { for (let L = 4; L > 0; L--) if (y < layerTop(L, x, z)) return L; return 0; }
-const hard = L => [1, tune.hard_clay, tune.hard_rock, tune.hard_basalt, 1][L];
-const dirt = L => [tune.val_dust, tune.val_clay, tune.val_rock, tune.val_basalt, 0][L];
+const layerTop = (L, x, z) => L === ND ? -BED : -DEPTH[L] + wob(x, z);
+function layerAt(x, y, z) { for (let L = ND; L > 0; L--) if (y < layerTop(L, x, z)) return L; return 0; }
+const hard = L => [1, tune.hard_clay, tune.hard_rock, tune.hard_basalt, tune.hard_iron, tune.hard_void, 1][L];
+const dirt = L => [tune.val_dust, tune.val_clay, tune.val_rock, tune.val_basalt, tune.val_iron, tune.val_void, 0][L];
+const oreVal = o => [tune.val_turquoise, tune.val_gold, tune.val_star, tune.val_iridium, tune.val_nebula][o];
 const rich = y => 1 + max(0, -y) * tune.depth_bonus;
 
 function groundH(x, z) { // the crater floor around the claim, rising to its walls
-  const r = hypot(x, z); if (r < 32) return 0;
-  const t = clamp((r - 32) / 46, 0, 1), a = atan2(z, x);
+  const r = hypot(x, z); if (r < 42) return 0;
+  const t = clamp((r - 42) / 46, 0, 1), a = atan2(z, x);
   return t * t * (3 - 2 * t) * (21 + 5 * sin(a * 3 + 1) + 3 * sin(a * 7)) + t * (1.6 * sin(x * 0.21) * cos(z * 0.17) + 0.8 * sin(x * 0.53 + z * 0.4));
 }
 function sample(x, y, z) {
-  if (abs(x) > 15.9 || abs(z) > 15.9) return groundH(x, z) - y;
+  if (abs(x) > OUT || abs(z) > OUT) return groundH(x, z) - y;
   const gx = (x + HALF) / CELL, gy = (y - Y0) / CELL, gz = (z + HALF) / CELL;
   if (gy >= NY - 1) return -y; if (gy < 0) return 5;
   const i = floor(gx), j = floor(gy), k = floor(gz), u = gx - i, v = gy - j, w = gz - k, a = at(i, j, k), Y = NX, Z = NX * NY;
@@ -244,7 +251,7 @@ function sample(x, y, z) {
   return (l(0) * (1 - v) + l(Y) * v) * (1 - w) + (l(Z) * (1 - v) + l(Z + Y) * v) * w;
 }
 function topY(x, z) { // the open-sky surface
-  if (abs(x) > 15.9 || abs(z) > 15.9) return groundH(x, z);
+  if (abs(x) > OUT || abs(z) > OUT) return groundH(x, z);
   let y = 1.5, d0 = sample(x, y, z);
   while (y > Y0) { const d = sample(x, y - 0.25, z); if (d > 0) return y - 0.25 * (-d0) / (d - d0); d0 = d; y -= 0.25; }
   return Y0;
@@ -260,35 +267,38 @@ function ray(ox, oy, oz, dx, dy, dz, reach) {
 
 const core = { x: 0, y: 0, z: 0 }; // the chamber's middle
 const ore = { n: 0, x: [], y: [], z: [], k: [], live: [] };
+const depths = () => [0, tune.depth_clay, tune.depth_rock, tune.depth_basalt, tune.depth_iron, tune.depth_void, BED];
 function makeGround() {
-  DEPTH = [0, tune.depth_clay, tune.depth_rock, tune.depth_basalt, BED];
-  core.x = (rng() - 0.5) * 10; core.z = 2 + rng() * 6; core.y = -36.4;
+  DEPTH = depths();
+  core.x = (rng() - 0.5) * 10; core.z = 2 + rng() * 6; core.y = -57.6;
   for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
-    const x = i * CELL - HALF, z = k * CELL - HALF, flat = clamp((15 - max(abs(x), abs(z))) / 4, 0, 1);
+    const x = i * CELL - HALF, z = k * CELL - HALF, flat = clamp((HALF - 1 - max(abs(x), abs(z))) / 4, 0, 1);
     const h = flat * (0.16 * sin(x * 0.7 + 0.4) * cos(z * 0.55) + 0.08 * sin(x * 1.9 + z * 1.3));
     for (let j = 0; j < NY; j++) {
       const y = Y0 + j * CELL, c = hypot(x - core.x, (y - core.y) * 1.15, z - core.z) - 4.3;
       den[at(i, j, k)] = min(h - y, max(c, y < core.y - 2.4 ? core.y - 2.4 - y : -99));
     }
   }
+  den0.set(den);
   // Crystals: a few by the start to steer the first strokes, the rest by layer
   Object.assign(ore, { n: 0, x: [], y: [], z: [], k: [], live: [] });
   const put = (x, y, z, k) => { ore.x.push(x); ore.y.push(y); ore.z.push(z); ore.k.push(k); ore.live.push(true); ore.n++; };
-  put(0.5, -0.12, -10.6, 0); put(-0.9, -0.95, -10.1, 0); put(1.5, -1.3, -9.7, 0);
-  const mix = [[1, 0, 0], [0.72, 0.28, 0], [0.25, 0.68, 0.07], [0, 0.42, 0.58]];
-  const count = round(32 * 32 * 40 * tune.ore_density);
+  put(0.5, -0.12, -18.6, 0); put(-0.9, -0.95, -18.1, 0); put(1.5, -1.3, -17.7, 0);
+  const mix = [[1, 0, 0, 0, 0], [0.72, 0.28, 0, 0, 0], [0.25, 0.68, 0.07, 0, 0], [0, 0.42, 0.58, 0, 0], [0, 0.1, 0.55, 0.35, 0], [0, 0, 0.3, 0.45, 0.25]];
+  const count = round(46 * 46 * 59 * tune.ore_density);
   for (let n = 0; n < count; n++) {
-    const x = (rng() - 0.5) * 28.4, z = (rng() - 0.5) * 28.4, y = -0.7 - rng() * 39, L = layerAt(x, y, z), r = rng();
+    const x = (rng() - 0.5) * 44.4, z = (rng() - 0.5) * 44.4, y = -0.7 - rng() * 59, L = min(ND - 1, layerAt(x, y, z)); let r = rng(), k = 0;
     if (hypot(x - core.x, y - core.y, z - core.z) < 5.2) continue;
-    put(x, y, z, r < mix[L][0] ? 0 : r < mix[L][0] + mix[L][1] ? 1 : 2);
+    while (k < 4 && (r -= mix[L][k]) >= 0) k++;
+    put(x, y, z, k);
   }
   for (let c = 0; c < CX * CY * CZ; c++) dirty.add(c);
 }
 
-const dirty = new Set();      // chunks to draw again; nothing else is ever rebuilt
+const dirty = new Set(), stale = new Set(); // chunks to draw again, nothing else is ever rebuilt; and chunks to save again
 function touch(i0, i1, j0, j1, k0, k1) {
   const lo = v => max(0, floor((v - 1) / S)), hi = (v, n) => min(n - 1, floor((v + 1) / S));
-  for (let c = lo(k0); c <= hi(k1, CZ); c++) for (let b = lo(j0); b <= hi(j1, CY); b++) for (let a = lo(i0); a <= hi(i1, CX); a++) dirty.add(a + CX * (b + CY * c));
+  for (let c = lo(k0); c <= hi(k1, CZ); c++) for (let b = lo(j0); b <= hi(j1, CY); b++) for (let a = lo(i0); a <= hi(i1, CX); a++) { const n = a + CX * (b + CY * c); dirty.add(n); stale.add(n); }
 }
 const fr = d => clamp(d / CELL + 0.5, 0, 1);
 // Clears what a cut leaves behind, in and just around the cut's box: bumps are worn down, ridges and pillars one
@@ -332,7 +342,7 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
     for (let j = j0; j <= j1; j++) {
       const wy = Y0 + j * CELL, dist = hypot(wx - x, wy - y, wz - z), id = at(i, j, k), d = den[id];
       if (dist > R) continue;
-      const L = layerAt(wx, wy, wz), ball = dist - r * hard(min(L, 3)) * (1 + jag * sin(wx * 5.1 + wy * 3.7) * cos(wz * 4.3));
+      const L = layerAt(wx, wy, wz), ball = dist - r * hard(min(L, ND - 1)) * (1 + jag * sin(wx * 5.1 + wy * 3.7) * cos(wz * 4.3));
       const nd = max(ball, stop - wy, wall);
       if (d > 0 && ball < 0 && stop - wy > 0) blocked = L > maxL ? L : maxL + 1;
       if (nd >= d) continue;
@@ -346,30 +356,30 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
   const bare = n => ore.x[n] > box1[0] && ore.x[n] < box2[0] && ore.y[n] > box1[1] && ore.y[n] < box2[1] && ore.z[n] > box1[2] && ore.z[n] < box2[2] && sample(ore.x[n], ore.y[n], ore.z[n]) < -0.12; // its ground is gone: never leave it floating
   for (let n = 0; n < ore.n; n++) if (ore.live[n] && (bare(n) || hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z) < r + 0.32 && layerAt(ore.x[n], ore.y[n], ore.z[n]) <= maxL)) {
     const o = ore.k[n]; ore.live[n] = false; hideOre(n); got.push(n);
-    put(load, 4 + o, OREKG[o], [tune.val_turquoise, tune.val_gold, tune.val_star][o] * rich(ore.y[n]));
-  }
+    put(load, ND + o, OREKG[o], oreVal(o) * rich(ore.y[n]));
+  } else if (ore.live[n] && oreSlot[n] === undefined && ore.x[n] > box1[0] - 1 && ore.x[n] < box2[0] + 1 && ore.z[n] > box1[2] - 1 && ore.z[n] < box2[2] + 1 && ore.y[n] > box1[1] - 1 && ore.y[n] < box2[1] + 1) showOre(n);
   state.dug[who] += vol;
   return { vol, blocked, layer: big, got };
 }
 
 // ---- Loads: what a bag, bucket, hopper or belt lump holds ---------------------------------
-const load0 = () => ({ kg: 0, val: 0, k: [0, 0, 0, 0, 0, 0, 0] });
+const load0 = () => ({ kg: 0, val: 0, k: Array(NK).fill(0) });
 function put(L, kind, kg, val) { L.kg += kg; L.val += val; L.k[kind] += kg; }
 function take(L, kg) {
   const f = L.kg > 0 ? min(1, kg / L.kg) : 0, o = { kg: L.kg * f, val: L.val * f, k: L.k.map(v => v * f) };
   if (f >= 0.9999) Object.assign(L, load0()); else { L.kg -= o.kg; L.val -= o.val; L.k = L.k.map((v, i) => v - o.k[i]); }
   return o;
 }
-function merge(A, B) { A.kg += B.kg; A.val += B.val; for (let i = 0; i < 7; i++) A.k[i] += B.k[i]; }
+function merge(A, B) { A.kg += B.kg; A.val += B.val; for (let i = 0; i < NK; i++) A.k[i] += B.k[i]; }
 function kindOf(L) { // the kind to draw: ore first, it is what the eye looks for
-  let r = vr() * (L.k.reduce((a, v, i) => a + v * (i > 3 ? 3 : 1), 0) || 1);
-  for (let i = 0; i < 7; i++) { r -= L.k[i] * (i > 3 ? 3 : 1); if (r <= 0) return i; }
+  let r = vr() * (L.k.reduce((a, v, i) => a + v * (i >= ND ? 3 : 1), 0) || 1);
+  for (let i = 0; i < NK; i++) { r -= L.k[i] * (i >= ND ? 3 : 1); if (r <= 0) return i; }
   return 0;
 }
 
 // ---- Upgrades -----------------------------------------------------------------------------
-const TOOLS = ['Küçük kürek', 'Çelik kürek', 'Kaya matkabı', 'Elmas uçlu matkap', 'Bazalt matkabı', 'Plazma matkap'];
-const TOOLMAX = [1, 1, 2, 2, 3, 3], AUTOMAX = [1, 2, 2, 3, 3]; // hardest layer each level breaks
+const TOOLS = ['Küçük kürek', 'Çelik kürek', 'Kaya matkabı', 'Elmas uçlu matkap', 'Bazalt matkabı', 'Plazma matkap', 'Lazer kesici', 'İyon kesici', 'Yerçekimi kazıcısı', 'Tekillik delici'];
+const TOOLMAX = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5], AUTOMAX = [1, 1, 2, 2, 3, 3, 4, 5], LASMAX = [4, 4, 5, 5, 5, 5, 5, 5], BEAM = 7; // hardest layer each level breaks; tools from BEAM on cut with a beam
 const S1 = { // every number the levels give
   toolR: (l = state.lv.tool) => tune.tool_radius + (l - 1) * tune.tool_radius_step,
   toolT: (l = state.lv.tool) => l < 3 ? tune.shovel_time * (l === 1 ? 1 : 0.88) : tune.drill_time * 0.93 ** (l - 3),
@@ -380,29 +390,44 @@ const S1 = { // every number the levels give
   autoT: (l = state.lv.drill) => tune.auto_time * tune.auto_time_step ** (l - 1), autoR: (l = state.lv.drill) => tune.auto_radius + (l - 1) * tune.auto_radius_step,
   autoCap: (l = state.lv.drill) => tune.auto_cap * tune.auto_cap_step ** (l - 1),
   beltV: (l = state.lv.belt) => tune.belt_speed * tune.belt_speed_step ** (l - 1), lump: (l = state.lv.belt) => tune.belt_lump * tune.belt_lump_step ** (l - 1),
+  droneN: (l = state.lv.drone) => 1 + floor(l / 2), droneV: (l = state.lv.drone) => tune.drone_speed * tune.drone_speed_step ** (l - 1), droneCap: (l = state.lv.drone) => tune.drone_cap * tune.drone_cap_step ** (l - 1),
+  dishT: (l = state.lv.dish) => tune.dish_time * tune.dish_time_step ** (l - 1), dishV: (l = state.lv.dish) => tune.dish_val * tune.dish_val_step ** (l - 1),
+  lasT: (l = state.lv.laser) => tune.laser_time * tune.laser_time_step ** (l - 1), lasR: (l = state.lv.laser) => tune.laser_radius + (l - 1) * tune.laser_radius_step,
+  scanR: (l = state.lv.scan) => tune.scan_range + (l - 1) * tune.scan_range_step, scanT: (l = state.lv.scan) => tune.scan_wait * tune.scan_wait_step ** (l - 1),
   sale: (l = state.lv.furnace) => 1 + (l - 1) * tune.furnace_bonus,
   mateV: (l = state.lv.mate) => tune.mate_speed + (l - 1) * tune.mate_speed_step, mateCap: (l = state.lv.mate) => tune.mate_cap * tune.mate_cap_step ** (l - 1),
 };
 const n0 = v => round(v).toLocaleString('tr-TR'), n1 = v => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const low = L => LAYERS[L].toLocaleLowerCase('tr');
 const UPS = {
-  tool: ['Kazma aleti', 6, l => `${TOOLS[l - 1]}: ${LAYERS[TOOLMAX[l - 1]].toLocaleLowerCase('tr')} kırar, ${n1(S1.toolR(l) * 2)} m çukur açar`],
-  bag: ['Çanta', 7, l => `${n0(S1.bag(l))} kg`], fuel: ['Yakıt tankı', 5, l => `${n0(S1.fuel(l))} birim`], jet: ['Jetpack', 5, l => `${n1(S1.jet(l))} m/sn yükselir`],
-  hoist: ['Kovalı vinç', 5, l => `${n0(S1.lift(l))} kg kova, ${n1(S1.catch(l))} m menzil`],
-  drill: ['Otomatik matkap', 5, l => `${LAYERS[AUTOMAX[l - 1]].toLocaleLowerCase('tr')} kırar, ${n0(S1.autoCap(l))} kg tutar`],
-  belt: ['Bant', 5, l => `${n0(S1.beltV(l) / 0.8 * S1.lump(l))} kg/sn taşır`],
-  furnace: ['Fırın', 6, l => `satış fiyatı ×${n1(S1.sale(l))}`], mate: ['Çırak (bot)', 5, l => `${n0(S1.mateCap(l))} kg taşır`],
+  tool: ['Kazma aleti', 10, l => `${TOOLS[l - 1]}: ${low(TOOLMAX[l - 1])} kırar, ${n1(S1.toolR(l) * 2)} m çukur açar`],
+  bag: ['Çanta', 10, l => `${fmt(S1.bag(l))} kg`], fuel: ['Yakıt tankı', 8, l => `${n0(S1.fuel(l))} birim`], jet: ['Jetpack', 7, l => `${n1(S1.jet(l))} m/sn yükselir`],
+  scan: ['Cevher tarayıcı', 6, l => `${n0(S1.scanR(l))} m menzil, ${n0(S1.scanT(l))} sn bekler`],
+  hoist: ['Kovalı vinç', 8, l => `${fmt(S1.lift(l))} kg kova, ${n1(S1.catch(l))} m menzil`],
+  drill: ['Otomatik matkap', 8, l => `${low(AUTOMAX[l - 1])} kırar, ${fmt(S1.autoCap(l))} kg tutar`],
+  belt: ['Bant', 8, l => `${fmt(S1.beltV(l) / 0.8 * S1.lump(l))} kg/sn taşır`],
+  drone: ['Dron yuvası', 8, l => `yuva başına ${S1.droneN(l)} dron, ${fmt(S1.droneCap(l))} kg taşır`],
+  dish: ['Asteroit yakalayıcı', 10, l => `${n0(S1.dishT(l))} sn'de bir ${fmt(S1.dishV(l))} paralık asteroit`],
+  laser: ['Yörünge lazeri', 8, l => `${low(LASMAX[l - 1])} keser, saniyede ${n1(1 / S1.lasT(l))} atış`],
+  furnace: ['Fırın', 12, l => `satış fiyatı ×${n1(S1.sale(l))}`], mate: ['Çırak (bot)', 8, l => `${fmt(S1.mateCap(l))} kg taşır`],
 };
-const GROUPS = [['Sen', ['tool', 'bag', 'fuel', 'jet']], ['Makineler', ['hoist', 'drill', 'belt']], ['Kamp', ['furnace', 'mate']]];
-const shut = k => ['hoist', 'drill', 'belt'].includes(k) && !state.ever[k]; // a machine's branch opens with the first one built
+const GROUPS = [['Sen', ['tool', 'bag', 'fuel', 'jet', 'scan']], ['Makineler', ['hoist', 'drill', 'belt']], ['Uzay', ['drone', 'dish', 'laser']], ['Kamp', ['furnace', 'mate']]];
+// The machines, by build key: what each is called, the list it stands in, how many, and the depth that opens it
+const MACH = [
+  { k: 'hoist', n: 'Kovalı vinç', a: 'hoists', top: 6, at: () => 0 }, { k: 'drill', n: 'Otomatik matkap', a: 'drills', top: 8, at: () => 0 }, { k: 'belt', n: 'Bant', at: () => 0 },
+  { k: 'drone', n: 'Dron yuvası', a: 'hubs', top: 3, at: () => tune.open_drone }, { k: 'gate', n: 'Işınlanma geçidi', at: () => tune.open_gate },
+  { k: 'dish', n: 'Asteroit yakalayıcı', a: 'dishes', top: 4, at: () => tune.open_dish }, { k: 'laser', n: 'Yörünge lazeri', a: 'lasers', top: 4, at: () => tune.open_laser }];
+const opened = m => state.deepest >= m.at();
+const shut = k => MACH.some(m => m.k === k) && !state.ever[k]; // a machine's branch opens with the first one built
 const upCost = k => state.lv[k] >= UPS[k][1] ? Infinity : round(tune[k + '_cost'] * tune[k + '_growth'] ** (state.lv[k] - 1));
-const buildCost = [() => round(tune.build_hoist * tune.build_hoist_growth ** state.hoists.length), () => round(tune.build_drill * tune.build_drill_growth ** state.drills.length)];
+const buildCost = MACH.map(m => () => m.k === 'belt' ? round(tune.build_belt * tune.build_belt_growth ** state.belts) : m.k === 'gate' ? (state.gate ? 0 : tune.build_gate) : round(tune['build_' + m.k] * tune['build_' + m.k + '_growth'] ** state[m.a].length));
 function fmt(v) {
-  if (v < 1e4) return n0(floor(v)); const [d, u] = v < 1e6 ? [1e3, ' bin'] : v < 1e9 ? [1e6, ' mn'] : [1e9, ' mr'];
+  if (v < 1e4) return n0(floor(v)); const [d, u] = v < 1e6 ? [1e3, ' bin'] : v < 1e9 ? [1e6, ' mn'] : v < 1e12 ? [1e9, ' mr'] : [1e12, ' tn'];
   return (v / d).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + u;
 }
 
 // ---- The rim: a ring the hoists and belts stand on -----------------------------------------
-const RR = 19, SIDE = RR * 2, RING = SIDE * 4, SF = 19; // SF: where the furnace stands on the ring
+const RR = 27, SIDE = RR * 2, RING = SIDE * 4, SF = RR; // SF: where the furnace stands on the ring
 function ringPos(s, off = 0) { // s in metres along the ring; off moves outward
   s = ((s % RING) + RING) % RING; const e = floor(s / SIDE), t = s - e * SIDE - RR, o = RR + off;
   return [{ x: t, z: -o, nx: 0, nz: 1 }, { x: o, z: t, nx: -1, nz: 0 }, { x: -t, z: o, nx: 0, nz: -1 }, { x: -o, z: -t, nx: 1, nz: 0 }][e];
@@ -412,25 +437,58 @@ function ringS(x, z) { // nearest point on the ring
   return z < 0 ? clamp(x, -RR, RR) + RR : SIDE * 2 + RR - clamp(x, -RR, RR);
 }
 const ringTo = (a, b) => { let d = ((b - a) % RING + RING) % RING; return d > RING / 2 ? d - RING : d; }; // signed shortest way
-const FURN = { x: 0, z: -19.4 }, BENCH = { x: 6, z: -22.6 }, PAD = { x: -8, z: -25 };
+const FURN = { x: 0, z: -27.4 }, BENCH = { x: 6, z: -30.6 }, PAD = { x: -8, z: -33 }, HOMEGATE = { x: -5, z: -24.5 };
 
 // ---- State ---------------------------------------------------------------------------------
 let scene, state, nextId = 1;
-function reset() {
+function reset(saved = null) {
   seed = Number(params.get('seed')) || CONFIG.seed; nextId = 1;
   state = { // plain numbers only: meshes live apart, found by id
     t: 0, score: 0, gained: '', money: 0, shown: 0, rate: 0,
-    p: { x: 0, y: 0.1, z: -14.6, px: 0, py: 0.1, pz: -14.6, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.32, ground: true, air: 0, cool: 0, swing: 0, jet: false, bob: 0, off: 0 },
-    lv: { tool: 1, bag: 1, fuel: 1, jet: 1, hoist: 1, drill: 1, belt: 1, furnace: 1, mate: 1 },
+    p: { x: 0, y: 0.1, z: -22.6, px: 0, py: 0.1, pz: -22.6, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.32, ground: true, air: 0, cool: 0, swing: 0, jet: false, bob: 0, off: 0 },
+    lv: { tool: 1, bag: 1, fuel: 1, jet: 1, scan: 1, hoist: 1, drill: 1, belt: 1, drone: 1, dish: 1, laser: 1, furnace: 1, mate: 1 },
     bag: load0(), fuel: tune.fuel_cap, ever: {}, dug: { you: 0, mate: 0, auto: 0 }, earned: { you: 0, auto: 0 },
-    hoists: [], drills: [], belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
-    mate: { x: 7.5, y: 0, z: -14.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1, n: 0, bad: 0, walk: 0, jet: 0, hid: 0 },
+    hoists: [], drills: [], hubs: [], dishes: [], lasers: [], gate: null, deepest: 0, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
+    mate: { x: 7.5, y: 0, z: -22.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1, n: 0, bad: 0, walk: 0, jet: 0, hid: 0 },
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
     toast: '', toastT: 0, toastBad: false, sure: 0,
   };
   makeGround();
-  state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1;
+  state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1; packed = {}; stale.clear(); saveT = tune.save_every;
+  if (saved) restore(saved);
   resetLooks();
+}
+// ---- Saving: the pit chunk by chunk, only what was dug, and the state as it stands ------------
+const SAVE = 'krater-save'; let packed = {}, saveT = 0;
+const saveSig = () => [1, NX, NY, NZ, ...DEPTH, tune.ore_density].join(); // a save from another ground is not read
+function pack(c) { // one chunk as text: 0 as made, 1 open air, 3-255 the density from -2 to 2 m; 0 and 1 carry a run length
+  const ox = c % CX * S, oy = floor(c / CX) % CY * S, oz = floor(c / (CX * CY)) * S, out = []; let run = -1, any = false;
+  for (let k = oz; k < oz + S; k++) for (let j = oy; j < oy + S; j++) for (let i = ox; i < ox + S; i++) {
+    const id = at(i, j, k), d = den[id]; let v = 0;
+    if (d !== den0[id]) {
+      any = true; let near = d > 0;
+      for (let q = -1; q < 2 && !near; q++) for (let b = -1; b < 2 && !near; b++) for (let a = -1; a < 2; a++) if (den[at(max(0, i + a), max(0, j + b), max(0, k + q))] > 0) { near = true; break; }
+      v = !near ? 1 : d > 0 ? clamp(129 + round(d * 63), 130, 255) : clamp(129 + round(d * 63), 3, 129);
+    }
+    if (v > 1) { out.push(v); run = -1; } else if (run >= 0 && out[run] === v && out[run + 1] < 255) out[run + 1]++; else { run = out.length; out.push(v, 1); }
+  }
+  return any ? btoa(String.fromCharCode(...out)) : '';
+}
+function unpack(c, text) {
+  const ox = c % CX * S, oy = floor(c / CX) % CY * S, oz = floor(c / (CX * CY)) * S, b = atob(text); let n = 0;
+  const set = v => { if (v) den[at(ox + n % S, oy + (floor(n / S) % S), oz + floor(n / (S * S)))] = v === 1 ? -2 : (v - 129) / 63 || -0.001; n++; };
+  for (let i = 0; i < b.length; i++) { const v = b.charCodeAt(i); if (v > 1) set(v); else for (let q = b.charCodeAt(++i); q > 0; q--) set(v); }
+}
+function save() {
+  saveT = tune.save_every; for (const c of stale) { const t = pack(c); if (t) packed[c] = t; else delete packed[c]; } stale.clear();
+  try { localStorage.setItem(SAVE, JSON.stringify({ sig: saveSig(), seed, nextId, state: { ...state, ghost: null, build: 0, shop: false, selling: 0 }, ore: ore.live.map(Number).join(''), packed })); }
+  catch { if (!state.saveBad) toast('Oyun kaydedilemedi: tarayıcı izin vermiyor', true, 5); state.saveBad = true; }
+}
+function readFirst() { DEPTH = depths(); return readSave(); }
+function readSave() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.sig === saveSig() ? s : null; } catch { return null; } }
+function restore(s) {
+  for (const c in s.packed) unpack(+c, s.packed[c]); packed = s.packed; [...s.ore].forEach((v, i) => { ore.live[i] = v === '1'; });
+  Object.assign(state, s.state, { lv: { ...state.lv, ...s.state.lv } }); seed = s.seed; nextId = s.nextId;
 }
 function toast(s, bad = false, t = 2.6) { state.toast = s; state.toastT = t; state.toastBad = bad; }
 function pay(c) { if (state.money < c) { toast(`${fmt(c - state.money)} para daha gerekli`, true); tone(150, 0.15, 'square', 0.12); return false; } state.money -= c; return true; }
@@ -473,9 +531,20 @@ function fall(p, dt) {
   if (f === Infinity) { p.y += 0.1; p.vy = 0; p.ground = true; return; } // inside the ground: rise out of it
   if (f !== null && (y <= f || p.ground)) { if (p.ground) p.off = clamp(p.off + p.y - f, -tune.step_up, tune.step_up); p.y = f; p.vy = 0; p.ground = true; } else { p.y = y; p.ground = false; }
 }
+// The camera keeps open air on every side: the wall it touches turns it away, a low roof makes it duck.
+const BALL = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) if (a || b || c) { const l = hypot(a, b, c); BALL.push([a / l, b / l, c / l]); }
+function press(x, y, z, q) { let n = 0, a = 0, b = 0, c = 0; for (const d of BALL) if (solid(x + d[0] * q, y + d[1] * q, z + d[2] * q)) { n++; a -= d[0]; b -= d[1]; c -= d[2]; } return n || solid(x, y, z) ? [a, b, c] : null; }
+function camAt(k) { // k: how far between the last step and this one
+  const p = state.p, gap = tune.eye_gap; let x = lerp(p.px, p.x, k), z = lerp(p.pz, p.z, k); const foot = lerp(p.py, p.y, k); let y = foot + EYE + p.off + sin(p.bob * 3) * 0.035;
+  const x0 = x, y0 = y, z0 = z;
+  for (let i = 0; i < 14; i++) { const f = press(x, y, z, gap); if (!f) return { x, y, z }; const l = hypot(...f); if (l < 0.01) break; x += f[0] / l * 0.03; y += f[1] / l * 0.03; z += f[2] / l * 0.03; }
+  if (!press(x, y, z, gap * 0.6)) return { x, y, z };
+  for (const q of [gap, gap * 0.6, 0]) for (let d = 0; d < 2.4; d += 0.06) for (const v of [y0 - d, y0 + d]) if (v > foot + 0.25 && !press(x0, v, z0, q)) return { x: x0, y: v, z: z0 };
+  return { x: x0, y: y0, z: z0 };
+}
 function solids() { // round things to walk around: x, z, radius, top
   const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2]];
-  for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]);
+  for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]); for (const h of state.hubs) a.push([h.x, h.z, 1.6, 3]); for (const h of state.dishes) a.push([h.x, h.z, 2.7, 4]);
   for (const d of state.drills) a.push([d.x, d.z, 1, d.y + 2.2]);
   return a;
 }
@@ -497,11 +566,12 @@ function updatePlayer(dt) {
   for (const [x, z, rad, top] of solids()) {
     const dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d < rad + 0.35 && d > 0.001 && p.y < top - 0.3 && p.y > top - 6) { p.x = x + dx / d * (rad + 0.35); p.z = z + dz / d * (rad + 0.35); }
   }
-  const out = hypot(p.x, p.z); if (out > 50) { p.x *= 50 / out; p.z *= 50 / out; }
+  const out = hypot(p.x, p.z); if (out > 62) { p.x *= 62 / out; p.z *= 62 / out; }
   if (wasAir && p.ground && speed < -6) noise(180, 0.16, 0.25, 'lowpass');
   if (p.ground) { const v = hypot(p.vx, p.vz) * dt; if (v > 0.01) { const b = floor(p.bob / 2.1); p.bob += v; if (floor(p.bob / 2.1) !== b) noise(320, 0.07, 0.07); } }
   // Fuel: burns below the rim, faster with depth; fills up on the surface
   const deep = -p.y;
+  if (deep > state.deepest) { MACH.forEach((m, i) => { if (m.at() > state.deepest && m.at() <= deep) { toast(`Yeni makine açıldı: ${m.n} (${i + 1})`, false, 5); [440, 660, 880, 1100].forEach(q => tone(q, 0.6, 'triangle', 0.14)); } }); state.deepest = deep; }
   if (deep > 1.2) {
     state.fuel -= T0.fuel_use * (1 + deep * T0.fuel_depth) * heavy * dt;
     if (state.fuel < S1.fuel() * 0.25 && floor(state.t / 1.6) !== floor((state.t - dt) / 1.6)) tone(520, 0.12, 'square', 0.08);
@@ -513,7 +583,7 @@ function updatePlayer(dt) {
   }
   if (state.rescue > 0) {
     const b = state.rescue; state.rescue -= dt;
-    if (b > 1.2 && state.rescue <= 1.2) { Object.assign(p, { x: 0, y: 0.3, z: -15.2, px: 0, py: 0.3, pz: -15.2, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.2 }); state.fuel = S1.fuel(); }
+    if (b > 1.2 && state.rescue <= 1.2) { Object.assign(p, { x: 0, y: 0.3, z: -23.2, px: 0, py: 0.3, pz: -23.2, vx: 0, vy: 0, vz: 0, yaw: PI, pitch: -0.2 }); state.fuel = S1.fuel(); }
   }
 }
 function playerDig(dt) {
@@ -521,39 +591,55 @@ function playerDig(dt) {
   if (state.build || state.core.held || !(down.has('Mouse0') || down.has('KeyF')) || p.cool > 0) return;
   p.cool = S1.toolT(); p.swing = 1;
   const [dx, dy, dz] = facing(), h = ray(p.x, eye(), p.z, dx, dy, dz, tune.reach), lv = state.lv.tool, space = S1.bag() - state.bag.kg;
+  p.beam = h ? { x: h.x, y: h.y, z: h.z } : { x: p.x + dx * tune.reach, y: eye() + dy * tune.reach, z: p.z + dz * tune.reach };
   if (!h) { if (lv < 3) noise(900, 0.09, 0.05); return; }
   if (space <= 0.5) { toast('Çanta dolu: fırına ya da vincin kovasına boşalt', true); tone(130, 0.12, 'triangle', 0.25); p.cool = 0.5; return; }
   const got = load0(), r = S1.toolR(), res = dig(h.x + dx * r * 0.3, h.y + dy * r * 0.3, h.z + dz * r * 0.3, r, TOOLMAX[lv - 1], got, 'you');
   if (res.vol < 0.03 && !res.got.length) {
     if (res.blocked >= 0) {
       const b = res.blocked; chips(h, '#ffe08a', 7, 5); tone(1900 + vr() * 500, 0.09, 'square', 0.12); noise(3200, 0.08, 0.2); p.cool = max(p.cool, 0.35);
-      if (b === 4) toast('Ana kaya: daha derine inilmez', true); else { state.seen = max(state.seen, b); toast(`${LAYERS[b]} çok sert: ${TOOLS[TOOLMAX.findIndex(m => m >= b)]} gerekli`, true); }
+      if (b === ND) toast('Ana kaya: daha derine inilmez', true); else { state.seen = max(state.seen, b); toast(`${LAYERS[b]} çok sert: ${TOOLS[TOOLMAX.findIndex(m => m >= b)]} gerekli`, true); }
     } else if (max(abs(h.x), abs(h.z)) > EDGE - 0.8) toast('Kazı alanının sınırı', true);
     return;
   }
   const extra = got.kg - space; if (extra > 0 && !res.got.length) take(got, extra); // the bag closes; ore always fits
   merge(state.bag, got); state.ever.dug = true;
   const L = res.layer; chips(h, LCOL[L], 5 + min(9, round(res.vol * 9)), 3.4);
-  noise([700, 480, 1500, 1100][L], lv < 3 ? 0.16 : 0.1, 0.32); if (lv >= 3) tone(70 + lv * 14 + vr() * 12, 0.16, 'sawtooth', 0.09); else tone([95, 80, 120, 100][L], 0.08, 'triangle', 0.25);
+  noise([700, 480, 1500, 1100, 2100, 2700][L], lv < 3 ? 0.16 : 0.1, 0.32); if (lv >= BEAM) tone(420 + lv * 40 + vr() * 30, 0.14, 'sine', 0.14, 180); else if (lv >= 3) tone(70 + lv * 14 + vr() * 12, 0.16, 'sawtooth', 0.09); else tone([95, 80, 120, 100, 100, 100][L], 0.08, 'triangle', 0.25);
   for (const n of res.got) {
     state.ever.ore = true; fly(ore, n); const o = ore.k[n];
-    [0, 1, 2].forEach(i => setTimeout(() => tone([620, 780, 930][o] * [1, 1.25, 1.5][i], 0.22, 'triangle', 0.22), i * 70)); // sound only
+    [0, 1, 2].forEach(i => setTimeout(() => tone([620, 780, 930, 1040, 1170][o] * [1, 1.25, 1.5][i], 0.22, 'triangle', 0.22), i * 70)); // sound only
   }
   if (state.bag.kg >= S1.bag() - 0.5) toast('Çanta dolu');
 }
-function fly(o, n) { lumps.push({ x: o.x[n], y: o.y[n], z: o.z[n], to: 'you', t: 0, d: 0.45, k: 4 + o.k[n], s: 0.24 }); }
+function fly(o, n) { lumps.push({ x: o.x[n], y: o.y[n], z: o.z[n], to: 'you', t: 0, d: 0.45, k: ND + o.k[n], s: 0.24 }); }
+let marks = [], marksT = 0; // what the last scan found, for the eye only
+function scan(dt) { // Q: crystals around you shine through the ground for a while
+  state.scanT = max(0, state.scanT - dt); if (!pressed('KeyQ')) return;
+  if (state.scanT > 0) { toast(`Tarayıcı ${n0(ceil(state.scanT))} sn sonra hazır`, true, 1.2); return; }
+  const p = state.p, R = S1.scanR(), got = []; state.scanT = S1.scanT();
+  for (let n = 0; n < ore.n; n++) if (ore.live[n]) { const d = hypot(ore.x[n] - p.x, ore.y[n] - p.y - 1, ore.z[n] - p.z); if (d < R) got.push([d, n]); }
+  marks = got.sort((a, b) => a[0] - b[0]).slice(0, 120).map(g => g[1]); marksT = tune.scan_show; const best = max(-1, ...marks.map(n => ore.k[n]));
+  toast(marks.length ? `Tarayıcı: ${marks.length} cevher, en değerlisi ${ORES[best].toLocaleLowerCase('tr')}` : 'Tarayıcı: yakında cevher yok', false, 2.2); tone(1400, 0.5, 'sine', 0.2, 500); tone(700, 0.7, 'sine', 0.12, 1800);
+}
 
 // ---- What E does ---------------------------------------------------------------------------
 function target() { // the nearest thing to use, with its prompt
   const p = state.p, d = (x, z) => hypot(p.x - x, p.z - z), up = p.y > -1.2;
   if (state.core.held) return up && d(PAD.x, PAD.z) < 3.4 ? { do: 'win', s: 'Çekirdeği platforma yerleştir' } : null;
-  if (hypot(p.x - state.core.x, p.y + 0.8 - state.core.y, p.z - state.core.z) < 3) return { do: 'core', s: 'Çekirdeği sök (basılı tut)' };
+  if (!state.won && hypot(p.x - state.core.x, p.y + 0.8 - state.core.y, p.z - state.core.z) < 3) return { do: 'core', s: 'Çekirdeği sök (basılı tut)' };
   if (up && d(FURN.x, FURN.z) < 4.1) return state.bag.kg > 0 ? { do: 'sell', s: `Fırına boşalt: ${fmt(state.bag.val * S1.sale())} para` } : { do: '', s: 'Çanta boş' };
+  if (state.gate && up && d(HOMEGATE.x, HOMEGATE.z) < 1.7) return { do: 'gate', s: `Geçitten ${n0(-state.gate.y)} metreye in`, to: state.gate };
+  if (state.gate && hypot(p.x - state.gate.x, p.y - state.gate.y, p.z - state.gate.z) < 2) return { do: 'gate', s: 'Geçitten kampa çık', to: { x: HOMEGATE.x, y: 0.1, z: HOMEGATE.z }, x: state.gate, m: 4 };
   if (up && d(BENCH.x, BENCH.z) < 3) return { do: 'shop', s: 'Tezgâh: yükseltmeler' };
-  for (const h of state.hoists) if (up && d(h.hx, h.hz) < 2.4) return { do: h.hop.kg > 1 ? 'hop' : '', h, s: h.hop.kg > 1 ? `Hazneden al: ${n0(h.hop.kg)} kg` : 'Hazne boş', x: h };
-  for (const q of state.drills) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2.6) return { do: q.load.kg > 1 ? 'hop' : '', h: { hop: q.load }, s: q.load.kg > 1 ? `Matkaptan al: ${n0(q.load.kg)} kg` : 'Matkap boş', x: q };
+  for (const h of state.hoists) if (up && d(h.hx, h.hz) < 2.4) return { do: h.hop.kg > 1 ? 'hop' : '', h, s: h.hop.kg > 1 ? `Hazneden al: ${n0(h.hop.kg)} kg` : 'Hazne boş', x: h, m: 0 };
+  for (const q of state.drills) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 2.6) return { do: q.load.kg > 1 ? 'hop' : '', h: { hop: q.load }, s: q.load.kg > 1 ? `Matkaptan al: ${n0(q.load.kg)} kg` : 'Matkap boş', x: q, m: 1 };
+  for (const q of state.hubs) if (up && d(q.x, q.z) < 3) return { do: '', s: `Dron yuvası: ${q.dr.length} dron`, x: q, m: 3 };
+  for (const q of state.dishes) if (up && d(q.x, q.z) < 4.6) return { do: '', s: `Sıradaki asteroit: ${n0(ceil(S1.dishT() - q.t))} sn`, x: q, m: 5 };
+  for (const q of state.lasers) if (hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 3.4) return { do: '', s: 'Yörünge lazeri', x: q, m: 6 };
   return null;
 }
+const p0 = () => state.p;
 function interact(dt) {
   const g = target(); state.prompt = g ? g.s : ''; state.promptX = !!(g && g.x);
   if (state.selling > 0) {
@@ -561,7 +647,7 @@ function interact(dt) {
     else {
       const part = take(state.bag, state.selling * dt); sell(part, 'you'); state.ever.sold = true;
       if (floor(state.t * 16) !== floor((state.t - dt) * 16)) {
-        const p = state.p; lumps.push({ x: p.x - sin(p.yaw) * 0.5, y: p.y + 1.2, z: p.z - cos(p.yaw) * 0.5, to: { x: (vr() - 0.5) * 1.4, y: 1.3, z: -18.2 }, t: 0, d: 0.4, k: kindOf(part), s: 0.2, arc: 0.8 });
+        const p = state.p; lumps.push({ x: p.x - sin(p.yaw) * 0.5, y: p.y + 1.2, z: p.z - cos(p.yaw) * 0.5, to: { x: (vr() - 0.5) * 1.4, y: 1.3, z: -26.2 }, t: 0, d: 0.4, k: kindOf(part), s: 0.2, arc: 0.8 });
         state.pip = (state.pip || 0) + 1; tone(440 * 1.035 ** min(24, state.pip), 0.1, 'triangle', 0.2); flare = 1;
       }
       if (state.bag.kg <= 0.01) { state.selling = 0; state.pip = 0; tone(880, 0.3, 'triangle', 0.25); tone(1320, 0.4, 'triangle', 0.18); }
@@ -579,16 +665,16 @@ function interact(dt) {
     if (g.do === 'sell') { state.selling = max(70, state.bag.kg / 1.3); state.pip = 0; }
     else if (g.do === 'shop') openShop();
     else if (g.do === 'hop') { const s = S1.bag() - state.bag.kg; if (s < 1) toast('Çanta dolu', true); else { merge(state.bag, take(g.h.hop, s)); noise(600, 0.2, 0.25); } }
-    else if (g.do === 'win') { events.push('win'); state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek yüzeyde'; scene = 'results'; unlock(); [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
+    else if (g.do === 'gate') { Object.assign(p0(), { x: g.to.x, y: g.to.y + 0.05, z: g.to.z, px: g.to.x, py: g.to.y + 0.05, pz: g.to.z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; tone(200, 0.6, 'sine', 0.25, 1600); tone(1600, 0.6, 'triangle', 0.1, 300); }
+    else if (g.do === 'win') { events.push('win'); state.won = true; state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek yüzeyde'; scene = 'results'; unlock(); [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
   } else if (pressed('KeyX') && g.x) { // taking a machine down gives its whole price back
-    const isH = state.hoists.includes(g.x), a = isH ? state.hoists : state.drills;
-    a.splice(a.indexOf(g.x), 1); state.money += buildCost[isH ? 0 : 1](); if (isH) { sell(g.x.hop, 'you'); sell(g.x.load, 'you'); } else sell(g.x.load, 'you');
+    const m = MACH[g.m]; if (m.k === 'gate') state.gate = null; else state[m.a].splice(state[m.a].indexOf(g.x), 1);
+    state.money += buildCost[g.m](); for (const L of [g.x.hop, g.x.load, ...(g.x.dr || []).map(d => d.load)]) if (L) sell(L, 'you');
     toast('Makine söküldü, parası iade edildi'); noise(300, 0.3, 0.3);
   }
 }
 
 // ---- Building ------------------------------------------------------------------------------
-const NAMES = ['Kovalı vinç', 'Otomatik matkap', 'Bant'];
 function beltPath(h) { // new ring cells from a hopper to the furnace, joining a belt already there
   const way = ringTo(h.s, SF), dir = way > 0 ? 1 : -1, a = [];
   for (let i = 0; i < abs(way) - 1; i++) { const s = ((h.s + dir * i) % RING + RING) % RING; if (state.belt[s] === undefined) a.push([s, dir]); }
@@ -598,24 +684,41 @@ function hoistAt(s, rot) {
   const r = ringPos(s), x = r.x + r.nx * 1.8, z = r.z + r.nz * 1.8, ang = atan2(r.nx, r.nz) + rot;
   return { s, x, z, hx: r.x, hz: r.z, ang, face: atan2(r.nx, r.nz), bx: x + sin(ang) * tune.lift_boom, bz: z + cos(ang) * tune.lift_boom };
 }
+const full = i => state[MACH[i].a].length >= MACH[i].top ? `En çok ${MACH[i].top} tane kurulur` : '', nearLaser = (x, z) => state.lasers.some(o => hypot(o.x - x, o.z - z) < 6) ? 'Bir lazere çok yakın' : '';
 function plan() { // where the machine in hand would stand, and why it cannot
-  const p = state.p, [dx, dy, dz] = facing(), n = state.build, g = ray(p.x, eye(), p.z, dx, dy, dz, 14) || { x: p.x + dx * 7, y: p.y, z: p.z + dz * 7 };
+  const p = state.p, [dx, dy, dz] = facing(), n = state.build, seen = ray(p.x, eye(), p.z, dx, dy, dz, 14), g = seen || { x: p.x + dx * 7, y: p.y, z: p.z + dz * 7 };
   if (n === 1) {
     const s = round(ringS(g.x, g.z)) % RING, t = s % SIDE, h = hoistAt(s, state.rot * 0.6);
-    const why = p.y < -1.2 ? 'Vinç yüzeyden kurulur' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : abs(ringTo(s, SF)) < 5 ? 'Fırına çok yakın' : state.hoists.some(o => abs(ringTo(s, o.s)) < 5) ? 'Başka bir vince çok yakın' : state.hoists.length >= 4 ? 'En çok 4 vinç' : '';
+    const why = p.y < -1.2 ? 'Vinç yüzeyden kurulur' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : abs(ringTo(s, SF)) < 8 ? 'Fırına çok yakın' : state.hoists.some(o => abs(ringTo(s, o.s)) < 5) ? 'Başka bir vince çok yakın' : full(0);
     return { n, ...h, y: 0, cost: buildCost[0](), why };
   }
   if (n === 2) {
-    const x = clamp(g.x, -12.5, 12.5), z = clamp(g.z, -12.5, 12.5), y = topY(x, z);
-    const why = max(abs(g.x), abs(g.z)) > 13.5 ? 'Matkap kazı alanına kurulur' : y < g.y - 2 || y > g.y + 2 ? 'Üstü açık bir yer seç' : hypot(x - p.x, z - p.z) < 1.5 ? 'Biraz uzağa bak' : state.drills.some(o => hypot(o.x - x, o.z - z) < 3.6) ? 'Başka bir matkaba çok yakın' : state.drills.length >= 6 ? 'En çok 6 matkap' : '';
-    return { n, x, y, z, cost: buildCost[1](), why, note: state.hoists.some(h => hypot(h.bx - x, h.bz - z) < S1.catch()) ? '' : 'Vinç menzili dışında: yükünü sen alırsın' };
+    const x = clamp(g.x, -20.5, 20.5), z = clamp(g.z, -20.5, 20.5), y = topY(x, z);
+    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Matkap kazı alanına kurulur' : y < g.y - 2 || y > g.y + 2 ? 'Üstü açık bir yer seç' : hypot(x - p.x, z - p.z) < 1.5 ? 'Biraz uzağa bak' : state.drills.some(o => hypot(o.x - x, o.z - z) < 3.6) ? 'Başka bir matkaba çok yakın' : nearLaser(x, z) || full(1);
+    return { n, x, y, z, cost: buildCost[1](), why, note: state.hubs.length || state.hoists.some(h => hypot(h.bx - x, h.bz - z) < S1.catch()) ? '' : 'Vinç menzili dışında: yükünü sen alırsın' };
+  }
+  if (n === 4 || n === 6) { // on the crater floor behind the ring: drones close in, the asteroid catcher further out
+    const s = round(ringS(g.x, g.z)) % RING, t = s % SIDE, r = ringPos(s, n === 4 ? 4.6 : 10), list = n === 4 ? state.hubs : state.dishes;
+    const why = p.y < -1.2 ? 'Yüzeyden kurulur' : s < SIDE && (n === 6 || abs(ringTo(s, SF)) < 17) ? 'Kampa sığmaz: başka bir kenar seç' : t < 4 || t > SIDE - 4 ? 'Köşeye çok yakın' : list.some(o => hypot(o.x - r.x, o.z - r.z) < (n === 4 ? 6 : 9)) ? 'Bir başkasına çok yakın' : full(n - 1);
+    return { n, x: r.x, y: 0, z: r.z, face: atan2(r.nx, r.nz), cost: buildCost[n - 1](), why };
+  }
+  if (n === 5) {
+    const f = seen ? floorUnder(g.x, g.z, g.y + 0.5, g.y - 3) : null, q = f !== null && f !== Infinity ? { x: g.x, y: f, z: g.z } : p; // looking at a wall, as in a narrow shaft: where you stand
+    return { n, x: q.x, y: q.y, z: q.z, face: p.yaw, cost: buildCost[4](), why: q === p && !p.ground ? 'Önce yere bas' : max(abs(q.x), abs(q.z)) > 22 || q.y > -2 ? 'Geçit çukurun içine kurulur' : '' };
+  }
+  if (n === 7) {
+    const x = clamp(g.x, -19, 19), z = clamp(g.z, -19, 19), y = topY(x, z);
+    const why = max(abs(g.x), abs(g.z)) > 21.5 ? 'Lazer kazı alanına ateş eder' : y < g.y - 3 || y > g.y + 3 ? 'Üstü açık bir yer seç' : nearLaser(x, z) || (state.drills.some(o => hypot(o.x - x, o.z - z) < 5.5) ? 'Bir matkaba çok yakın' : full(6));
+    return { n, x, y, z, face: 0, cost: buildCost[6](), why };
   }
   const h = state.hoists.filter(o => !o.belt).sort((a, b) => hypot(a.hx - g.x, a.hz - g.z) - hypot(b.hx - g.x, b.hz - g.z))[0];
   const cells = h ? beltPath(h) : [];
   return { n, h, cells, cost: round(max(3, cells.length) * tune.build_belt * tune.build_belt_growth ** state.belts), why: !h ? (state.hoists.length ? 'Bütün vinçler bantlı' : 'Önce bir vinç kur') : p.y < -1.2 ? 'Bant yüzeyden kurulur' : '' };
 }
 function building() {
-  for (let i = 1; i < 4; i++) if (pressed('Digit' + i)) { state.build = state.core.held || state.build === i ? 0 : i; tone(500, 0.05, 'square', 0.06); hit.delete('KeyF'); }
+  for (let i = 1; i <= MACH.length; i++) if (pressed('Digit' + i)) {
+    const m = MACH[i - 1]; if (!opened(m)) { toast(`${m.n}: ${m.at()} metreye inince açılır`, true); tone(150, 0.15, 'square', 0.12); continue; }
+    state.build = state.core.held || state.build === i ? 0 : i; tone(500, 0.05, 'square', 0.06); hit.delete('KeyF'); }
   if (pressed('Mouse2')) state.build = 0;
   if (!state.build) { state.ghost = null; return; }
   if (pressed('KeyR')) state.rot = state.rot >= 1 ? -1 : state.rot + 1;
@@ -625,8 +728,10 @@ function building() {
   if (!pay(g.cost)) return;
   if (g.n === 1) { state.hoists.push({ id: nextId++, ...hoistAt(g.s, state.rot * 0.6), y: 3.4, t: 0, st: 'down', w: 0, load: load0(), hop: load0(), belt: false, rel: 0 }); state.ever.hoist = true; }
   else if (g.n === 2) { state.drills.push({ id: nextId++, x: g.x, y: g.y, z: g.z, load: load0(), n: 0, t: 0, st: 'run', bad: 0 }); state.ever.drill = true; }
+  else if (g.n === 5) { state.gate = { x: g.x, y: g.y, z: g.z, face: g.face }; state.ever.gate = true; }
+  else if (g.n > 3) { const m = MACH[g.n - 1]; state[m.a].push({ id: nextId++, x: g.x, y: g.y, z: g.z, face: g.face, t: 0, n: 0, bad: 0, up: 0, st: 'run', load: load0(), dr: [] }); state.ever[m.k] = true; }
   else { for (const [s, d] of g.cells) state.belt[s] = d; g.h.belt = true; state.belts++; state.ever.belt = true; }
-  toast(`${NAMES[g.n - 1]} kuruldu`); state.build = 0; state.ghost = null; state.p.cool = 0.4;
+  toast(`${MACH[g.n - 1].n} kuruldu`); state.build = 0; state.ghost = null; state.p.cool = 0.4;
   noise(200, 0.35, 0.5, 'lowpass'); tone(110, 0.2, 'square', 0.15); tone(660, 0.2, 'triangle', 0.15);
 }
 
@@ -665,21 +770,73 @@ function updateHoist(h, dt) {
   }
   h.sign = h.hop.kg >= cap * 6 ? 'Hazne dolu' : !h.belt && h.hop.kg > 20 && m.hid !== h.id ? 'Taşınmayı bekliyor' : '';
 }
+function bore(d, width, r, maxL) { // one bite of a machine's shaft, spiralling over its floor
+  const rad = width * sqrt((d.n * 0.618) % 1), a = d.n * 2.4, x = d.x + cos(a) * rad, z = d.z + sin(a) * rad, y = topY(x, z);
+  if (y < d.y - 1.1) return;
+  const res = dig(x, y - r * 0.25, z, r, maxL, d.load, 'auto');
+  if (res.vol < 0.02) { if (res.blocked >= 0 && ++d.bad > 7) { d.st = 'hard'; d.t = 2; d.bad = 5; } } else d.bad = 0;
+  d.hx = x; d.hy = y; d.hz = z;
+  const q = near(x, y, z, 18); if (q > 0) { chips({ x, y, z }, LCOL[res.layer], 3, 2.6); noise(260, 0.12, 0.2 * q, 'lowpass'); }
+}
+function moveOn(d, lim) { // a finished shaft: the machine goes to ground not yet dug, clear of the others
+  if (d.t > 0) return; d.t = 3; // no place found: look again in a while
+  for (let i = 0; i < 12; i++) {
+    const x = (rng() - 0.5) * 2 * lim, z = (rng() - 0.5) * 2 * lim, y = topY(x, z);
+    if (y < core.y + 14 || [...state.drills, ...state.lasers].some(o => o !== d && hypot(o.x - x, o.z - z) < 6) || hypot(x - state.p.x, z - state.p.z) < 3) continue;
+    chips(d, '#8ffff0', 10, 5); Object.assign(d, { x, y, z, hx: x, hy: y, hz: z, st: 'run', bad: 0, n: 0, t: 1 }); chips(d, '#8ffff0', 10, 5); return;
+  }
+}
+// The orbital laser: burns a wide shaft from the sky and lifts what it cuts up its own beam
+function updateLaser(d, dt) {
+  const g = topY(d.x, d.z); d.y += clamp(g - d.y, -8 * dt, 8 * dt); d.t -= dt; d.up += dt; d.sign = '';
+  if (d.up > 2.5 && d.load.kg > 0) { d.up = 0; for (let i = 0; i < 6; i++) lumps.push({ x: d.x + (vr() - 0.5) * 2, y: d.y + 0.5, z: d.z + (vr() - 0.5) * 2, to: { x: d.x, y: 34, z: d.z }, t: -i * 0.12, d: 1.4, k: kindOf(d.load), s: 0.22 }); sell(d.load, 'auto'); d.load = load0(); }
+  if (d.y < core.y + 6.5) { d.st = 'deep'; d.sign = 'Yeni yer arıyor'; moveOn(d, 19); return; }
+  if (d.st === 'hard') { d.sign = `${LAYERS[LASMAX[state.lv.laser - 1] + 1]} çok sert: lazeri yükselt`; if (d.t > 0) return; }
+  d.st = 'run'; if (d.t > 0) return;
+  d.t = S1.lasT(); d.n++; bore(d, tune.laser_width, S1.lasR(), LASMAX[state.lv.laser - 1]);
+}
+// The asteroid catcher: pulls one down at a time. It never uses up the ground.
+function updateDish(d, dt) {
+  d.t += dt; const T0 = S1.dishT(); if (d.t < T0) return;
+  d.t = 0; sell({ val: S1.dishV() }, 'auto'); const q = near(d.x, 1, d.z, 40);
+  chips({ x: d.x, y: 3, z: d.z }, '#8ffff0', 14, 7); chips({ x: d.x, y: 3, z: d.z }, '#7a4034', 14, 6); if (q > 0) { noise(120, 0.6, 0.5 * q, 'lowpass'); tone(520, 0.4, 'triangle', 0.15 * q, 1040); }
+}
+// Drones: up out of the pit, across, and down to what waits; then over the furnace
+function flyTo(d, x, y, z, v) {
+  const dx = x - d.x, dz = z - d.z, q = hypot(dx, dz);
+  if (q > 0.3) { if (d.y < 7) d.y = min(7, d.y + v); else { const m = min(q, v); d.x += dx / q * m; d.z += dz / q * m; d.yaw = atan2(dx, dz); } return false; }
+  d.y += clamp(y - d.y, -v, v); return abs(y - d.y) < 0.05;
+}
+function updateHub(h, dt) {
+  const v = S1.droneV() * dt, cap = S1.droneCap(), all = state.hubs.flatMap(o => o.dr), slot = (i) => [h.x + cos(i * 2.1) * 0.85, 1.35, h.z + sin(i * 2.1) * 0.85];
+  while (h.dr.length < S1.droneN()) { const [x, y, z] = slot(h.dr.length); h.dr.push({ x, y, z, yaw: 0, st: 'rest', to: 0, t: 0, load: load0() }); }
+  h.dr.forEach((d, i) => {
+    d.t -= dt; const src = d.to && (state.drills.find(o => o.id === d.to) || state.hoists.find(o => o.id === d.to)), box = src && (src.hop || src.load);
+    if (d.st === 'rest') {
+      const [x, y, z] = slot(i); d.home = flyTo(d, x, y, z, v); if (d.t > 0) return; d.t = 0.5;
+      const free = o => !all.some(q => q !== d && q.to === o.id), min0 = o => o.st === 'deep' ? 1 : min(cap, S1.autoCap()) * 0.4;
+      const list = [...state.drills.filter(o => o.load.kg > min0(o) && free(o)).map(o => [o.load.kg, o.id]), ...state.hoists.filter(o => !o.belt && o.hop.kg > 20 && state.mate.hid !== o.id && free(o)).map(o => [o.hop.kg, o.id])].sort((a, b) => b[0] - a[0]);
+      if (list.length) { d.to = list[0][1]; d.st = 'go'; }
+    } else if (d.st === 'go') {
+      if (!src) { d.to = 0; d.st = 'rest'; return; }
+      if (flyTo(d, src.hop ? src.hx : src.x, src.hop ? 3 : src.y + 3.4, src.hop ? src.hz : src.z, v)) { merge(d.load, take(box, cap)); d.to = 0; d.st = 'sell'; const q = near(d.x, d.y, d.z, 14); if (q) noise(900, 0.15, 0.15 * q); }
+    } else if (flyTo(d, 1, 5.6, FURN.z - 0.4, v)) {
+      for (let n = 0; n < 5; n++) lumps.push({ x: d.x, y: d.y, z: d.z, to: { x: 1, y: 4.4, z: FURN.z - 0.4 }, t: -n * 0.05, d: 0.3, k: kindOf(d.load), s: 0.18 });
+      sell(d.load, 'auto'); d.load = load0(); flare = 1; tone(780, 0.1, 'triangle', 0.12 * near(1, 4, FURN.z, 25)); d.st = 'rest'; d.t = 0;
+    }
+  });
+}
 function updateDrill(d, dt) {
   const cap = S1.autoCap(), g = topY(d.x, d.z); d.y += clamp(g - d.y, -5 * dt, 5 * dt); d.t -= dt;
-  d.cov = state.hoists.some(h => hypot(h.bx - d.x, h.bz - d.z) < S1.catch());
+  d.cov = state.hubs.length > 0 || state.hoists.some(h => hypot(h.bx - d.x, h.bz - d.z) < S1.catch());
   d.sign = '';
-  if (d.y < -30.5) { d.st = 'deep'; d.sign = 'Dibe indi: söküp taşı'; return; }
-  if (d.load.kg >= cap) { d.st = 'full'; d.sign = d.cov ? 'Dolu: vinç yetişemiyor' : 'Dolu: vinç menzili dışında'; return; }
+  if (d.y < core.y + 6.5) { d.st = 'deep'; d.sign = state.hubs.length ? 'Dronlar yeni yere taşıyor' : 'Dibe indi: söküp taşı'; if (state.hubs.length && d.load.kg < 1) moveOn(d, 20.5); return; }
+  if (d.load.kg >= cap) { d.st = 'full'; d.sign = d.cov ? 'Dolu: taşıma yetişemiyor' : 'Dolu: vinç menzili dışında'; return; }
   if (d.st === 'hard') { d.sign = `${LAYERS[AUTOMAX[state.lv.drill - 1] + 1]} çok sert: matkabı yükselt`; if (d.t > 0) return; d.st = 'run'; }
   else d.st = 'run';
   if (d.t > 0) return;
   d.t = S1.autoT(); d.n++;
-  const R = tune.auto_width, rad = R * sqrt((d.n * 0.618) % 1), a = d.n * 2.4, x = d.x + cos(a) * rad, z = d.z + sin(a) * rad, y = topY(x, z);
-  if (y < d.y - 1.1) return;
-  const r = S1.autoR(), res = dig(x, y - r * 0.25, z, r, AUTOMAX[state.lv.drill - 1], d.load, 'auto');
-  if (res.vol < 0.02) { if (res.blocked >= 0 && ++d.bad > 7) { d.st = 'hard'; d.t = 2; d.bad = 5; } } else d.bad = 0;
-  const q = near(x, y, z, 18); if (q > 0) { chips({ x, y, z }, LCOL[res.layer], 3, 2.6); noise(260, 0.12, 0.2 * q, 'lowpass'); }
+  bore(d, tune.auto_width, S1.autoR(), AUTOMAX[state.lv.drill - 1]);
 }
 function updateItems(dt) {
   const v = S1.beltV() * dt;
@@ -693,19 +850,19 @@ function matePath(from, to) { // along the outer lane of the rim, corners includ
 }
 const mateSide = s => { const w = ringTo(SF, s); return SF + (w > 0 ? 3 : -3); };
 function updateMate(dt) {
-  const m = state.mate, p = state.p, cap = S1.mateCap(), onRim = max(abs(m.x), abs(m.z)) > 15.5;
+  const m = state.mate, p = state.p, cap = S1.mateCap(), onRim = max(abs(m.x), abs(m.z)) > EDGE + 0.6;
   m.t -= dt; m.moving = false;
   const go = (path, st) => { m.path = path; m.st = st; };
   if (m.st === 'idle') {
     if (m.t > 0) return; m.hid = 0;
     const h = state.hoists.filter(o => !o.belt && o.hop.kg > 20).sort((a, b) => b.hop.kg - a.hop.kg)[0];
-    if (m.load.kg > cap * 0.8) { go([{ x: 2.6, z: -16.8 }], 'toSell'); return; }
+    if (m.load.kg > cap * 0.8) { go([{ x: 2.6, z: -24.8 }], 'toSell'); return; }
     if (h) { m.hid = h.id; const s = onRim ? mateSide(h.s) : round(ringS(m.x, m.z)); go(matePath(s, h.s), 'toHop'); return; }
     let x, z, ok = false; // a spot by the player, never under their feet
     for (let i = 0; i < 9 && !ok; i++) {
-      const a = rng() * PI * 2, r = 4.2 + rng() * 1.6, inPit = max(abs(p.x), abs(p.z)) < 15 && i < 5 && m.bad < 4;
-      x = clamp((inPit ? p.x : 4) + cos(a) * r * (inPit ? 1 : 2), -13, 13); z = clamp((inPit ? p.z : -8) + sin(a) * r * (inPit ? 1 : 2), -13, 13);
-      ok = !state.drills.some(d => hypot(d.x - x, d.z - z) < 3.4) && layerAt(x, topY(x, z) - 0.3, z) <= TOOLMAX[state.lv.tool - 1];
+      const a = rng() * PI * 2, r = 4.2 + rng() * 1.6, inPit = max(abs(p.x), abs(p.z)) < EDGE && i < 5 && m.bad < 4;
+      x = clamp((inPit ? p.x : 4) + cos(a) * r * (inPit ? 1 : 2), -21, 21); z = clamp((inPit ? p.z : -16) + sin(a) * r * (inPit ? 1 : 2), -21, 21);
+      ok = ![...state.drills, ...state.lasers].some(d => hypot(d.x - x, d.z - z) < 4) && layerAt(x, topY(x, z) - 0.3, z) <= TOOLMAX[state.lv.tool - 1];
     }
     if (!ok) { m.t = 1.5; return; } m.n = 0; m.bad = 0; go([{ x, z }], 'toDig'); return;
   }
@@ -720,7 +877,7 @@ function updateMate(dt) {
   const y = topY(m.x, m.z); m.y += clamp(y - m.y, -7 * dt, 4 * dt); m.jet = 0;
   if (m.st === 'toDig') {
     if (m.load.kg >= cap) { // a bucket in reach takes it; otherwise walk it to the furnace
-      if (!state.hoists.some(h => hypot(h.bx - m.x, h.bz - m.z) < S1.catch()) || (m.wait = (m.wait || 0) + dt) > 9) { m.wait = 0; go([{ x: 2.6, z: -16.8 }], 'toSell'); }
+      if (!state.hoists.some(h => hypot(h.bx - m.x, h.bz - m.z) < S1.catch()) || (m.wait = (m.wait || 0) + dt) > 9) { m.wait = 0; go([{ x: 2.6, z: -24.8 }], 'toSell'); }
       return;
     }
     m.wait = 0; if (state.hoists.some(h => !h.belt && h.hop.kg > 60) && m.n > 3) { m.st = 'idle'; m.t = 0; return; }
@@ -735,7 +892,7 @@ function updateMate(dt) {
     const h = state.hoists.find(o => o.id === m.hid); if (!h) { m.st = 'idle'; return; }
     merge(m.load, take(h.hop, cap - m.load.kg)); m.swing = 1; go(matePath(h.s, mateSide(h.s)), 'toSell');
   } else if (m.st === 'toSell') {
-    for (let i = 0; i < 7; i++) lumps.push({ x: m.x, y: m.y + 1.3, z: m.z, to: { x: clamp(m.x, -1.2, 1.2), y: 1.6, z: -18.6 }, t: -i * 0.05, d: 0.4, k: kindOf(m.load), s: 0.18, arc: 1 });
+    for (let i = 0; i < 7; i++) lumps.push({ x: m.x, y: m.y + 1.3, z: m.z, to: { x: clamp(m.x, -1.2, 1.2), y: 1.6, z: -26.6 }, t: -i * 0.05, d: 0.4, k: kindOf(m.load), s: 0.18, arc: 1 });
     if (m.load.kg > 0.5) { sell(m.load, 'auto'); flare = 1; tone(660, 0.12, 'triangle', 0.14 * near(m.x, 0, m.z, 25)); }
     m.load = load0(); m.st = 'idle'; m.t = 0.5; m.hid = 0;
   }
@@ -743,7 +900,7 @@ function updateMate(dt) {
 
 // ---- What to do next: one line at a time ----------------------------------------------------
 function goal() {
-  const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -18 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool');
+  const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool');
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
   if (!e.dug) return ['Zemini kaz: sol tıkı basılı tut', null];
   if (!e.ore) { let b = -1, bd = 1e9; for (let i = 0; i < min(3, ore.n); i++) { const d = hypot(ore.x[i] - s.p.x, ore.z[i] - s.p.z); if (ore.live[i] && d < bd) { bd = d; b = i; } } return ['Parlayan turkuaza doğru kaz', b < 0 ? null : { x: ore.x[b], y: ore.y[b], z: ore.z[b] }]; }
@@ -754,7 +911,10 @@ function goal() {
   if (s.lv.tool < 3) return s.money >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [s.seen >= 2 ? `Mavi kaya için Kaya matkabı gerekli: ${fmt(c)} para` : `Derine kaz, sonraki alet: ${fmt(c)} para`, null];
   if (!e.drill) return ['2\'ye bas, çukura bir otomatik matkap kur', null];
   if (!e.belt) return ['3\'e bas, vinci fırına bantla bağla', null];
-  if (s.lv.tool < 5) return s.money >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [`${s.seen >= 3 ? 'Bazaltı' : 'Daha derini'} kırmak için sonraki alet: ${fmt(c)} para`, null];
+  if (s.won) return ['Krater senin: makineleri büyütmeye devam et', null];
+  const say = { drone: 'matkapları boşaltacak dron yuvasını kur', gate: 'çukurun dibine ışınlanma geçidini kur', dish: 'kraterin dışına asteroit yakalayıcı kur', laser: 'çukura yörünge lazerini kur' };
+  for (let i = 3; i < MACH.length; i++) if (opened(MACH[i]) && !e[MACH[i].k] && s.money >= buildCost[i]()) return [`${i + 1}'${[, , , , 'e', 'e', 'ya', 'ye'][i + 1]} bas, ${say[MACH[i].k]}`, null];
+  if (s.lv.tool < 9) return s.money >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [`Sonraki alet ${TOOLS[s.lv.tool]}: ${fmt(c)} para`, null];
   return ['Çekirdeğe in ve onu sök', s.core];
 }
 
@@ -762,6 +922,7 @@ function goal() {
 const box = (w, h, d) => new T.BoxGeometry(w, h, d), cyl = (a, b, h, n = 10) => new T.CylinderGeometry(a, b, h, n), cone = (r, h, n = 8) => new T.ConeGeometry(r, h, n), ico = (r, d = 0) => new T.IcosahedronGeometry(r, d);
 const MAT = new T.MeshLambertMaterial({ vertexColors: true }), GLOW = new T.MeshBasicMaterial({ vertexColors: true }), INK = new T.MeshBasicMaterial({ color: '#22151b', side: T.BackSide });
 const OR = '#ff8a2b', BK = '#2b2027', ST = '#8d97a3', CR = '#f3d9b0', RD = '#b8402c', TQ = '#2ff0dc', WD = '#8a5535', DK = '#4a3a44';
+const BEAMC = ['#ff5a4a', '#5ad8ff', '#b48aff', '#ff7af0'];
 function mk(parts, ink = 0.035, mat = MAT) { // parts: [geometry, colour, x,y,z, rx,ry,rz] merged into one mesh with a dark outline shell
   const P = [], N = [], C = [], O = [], m = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   for (const [geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] of parts) {
@@ -784,6 +945,7 @@ function mk(parts, ink = 0.035, mat = MAT) { // parts: [geometry, colour, x,y,z,
 const stripes = (len, h, d, x, y, z, n = 7, along = 'x') => Array.from({ length: n }, (_, i) => { const t = (i + 0.5) / n * len - len / 2; return [along === 'x' ? box(len / n, h, d) : box(d, h, len / n), i % 2 ? BK : OR, along === 'x' ? x + t : x, y, along === 'x' ? z : z + t]; });
 const at3 = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 
+const beamMesh = (color, opacity) => new T.Mesh(cyl(1, 1, 1, 8), new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
 const MODEL = {
   hoist() {
     const g = new T.Group(), L = tune.lift_boom;
@@ -805,6 +967,29 @@ const MODEL = {
     const bit = at3(mk([[cyl(0.13, 0.13, 1.9, 6), ST, 0, 0, 0], ...Array.from({ length: 6 }, (_, i) => [box(0.72 - i * 0.05, 0.07, 0.2), '#d5dde4', 0, 0.6 - i * 0.25, 0, 0.35, i * 1.05]), [cone(0.24, 0.5, 6), TQ, 0, -1.05, 0, PI]]), 0, 0.95, 0);
     const heap = at3(mk([[cyl(0.36, 0.36, 1, 8), '#ffffff', 0, 0.5, 0]], 0, new T.MeshLambertMaterial({ vertexColors: true })), -0.95, 0.65, 0);
     g.add(bit, heap); return { g, bit, heap, extra: [] };
+  },
+  hub() { // the drone nest: a ringed landing deck on a mast
+    const g = mk([[cyl(1.5, 1.75, 0.35, 8), DK, 0, 0.17, 0], [cyl(0.5, 0.7, 0.7, 8), BK, 0, 0.6, 0], [cyl(1.45, 1.2, 0.22, 12), ST, 0, 1.05, 0], ...Array.from({ length: 12 }, (_, i) => [box(0.42, 0.16, 0.12), i % 2 ? BK : OR, sin(i * PI / 6) * 1.43, 1.12, cos(i * PI / 6) * 1.43, 0, i * PI / 6]), [cyl(0.1, 0.14, 2.6, 6), CR, 0, 2.3, 0], [new T.TorusGeometry(0.55, 0.07, 6, 14), OR, 0, 3.3, 0, PI / 2.4]]);
+    const lit = mk([...[0, 1, 2].map(i => [cyl(0.34, 0.34, 0.05, 6), TQ, cos(i * 2.1) * 0.85, 1.18, sin(i * 2.1) * 0.85]), [new T.OctahedronGeometry(0.24), '#8ffff0', 0, 3.75, 0]], 0, GLOW); g.add(lit); return { g, extra: [] };
+  },
+  drone() {
+    const g = mk([[new T.OctahedronGeometry(0.34), CR, 0, 0, 0], [box(0.5, 0.16, 0.5), OR, 0, 0.1, 0, 0, PI / 4], [box(0.16, 0.12, 0.2), BK, 0, 0.02, 0.3], ...[0, 1, 2, 3].flatMap(i => { const a = i * PI / 2 + PI / 4; return [[box(0.08, 0.06, 0.5), DK, sin(a) * 0.42, 0.12, cos(a) * 0.42, 0, a], [new T.TorusGeometry(0.19, 0.045, 5, 10), ST, sin(a) * 0.66, 0.14, cos(a) * 0.66, PI / 2]]; })], 0.02);
+    const lit = mk([[box(0.12, 0.07, 0.04), '#8ffff0', 0, 0.03, 0.41], ...[0, 1, 2, 3].map(i => { const a = i * PI / 2 + PI / 4; return [cone(0.13, 0.34, 6), TQ, sin(a) * 0.66, -0.06, cos(a) * 0.66, PI]; })], 0, GLOW);
+    const heap = at3(mk([[ico(0.3), '#ffffff', 0, 0, 0], [ico(0.2), '#ffffff', 0.2, -0.08, 0.1]], 0, new T.MeshLambertMaterial({ vertexColors: true })), 0, -0.5, 0); g.add(lit, heap); return { g, heap, extra: [] };
+  },
+  gate() {
+    const g = mk([[new T.TorusGeometry(1.25, 0.17, 6, 10), DK, 0, 1.35, 0], ...Array.from({ length: 10 }, (_, i) => [box(0.34, 0.24, 0.44), i % 2 ? OR : BK, sin(i * PI / 5) * 1.3, 1.35 + cos(i * PI / 5) * 1.3, 0, 0, 0, -i * PI / 5]), [box(2, 0.25, 1.2), DK, 0, 0.1, 0]]);
+    const disc = at3(new T.Mesh(new T.CircleGeometry(1.12, 10), new T.MeshBasicMaterial({ color: '#43e0cf', transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false })), 0, 1.35, 0), swirl = at3(mk([0, 1, 2].map(i => [box(0.1, 0.8, 0.03), '#d8fff9', sin(i * 2.09) * 0.5, cos(i * 2.09) * 0.5, 0, 0, 0, -i * 2.09 + 0.8]), 0, GLOW), 0, 1.35, 0);
+    g.add(disc, swirl); return { g, swirl, extra: [] };
+  },
+  dish() { // the asteroid catcher: three claws around a crusher, a stone coming down between them
+    const g = mk([[cyl(2.3, 2.7, 0.5, 9), DK, 0, 0.25, 0], [cyl(1.5, 1.1, 0.9, 9), ST, 0, 0.9, 0], [cyl(1.55, 1.55, 0.14, 9), OR, 0, 1.36, 0], ...[0, 1, 2].flatMap(i => { const a = i * PI * 2 / 3; return [[box(0.5, 3.2, 0.5), OR, sin(a) * 2.2, 1.9, cos(a) * 2.2, cos(a) * 0.22, 0, -sin(a) * 0.22], [box(0.4, 1.9, 0.4), CR, sin(a) * 2.2, 4, cos(a) * 2.2, cos(a) * -0.45, 0, sin(a) * 0.45], [box(0.52, 0.5, 0.52), BK, sin(a) * 2.4, 3.2, cos(a) * 2.4]]; })]);
+    const lit = mk([[cyl(1.2, 0.9, 0.1, 9), '#ff7a1c', 0, 1.32, 0], ...[0, 1, 2].map(i => [new T.OctahedronGeometry(0.28), TQ, sin(i * PI * 2 / 3) * 1.8, 4.95, cos(i * PI * 2 / 3) * 1.8])], 0, GLOW), rock = mk([[new T.DodecahedronGeometry(0.95), '#6d4a52', 0, 0, 0], [new T.OctahedronGeometry(0.4), '#8dff6b', 0.6, 0.4, 0.3], [new T.OctahedronGeometry(0.34), '#ffbe1f', -0.5, 0.5, 0.45], [new T.DodecahedronGeometry(0.5), '#5d3a44', -0.5, -0.4, -0.4]], 0.05), pull = beamMesh('#43e0cf', 0.16);
+    g.add(lit, rock, pull); return { g, rock, pull, extra: [] };
+  },
+  laser() { // the satellite hangs over its spot; only the ring marks the ground
+    const g = new T.Group(), sat = at3(mk([[cyl(0.7, 0.9, 2, 8), CR, 0, 0, 0], [cyl(0.95, 0.95, 0.25, 8), OR, 0, 0.6, 0], [cone(0.7, 1.2, 8), BK, 0, -1.5, 0], ...[-1, 1].flatMap(a => [[box(0.9, 0.12, 0.2), DK, a * 1.2, 0, 0], [box(3.2, 0.1, 1.7), '#3b6f99', a * 3.2, 0, 0], [box(3.3, 0.06, 0.12), ST, a * 3.2, 0.08, 0]])], 0.06), 0, 34, 0);
+    const ring = mk([[new T.TorusGeometry(1, 0.018, 4, 36), '#ff5ad0', 0, 0, 0, PI / 2]], 0, GLOW), beam = beamMesh('#ff5ad0', 0.8), glow = beamMesh('#ff9ae4', 0.25); g.add(ring); return { g, sat, ring, beam, glow, extra: [sat, beam, glow] };
   },
   furnace() {
     const g = mk([[box(5, 0.4, 3), DK, 0, 0.2, 0], [box(4, 2.6, 2.4), RD, 0, 1.6, -0.1], [box(4.4, 0.45, 2.7), BK, 0, 3.05, -0.1], ...stripes(4.42, 0.2, 2.72, 0, 2.72, -0.1, 11), [box(0.5, 2.3, 0.6), CR, -1.35, 1.5, 1.05], [box(0.5, 2.3, 0.6), CR, 1.35, 1.5, 1.05], [box(3.2, 0.5, 0.6), CR, 0, 2.45, 1.05],
@@ -847,6 +1032,11 @@ const MODEL = {
       const k = l === 1 ? 0.8 : 1.15, c = l === 1 ? '#a58f7d' : '#c3ced8', tip = new T.CylinderGeometry(0.03 * k, 0.184 * k, 0.17 * k, 4).rotateY(PI / 4).scale(1, 1, 0.12);
       g.add(mk([[cyl(0.032, 0.036, 0.95, 6), WD, 0, 0.02, -0.25, PI / 2], [box(0.26 * k, 0.03, 0.34 * k), c, 0, 0.06, -0.84, 0.4], [tip, c, 0, 0.06 + 0.1 * k, -0.84 - 0.235 * k, 0.4 - PI / 2], [box(0.09, 0.07, 0.14), l === 1 ? DK : OR, 0, 0.02, -0.68], ...glove], 0.012)); return { g, bit: null };
     }
+    if (l >= BEAM) { // beam tools: a housing with floating rings, one more with each level
+      const n = l - BEAM, c = BEAMC[n], g2 = mk([[box(0.17, 0.16, 0.52), ['#e8e2ee', '#d5ecf2', '#3b3350', '#2a1c33'][n], 0, 0.05, -0.28], [box(0.18, 0.04, 0.36), OR, 0, 0.14, -0.28], [cyl(0.07, 0.1, 0.42, 8), BK, 0, 0.05, -0.72, PI / 2], [box(0.06, 0.2, 0.08), BK, 0, -0.12, -0.12], [box(0.04, 0.1, 0.36), BK, 0.105, 0.05, -0.3], [box(0.04, 0.1, 0.36), BK, -0.105, 0.05, -0.3], ...glove], 0.012);
+      const bit = at3(mk([...Array.from({ length: n + 1 }, (_, i) => [new T.TorusGeometry(0.15 - i * 0.018, 0.018, 5, 6 + n), ST, 0, 0, -0.1 - i * 0.1]), [new T.OctahedronGeometry(0.05), c, 0.14, 0, -0.1], [new T.OctahedronGeometry(0.05), c, -0.14, 0, -0.1]], 0), 0, 0.05, -0.62);
+      const lit = mk([[new T.OctahedronGeometry(0.075 + n * 0.012), c, 0, 0.05, -0.97], [box(0.02, 0.05, 0.3), c, 0.125, 0.05, -0.3], [box(0.02, 0.05, 0.3), c, -0.125, 0.05, -0.3]], 0, GLOW); g.add(g2, bit, lit); return { g, bit };
+    }
     const c = [ST, '#6fe8dc', '#c78bea', '#ff9ad8'][l - 3], s = 1 + (l - 3) * 0.12;
     g.add(mk([[box(0.24 * s, 0.26 * s, 0.5), l > 4 ? '#5b3a70' : OR, 0, 0.05, -0.28], [box(0.26 * s, 0.07, 0.36), BK, 0, 0.2 * s, -0.28], [cyl(0.14 * s, 0.17 * s, 0.16, 8), DK, 0, 0.05, -0.6, PI / 2], [box(0.06, 0.2, 0.08), BK, 0, -0.12, -0.12], [box(0.1, 0.1, 0.02), TQ, 0.08, 0.07, -0.02], ...glove], 0.012));
     const bit = at3(mk([[cone(0.13 * s, 0.55 * s, l > 3 ? 6 : 8), c, 0, 0, -0.28 * s, -PI / 2], ...[0, 1, 2, 3].map(i => [box((0.25 - i * 0.05) * s, 0.03, 0.05), '#f2f4f6', 0, 0, -0.1 - i * 0.11 * s, 0, 0, i * 0.9])], 0.01), 0, 0.05, -0.68); g.add(bit);
@@ -858,12 +1048,12 @@ const MODEL = {
 const renderer = new T.WebGLRenderer({ canvas, antialias: !CHEAP, powerPreference: 'high-performance' });
 renderer.autoClear = false; renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = T.PCFShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
-const W3 = new T.Scene(), cam = new T.PerspectiveCamera(74, 1, 0.08, 400), V3 = new T.Scene(), vcam = new T.PerspectiveCamera(52, 1, 0.02, 10);
+const W3 = new T.Scene(), cam = new T.PerspectiveCamera(74, 1, 0.04, 400), V3 = new T.Scene(), vcam = new T.PerspectiveCamera(52, 1, 0.02, 10);
 W3.fog = new T.Fog('#e9a877', 45, 190); cam.rotation.order = 'YXZ';
 const sun = new T.DirectionalLight('#ffd9a8', 3.1), hemi = new T.HemisphereLight('#a9bdf0', '#a2614a', 1.75), lamp = new T.SpotLight('#ffe9c4', 0, 26, 0.85, 0.7, 0.5), coreL = new T.PointLight('#ffc65a', 40, 22, 1.4), fireL = new T.PointLight('#ff8a35', 14, 14, 1.4);
 sun.position.set(-34, 50, -26); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -40, near: 5, far: 140 });
-fireL.position.set(0, 1.6, -16.9); W3.add(sun, hemi, lamp, lamp.target, coreL, fireL);
+Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -62, near: 5, far: 190 });
+fireL.position.set(0, 1.6, -24.9); W3.add(sun, hemi, lamp, lamp.target, coreL, fireL);
 V3.add(new T.HemisphereLight('#c9d4ff', '#a2614a', 1.7), at3(new T.DirectionalLight('#ffe0b8', 1.9), -2, 3, 2));
 function fit() {
   renderer.setPixelRatio(CHEAP ? 0.5 : min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight, false);
@@ -873,7 +1063,7 @@ addEventListener('resize', fit);
 
 // The ground's own colours: strata bands drawn by height, the brief's signature
 const GLSL = `
-  uniform float uD[3]; varying vec3 vWp; float gFacet = 0.0;
+  uniform float uD[5]; varying vec3 vWp; float gFacet = 0.0;
   float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float ns(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
     return mix(mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y),
@@ -883,12 +1073,14 @@ const GLSL = `
     vec3 c = vec3(.47,.085,.042), a = vec3(.62,.155,.068); float f = 2.3, sharp = .35;
     if (p.y > 3.) { c = mix(vec3(.50,.13,.09), vec3(.72,.30,.12), step(.5, fract(p.y*.11+n*.1))); a = c*1.25; f = 1.1; gFacet = .7; }
     else if (y+e < -${BED}.) { c = vec3(.035,.025,.045); a = c*1.6; gFacet = 1.; }
+    else if (y+e < -uD[4]) { c = vec3(.17,.012,.075); a = vec3(.52,.05,.22); f = 1.5; sharp = .05; gFacet = 1.; }
+    else if (y+e < -uD[3]) { c = vec3(.022,.12,.105); a = vec3(.07,.30,.24); f = 1.2; sharp = .06; gFacet = .9; }
     else if (y+e < -uD[2]) { c = vec3(.135,.045,.23); a = vec3(.27,.09,.40); f = 1.7; sharp = .08; gFacet = .95; }
     else if (y+e < -uD[1]) { c = vec3(.10,.20,.32); a = vec3(.19,.33,.46); f = 1.35; sharp = .1; gFacet = .85; }
     else if (y+e < -uD[0]) { c = vec3(.66,.33,.055); a = vec3(.86,.50,.13); f = 1.9; sharp = .2; gFacet = .25; }
     float b = fract((y + e*1.4)*f*.5); b = smoothstep(.0, sharp, b) * (1. - smoothstep(1.-sharp, 1., b)) * step(.42, b + .3*h31(vec3(floor((y+e*1.4)*f*.5))));
     c = mix(c, a, b*.75*(p.y > -.35 && p.y < 3. ? .3 : 1.)); return c * (.82 + .26*g + .16*(n-.5)); }`;
-const uD = { value: [6, 14, 24] }, ground = new T.MeshLambertMaterial();
+const uD = { value: DEPTH.slice(1, 6) }, ground = new T.MeshLambertMaterial({ side: T.DoubleSide, shadowSide: T.BackSide }); // earth from inside too, never the sky through it
 ground.onBeforeCompile = s => {
   s.uniforms.uD = uD;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position;');
@@ -931,9 +1123,9 @@ function redrawChunks(limit) { // only the changed ones; the rest keep the mesh 
 
 // The crater around the claim, its sky and its camp
 function surroundings() {
-  const L = [-120, -104, -90, -78, -68, -59, -51, -44, -38, -33, -28, -23, -19, -15.75, -10, -5, 0, 5, 10, 15.75, 19, 23, 28, 33, 38, 44, 51, 59, 68, 78, 90, 104, 120], n = L.length, P = [], I = [];
+  const L = [-140, -122, -107, -94, -83, -73, -64, -56, -49, -43, -38, -33, -28, -23.75, -16, -8, 0, 8, 16, 23.75, 28, 33, 38, 43, 49, 56, 64, 73, 83, 94, 107, 122, 140], n = L.length, P = [], I = [];
   for (const z of L) for (const x of L) P.push(x, groundH(x, z), z);
-  for (let k = 0; k < n - 1; k++) for (let i = 0; i < n - 1; i++) { if (abs(L[i] + L[i + 1]) < 30 && abs(L[k] + L[k + 1]) < 30 && L[i] >= -15.75 && L[i + 1] <= 15.75 && L[k] >= -15.75 && L[k + 1] <= 15.75) continue; const a = i + n * k; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+  for (let k = 0; k < n - 1; k++) for (let i = 0; i < n - 1; i++) { if (L[i] >= -23.75 && L[i + 1] <= 23.75 && L[k] >= -23.75 && L[k + 1] <= 23.75) continue; const a = i + n * k; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new T.Mesh(g, ground); m.receiveShadow = true; W3.add(m);
   const sky = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { s: { value: sun.position.clone().normalize() } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
@@ -944,12 +1136,12 @@ function surroundings() {
   sky.renderOrder = -1; W3.add(sky); W3.userData.sky = sky;
   // Camp: tent, crates, barrels, lamp posts, claim flags, fallen meteor stones
   const c = [], add = (list, x, z, r = 0) => { const q = mk(list); q.position.set(x, groundH(x, z), z); q.rotation.y = r; W3.add(q); };
-  add([[new T.ConeGeometry(2.4, 2.4, 4), CR, 0, 1.2, 0, 0, PI / 4], [box(0.9, 1.3, 0.1), BK, 0, 0.62, 1.12, -0.5], [box(0.12, 2.9, 0.12), WD, 0, 1.45, 0]], 13, -25, 0.3);
-  add([[box(1.1, 1.1, 1.1), WD, 0, 0.55, 0], [box(1.16, 0.16, 1.16), BK, 0, 0.55, 0], [box(0.8, 0.8, 0.8), WD, 1.15, 0.4, 0.2, 0, 0.4], [box(0.7, 0.7, 0.7), OR, 0.1, 1.45, 0, 0, 0.5]], 9.6, -24, 0.2);
-  add([0, 1, 2].flatMap(i => [[cyl(0.4, 0.4, 1.1, 9), i === 1 ? OR : '#3fb5b0', i * 0.86, 0.55, (i % 2) * 0.4], [cyl(0.43, 0.43, 0.12, 9), BK, i * 0.86, 0.72, (i % 2) * 0.4]]), -4.6, -23.2);
-  for (const [x, z] of [[-15.4, -22.4], [15.4, -22.4], [22.6, 15], [-22.6, 15]]) { add([[box(0.5, 0.2, 0.5), DK, 0, 0.1, 0], [cyl(0.08, 0.12, 4.4, 6), DK, 0, 2.2, 0], [box(0.9, 0.12, 0.3), DK, 0.35, 4.4, 0], [box(0.45, 0.26, 0.34), CR, 0.7, 4.25, 0]], x, z, x > 0 ? PI : 0); }
-  for (const x of [-15.5, 15.5]) for (const z of [-15.5, 15.5]) add([[cyl(0.06, 0.06, 2.2, 5), WD, 0, 1.1, 0], [box(0.9, 0.45, 0.05), OR, 0.48, 1.9, 0], [box(0.3, 0.45, 0.06), BK, 0.48, 1.9, 0]], x, z, vr() * 0.6);
-  for (let i = 0; i < 46; i++) { const a = vr() * 6.28, r = 25 + vr() * 36, x = cos(a) * r, z = sin(a) * r, s = 0.3 + vr() * vr() * 2.6; if (hypot(x, z + 24) < 14) continue; c.push([new T.DodecahedronGeometry(s), ['#7a4034', '#8f4b38', '#5d3a44'][i % 3], x, groundH(x, z) + s * 0.25, z, vr() * 3, vr() * 3, vr() * 3]); }
+  add([[new T.ConeGeometry(2.4, 2.4, 4), CR, 0, 1.2, 0, 0, PI / 4], [box(0.9, 1.3, 0.1), BK, 0, 0.62, 1.12, -0.5], [box(0.12, 2.9, 0.12), WD, 0, 1.45, 0]], 13, -33, 0.3);
+  add([[box(1.1, 1.1, 1.1), WD, 0, 0.55, 0], [box(1.16, 0.16, 1.16), BK, 0, 0.55, 0], [box(0.8, 0.8, 0.8), WD, 1.15, 0.4, 0.2, 0, 0.4], [box(0.7, 0.7, 0.7), OR, 0.1, 1.45, 0, 0, 0.5]], 9.6, -32, 0.2);
+  add([0, 1, 2].flatMap(i => [[cyl(0.4, 0.4, 1.1, 9), i === 1 ? OR : '#3fb5b0', i * 0.86, 0.55, (i % 2) * 0.4], [cyl(0.43, 0.43, 0.12, 9), BK, i * 0.86, 0.72, (i % 2) * 0.4]]), -4.6, -31.2);
+  for (const [x, z] of [[-15.4, -30.4], [15.4, -30.4], [30.6, 21], [-30.6, 21]]) { add([[box(0.5, 0.2, 0.5), DK, 0, 0.1, 0], [cyl(0.08, 0.12, 4.4, 6), DK, 0, 2.2, 0], [box(0.9, 0.12, 0.3), DK, 0.35, 4.4, 0], [box(0.45, 0.26, 0.34), CR, 0.7, 4.25, 0]], x, z, x > 0 ? PI : 0); }
+  for (const x of [-23.5, 23.5]) for (const z of [-23.5, 23.5]) add([[cyl(0.06, 0.06, 2.2, 5), WD, 0, 1.1, 0], [box(0.9, 0.45, 0.05), OR, 0.48, 1.9, 0], [box(0.3, 0.45, 0.06), BK, 0.48, 1.9, 0]], x, z, vr() * 0.6);
+  for (let i = 0; i < 90; i++) { const a = vr() * 6.28, r = 33 + vr() * 42, x = cos(a) * r, z = sin(a) * r, s = 0.3 + vr() * vr() * 2.6; if (hypot(x, z + 32) < 15 || (max(abs(x), abs(z)) < 41 && z > -35)) continue; c.push([new T.DodecahedronGeometry(s), ['#7a4034', '#8f4b38', '#5d3a44'][i % 3], x, groundH(x, z) + s * 0.25, z, vr() * 3, vr() * 3, vr() * 3]); }
   W3.add(mk(c, 0.05));
 }
 
@@ -960,7 +1152,11 @@ const instanced = (parts, n, mat = MAT) => { const m = new T.InstancedMesh(mk(pa
 let oreMesh = [], oreSlot = [], chipMesh, lumpMesh, beltMesh, boxes = [];
 const chipL = [], lumps = [];
 function chips(p, color, n, v) { for (let i = 0; i < n && chipL.length < 420; i++) chipL.push({ x: p.x, y: p.y + 0.05, z: p.z, vx: (vr() - 0.5) * v, vy: 1 + vr() * v * 0.7, vz: (vr() - 0.5) * v, t: 0.5 + vr() * 0.45, s: 0.045 + vr() * 0.08, r: vr() * 6, c: new T.Color(color).offsetHSL(0, 0, (vr() - 0.4) * 0.12) }); }
-function hideOre(n) { const [m, i] = oreSlot[n]; m.setMatrixAt(i, HIDE); m.instanceMatrix.needsUpdate = true; }
+function showOre(n) { // a crystal is drawn once the digging comes near it
+  if (sample(ore.x[n], ore.y[n], ore.z[n]) > 0.8) return; const m = oreMesh[ore.k[n]], i = m.count++, s = 0.85 + vr() * 0.6;
+  m.setMatrixAt(i, M0.compose(P0.set(ore.x[n], ore.y[n], ore.z[n]), Q0.setFromEuler(E0.set(vr() * 0.8, vr() * 6, vr() * 0.8)), S0.set(s, s, s))); m.instanceMatrix.needsUpdate = true; oreSlot[n] = [m, i];
+}
+function hideOre(n) { if (!oreSlot[n]) return; const [m, i] = oreSlot[n]; m.setMatrixAt(i, HIDE); m.instanceMatrix.needsUpdate = true; }
 function sign(text) { // a small board over a machine that needs you
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 640; c.height = 128;
   x.font = '600 46px Bahnschrift, "Segoe UI", sans-serif'; const w = min(630, x.measureText(text).width + 100), o = (640 - w) / 2;
@@ -973,14 +1169,14 @@ function setSign(v, text, y) { if (v.signText !== text) { if (v.sign) { v.g.remo
 function drop(v) { v.g.removeFromParent(); for (const e of v.extra) e.removeFromParent(); }
 
 function resetLooks() { // a new dig: the crystals of this ground, and no machines
-  for (const v of views.values()) drop(v); views.clear(); chipL.length = lumps.length = 0; uD.value = [DEPTH[1], DEPTH[2], DEPTH[3]];
+  for (const v of views.values()) drop(v); views.clear(); chipL.length = lumps.length = 0; uD.value = DEPTH.slice(1, 6); marks = [];
   for (const m of oreMesh) { m.removeFromParent(); m.dispose(); } oreSlot = [];
-  oreMesh = [0, 1, 2].map(k => { const n = ore.k.filter(o => o === k).length, c = KCOL[4 + k], m = instanced(MODEL.crystal('#ffffff'), max(1, n), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.38 })); let i = 0;
-    ore.k.forEach((o, id) => { if (o !== k) return; const s = 0.85 + vr() * 0.6; m.setMatrixAt(i, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.setFromEuler(E0.set(vr() * 0.8, vr() * 6, vr() * 0.8)), S0.set(s, s, s))); oreSlot[id] = [m, i++]; }); m.count = i; return m; });
+  oreMesh = ORES.map((_, k) => { const c = KCOL[ND + k]; return instanced(MODEL.crystal('#ffffff'), max(1, ore.k.filter(o => o === k).length), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.38 })); });
+  for (let n = 0; n < ore.n; n++) if (ore.live[n]) showOre(n);
   redrawChunks(999); toolLv = 0;
 }
 function tint(m, L) { m.children[0].material.color.copy(KCOL[L.k.indexOf(max(...L.k))]); }
-let ALPHA = 1, clockT = 0;
+const UP = new T.Vector3(0, 1, 0); let ALPHA = 1, clockT = 0, scanMesh, toolBeam;
 function syncWorld(dt) { // state to screen
   clockT += dt; flare = max(0, flare - dt * 2.5); const s = state;
   redrawChunks(8);
@@ -997,22 +1193,39 @@ function syncWorld(dt) { // state to screen
     const run = d.st === 'run'; v.g.position.set(d.x + (run ? (vr() - 0.5) * 0.03 : 0), d.y, d.z); if (run) v.bit.rotation.y += dt * 14; v.bit.position.y = 0.95 + (run ? sin(clockT * 9) * 0.08 : 0);
     const f = clamp(d.load.kg / S1.autoCap(), 0, 1); v.heap.visible = f > 0.02; v.heap.scale.y = max(0.02, f * 0.9); if (f > 0.02) tint(v.heap, d.load); setSign(v, d.sign || '', 4);
   }
+  for (const h of s.hubs) {
+    seen.add(h.id); if (!views.has(h.id)) { const v = MODEL.hub(); views.set(h.id, v); W3.add(v.g); v.g.position.set(h.x, 0, h.z); v.g.rotation.y = h.face; }
+    h.dr.forEach((d, i) => { const key = `${h.id}-${i}`; seen.add(key); let v = views.get(key); if (!v) { v = MODEL.drone(); views.set(key, v); W3.add(v.g); } const air = d.st !== 'rest' || !d.home;
+      v.g.position.set(d.x, d.y + (air ? sin(clockT * 5 + i) * 0.06 : 0), d.z); v.g.rotation.set(air ? 0.18 : 0, d.yaw, 0, 'YXZ'); v.heap.visible = d.load.kg > 0.5; if (v.heap.visible) tint(v.heap, d.load); });
+  }
+  if (s.gate) for (const [key, q] of [['gate', s.gate], ['home', { ...HOMEGATE, y: 0, face: PI / 2.6 }]]) { seen.add(key); let v = views.get(key); if (!v) { v = MODEL.gate(); views.set(key, v); W3.add(v.g); } v.g.position.set(q.x, q.y, q.z); v.g.rotation.y = q.face; v.swirl.rotation.z -= dt * 2.4; }
+  for (const d of s.dishes) {
+    seen.add(d.id); let v = views.get(d.id); if (!v) { v = MODEL.dish(); views.set(d.id, v); W3.add(v.g); v.g.position.set(d.x, 0, d.z); }
+    const left = S1.dishT() - d.t, f = clamp(left / 6, 0, 1); v.rock.visible = v.pull.visible = left < 6; v.rock.position.set(0, 2.4 + f * f * 60, 0); v.rock.rotation.set(clockT, clockT * 0.7, 0); v.pull.position.y = 1.4 + (1 + f * f * 60) / 2; v.pull.scale.set(0.9, 1 + f * f * 60, 0.9);
+  }
+  for (const d of s.lasers) {
+    seen.add(d.id); let v = views.get(d.id); if (!v) { v = MODEL.laser(); views.set(d.id, v); W3.add(v.g, ...v.extra); v.g.position.set(d.x, 0, d.z); v.sat.position.set(d.x, 34, d.z); }
+    v.g.position.x = d.x; v.g.position.z = d.z; v.sat.position.x += (d.x - v.sat.position.x) * min(1, dt * 2); v.sat.position.z += (d.z - v.sat.position.z) * min(1, dt * 2);
+    const on = d.st === 'run', x = d.hx ?? d.x, z = d.hz ?? d.z, y = d.hy ?? d.y; v.g.position.y = d.y + 0.25; v.ring.scale.setScalar(tune.laser_width); v.sat.rotation.y += dt * 0.15; setSign(v, d.sign || '', 4);
+    for (const [b, w] of [[v.beam, 0.07], [v.glow, 0.26 + sin(clockT * 30) * 0.06]]) { b.visible = on; P0.set(x - d.x, y - 32, z - d.z); b.scale.set(w, P0.length(), w); b.quaternion.setFromUnitVectors(UP, S0.copy(P0).normalize()); b.position.set((x + d.x) / 2, (y + 32) / 2, (z + d.z) / 2); }
+  }
   for (const [id, v] of views) if (!seen.has(id)) { drop(v); views.delete(id); }
   // belts and what rides them
   let n = 0; for (const k in s.belt) { const r = ringPos(+k); beltMesh.setMatrixAt(n++, M0.compose(P0.set(r.x, 0, r.z), Q0.setFromEuler(E0.set(0, r.nx ? PI / 2 : 0, 0)), S0.set(1, 1, 1))); } beltMesh.count = n; beltMesh.instanceMatrix.needsUpdate = true;
-  n = 0; const lump = (x, y, z, sc, k, r) => { if (n < 900) { lumpMesh.setMatrixAt(n, M0.compose(P0.set(x, y, z), Q0.setFromEuler(E0.set(r, r * 1.7, 0)), S0.set(sc, sc, sc))); lumpMesh.setColorAt(n++, KCOL[k]); } };
+  n = 0; const lump = (x, y, z, sc, k, r) => { if (n < 1600) { lumpMesh.setMatrixAt(n, M0.compose(P0.set(x, y, z), Q0.setFromEuler(E0.set(r, r * 1.7, 0)), S0.set(sc, sc, sc))); lumpMesh.setColorAt(n++, KCOL[k]); } };
   const big = 0.9 + s.lv.belt * 0.12; for (const o of s.items) { const r = ringPos(o.s); lump(r.x, 0.68, r.z, 0.24 * big, o.k, o.load.kg); }
   for (const l of lumps) { l.t += dt; if (l.t < 0) continue; const f = min(1, l.t / l.d), to = l.to === 'you' ? { x: s.p.x + cos(s.p.yaw) * 0.3, y: s.p.y + 1.1, z: s.p.z - sin(s.p.yaw) * 0.3 } : l.to; lump(lerp(l.x, to.x, f), lerp(l.y, to.y, f) + sin(f * PI) * (l.arc || 0.4), lerp(l.z, to.z, f), l.s, l.k, l.t * 9); }
   for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i].t >= lumps[i].d) lumps.splice(i, 1);
   lumpMesh.count = n; lumpMesh.instanceMatrix.needsUpdate = true; if (lumpMesh.instanceColor) lumpMesh.instanceColor.needsUpdate = true;
   for (let i = chipL.length - 1; i >= 0; i--) { const c = chipL[i]; c.t -= dt; c.vy -= 11 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.t <= 0) chipL.splice(i, 1); }
-  if (floor(clockT * 5) !== floor((clockT - dt) * 5)) chipL.push({ x: -0.9 + (vr() - 0.5) * 0.4, y: 5.8, z: -19.8, vx: 0.5, vy: 13, vz: 0.1, t: 1.6, s: 0.22 + vr() * 0.2, r: vr() * 6, c: new T.Color('#5b4450') });
+  if (floor(clockT * 5) !== floor((clockT - dt) * 5)) chipL.push({ x: -0.9 + (vr() - 0.5) * 0.4, y: 5.8, z: -27.8, vx: 0.5, vy: 13, vz: 0.1, t: 1.6, s: 0.22 + vr() * 0.2, r: vr() * 6, c: new T.Color('#5b4450') });
   chipL.forEach((c, i) => { const q = c.s * min(1, c.t * 3); chipMesh.setMatrixAt(i, M0.compose(P0.set(c.x, c.y, c.z), Q0.setFromEuler(E0.set(c.r + c.t * 6, c.r, 0)), S0.set(q, q, q))); chipMesh.setColorAt(i, c.c); }); chipMesh.count = chipL.length; chipMesh.instanceMatrix.needsUpdate = true; if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true;
   // fire, partner, core
   fixed.furnace.fire.forEach((f, i) => { f.scale.set(1, (0.6 + 0.4 * sin(clockT * (7 + i) + i * 2)) * (1 + flare * 0.9), 1); }); fireL.intensity = 14 + sin(clockT * 11) * 2 + flare * 22;
   poseMate(mateView, s.mate, dt);
   const c = s.core, held = c.held; coreView.g.visible = !held || scene !== 'play'; coreView.g.position.set(c.x, c.y + sin(clockT * 1.4) * 0.12, c.z); coreView.shell.rotation.y += dt * (0.4 + c.pull * 9); coreView.orbit.rotation.y -= dt * 0.9; coreView.g.scale.setScalar(1 - c.pull * 0.25);
   if (held) coreL.position.set(s.p.x - sin(s.p.yaw), s.p.y + 1.2, s.p.z - cos(s.p.yaw)); else coreL.position.set(c.x, c.y + 0.2, c.z);
+  marksT -= dt; n = 0; if (marksT > 0) for (const id of marks) if (ore.live[id]) { const q = (0.2 + 0.05 * sin(clockT * 6 + id)) * min(1, marksT) * clamp(hypot(ore.x[id] - s.p.x, ore.y[id] - s.p.y - 1.5, ore.z[id] - s.p.z) / 7, 0.12, 1); scanMesh.setMatrixAt(n, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.identity(), S0.set(q, q * 1.5, q))); scanMesh.setColorAt(n++, KCOL[ND + ore.k[id]]); } scanMesh.count = n; if (n) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
   syncGhost();
 }
 function poseMate(v, m, dt) {
@@ -1024,20 +1237,23 @@ function poseMate(v, m, dt) {
 const GOOD = new T.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.45, depthWrite: false }), BAD = new T.MeshBasicMaterial({ color: '#ff5a45', transparent: true, opacity: 0.45, depthWrite: false });
 function syncGhost() {
   const g = state.ghost, key = g && scene === 'play' ? `${g.n}` : '';
-  if (key !== ghostKey) { ghostKey = key; if (ghostView) { ghostView.removeFromParent(); ghostView = null; } if (key) { ghostView = new T.Group(); if (g.n < 3) { const m = g.n === 1 ? MODEL.hoist() : MODEL.drill(); if (g.n === 1) { m.pile.removeFromParent(); ghostView.userData.ring = new T.Mesh(new T.RingGeometry(0.93, 1, 48), GOOD); } else m.heap.removeFromParent(); ghostView.userData.m = m; ghostView.add(m.g); if (ghostView.userData.ring) { ghostView.userData.ring.rotation.x = -PI / 2; ghostView.add(ghostView.userData.ring); } } else ghostView.userData.cells = Array.from({ length: 76 }, () => { const b = new T.Mesh(box(0.96, 0.5, 1), GOOD); ghostView.add(b); return b; }); W3.add(ghostView); } }
+  if (key !== ghostKey) { ghostKey = key; if (ghostView) { ghostView.removeFromParent(); ghostView = null; } if (key) { ghostView = new T.Group(); if (g.n !== 3) { const m = MODEL[{ 1: 'hoist', 2: 'drill', 4: 'hub', 5: 'gate', 6: 'dish', 7: 'laser' }[g.n]](); for (const q of ['pile', 'heap', 'rock', 'pull']) if (m[q]) m[q].removeFromParent(); if (g.n === 1 || g.n === 7) ghostView.userData.ring = new T.Mesh(new T.RingGeometry(0.93, 1, 48), GOOD); ghostView.userData.m = m; ghostView.add(m.g); if (ghostView.userData.ring) { ghostView.userData.ring.rotation.x = -PI / 2; ghostView.add(ghostView.userData.ring); } } else ghostView.userData.cells = Array.from({ length: RING / 2 + 2 }, () => { const b = new T.Mesh(box(0.96, 0.5, 1), GOOD); ghostView.add(b); return b; }); W3.add(ghostView); } }
   if (!ghostView) return; const mat = g.why || state.money < g.cost ? BAD : GOOD, u = ghostView.userData;
   if (g.n === 3) { u.cells.forEach((b, i) => { b.visible = i < g.cells.length; if (b.visible) { const r = ringPos(g.cells[i][0]); b.position.set(r.x, 0.35, r.z); b.rotation.y = r.nx ? PI / 2 : 0; b.material = mat; } }); return; }
-  u.m.g.position.set(g.x, g.y, g.z); if (g.n === 1) { u.m.g.rotation.y = g.face; u.m.boom.rotation.y = g.ang - g.face; const r = S1.catch(); u.ring.position.set(g.bx, topY(g.bx, g.bz) + 0.25, g.bz); u.ring.scale.set(r, r, 1); u.ring.material = mat; }
+  u.m.g.position.set(g.x, g.y, g.z); if (g.n === 1) { u.m.g.rotation.y = g.face; u.m.boom.rotation.y = g.ang - g.face; const r = S1.catch(); u.ring.position.set(g.bx, topY(g.bx, g.bz) + 0.25, g.bz); u.ring.scale.set(r, r, 1); u.ring.material = mat; } else if (g.face !== undefined) u.m.g.rotation.y = g.face;
+  if (g.n === 7) { u.ring.position.set(g.x, g.y + 0.3, g.z); u.ring.scale.set(tune.laser_width, tune.laser_width, 1); u.ring.material = mat; }
   u.m.g.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; } });
 }
 function syncView(dt) { // the camera, the lamp and the hands
   const p = state.p, a = ALPHA, x = lerp(p.px, p.x, a), y = lerp(p.py, p.y, a), z = lerp(p.pz, p.z, a), deep = clamp(-y / 22, 0, 1);
-  cam.position.set(x, y + EYE + p.off + sin(p.bob * 3) * 0.035, z); cam.rotation.set(p.pitch, p.yaw, 0);
+  const c = camAt(a); cam.position.set(c.x, c.y, c.z); cam.rotation.set(p.pitch, p.yaw, 0);
   const [dx, dy, dz] = facing(); lamp.position.set(x, y + 1.8, z); lamp.target.position.set(x + dx * 5, y + 1.6 + dy * 5, z + dz * 5); lamp.intensity = lerp(0, 4.5, clamp((-y - 1) / 9, 0, 1)); mood(deep);
   if (toolLv !== state.lv.tool) { if (toolView) toolView.g.removeFromParent(); toolLv = state.lv.tool; toolView = MODEL.tool(toolLv); V3.add(toolView.g); }
   const s = p.swing, dig = toolLv < 3 ? sin(s * PI) : 0, v = hypot(p.vx, p.vz), b = p.ground ? min(1, v / 5) : 0, shake = toolLv > 2 && s > 0 ? (vr() - 0.5) * 0.014 : 0;
   toolView.g.visible = !state.core.held && !state.shop; toolView.g.position.set(0.36 + sin(p.bob * 1.5) * 0.016 * b + shake - dig * 0.06, -0.3 + abs(cos(p.bob * 1.5)) * 0.018 * b + shake - (state.build ? 0.35 : 0) - dig * 0.02, -0.62 - dig * 0.22 + (toolLv > 2 && s > 0 ? -0.05 : 0));
   toolView.g.rotation.set(0.12 - dig * 0.55, 0.16, 0.05 + dig * 0.12); if (toolView.bit && s > 0) toolView.bit.rotation.z += dt * 26;
+  const bm = p.beam, lit = toolLv >= BEAM && s > 0 && bm && toolView.g.visible; toolBeam.visible = !!lit;
+  if (lit) { const c0 = cos(p.yaw), s0 = sin(p.yaw), ox = x + c0 * 0.3 + dx * 0.9, oy = y + EYE - 0.24 + dy * 0.9, oz = z - s0 * 0.3 + dz * 0.9, w = (0.03 + (toolLv - BEAM) * 0.012) * (0.7 + 0.3 * sin(clockT * 60)); P0.set(bm.x - ox, bm.y - oy, bm.z - oz); toolBeam.scale.set(w, P0.length(), w); toolBeam.quaternion.setFromUnitVectors(UP, S0.copy(P0).normalize()); toolBeam.position.set((bm.x + ox) / 2, (bm.y + oy) / 2, (bm.z + oz) / 2); toolBeam.material.color.set(BEAMC[toolLv - BEAM]); }
   heldCore.visible = state.core.held; heldCore.position.set(0, -0.34, -0.85); heldCore.rotation.y += dt * 0.6;
 }
 let heldCore; const FAR = new T.Color('#e9a877'), DEEPC = new T.Color('#1a1226');
@@ -1051,32 +1267,38 @@ function setup() {
   for (const [k, p] of [['furnace', FURN], ['bench', BENCH], ['pad', PAD]]) { fixed[k] = MODEL[k](); fixed[k].g.position.set(p.x, 0, p.z); W3.add(fixed[k].g); }
   mateView = MODEL.mate(); const nm = sign('Çırak · bot'); nm.scale.set(1.9, 0.38, 1); nm.position.y = 2.35; mateView.g.add(nm); coreView = MODEL.core(); W3.add(mateView.g, coreView.g);
   heldCore = MODEL.core().g; heldCore.scale.setScalar(0.24); V3.add(heldCore);
-  chipMesh = instanced([[new T.TetrahedronGeometry(1), '#ffffff']], 460, new T.MeshLambertMaterial()); lumpMesh = instanced([[ico(1), '#ffffff']], 900, new T.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.04 })); beltMesh = instanced(MODEL.beltCell(), RING); beltMesh.castShadow = true;
+  chipMesh = instanced([[new T.TetrahedronGeometry(1), '#ffffff']], 460, new T.MeshLambertMaterial()); lumpMesh = instanced([[ico(1), '#ffffff']], 1600, new T.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.012 })); beltMesh = instanced(MODEL.beltCell(), RING); beltMesh.castShadow = true;
+  scanMesh = instanced([[new T.OctahedronGeometry(1), '#ffffff']], 120, new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.85, fog: false })); scanMesh.renderOrder = 4; toolBeam = beamMesh('#ffffff', 0.85); toolBeam.visible = false; W3.add(toolBeam);
   for (let i = 0; i < 12; i++) { const b = new T.LineSegments(new T.EdgesGeometry(box(8, 8, 8)), new T.LineBasicMaterial({ color: '#7dffb0', transparent: true, depthTest: false, fog: false })); b.visible = false; W3.add(b); boxes.push(b); }
 }
 
 // ---- The screen over the game ------------------------------------------------------------------
 const ICON = ['<svg viewBox="0 0 40 40"><path d="M8 38V8h22M8 16l9-8M4 38h9" stroke="#ff8a2b" stroke-width="4" fill="none"/><path d="M29 8v13" stroke="#ffeeda" stroke-width="2"/><path d="M22 21h14l-3 11h-8z" fill="#ffeeda"/></svg>',
   '<svg viewBox="0 0 40 40"><path d="M5 34L14 14M35 34L26 14" stroke="#ff8a2b" stroke-width="4"/><path d="M11 4h18v11H11z" fill="#ffeeda"/><path d="M15 17h10l-5 21z" fill="#43e0cf"/><path d="M14 22l12 4M15 28l9 3" stroke="#251820" stroke-width="2"/></svg>',
-  '<svg viewBox="0 0 40 40"><path d="M3 24h34v8H3z" fill="#ff8a2b"/><path d="M8 28h4M18 28h4M28 28h4" stroke="#251820" stroke-width="3"/><path d="M8 22l3-8 8 1 1 7zM23 22l2-10 8 3 1 7z" fill="#ffeeda"/></svg>'];
+  '<svg viewBox="0 0 40 40"><path d="M3 24h34v8H3z" fill="#ff8a2b"/><path d="M8 28h4M18 28h4M28 28h4" stroke="#251820" stroke-width="3"/><path d="M8 22l3-8 8 1 1 7zM23 22l2-10 8 3 1 7z" fill="#ffeeda"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M6 10l28 20M34 10L6 30" stroke="#ff8a2b" stroke-width="4"/><path d="M13 14h14v12H13z" fill="#ffeeda"/><path d="M1 8h11M28 8h11M1 32h11M28 32h11" stroke="#43e0cf" stroke-width="4"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M20 2l13 8v20l-13 8-13-8V10z" fill="none" stroke="#ff8a2b" stroke-width="5"/><path d="M20 10l7 5v10l-7 5-7-5V15z" fill="#43e0cf"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M5 38l5-20M35 38l-5-20M4 37h32" stroke="#ff8a2b" stroke-width="4"/><path d="M13 5l10-3 7 7-2 10-11 3-7-8z" fill="#ffeeda"/><path d="M20 26v8" stroke="#43e0cf" stroke-width="4"/></svg>',
+  '<svg viewBox="0 0 40 40"><path d="M1 5h12v9H1zM27 5h12v9H27z" fill="#6fa9d8"/><path d="M14 3h12v13H14z" fill="#ffeeda"/><path d="M20 16v18" stroke="#ff5ad0" stroke-width="4"/><path d="M8 36h24" stroke="#ff8a2b" stroke-width="4"/></svg>'];
 const seenText = new Map(), setT = (id, s) => { if (seenText.get(id) !== s) { seenText.set(id, s); $(id).textContent = s; } }, setH = (id, s) => { if (seenText.get(id) !== s) { seenText.set(id, s); $(id).innerHTML = s; } };
 const show = (id, on) => { const e = $(id); if (e.hidden === on) e.hidden = !on; };
 const keyRows = CONTROLS.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); $('keys').innerHTML = $('keys2').innerHTML = keyRows;
-const DMAX = 42;
-function drawStrata() { $('strata').innerHTML = LAYERS.map((n, i) => { const a = DEPTH[i], b = i < 4 ? DEPTH[i + 1] : DMAX; return `<div class="col" style="top:${a / DMAX * 100}%;height:${(b - a) / DMAX * 100}%;background:${LCOL[i]}"></div>` + (i < 4 ? `<div class="nm" style="top:${(a + b) / 2 / DMAX * 100}%">${n}</div>` : ''); }).join('') + `<svg style="top:${36.4 / DMAX * 100}%" viewBox="0 0 20 20"><path d="M10 0l2.5 7L20 10l-7.500 3L10 20l-2.500-7L0 10l7.500-3z" fill="#ffd76a" stroke="#1c1216"/></svg><div class="ln" id="ln"></div><div class="me" id="me"></div>`; seenText.delete('me'); }
+const DMAX = BED + 2;
+function drawStrata() { $('strata').innerHTML = LAYERS.map((n, i) => { const a = DEPTH[i], b = i < ND ? DEPTH[i + 1] : DMAX; return `<div class="col" style="top:${a / DMAX * 100}%;height:${(b - a) / DMAX * 100}%;background:${LCOL[i]}"></div>` + (i < ND ? `<div class="nm" style="top:${(a + b) / 2 / DMAX * 100}%">${n}</div>` : ''); }).join('') + `<svg style="top:${57.6 / DMAX * 100}%" viewBox="0 0 20 20"><path d="M10 0l2.5 7L20 10l-7.500 3L10 20l-2.500-7L0 10l7.500-3z" fill="#ffd76a" stroke="#1c1216"/></svg><div class="ln" id="ln"></div><div class="me" id="me"></div>`; seenText.delete('me'); }
 const PJ = new T.Vector3();
 function syncHud() {
   const s = state, play = scene === 'play' || scene === 'pause' || scene === 'results';
-  show('hud', scene === 'play'); show('title', scene === 'title'); show('pause', scene === 'pause'); show('results', scene === 'results'); show('shop', scene === 'play' && s.shop); $('hud').style.visibility = s.shop ? 'hidden' : ''; if (!play) return;
-  if (scene === 'pause') setT('again', s.sure ? 'Emin misin? Baştan başlamak için bir kez daha R' : 'R: kazıya baştan başla');
-  if (scene !== 'play') return;
+  show('hud', scene === 'play'); show('title', scene === 'title'); show('pause', scene === 'pause'); show('results', scene === 'results'); show('shop', scene === 'play' && s.shop); $('hud').style.visibility = s.shop ? 'hidden' : ''; 
+  if (scene === 'title') { setT('start', hasSave ? 'Kaldığın yerden devam için Enter ya da tık' : 'Başlamak için Enter ya da tık'); setT('fresh', !hasSave ? '' : state.sure ? 'Emin misin? Kayıtlı kazıyı silmek için bir kez daha R' : 'R: kaydı sil, baştan başla'); }
+  if (scene === 'pause') setT('again', s.sure ? 'Emin misin? Baştan başlamak için bir kez daha R' : 'Oyun kendiliğinden kaydedilir. R: kazıya baştan başla');
+  if (!play || scene !== 'play') return;
   if (s.shop) { if (canKey() !== shopKey) drawShop((document.activeElement && document.activeElement.dataset.k) || 'tool'); $('shopcash').textContent = fmt(s.money); }
   setT('money', fmt(s.shown)); setT('rate', s.rate > 1 ? `kendiliğinden ${fmt(s.rate)} / dk` : s.lv.furnace > 1 ? `satış ×${n1(S1.sale())}` : 'para');
-  const [gt, gp] = goal(); setT('goal', gt); setT('toolname', TOOLS[s.lv.tool - 1]);
-  const bag = s.bag.kg / S1.bag(), fu = s.fuel / S1.fuel(); setT('bagtxt', `${n0(s.bag.kg)} / ${n0(S1.bag())} kg`); setT('fueltxt', `${n0(max(0, s.fuel))} / ${n0(S1.fuel())}`);
+  const [gt, gp] = goal(); setT('goal', gt); setT('toolname', TOOLS[s.lv.tool - 1]); setT('scantxt', s.scanT > 0 ? `${n0(ceil(s.scanT))} sn` : 'hazır'); $('warp').style.opacity = max(0, s.warp);
+  const bag = s.bag.kg / S1.bag(), fu = s.fuel / S1.fuel(); setT('bagtxt', `${fmt(s.bag.kg)} / ${fmt(S1.bag())} kg`); setT('fueltxt', `${n0(max(0, s.fuel))} / ${n0(S1.fuel())}`);
   $('bagbar').firstChild.style.width = min(100, bag * 100) + '%'; $('fuelbar').firstChild.style.width = clamp(fu * 100, 0, 100) + '%'; $('gear').className = 'panel' + (bag > 0.99 ? ' full' : '') + (fu < 0.25 ? ' low' : '');
-  const cost = [buildCost[0](), buildCost[1](), s.ghost && s.ghost.n === 3 ? s.ghost.cost : round(tune.build_belt * tune.build_belt_growth ** s.belts)];
-  setH('build', NAMES.map((n, i) => `<div class="slot${s.money >= cost[i] ? ' can' : ''}${s.build === i + 1 ? ' on' : ''}"><div class="row">${ICON[i]}<div><b class="key">${i + 1}</b> <span class="small">${n}</span><br>${fmt(cost[i])}${i === 2 && !(s.ghost && s.ghost.n === 3) ? ' / m' : ''}</div></div></div>`).join(''));
+  const last = MACH.findIndex(m => !opened(m)); // what is open, and the next one with its depth
+  setH('build', MACH.slice(0, last < 0 ? MACH.length : last + 1).map((m, i) => { const off = i === last, c = s.ghost && s.ghost.n === i + 1 ? s.ghost.cost : buildCost[i](); return `<div class="slot${off ? ' shut' : s.money >= c ? ' can' : ''}${s.build === i + 1 ? ' on' : ''}"><div class="row">${ICON[i]}<b class="key">${i + 1}</b></div><div class="nm">${m.n}</div>${off ? `${m.at()} m'de` : i === 4 && s.gate ? 'taşı' : fmt(c) + (i === 2 && !(s.ghost && s.ghost.n === 3) ? ' / m' : '')}</div>`; }).join(''));
   const dp = max(0, -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / DMAX, 0, 1) * 100 + '%';
   let pr = ''; const g = s.ghost; if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur: ${fmt(g.cost)} para${g.n === 1 ? ' · <b>R</b> döndür' : ''} · <b>${g.n}</b> vazgeç${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX ? ' · <b>X</b> sök' : ''}`;
   if (s.core.pull > 0) pr = `Sökülüyor: %${n0(s.core.pull * 100)}`; show('prompt', !!pr && !s.shop); setH('prompt', pr);
@@ -1085,7 +1307,7 @@ function syncHud() {
   if (gp) { PJ.set(gp.x, gp.y, gp.z); const d = cam.position.distanceTo(PJ); PJ.project(cam); let x = PJ.x, y = PJ.y; if (PJ.z > 1) { x = -x; y = -0.7; } x = clamp(x, -0.86, 0.8); y = clamp(y, -0.55, 0.68); $('mark').style.transform = `translate(${(x + 1) / 2 * innerWidth}px, ${(1 - y) / 2 * innerHeight}px) translate(-50%, -100%)`; $('mark').lastElementChild.textContent = `${n0(d)} m`; }
   $('black').style.opacity = s.rescue > 0 ? min(1, (2.4 - s.rescue) * 1.6, s.rescue * 1.6) : 0; setT('black', s.rescue > 0 ? (s.lost > 1 ? `Yakıt bitti. Yüzeye çekildin, ${n0(s.lost)} kg yük kayboldu.` : 'Yakıt bitti. Yüzeye çekildin.') : '');
   show('debug', dbg); if (dbg) setT('debug', `son karede çizilen chunk: ${s.chunks.last}\ntoplam yeniden çizim: ${n0(s.chunks.total)}\nchunk sayısı: ${s.chunks.max}`);
-  boxes.forEach((b, i) => { const f = dbg && flash[i]; b.visible = !!f; if (f) { const a = f.c % CX, e = floor(f.c / CX) % CY, d = floor(f.c / (CX * CY)); b.position.set(a * 8 - 12, e * 8 + Y0 + 4, d * 8 - 12); b.material.opacity = f.t / 0.35; } });
+  boxes.forEach((b, i) => { const f = dbg && flash[i]; b.visible = !!f; if (f) { const a = f.c % CX, e = floor(f.c / CX) % CY, d = floor(f.c / (CX * CY)); b.position.set(a * 8 + 4 - HALF, e * 8 + Y0 + 4, d * 8 + 4 - HALF); b.material.opacity = f.t / 0.35; } });
 }
 let dbg = false;
 let shopKey = ''; const canKey = () => Object.keys(UPS).map(k => +(!shut(k) && state.money >= upCost(k))).join('');
@@ -1093,17 +1315,17 @@ function openShop() { state.shop = true; state.build = 0; down.clear(); unlock()
 function closeShop() { state.shop = false; hit.clear(); lock(); }
 function drawShop(focus) {
   $('shop').innerHTML = `<header><h2>Tezgâh</h2><span>Para: <b id="shopcash" style="color:#ffb43d;font-size:1.4rem">${fmt(state.money)}</b></span><span class="small">Ok tuşları ve Enter ya da tık · <span class="key">E</span> kapat</span></header><div class="cols">` + GROUPS.map(([n, ks]) => `<section><h3>${n}</h3>` + ks.map(k => {
-    const [name, top, say] = UPS[k], l = state.lv[k], c = upCost(k), end = l >= top; return `<button data-k="${k}" class="${!end && !shut(k) && state.money >= c ? 'can' : ''}"><span class="t"><span>${name}</span><span class="p">${end ? 'en üst' : shut(k) ? 'önce kur' : fmt(c)}</span></span><span class="pips">${Array.from({ length: top }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><span class="small">${say(l)}${end ? '' : '<br>sonraki: ' + say(l + 1)}</span></button>`; }).join('') + '</section>').join('') + '</div>';
+    const [name, top, say] = UPS[k], l = state.lv[k], c = upCost(k), end = l >= top; return `<button data-k="${k}" class="${!end && !shut(k) && state.money >= c ? 'can' : ''}"><span class="t"><span>${name}</span><span class="p">${end ? 'en üst' : shut(k) ? (opened(MACH.find(m => m.k === k)) ? 'önce kur' : `${MACH.find(m => m.k === k).at()} m'de`) : fmt(c)}</span></span><span class="pips">${Array.from({ length: top }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><span class="small">${say(l)}${end ? '' : '<br>sonraki: ' + say(l + 1)}</span></button>`; }).join('') + '</section>').join('') + '</div>';
   for (const b of $('shop').querySelectorAll('button')) b.onclick = () => buy(b.dataset.k);
   shopKey = canKey(); $('shop').hidden = false; const f = $('shop').querySelector(`[data-k="${focus}"]`); if (f) f.focus();
 }
 function buy(k) {
   const c = upCost(k); if (c === Infinity) return; if (shut(k) || state.money < c) { tone(150, 0.15, 'square', 0.12); return; }
-  state.money -= c; state.lv[k]++; if (k === 'fuel') state.fuel = S1.fuel(); [523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.18, 'triangle', 0.22), i * 60)); drawShop(k);
+  state.money -= c; state.lv[k]++; if (k === 'fuel') state.fuel = S1.fuel(); [523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.18, 'triangle', 0.22), i * 60)); drawShop(k); save();
 }
 function shopMove(code) {
   const flat = GROUPS.map(g => g[1]), k = document.activeElement && document.activeElement.dataset.k; let c = flat.findIndex(g => g.includes(k)); if (c < 0) c = 0; let r = max(0, flat[c].indexOf(k));
-  if (code === 'ArrowDown') r = min(flat[c].length - 1, r + 1); if (code === 'ArrowUp') r = max(0, r - 1); if (code === 'ArrowRight') c = min(2, c + 1); if (code === 'ArrowLeft') c = max(0, c - 1);
+  if (code === 'ArrowDown') r = min(flat[c].length - 1, r + 1); if (code === 'ArrowUp') r = max(0, r - 1); if (code === 'ArrowRight') c = min(flat.length - 1, c + 1); if (code === 'ArrowLeft') c = max(0, c - 1);
   r = min(r, flat[c].length - 1); const b = $('shop').querySelector(`[data-k="${flat[c][r]}"]`); if (b) b.focus();
 }
 function summary() {
@@ -1114,11 +1336,11 @@ function summary() {
 // ---- Scenes --------------------------------------------------------------------------------------
 let figs = null;
 function figures() { // every unit and machine side by side, its name under it
-  const g = new T.Group(), names = [['Çırak (bot)', MODEL.mate(), 1.5, 2.2], ['Kovalı vinç', null, 0.5, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
+  const g = new T.Group(), names = [['Çırak (bot)', MODEL.mate(), 1.5, 2.2], ['Kovalı vinç', null, 0.5, 4], ['Otomatik matkap', MODEL.drill(), 1, 3], ['Bant', { g: mk([-1, 0, 1].flatMap(i => MODEL.beltCell().map(([a, c, x, ...r]) => [a, c, x + i, ...r]))) }, 0.9, 3], ['Dron yuvası', MODEL.hub(), 0.8, 3.4], ['Dron', MODEL.drone(), 1.2, 2.4], ['Işınlanma geçidi', MODEL.gate(), 0.95, 3.4], ['Asteroit yakalayıcı', MODEL.dish(), 0.6, 3.8], ['Yörünge lazeri', { g: at3(MODEL.laser().sat, 0, 1.2, 0) }, 0.45, 4.6], ['Fırın', MODEL.furnace(), 0.62, 4.6], ['Tezgâh', MODEL.bench(), 0.8, 3.6], ['Platform', MODEL.pad(), 0.55, 3.8], ['Çekirdek', MODEL.core(), 1, 3.2]];
   const h = MODEL.hoist(); at3(h.bucket, 0, 1.2, 5.5); h.g.add(h.bucket); h.g.rotation.y = 1.1; names[1][1] = { g: h.g }; const f = names[0][1]; f.jet.visible = f.heap.visible = false;
-  let x = 0; for (const [n, m, s, w] of names) { x += w / 2; const o = new T.Group(); o.add(m.g); m.g.scale.setScalar(s); if (n === 'Çekirdek') m.g.position.y = 1.4; o.position.x = x; const l = label(n); l.position.set(0, -0.55, 1.6); o.add(l); g.add(o); x += w / 2; }
-  ORES.forEach((n, i) => { x += 0.9; const c = mk(MODEL.crystal('#' + KCOL[4 + i].getHexString()), 0.02); c.scale.setScalar(1.7); c.position.set(x, 0.6, 0); const l = label(n); l.position.set(x, -0.55, 1.6); g.add(c, l); x += 0.9; });
-  g.position.x = -x / 2; figs = new T.Scene(); figs.background = new T.Color('#c98a63'); const fl = new T.Mesh(new T.PlaneGeometry(80, 40), new T.MeshLambertMaterial({ color: '#a4553c' })); fl.rotation.x = -PI / 2; figs.add(g, fl, new T.HemisphereLight('#c9d4ff', '#a2614a', 2), at3(new T.DirectionalLight('#ffe0b8', 3), -6, 10, 9)); figs.userData.w = x;
+  let x = 0; for (const [n, m, s, w] of names) { x += w / 2; const o = new T.Group(); o.add(m.g); m.g.scale.setScalar(s); if (n === 'Çekirdek') m.g.position.y = 1.4; if (n === 'Dron') { m.g.position.y = 1.4; m.heap.visible = false; } if (m.rock) { m.rock.position.y = 3; m.pull.visible = false; } o.position.x = x; const l = label(n); l.position.set(0, -0.55, 1.6); o.add(l); g.add(o); x += w / 2; }
+  ORES.forEach((n, i) => { x += 0.9; const c = mk(MODEL.crystal('#' + KCOL[ND + i].getHexString()), 0.02); c.scale.setScalar(1.7); c.position.set(x, 0.6, 0); const l = label(n); l.position.set(x, -0.55, 1.6); g.add(c, l); x += 0.9; });
+  g.position.x = -x / 2; figs = new T.Scene(); figs.background = new T.Color('#c98a63'); const fl = new T.Mesh(new T.PlaneGeometry(160, 60), new T.MeshLambertMaterial({ color: '#a4553c' })); fl.rotation.x = -PI / 2; figs.add(g, fl, new T.HemisphereLight('#c9d4ff', '#a2614a', 2), at3(new T.DirectionalLight('#ffe0b8', 3), -6, 10, 9)); figs.userData.w = x;
 }
 function label(t) { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 96; x.font = '600 58px Bahnschrift, "Segoe UI", sans-serif'; const w = min(500, x.measureText(t).width + 30); x.fillStyle = '#251820'; x.fillRect(256 - w / 2, 8, w, 80); x.fillStyle = '#ffeeda'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 256, 50); const m = new T.CanvasTexture(c); m.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: m, depthTest: false, toneMapped: false })); s.scale.set(2.7, 0.5, 1); return s; }
 const scenes = {
@@ -1127,32 +1349,38 @@ const scenes = {
     draw() { if (!figs) figures(); const w = figs.userData.w; cam.position.set(0, 4, w / 2 / Math.tan(cam.fov * PI / 360) / cam.aspect + 1.5); cam.lookAt(0, 1.4, 0); renderer.clear(); renderer.render(figs, cam); syncHud(); },
   },
   title: {
-    update(dt) { state.t += dt; if (pressed('Enter') || pressed('Space')) { reset(); drawStrata(); scene = 'play'; toast('Kraterin kenarındasın. Çekirdek aşağıda.', false, 3); } },
-    draw(dt) { syncWorld(dt); const a = 0.5 + sin(state.t * 0.05) * 0.5; cam.position.set(sin(a) * 19 + 2, 6.5, cos(a) * 15 - 6); cam.lookAt(-3.5, 1.2, -17); mood(0); lamp.intensity = 0; render(false); syncHud(); },
+    update() {
+      const go = pressed('Enter') || pressed('Space');
+      if (hasSave && pressed('KeyR')) { if (!state.sure) { state.sure = 1; return; } state.sure = 0; hasSave = false; reset(); drawStrata(); save(); }
+      else if (go) { state.sure = 0; if (!hasSave) reset(); drawStrata(); scene = 'play'; toast(hasSave ? 'Kazın bıraktığın gibi.' : 'Kraterin kenarındasın. Çekirdek aşağıda.', false, 3); hasSave = false; }
+    },
+    draw(dt) { syncWorld(dt); const a = 0.5 + sin(clockT * 0.05) * 0.5; cam.position.set(sin(a) * 19 + 2, 6.5, cos(a) * 15 - 14); cam.lookAt(-3.5, 1.2, -25); mood(0); lamp.intensity = 0; render(false); syncHud(); },
   },
   play: {
     update(dt) {
       const s = state;
       if (s.shop) { const k = document.activeElement && document.activeElement.dataset.k; if (pressed('Enter') && k) buy(k); if (pressed('KeyE') || pressed('Escape')) closeShop(); }
-      else if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; s.sure = 0; unlock(); return; }
+      else if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; s.sure = 0; unlock(); save(); return; }
       if (pressed('F3')) dbg = !dbg;
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
-      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop) { building(); playerDig(dt); } } else { s.selling = 0; s.ghost = null; }
-      for (const h of s.hoists) updateHoist(h, dt); for (const d of s.drills) updateDrill(d, dt); updateItems(dt); updateMate(dt);
+      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop) { building(); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
+      for (const h of s.hoists) updateHoist(h, dt); for (const d of s.drills) updateDrill(d, dt); for (const h of s.hubs) updateHub(h, dt); for (const d of s.dishes) updateDish(d, dt); for (const d of s.lasers) updateLaser(d, dt); updateItems(dt); updateMate(dt);
+      s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
+      if ((saveT -= dt) <= 0) save();
       for (const f of flash) f.t -= dt; while (flash.length && (flash[0].t <= 0 || flash.length > 12)) flash.shift();
     },
     draw(dt) { syncView(dt); syncWorld(dt); render(); syncHud(); },
   },
   pause: {
     update() {
-      if (pressed('KeyR')) { if (state.sure) { reset(); drawStrata(); scene = 'play'; lock(); } else state.sure = 1; }
+      if (pressed('KeyR')) { if (state.sure) { reset(); drawStrata(); scene = 'play'; lock(); save(); } else state.sure = 1; }
       else if (pressed('KeyP') || pressed('Escape') || pressed('Enter')) { scene = 'play'; lock(); }
     },
     draw() { syncView(0); render(false); syncHud(); },
   },
   results: {
-    update(dt) { state.t2 = (state.t2 || 0) + dt; if (pressed('Enter') && state.t2 > 0.6) { reset(); drawStrata(); scene = 'play'; lock(); } },
+    update(dt) { state.t2 = (state.t2 || 0) + dt; if (pressed('Enter') && state.t2 > 0.6) { scene = 'play'; Object.assign(state.p, { x: -4, z: -23.8, px: -4, pz: -23.8, y: 0.3, py: 0.3, vx: 0, vz: 0, yaw: 0.4, pitch: 0 }); lock(); save(); } },
     draw(dt) { syncWorld(dt); const a = (state.t2 || 0) * 0.12 + 0.6; cam.position.set(PAD.x + sin(a) * 8 - 1, 3.6, PAD.z + cos(a) * 8); cam.lookAt(PAD.x - 2.4, 1.4, PAD.z); mood(0); lamp.intensity = 0; render(false); syncHud(); },
   },
 };
@@ -1190,7 +1418,8 @@ window.game = {
 };
 
 setup();
-reset(); drawStrata();
+let hasSave = false; { const s = params.get('seed') ? null : readFirst(); hasSave = !!s; reset(s); state.sure = 0; } drawStrata();
+addEventListener('pagehide', () => { if (scene !== 'title' && scene !== 'figures') save(); });
 scene = params.get('scene') || 'title';
 last = clock.now();
 if (MANUAL) drawFrame();
