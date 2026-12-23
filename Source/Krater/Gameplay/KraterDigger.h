@@ -5,11 +5,14 @@
 #include "KraterField.h"
 #include "KraterDigger.generated.h"
 
+class AKraterBench;
 class AKraterFurnace;
+class AKraterGameState;
 class AKraterGround;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UKraterTool;
 class USpotLightComponent;
 struct FInputActionValue;
 
@@ -35,8 +38,18 @@ public:
 	const FKraterLoad& GetBag() const { return Bag; }
 	/** The furnace, when the bag can be emptied into it from here. */
 	AKraterFurnace* GetFurnaceInReach() const;
-	/** Starts emptying the bag into the furnace in reach. Walking away stops it. */
-	void Sell();
+	/** Kilos the bag holds. */
+	double GetBagCap() const;
+	/** The workbench, when it can be used from here. */
+	AKraterBench* GetBenchInReach() const;
+
+	/** The E key: empties the bag into the furnace in reach, or steps up to the workbench. Walking away stops either. */
+	void Use();
+	/** Whether the player is choosing upgrades. The workbench screen shows while this is so. */
+	bool IsAtBench() const { return bAtBench; }
+	void LeaveBench() { bAtBench = false; }
+	/** Buys the next level of an EKraterUpgrade with the crew's money. */
+	bool Buy(int32 Kind);
 	/** The last thing the player was told, or an empty line once it is old. */
 	const FString& GetNotice() const { return Notice; }
 	bool IsNoticeBad() const { return bNoticeBad; }
@@ -49,6 +62,8 @@ protected:
 private:
 	void Bite();
 	void Say(const FString& Line, bool bBad);
+	/** The crew's money and levels. */
+	AKraterGameState& Crew() const;
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
 	void SetRunning(bool bOn);
@@ -57,14 +72,15 @@ private:
 	TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USpotLightComponent> Lamp;
-	/** Turns with each stroke; the shovel's parts hang from it. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
-	TObjectPtr<USceneComponent> Hand;
+	TObjectPtr<UKraterTool> Tool;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterFurnace> Furnace;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterBench> Bench;
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> Keys;
 	UPROPERTY(Transient)
@@ -84,7 +100,11 @@ private:
 	/** Kilos a second going into the furnace, or zero. */
 	double Selling = 0;
 
+	bool bAtBench = false;
 	bool bDigging = false;
+	/** Whether the last bite went into the ground, and where. */
+	bool bCutting = false;
+	FVector CutAt = FVector::ZeroVector;
 	bool bJumping = false;
 	/** Seconds until the next bite, and the seconds that bite takes in all. */
 	float Cooldown = 0;

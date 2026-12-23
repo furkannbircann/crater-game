@@ -4,6 +4,23 @@
 #include "Engine/DeveloperSettings.h"
 #include "KraterTuning.generated.h"
 
+/** What one line of upgrades costs. */
+USTRUCT()
+struct FKraterPrice
+{
+	GENERATED_BODY()
+
+	/** Money for the second level. */
+	UPROPERTY(EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
+	float First = 200;
+	/** How many times dearer each level is than the one before. */
+	UPROPERTY(EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
+	float Growth = 3;
+	/** The last level. */
+	UPROPERTY(EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
+	int32 Top = 10;
+};
+
 /** How the crystals of one layer are shared out. The shares of a layer add up to 1. */
 USTRUCT()
 struct FKraterCrystalMix
@@ -113,6 +130,30 @@ public:
 	/** Kilos the bag holds. */
 	UPROPERTY(Config, EditAnywhere, Category = "Bag")
 	float BagCap = 100.f;
+
+	/** How many times more the bag holds with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
+	float BagStep = 1.5f;
+
+	/** Metres a second the jetpack gains with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
+	float JetSpeedStep = 1.f;
+
+	/** What each furnace level adds to the sale price, as a share. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
+	float SaleStep = 0.2f;
+
+	/** Prices of the tool, the bag, the jetpack and the furnace. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
+	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 } };
+
+	/** How near the workbench has to be. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
+	float BenchReach = 3.f;
+
+	/** Money a new game starts with: raise it to try the upgrades. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
+	float StartMoney = 0.f;
 
 	/** Seconds the furnace takes for a full bag. */
 	UPROPERTY(Config, EditAnywhere, Category = "Bag")

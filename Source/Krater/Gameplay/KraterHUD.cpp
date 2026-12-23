@@ -2,34 +2,18 @@
 #include "KraterDigger.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
-#include "KraterTuning.h"
+#include "KraterGameState.h"
+#include "KraterText.h"
+#include "SKraterBench.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/PlayerController.h"
 #include "Fonts/SlateFontInfo.h"
 #include "UObject/ConstructorHelpers.h"
-
-namespace
-{
-	/** Money the Turkish way: 940, 9.400, 12,3 bin, 4,5 mn. */
-	FString MoneyText(double Money)
-	{
-		if (Money < 1e4)
-		{
-			const int32 Whole = FMath::FloorToInt32(Money);
-			return Whole < 1000 ? FString::FromInt(Whole) : FString::Printf(TEXT("%d.%03d"), Whole / 1000, Whole % 1000);
-		}
-		const TCHAR* const Names[] = { TEXT("bin"), TEXT("mn"), TEXT("mr"), TEXT("tn") };
-		int32 Step = 0;
-		for (Money /= 1000; Money >= 1000 && Step < 3; Step++)
-		{
-			Money /= 1000;
-		}
-		return FString::Printf(TEXT("%.1f %s"), FMath::Floor(Money * 10) / 10, Names[Step]).Replace(TEXT("."), TEXT(","));
-	}
-}
 
 AKraterHUD::AKraterHUD()
 {
@@ -51,11 +35,43 @@ void AKraterHUD::Write(const FString& Text, float X, float Y, int32 Size, const 
 	Canvas->DrawItem(Item);
 }
 
+/** Opens the workbench screen for a player who stepped up to it, and closes it for nobody. */
+void AKraterHUD::ShowBench(AKraterDigger* Digger)
+{
+	APlayerController* Player = GetOwningPlayerController();
+	UGameViewportClient* View = GetWorld()->GetGameViewport();
+	if (!Player || !View || (Digger != nullptr) == Bench.IsValid())
+	{
+		return;
+	}
+	if (Digger)
+	{
+		Bench = SNew(SKraterBench, Digger);
+		View->AddViewportWidgetContent(Bench.ToSharedRef(), 10);
+		Player->FlushPressedKeys(); // or a key held now would stay down for the game
+		Player->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Bench));
+	}
+	else
+	{
+		View->RemoveViewportWidgetContent(Bench.ToSharedRef());
+		Bench.Reset();
+		Player->SetInputMode(FInputModeGameOnly());
+	}
+	Player->SetShowMouseCursor(Bench.IsValid());
+}
+
+void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
+{
+	ShowBench(nullptr);
+	Super::EndPlay(Reason);
+}
+
 void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
-	const AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
-	if (!Canvas || !Digger)
+	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
+	ShowBench(Digger && Digger->IsAtBench() ? Digger : nullptr);
+	if (!Canvas || !Digger || Bench)
 	{
 		return;
 	}
@@ -69,21 +85,34 @@ void AKraterHUD::DrawHUD()
 
 	const auto Size = [Scale](float Points) { return FMath::RoundToInt(Points * Scale); };
 	const FLinearColor Orange(1, 0.42f, 0.08f);
-	const double Money = GetWorld()->GetGameStateChecked<AKraterGameState>()->Money;
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const double Money = Crew.Money;
 	ShownMoney = Money - ShownMoney < 0.5 ? Money : FMath::FInterpTo(ShownMoney, Money, RenderDelta, 8.f);
-	Write(MoneyText(ShownMoney) + TEXT(" para"), 40 * Scale, 32 * Scale, Size(30), Mark, false);
+	Write(KraterText::Amount(ShownMoney) + TEXT(" para"), 40 * Scale, 32 * Scale, Size(30), Mark, false);
 	Write(FString::Printf(TEXT("%.0f m  ·  %s"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()]), 40 * Scale, 88 * Scale, Size(18), Mark, false);
 
+	const int32 Tool = Crew.Upgrades.Level[EKraterUpgrade::Tool];
+	if (const TOptional<double> Price = FKraterUpgrades::Price(EKraterUpgrade::Tool, Tool, Tune))
+	{
+		const bool bEnough = Money >= *Price;
+		Write(bEnough ? FString::Printf(TEXT("Tezgâhtan %s al"), KraterToolNames[Tool]) : FString::Printf(TEXT("Sonraki alet: %s, %s para"), KraterToolNames[Tool], *KraterText::Amount(*Price)), 40 * Scale, 124 * Scale, Size(16), bEnough ? Orange : Mark, false);
+	}
+
 	const FKraterLoad& Bag = Digger->GetBag();
-	const float Cap = GetDefault<UKraterTuning>()->BagCap, Full = FMath::Clamp(Bag.Kg / Cap, 0.0, 1.0);
+	const float Cap = Digger->GetBagCap(), Full = FMath::Clamp(Bag.Kg / Cap, 0.0, 1.0);
 	const float Wide = 300 * Scale, Tall = 14 * Scale, Left = 40 * Scale, Top = Canvas->ClipY - 62 * Scale;
-	Write(FString::Printf(TEXT("Çanta  %.0f / %.0f kg"), Bag.Kg, Cap), Left, Top - 36 * Scale, Size(18), Mark, false);
+	Write(FString::Printf(TEXT("Çanta  %s / %s kg"), *KraterText::Amount(Bag.Kg + 0.5), *KraterText::Amount(Cap)), Left, Top - 36 * Scale, Size(18), Mark, false);
 	DrawRect(FLinearColor(0, 0, 0, 0.55f), Left, Top, Wide, Tall);
 	DrawRect(Full > 0.99f ? Orange : Mark, Left, Top, Wide * Full, Tall);
 
-	if (Digger->GetFurnaceInReach())
+	if (const AKraterFurnace* Furnace = Digger->GetFurnaceInReach())
 	{
-		Write(Bag.Kg > 0 ? FString::Printf(TEXT("E   Fırına boşalt: %s para"), *MoneyText(Bag.Value)) : FString(TEXT("Çanta boş")), X, Canvas->ClipY * 0.8f, Size(20), Mark, true);
+		Write(Bag.Kg > 0 ? FString::Printf(TEXT("E   Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş")), X, Canvas->ClipY * 0.8f, Size(20), Mark, true);
+	}
+	else if (Digger->GetBenchInReach())
+	{
+		Write(TEXT("E   Tezgâh: alet, çanta, jetpack, fırın"), X, Canvas->ClipY * 0.8f, Size(20), Mark, true);
 	}
 	if (!Digger->GetNotice().IsEmpty())
 	{

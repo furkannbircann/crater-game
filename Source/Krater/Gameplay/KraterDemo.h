@@ -23,6 +23,8 @@ public:
 private:
 	/** Holds a key down or lets it go, the way the keyboard does. */
 	void Hold(const FKey& Key, bool bDown);
+	/** Presses keys on whatever screen has the focus, one every quarter of a second. */
+	void Press(const TArray<FKey>& Keys, float From);
 	void MoveMouse(float X, float Y) const;
 	void Look(float Yaw, float Pitch) const;
 	void Walk(const FVector& To) const;
@@ -39,6 +41,7 @@ private:
 	FVector Shaft = FVector::ZeroVector;
 	FVector StepStart = FVector::ZeroVector;
 	int32 Step = 0;
+	int32 Pressed = 0;
 	float StepTime = 0;
 	float ShotTime = -1;
 	int32 Frames = 0;

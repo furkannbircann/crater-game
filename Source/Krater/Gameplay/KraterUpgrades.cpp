@@ -1,0 +1,63 @@
+#include "KraterUpgrades.h"
+#include "KraterTuning.h"
+
+int32 FKraterUpgrades::Top(int32 Kind, const UKraterTuning& Tuning)
+{
+	const int32 Last = Tuning.UpgradePrice.IsValidIndex(Kind) ? FMath::Max(1, Tuning.UpgradePrice[Kind].Top) : 1;
+	return Kind == EKraterUpgrade::Tool ? FMath::Min(Last, KraterToolCount) : Last;
+}
+
+TOptional<double> FKraterUpgrades::Price(int32 Kind, int32 From, const UKraterTuning& Tuning)
+{
+	if (From >= Top(Kind, Tuning))
+	{
+		return {};
+	}
+	const FKraterPrice& Price = Tuning.UpgradePrice[Kind];
+	return FMath::RoundToDouble(Price.First * FMath::Pow(double(Price.Growth), From - 1));
+}
+
+double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)
+{
+	switch (Kind)
+	{
+	case EKraterUpgrade::Tool: return Tuning.ToolRadius + (At - 1) * Tuning.ToolRadiusStep;
+	case EKraterUpgrade::Bag: return Tuning.BagCap * FMath::Pow(double(Tuning.BagStep), At - 1);
+	case EKraterUpgrade::Jet: return Tuning.JetSpeed + (At - 1) * Tuning.JetSpeedStep;
+	default: return 1 + (At - 1) * Tuning.SaleStep;
+	}
+}
+
+int32 FKraterUpgrades::Breaks(int32 Tool, const UKraterTuning& Tuning)
+{
+	return Tuning.ToolMaxLayer.IsEmpty() ? 0 : Tuning.ToolMaxLayer[FMath::Clamp(Tool, 1, Tuning.ToolMaxLayer.Num()) - 1];
+}
+
+int32 FKraterUpgrades::ToolFor(int32 Layer, const UKraterTuning& Tuning)
+{
+	for (int32 Tool = 1; Tool <= Top(EKraterUpgrade::Tool, Tuning); Tool++)
+	{
+		if (Breaks(Tool, Tuning) >= Layer)
+		{
+			return Tool;
+		}
+	}
+	return 0;
+}
+
+bool FKraterUpgrades::CanBuy(int32 Kind, double Money, const UKraterTuning& Tuning) const
+{
+	const TOptional<double> Cost = Price(Kind, Level[Kind], Tuning);
+	return Cost && Money >= *Cost;
+}
+
+bool FKraterUpgrades::Buy(int32 Kind, double& Money, const UKraterTuning& Tuning)
+{
+	if (!CanBuy(Kind, Money, Tuning))
+	{
+		return false;
+	}
+	Money -= *Price(Kind, Level[Kind], Tuning);
+	Level[Kind]++;
+	return true;
+}

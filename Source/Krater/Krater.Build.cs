@@ -32,6 +32,7 @@ public class Krater : ModuleRules
 		PublicIncludePaths.AddRange(new string[] {
 			"Krater",
 			"Krater/Gameplay",
+			"Krater/UI",
 			"Krater/Variant_Horror",
 			"Krater/Variant_Horror/UI",
 			"Krater/Variant_Shooter",

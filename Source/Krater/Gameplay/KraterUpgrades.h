@@ -1,0 +1,41 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UKraterTuning;
+
+/** What the workbench improves. */
+namespace EKraterUpgrade
+{
+	enum Type : int32 { Tool, Bag, Jet, Furnace, Count };
+}
+
+inline constexpr int32 KraterToolCount = 10;
+inline const TCHAR* const KraterToolNames[KraterToolCount] = { TEXT("Küçük kürek"), TEXT("Çelik kürek"), TEXT("Kaya matkabı"), TEXT("Elmas uçlu matkap"), TEXT("Bazalt matkabı"), TEXT("Plazma matkap"), TEXT("Lazer kesici"), TEXT("İyon kesici"), TEXT("Yerçekimi kazıcısı"), TEXT("Tekillik delici") };
+
+/**
+ * The levels the crew has bought, what the next one costs and what each one gives.
+ * Implements design/game-brief.md, Features: "Fiyatı her alımda artan yükseltmeler".
+ */
+struct FKraterUpgrades
+{
+	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1 };
+
+	/** The last level there is of this kind. */
+	static int32 Top(int32 Kind, const UKraterTuning& Tuning);
+
+	/** Money for going up from this level, or nothing at the top. */
+	static TOptional<double> Price(int32 Kind, int32 From, const UKraterTuning& Tuning);
+
+	/** What a level gives: a bite's radius in metres, the bag's kilos, the jetpack's metres a second, or how many times its worth a load is sold for. */
+	static double Give(int32 Kind, int32 At, const UKraterTuning& Tuning);
+
+	/** Hardest layer a tool breaks. */
+	static int32 Breaks(int32 Tool, const UKraterTuning& Tuning);
+	/** The first tool that breaks a layer, or 0 when none does. */
+	static int32 ToolFor(int32 Layer, const UKraterTuning& Tuning);
+
+	bool CanBuy(int32 Kind, double Money, const UKraterTuning& Tuning) const;
+	/** Pays for the next level and takes it. Changes nothing when the money is short. */
+	bool Buy(int32 Kind, double& Money, const UKraterTuning& Tuning);
+};

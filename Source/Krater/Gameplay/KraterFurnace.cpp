@@ -1,4 +1,5 @@
 #include "KraterFurnace.h"
+#include "KraterGameState.h"
 #include "KraterShapes.h"
 #include "KraterTuning.h"
 #include "Components/PointLightComponent.h"
@@ -84,8 +85,13 @@ bool AKraterFurnace::IsInReach(const FVector& Place) const
 	return Way.Size2D() < GetDefault<UKraterTuning>()->FurnaceReach * 100 && FMath::Abs(Way.Z) < 300;
 }
 
+double AKraterFurnace::GetPrice(const FKraterLoad& Load) const
+{
+	return Load.Value * GetWorld()->GetGameStateChecked<AKraterGameState>()->Give(EKraterUpgrade::Furnace);
+}
+
 void AKraterFurnace::Burn(const FKraterLoad& Load)
 {
 	Flare = 1;
-	GetWorld()->GetGameStateChecked<AKraterGameState>()->Money += Load.Value;
+	GetWorld()->GetGameStateChecked<AKraterGameState>()->Money += GetPrice(Load);
 }

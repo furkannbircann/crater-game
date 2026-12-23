@@ -1,12 +1,13 @@
 #include "KraterDigger.h"
+#include "KraterBench.h"
 #include "KraterFurnace.h"
+#include "KraterGameState.h"
 #include "KraterGround.h"
-#include "KraterShapes.h"
+#include "KraterTool.h"
 #include "KraterTuning.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -43,9 +44,8 @@ AKraterDigger::AKraterDigger()
 	Lamp->SetInnerConeAngle(16.f);
 	Lamp->SetAttenuationRadius(2600.f);
 
-	Hand = CreateDefaultSubobject<USceneComponent>(TEXT("Hand"));
-	Hand->SetupAttachment(Camera);
-	Hand->SetRelativeLocation(FVector(48, 26, -30));
+	Tool = CreateDefaultSubobject<UKraterTool>(TEXT("Tool"));
+	Tool->SetupAttachment(Camera);
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = Tune.Walk * 100;
@@ -62,17 +62,7 @@ void AKraterDigger::BeginPlay()
 	Super::BeginPlay();
 	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
 	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
-
-	using S = FKraterShape;
-	const FColor Wood = FColor::FromHex("8a5535"), Steel = FColor::FromHex("95999e"), Orange = FColor::FromHex("ff8a2b");
-	for (const S& Shape : { S{ S::Cylinder, { 0.034, 0.034, 0.62 }, Wood, { 0.08, 0, 0 }, { 90, 0, 0 } }, S{ S::Cylinder, { 0.034, 0.034, 0.13 }, Wood, { -0.23, 0, 0 }, { 0, 0, 90 } },
-		S{ S::Box, { 0.26, 0.18, 0.014 }, Steel, { 0.48, 0, 0.01 }, { 6, 0, 0 } }, S{ S::Cylinder, { 0.05, 0.05, 0.09 }, Orange, { 0.35, 0, 0.005 }, { 90, 0, 0 } } })
-	{
-		UStaticMeshComponent* Part = UKraterShapes::Add(Hand, Shape);
-		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->SetCastShadow(false);
-		Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-	}
+	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
 }
 
 void AKraterDigger::PawnClientRestart()
@@ -139,7 +129,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Started, [this](const FInputActionValue&) { SetRunning(true); });
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetRunning(false); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Started, [this](const FInputActionValue&) { SetDigging(true); });
-	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Sell(); });
+	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Use(); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetDigging(false); });
 }
 
@@ -188,9 +178,10 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
-	if (bJumping && Movement->IsFalling() && Movement->Velocity.Z < Tune.JetSpeed * 100)
+	const double Rise = Crew().Give(EKraterUpgrade::Jet) * 100;
+	if (bJumping && Movement->IsFalling() && Movement->Velocity.Z < Rise)
 	{
-		Movement->Velocity.Z = FMath::Min(Tune.JetSpeed * 100, Movement->Velocity.Z + Tune.JetPush * 100 * DeltaSeconds);
+		Movement->Velocity.Z = FMath::Min(Rise, Movement->Velocity.Z + Tune.JetPush * 100 * DeltaSeconds);
 	}
 
 	NoticeTime -= DeltaSeconds;
@@ -210,38 +201,40 @@ void AKraterDigger::Tick(float DeltaSeconds)
 			Selling = 0;
 		}
 	}
+	bAtBench = bAtBench && GetBenchInReach();
 	Cooldown = FMath::Max(0.f, Cooldown - DeltaSeconds);
 	if (bDigging && Cooldown <= 0)
 	{
 		Bite();
 	}
-	// The shovel drives forward as the bite lands and comes back before the next one
-	const float Stroke = FMath::Square(Cooldown / StrokeTime);
-	Hand->SetRelativeRotation(FRotator(18 - 46 * Stroke, -14, 0));
-	Hand->SetRelativeLocation(FVector(48 + 16 * Stroke, 26 - 8 * Stroke, -30 + 4 * Stroke));
+	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool]);
+	Tool->Work(FMath::Square(Cooldown / StrokeTime), bCutting && Cooldown > 0, CutAt, DeltaSeconds);
 }
 
 void AKraterDigger::Bite()
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	const int32 Level = FMath::Clamp(Tune.ToolLevel, 1, FMath::Min(Tune.ToolTime.Num(), Tune.ToolMaxLayer.Num()));
+	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
 	const FVector Way = GetControlRotation().Vector();
 	FVector Hit;
+	bCutting = false;
 	if (!Ground || !Ground->Aim(Camera->GetComponentLocation(), Way, Tune.Reach, Hit))
 	{
 		return;
 	}
-	Cooldown = StrokeTime = Tune.ToolTime[Level - 1];
-	const double Room = Tune.BagCap - Bag.Kg;
+	Cooldown = StrokeTime = Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Level, Tune.ToolTime.Num()) - 1];
+	const double Room = GetBagCap() - Bag.Kg;
 	if (Room <= 0.5)
 	{
 		Say(TEXT("Çanta dolu: fırına boşalt"), true);
 		return;
 	}
 	FKraterBite Cut;
-	Cut.Radius = Tune.ToolRadius + (Level - 1) * Tune.ToolRadiusStep;
+	Cut.Radius = Crew().Give(EKraterUpgrade::Tool);
 	Cut.Center = Hit + Way * Cut.Radius * Tune.BiteSink;
-	Cut.MaxLayer = Tune.ToolMaxLayer[Level - 1];
+	Cut.MaxLayer = FKraterUpgrades::Breaks(Level, Tune);
+	bCutting = true;
+	CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
 	const FKraterBiteResult Result = Ground->Dig(Cut);
 	if (Result.Volume < 0.03 && Result.Crystals.IsEmpty())
 	{
@@ -251,7 +244,8 @@ void AKraterDigger::Bite()
 		}
 		else if (Result.BlockedLayer != INDEX_NONE)
 		{
-			Say(FString::Printf(TEXT("%s bu alet için çok sert"), KraterLayerNames[Result.BlockedLayer]), true);
+			const int32 Needed = FKraterUpgrades::ToolFor(Result.BlockedLayer, Tune);
+			Say(FString::Printf(TEXT("%s çok sert: %s gerekli"), KraterLayerNames[Result.BlockedLayer], Needed ? KraterToolNames[Needed - 1] : TEXT("daha güçlü bir alet")), true);
 		}
 		else if (FMath::Max(FMath::Abs(Cut.Center.X), FMath::Abs(Cut.Center.Y)) > FKraterField::Edge - Cut.Radius)
 		{
@@ -277,13 +271,37 @@ AKraterFurnace* AKraterDigger::GetFurnaceInReach() const
 	return Furnace && Furnace->IsInReach(GetActorLocation()) ? Furnace : nullptr;
 }
 
-void AKraterDigger::Sell()
+AKraterBench* AKraterDigger::GetBenchInReach() const
+{
+	return Bench && Bench->IsInReach(GetActorLocation()) ? Bench : nullptr;
+}
+
+AKraterGameState& AKraterDigger::Crew() const
+{
+	return *GetWorld()->GetGameStateChecked<AKraterGameState>();
+}
+
+double AKraterDigger::GetBagCap() const
+{
+	return Crew().Give(EKraterUpgrade::Bag);
+}
+
+void AKraterDigger::Use()
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	if (GetFurnaceInReach() && Bag.Kg > 0)
+	if (GetFurnaceInReach())
 	{
-		Selling = FMath::Max<double>(Tune.SellSpeed, Bag.Kg / Tune.SellTime);
+		Selling = Bag.Kg > 0 ? FMath::Max<double>(Tune.SellSpeed, Bag.Kg / Tune.SellTime) : 0;
 	}
+	else if (GetBenchInReach())
+	{
+		bAtBench = true;
+	}
+}
+
+bool AKraterDigger::Buy(int32 Kind)
+{
+	return bAtBench && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>());
 }
 
 float AKraterDigger::GetDepth() const
