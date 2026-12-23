@@ -32,6 +32,7 @@ private:
 	void ShootAt(float Seconds, const TCHAR* Name);
 	/** Writes the step's measurements and goes to the next one. */
 	void Next(const TCHAR* Measured);
+	void PlayHoist();
 	void DigBigPit() const;
 	void Put(const FVector& Place) const;
 

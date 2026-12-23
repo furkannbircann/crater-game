@@ -3,8 +3,10 @@
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "KraterHoist.h"
 #include "KraterText.h"
-#include "SKraterBench.h"
+#include "SKraterShop.h"
+#include "KraterBuilder.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "CanvasItem.h"
@@ -21,13 +23,13 @@ AKraterHUD::AKraterHUD()
 	Font = Roboto.Object;
 }
 
-void AKraterHUD::Write(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Color, bool bCentre)
+void AKraterHUD::Write(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Color, bool bCentre, bool bPanel)
 {
 	const FSlateFontInfo Face(Font, Size, TEXT("Bold"));
-	if (bCentre) // over the view, where the ground can be as bright as the letters
+	if (bPanel) // over the view, where the ground can be as bright as the letters
 	{
 		const FVector2D Room = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Face);
-		DrawRect(FLinearColor(0.02f, 0.01f, 0.015f, 0.72f), X - Room.X / 2 - Size, Y - Size * 0.4f, Room.X + Size * 2, Room.Y + Size * 0.8f);
+		DrawRect(FLinearColor(0.02f, 0.01f, 0.015f, 0.72f), X - (bCentre ? Room.X / 2 : 0) - Size, Y - Size * 0.4f, Room.X + Size * 2, Room.Y + Size * 0.8f);
 	}
 	FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Text), Face, Color);
 	Item.bCentreX = bCentre;
@@ -35,43 +37,64 @@ void AKraterHUD::Write(const FString& Text, float X, float Y, int32 Size, const 
 	Canvas->DrawItem(Item);
 }
 
-/** Opens the workbench screen for a player who stepped up to it, and closes it for nobody. */
-void AKraterHUD::ShowBench(AKraterDigger* Digger)
+/** Opens the screen for a player who stepped up to a shop, and closes it for nobody. */
+void AKraterHUD::ShowShop(AKraterDigger* Digger)
 {
 	APlayerController* Player = GetOwningPlayerController();
 	UGameViewportClient* View = GetWorld()->GetGameViewport();
-	if (!Player || !View || (Digger != nullptr) == Bench.IsValid())
+	if (!Player || !View || (Digger != nullptr) == Shop.IsValid())
 	{
 		return;
 	}
 	if (Digger)
 	{
-		Bench = SNew(SKraterBench, Digger);
-		View->AddViewportWidgetContent(Bench.ToSharedRef(), 10);
+		Shop = SNew(SKraterShop, Digger);
+		View->AddViewportWidgetContent(Shop.ToSharedRef(), 10);
 		Player->FlushPressedKeys(); // or a key held now would stay down for the game
-		Player->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Bench));
+		Player->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Shop));
 	}
 	else
 	{
-		View->RemoveViewportWidgetContent(Bench.ToSharedRef());
-		Bench.Reset();
+		View->RemoveViewportWidgetContent(Shop.ToSharedRef());
+		Shop.Reset();
 		Player->SetInputMode(FInputModeGameOnly());
 	}
-	Player->SetShowMouseCursor(Bench.IsValid());
+	Player->SetShowMouseCursor(Shop.IsValid());
 }
 
 void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
-	ShowBench(nullptr);
+	ShowShop(nullptr);
 	Super::EndPlay(Reason);
+}
+
+FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	constexpr int32 Hoist = EKraterMachine::Hoist;
+	bOutReady = true;
+	if (Crew.Stock.Held[Hoist] > 0)
+	{
+		return TEXT("4: vinci eline al, çukurun kenarına kur");
+	}
+	if (Crew.Stock.Owned[Hoist] == 0)
+	{
+		const double Needed = (Crew.Stock.bOpen[Hoist] ? 0 : Crew.Stock.Price(Hoist, Tune).Get(0)) + FKraterStock::BuildPrice(Hoist, 0, Tune).Get(0);
+		bOutReady = Crew.Money >= Needed;
+		return bOutReady ? FString(TEXT("Makine satıcısından kovalı vinç al")) : FString::Printf(TEXT("Kovalı vinç için %s para topla"), *KraterText::Amount(Needed));
+	}
+	const int32 Tool = Crew.Upgrades.Level[EKraterUpgrade::Tool];
+	const TOptional<double> Price = FKraterUpgrades::Price(EKraterUpgrade::Tool, Tool, Tune);
+	bOutReady = Price && Crew.Money >= *Price;
+	return !Price ? FString() : bOutReady ? FString::Printf(TEXT("Tezgâhtan %s al"), KraterToolNames[Tool]) : FString::Printf(TEXT("Sonraki alet: %s, %s para"), KraterToolNames[Tool], *KraterText::Amount(*Price));
 }
 
 void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
-	ShowBench(Digger && Digger->IsAtBench() ? Digger : nullptr);
-	if (!Canvas || !Digger || Bench)
+	ShowShop(Digger && Digger->GetShop() != EKraterShop::None ? Digger : nullptr);
+	if (!Canvas || !Digger || Shop)
 	{
 		return;
 	}
@@ -85,18 +108,17 @@ void AKraterHUD::DrawHUD()
 
 	const auto Size = [Scale](float Points) { return FMath::RoundToInt(Points * Scale); };
 	const FLinearColor Orange(1, 0.42f, 0.08f);
-	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const double Money = Crew.Money;
 	ShownMoney = Money - ShownMoney < 0.5 ? Money : FMath::FInterpTo(ShownMoney, Money, RenderDelta, 8.f);
 	Write(KraterText::Amount(ShownMoney) + TEXT(" para"), 40 * Scale, 32 * Scale, Size(30), Mark, false);
 	Write(FString::Printf(TEXT("%.0f m  ·  %s"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()]), 40 * Scale, 88 * Scale, Size(18), Mark, false);
 
-	const int32 Tool = Crew.Upgrades.Level[EKraterUpgrade::Tool];
-	if (const TOptional<double> Price = FKraterUpgrades::Price(EKraterUpgrade::Tool, Tool, Tune))
+	bool bReady = false;
+	const FString Next = Digger->GetBuilder().IsBuilding() ? TEXT("Vinç için çukurun kenarında yer seç") : Goal(Crew, bReady);
+	if (!Next.IsEmpty())
 	{
-		const bool bEnough = Money >= *Price;
-		Write(bEnough ? FString::Printf(TEXT("Tezgâhtan %s al"), KraterToolNames[Tool]) : FString::Printf(TEXT("Sonraki alet: %s, %s para"), KraterToolNames[Tool], *KraterText::Amount(*Price)), 40 * Scale, 124 * Scale, Size(16), bEnough ? Orange : Mark, false);
+		Write(Next, 40 * Scale + Size(16), 134 * Scale, Size(16), bReady ? FLinearColor(1, 0.62f, 0.2f) : Mark, false, true);
 	}
 
 	const FKraterLoad& Bag = Digger->GetBag();
@@ -106,16 +128,40 @@ void AKraterHUD::DrawHUD()
 	DrawRect(FLinearColor(0, 0, 0, 0.55f), Left, Top, Wide, Tall);
 	DrawRect(Full > 0.99f ? Orange : Mark, Left, Top, Wide * Full, Tall);
 
-	if (const AKraterFurnace* Furnace = Digger->GetFurnaceInReach())
+	if (Digger->IsUnderHoist())
 	{
-		Write(Bag.Kg > 0 ? FString::Printf(TEXT("E   Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş")), X, Canvas->ClipY * 0.8f, Size(20), Mark, true);
+		Write(TEXT("Vinç menzilindesin"), Left + Wide + 40 * Scale, Top - 10 * Scale, Size(16), FLinearColor(0.35f, 1, 0.9f), false, true);
+	}
+
+	FString Prompt;
+	if (Digger->GetBuilder().IsBuilding())
+	{
+		const FString& Problem = Digger->GetBuilder().GetProblem();
+		Prompt = Problem.IsEmpty() ? TEXT("Sol tık: kur    R: kolu çevir    Sağ tık: vazgeç") : *Problem;
+	}
+	else if (const AKraterFurnace* Furnace = Digger->GetFurnaceInReach())
+	{
+		Prompt = Bag.Kg > 0 ? FString::Printf(TEXT("E   Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş"));
 	}
 	else if (Digger->GetBenchInReach())
 	{
-		Write(TEXT("E   Tezgâh: alet, çanta, jetpack, fırın"), X, Canvas->ClipY * 0.8f, Size(20), Mark, true);
+		Prompt = TEXT("E   Tezgâh: alet, çanta, jetpack, fırın");
+	}
+	else if (Digger->GetVendorInReach())
+	{
+		Prompt = TEXT("E   Makine satıcısı");
+	}
+	else if (AKraterHoist* Hoist = Digger->GetHopperInReach())
+	{
+		const double Kg = Hoist->GetHopper().Kg;
+		Prompt = (Kg > 1 ? FString::Printf(TEXT("E   Hazneden al: %s kg"), *KraterText::Amount(Kg)) : FString(TEXT("Hazne boş"))) + TEXT("    X   sök");
+	}
+	if (!Prompt.IsEmpty())
+	{
+		Write(Prompt, X, Canvas->ClipY * 0.8f, Size(20), Mark, true, true);
 	}
 	if (!Digger->GetNotice().IsEmpty())
 	{
-		Write(Digger->GetNotice(), X, Y - 110 * Scale, Size(20), Digger->IsNoticeBad() ? FLinearColor(1, 0.62f, 0.2f) : FLinearColor(0.35f, 1, 0.9f), true);
+		Write(Digger->GetNotice(), X, Y - 110 * Scale, Size(20), Digger->IsNoticeBad() ? FLinearColor(1, 0.62f, 0.2f) : FLinearColor(0.35f, 1, 0.9f), true, true);
 	}
 }

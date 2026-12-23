@@ -1,10 +1,14 @@
 #include "KraterDigger.h"
 #include "KraterBench.h"
+#include "KraterBuilder.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterHoist.h"
+#include "KraterLumps.h"
 #include "KraterTool.h"
 #include "KraterTuning.h"
+#include "KraterVendor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -46,6 +50,7 @@ AKraterDigger::AKraterDigger()
 
 	Tool = CreateDefaultSubobject<UKraterTool>(TEXT("Tool"));
 	Tool->SetupAttachment(Camera);
+	Builder = CreateDefaultSubobject<UKraterBuilder>(TEXT("Builder"));
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = Tune.Walk * 100;
@@ -63,6 +68,7 @@ void AKraterDigger::BeginPlay()
 	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
 	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
 	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
+	Vendor = Cast<AKraterVendor>(UGameplayStatics::GetActorOfClass(this, AKraterVendor::StaticClass()));
 }
 
 void AKraterDigger::PawnClientRestart()
@@ -128,9 +134,36 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindActionValueLambda(JumpAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetJumping(false); });
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Started, [this](const FInputActionValue&) { SetRunning(true); });
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetRunning(false); });
-	Input->BindActionValueLambda(DigAction, ETriggerEvent::Started, [this](const FInputActionValue&) { SetDigging(true); });
+	Input->BindActionValueLambda(DigAction, ETriggerEvent::Started, [this](const FInputActionValue&)
+	{
+		if (!Builder->IsBuilding())
+		{
+			SetDigging(true);
+		}
+		else if (Builder->Build())
+		{
+			Say(TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+		}
+		else
+		{
+			Say(Builder->GetProblem(), true);
+		}
+	});
 	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Use(); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetDigging(false); });
+	const auto OnPress = [&](std::initializer_list<FKey> Pressed, TFunction<void()> Then)
+	{
+		UInputAction* New = Action(EInputActionValueType::Boolean); // the key map keeps it alive
+		for (const FKey& Key : Pressed)
+		{
+			Keys->MapKey(New, Key);
+		}
+		Input->BindActionValueLambda(New, ETriggerEvent::Started, [Then](const FInputActionValue&) { Then(); });
+	};
+	OnPress({ EKeys::Four }, [this] { Builder->Take(); });
+	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
+	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
+	OnPress({ EKeys::X }, [this] { TakeDown(); });
 }
 
 void AKraterDigger::OnMove(const FInputActionValue& Value)
@@ -195,13 +228,25 @@ void AKraterDigger::Tick(float DeltaSeconds)
 		if (Open && Bag.Kg > 0)
 		{
 			Open->Burn(Bag.Take(Selling * DeltaSeconds));
+			LumpTime -= DeltaSeconds;
+			if (LumpTime <= 0)
+			{
+				LumpTime = 0.06f;
+				Ground->GetLumps()->Throw(GetActorLocation() - FVector(0, 0, 30), Open->GetMouth());
+			}
 		}
 		else
 		{
 			Selling = 0;
 		}
 	}
-	bAtBench = bAtBench && GetBenchInReach();
+	if ((Shop == EKraterShop::Bench && !GetBenchInReach()) || (Shop == EKraterShop::Machines && !GetVendorInReach()))
+	{
+		LeaveShop();
+	}
+	const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	Builder->Look(Camera->GetComponentLocation(), GetControlRotation().Vector(), Ground->ToField(Feet), *Ground);
+	Tool->SetHiddenInGame(Builder->IsBuilding(), true);
 	Cooldown = FMath::Max(0.f, Cooldown - DeltaSeconds);
 	if (bDigging && Cooldown <= 0)
 	{
@@ -295,13 +340,89 @@ void AKraterDigger::Use()
 	}
 	else if (GetBenchInReach())
 	{
-		bAtBench = true;
+		Shop = EKraterShop::Bench;
 	}
+	else if (GetVendorInReach())
+	{
+		Shop = EKraterShop::Machines;
+	}
+	else if (AKraterHoist* Hoist = GetHopperInReach())
+	{
+		const double Room = GetBagCap() - Bag.Kg;
+		if (Room < 1)
+		{
+			Say(TEXT("Çanta dolu: fırına boşalt"), true);
+		}
+		else
+		{
+			Bag.Add(Hoist->GetHopper().Take(Room));
+		}
+	}
+	if (Shop != EKraterShop::None)
+	{
+		SetDigging(false);
+		Builder->PutAway();
+	}
+}
+
+void AKraterDigger::LeaveShop()
+{
+	Shop = EKraterShop::None;
+	if (bBoughtMachine)
+	{
+		Builder->Take();
+	}
+	bBoughtMachine = false;
+}
+
+void AKraterDigger::TakeDown()
+{
+	AKraterHoist* Hoist = GetHopperInReach();
+	if (!Hoist || Builder->IsBuilding())
+	{
+		return;
+	}
+	const FKraterLoad Left = Hoist->TakeAll();
+	if (Left.Kg > 0 && Furnace)
+	{
+		Furnace->Burn(Left);
+	}
+	Crew().Hoists.Remove(Hoist);
+	Crew().Stock.Held[EKraterMachine::Hoist]++;
+	Hoist->Destroy();
+	Say(TEXT("Kovalı vinç söküldü: 4 ile yeniden kur"), false);
+}
+
+AKraterVendor* AKraterDigger::GetVendorInReach() const
+{
+	return Vendor && Vendor->IsInReach(GetActorLocation()) ? Vendor : nullptr;
+}
+
+AKraterHoist* AKraterDigger::GetHopperInReach() const
+{
+	const TObjectPtr<AKraterHoist>* Found = Crew().Hoists.FindByPredicate([this](const AKraterHoist* Hoist) { return Hoist->IsHopperInReach(GetActorLocation()); });
+	return Found ? Found->Get() : nullptr;
+}
+
+bool AKraterDigger::IsUnderHoist() const
+{
+	return Crew().Hoists.ContainsByPredicate([this](const AKraterHoist* Hoist) { return Hoist->Reaches(GetActorLocation()); });
 }
 
 bool AKraterDigger::Buy(int32 Kind)
 {
-	return bAtBench && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>());
+	const EKraterShop Sells = Kind == EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
+	return Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>());
+}
+
+bool AKraterDigger::BuyMachine(int32 Machine)
+{
+	if (Shop != EKraterShop::Machines || !Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>()))
+	{
+		return false;
+	}
+	bBoughtMachine = Crew().Stock.Held[Machine] > 0;
+	return true;
 }
 
 float AKraterDigger::GetDepth() const

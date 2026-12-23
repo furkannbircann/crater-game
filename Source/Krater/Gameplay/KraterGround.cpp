@@ -1,4 +1,5 @@
 #include "KraterGround.h"
+#include "KraterLumps.h"
 #include "KraterShapes.h"
 #include "KraterTuning.h"
 #include "Krater.h"
@@ -153,6 +154,8 @@ AKraterGround::AKraterGround()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Lumps = CreateDefaultSubobject<UKraterLumps>(TEXT("Lumps"));
+	Lumps->SetupAttachment(RootComponent);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque.MI_Default_Opaque"));
 	BaseMaterial = Lit.Object;
 }

@@ -4,7 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "KraterHUD.generated.h"
 
-/** Money, depth, the next tool, the bag, what E does here, and the last thing the player was told. Opens the workbench screen. */
+/** Money, depth, what to do next, the bag, what E does here, and the last thing the player was told. Opens the shop screens. */
 UCLASS()
 class AKraterHUD : public AHUD
 {
@@ -23,9 +23,11 @@ private:
 	/** Counts up to the crew's money, so a sale can be watched. */
 	double ShownMoney = 0;
 
-	/** The workbench screen, while it is open. */
-	TSharedPtr<class SKraterBench> Bench;
-	void ShowBench(class AKraterDigger* Digger);
+	/** The screen of the shop the player stands at. */
+	TSharedPtr<class SKraterShop> Shop;
+	void ShowShop(class AKraterDigger* Digger);
+	/** What to do next, and whether it can be done now. */
+	FString Goal(const class AKraterGameState& Crew, bool& bOutReady) const;
 
-	void Write(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Color, bool bCentre);
+	void Write(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Color, bool bCentre, bool bPanel = false);
 };

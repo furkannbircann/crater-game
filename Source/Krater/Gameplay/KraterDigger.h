@@ -9,12 +9,18 @@ class AKraterBench;
 class AKraterFurnace;
 class AKraterGameState;
 class AKraterGround;
+class AKraterHoist;
+class AKraterVendor;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UKraterBuilder;
 class UKraterTool;
 class USpotLightComponent;
 struct FInputActionValue;
+
+/** The screens a player can stand at. */
+enum class EKraterShop : uint8 { None, Bench, Machines };
 
 /** The first-person player: digs with the tool in hand, carries the bag, and climbs out with the jetpack. */
 UCLASS()
@@ -43,13 +49,28 @@ public:
 	/** The workbench, when it can be used from here. */
 	AKraterBench* GetBenchInReach() const;
 
-	/** The E key: empties the bag into the furnace in reach, or steps up to the workbench. Walking away stops either. */
+	/** The seller, when it can be traded with from here. */
+	AKraterVendor* GetVendorInReach() const;
+	/** The hoist whose hopper can be reached from here. */
+	AKraterHoist* GetHopperInReach() const;
+	/** Whether a hoist's bucket collects from here. */
+	bool IsUnderHoist() const;
+	/** The bag, when a hoist may take from it. */
+	FKraterLoad* GetBagForHoist() { return Bag.Kg > 0.5 && Selling <= 0 ? &Bag : nullptr; }
+
+	/** The E key: empties the bag into the furnace, steps up to a shop or fills the bag from a hopper. Walking away stops the first two. */
 	void Use();
-	/** Whether the player is choosing upgrades. The workbench screen shows while this is so. */
-	bool IsAtBench() const { return bAtBench; }
-	void LeaveBench() { bAtBench = false; }
-	/** Buys the next level of an EKraterUpgrade with the crew's money. */
+	/** Takes down the hoist in reach. What is in it is sold. */
+	void TakeDown();
+	/** The shop the player stands at. Its screen shows while this is so. */
+	EKraterShop GetShop() const { return Shop; }
+	/** Ends the shopping. A machine just bought goes into the hand. */
+	void LeaveShop();
+	/** Buys the next level of an EKraterUpgrade with the crew's money, at the shop that has it. */
 	bool Buy(int32 Kind);
+	/** Opens the lock of an EKraterMachine, or buys one more. */
+	bool BuyMachine(int32 Machine);
+	const UKraterBuilder& GetBuilder() const { return *Builder; }
 	/** The last thing the player was told, or an empty line once it is old. */
 	const FString& GetNotice() const { return Notice; }
 	bool IsNoticeBad() const { return bNoticeBad; }
@@ -75,12 +96,17 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterTool> Tool;
 
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterBuilder> Builder;
+
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterFurnace> Furnace;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterBench> Bench;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterVendor> Vendor;
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> Keys;
 	UPROPERTY(Transient)
@@ -100,7 +126,10 @@ private:
 	/** Kilos a second going into the furnace, or zero. */
 	double Selling = 0;
 
-	bool bAtBench = false;
+	float LumpTime = 0;
+
+	EKraterShop Shop = EKraterShop::None;
+	bool bBoughtMachine = false;
 	bool bDigging = false;
 	/** Whether the last bite went into the ground, and where. */
 	bool bCutting = false;

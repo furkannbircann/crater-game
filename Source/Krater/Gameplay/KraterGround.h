@@ -6,6 +6,7 @@
 #include "KraterGround.generated.h"
 
 class UMaterialInterface;
+class UKraterLumps;
 class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -32,6 +33,8 @@ public:
 	/** World centimetres to the field's metres. */
 	FVector ToField(const FVector& World) const { return (World - GetActorLocation()) / 100; }
 
+	/** Throws clods through the air. */
+	UKraterLumps* GetLumps() const { return Lumps; }
 	const FKraterField& GetField() const { return Field; }
 
 	/** What the last redraw after a bite cost: chunks, and milliseconds on the game thread. */
@@ -61,6 +64,8 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UProceduralMeshComponent>> Meshes;
 
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterLumps> Lumps;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> CrystalMesh;
 	UPROPERTY(Transient)

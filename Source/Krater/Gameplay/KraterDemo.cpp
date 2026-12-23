@@ -1,9 +1,11 @@
 #include "KraterDemo.h"
 #include "Krater.h"
+#include "KraterBuilder.h"
 #include "KraterDigger.h"
 #include "KraterField.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterHoist.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -75,8 +77,9 @@ void AKraterDemo::Next(const TCHAR* Measured)
 {
 	const AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const FVector Moved = (Digger->GetActorLocation() - StepStart) / 100;
-	UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | %.1f s, sideways %.1f m, up %.1f m, depth %.1f m | %.0f fps, worst frame %.0f ms | most chunks at once %d, worst redraw %.1f ms | bag %.0f kg worth %.1f, money %.1f, levels %d %d %d %d"),
-		Measured, StepTime, Moved.Size2D(), Moved.Z, Digger->GetDepth(), Frames / FMath::Max(FrameSeconds, 0.01f), WorstFrame * 1000, MostChunks, WorstRedraw, Digger->GetBag().Kg, Digger->GetBag().Value, Crew->Money, Crew->Upgrades.Level[0], Crew->Upgrades.Level[1], Crew->Upgrades.Level[2], Crew->Upgrades.Level[3]);
+	UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | %.1f s, sideways %.1f m, up %.1f m, depth %.1f m | %.0f fps, worst frame %.0f ms | most chunks at once %d, worst redraw %.1f ms | bag %.0f kg worth %.1f, money %.1f, levels %d %d %d %d | hopper %.0f kg worth %.1f"),
+		Measured, StepTime, Moved.Size2D(), Moved.Z, Digger->GetDepth(), Frames / FMath::Max(FrameSeconds, 0.01f), WorstFrame * 1000, MostChunks, WorstRedraw, Digger->GetBag().Kg, Digger->GetBag().Value, Crew->Money, Crew->Upgrades.Level[0], Crew->Upgrades.Level[1], Crew->Upgrades.Level[2], Crew->Upgrades.Level[3],
+		Crew->Hoists.IsEmpty() ? 0 : Crew->Hoists[0]->GetHopper().Kg, Crew->Hoists.IsEmpty() ? 0 : Crew->Hoists[0]->GetHopper().Value);
 	Step++;
 	Pressed = 0;
 	StepTime = FrameSeconds = WorstFrame = 0;
@@ -149,6 +152,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		WorstRedraw = FMath::Max(WorstRedraw, Digger->GetGround()->GetLastRedrawMs());
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterHoist")))
+	{
+		PlayHoist();
+		return;
+	}
 	switch (Step)
 	{
 	case 0: // the start, with time for the shaders
@@ -212,7 +220,7 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	case 7:
 		ShootAt(0.3f, TEXT("bought"));
 		Press({ EKeys::E }, 0.8f);
-		if (StepTime > 1.6f) { Next(Digger->IsAtBench() ? TEXT("STILL AT THE BENCH") : TEXT("leave the bench")); }
+		if (StepTime > 1.6f) { Next(Digger->GetShop() != EKraterShop::None ? TEXT("STILL AT THE BENCH") : TEXT("leave the bench")); }
 		break;
 	case 8: // walking over the hole must drop into it
 		Look(90, -40);
@@ -246,6 +254,87 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		Look(-90, 6);
 		Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
 		if (StepTime > 2.8f) { Next(TEXT("sell at the better furnace")); }
+		break;
+	default:
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+/** Buys a hoist with exactly its price, builds it, digs beside it, sells what it lifted and takes it down. */
+void AKraterDemo::PlayHoist()
+{
+	const AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	switch (Step)
+	{
+	case 0: // the seller, with time for the shaders
+		if (StepTime < 3) { Put(FVector(980, -2960, 90)); }
+		Look(-63, 3);
+		ShootAt(4.5f, TEXT("seller"));
+		if (StepTime > 5) { Next(TEXT("at the seller")); Put(FVector(1260, -3240, 110)); }
+		break;
+	case 1:
+		Look(-90, 0);
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		ShootAt(1.3f, TEXT("locked"));
+		Press({ EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.8f); // the third has no money left
+		if (StepTime > 3) { Next(TEXT("unlock and buy")); }
+		break;
+	case 2:
+		ShootAt(0.3f, TEXT("unlocked"));
+		Press({ EKeys::E }, 0.8f);
+		if (StepTime > 1.3f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("hoist in hand") : TEXT("NO HOIST IN HAND")); Put(FVector(1200, -3080, 110)); }
+		break;
+	case 3: // a place on the rim
+		Look(90, -13);
+		ShootAt(1, TEXT("preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 1.6f && StepTime < 1.8f);
+		if (StepTime > 2.2f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT BUILT") : TEXT("built")); Put(FVector(1360, -1650, 110)); }
+		break;
+	case 4: // digging beside the bucket
+		if (StepTime < 9 || StepTime > 11) { Look(117 + 70 * FMath::Sin(StepTime * 1.7f), -66); }
+		else
+		{
+			const FRotator View = (GetWorld()->GetGameStateChecked<AKraterGameState>()->Hoists[0]->GetBucketPlace() + FVector(0, 0, 60) - Digger->GetPawnViewLocation()).Rotation();
+			Look(View.Yaw, View.Pitch);
+		}
+		Hold(EKeys::LeftMouseButton, (StepTime > 0.5f && StepTime < 9) || (StepTime > 11 && StepTime < 15));
+		ShootAt(9.4f, TEXT("bucket"));
+		if (StepTime > 21) { Next(TEXT("dig beside the bucket")); Put(FVector(1720, -2060, 110)); }
+		break;
+	case 5: // the hoist from the side
+		Look(-125, 10);
+		ShootAt(1, TEXT("hoist"));
+		if (StepTime > 1.5f) { Next(TEXT("look at the hoist")); Put(FVector(1200, -2890, 110)); }
+		break;
+	case 6: // out of the hopper into the bag
+		Look(90, 2);
+		ShootAt(0.8f, TEXT("hopper"));
+		Hold(EKeys::E, StepTime > 1.2f && StepTime < 1.4f);
+		if (StepTime > 1.8f) { Next(TEXT("take from the hopper")); }
+		break;
+	case 7: // the rest is sold as it comes down
+		Hold(EKeys::X, StepTime < 0.2f);
+		if (StepTime > 0.6f) { Next(TEXT("take it down")); Put(FVector(0, -2390, 110)); }
+		break;
+	case 8: // back in the hand, first where it cannot stand, then turned where it can
+		Hold(EKeys::Four, StepTime < 0.2f);
+		ShootAt(1, TEXT("refused"));
+		Hold(EKeys::LeftMouseButton, StepTime > 1.2f && StepTime < 1.4f);
+		if (StepTime > 1.6f && StepTime < 1.7f) { Put(FVector(1500, -2160, 110)); }
+		Look(StepTime < 1.6f ? -90 : -60, -12);
+		Hold(EKeys::R, StepTime > 1.9f && StepTime < 2.1f);
+		if (StepTime > 2.8f) { Next(Crew->Hoists.IsEmpty() && Digger->GetBuilder().IsBuilding() ? TEXT("refused beside the furnace") : TEXT("BUILT WHERE IT CANNOT STAND")); }
+		break;
+	case 9:
+		ShootAt(0.1f, TEXT("turned"));
+		Hold(EKeys::RightMouseButton, StepTime > 0.4f && StepTime < 0.6f);
+		if (StepTime > 0.8f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT PUT AWAY") : TEXT("put away")); Put(FVector(0, -2390, 110)); }
+		break;
+	case 10:
+		Look(-90, 6);
+		Hold(EKeys::E, StepTime > 0.5f && StepTime < 0.7f);
+		ShootAt(0.9f, TEXT("selling"));
+		if (StepTime > 2.5f) { Next(TEXT("sell")); }
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);

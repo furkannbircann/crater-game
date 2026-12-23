@@ -21,6 +21,26 @@ struct FKraterPrice
 	int32 Top = 10;
 };
 
+/** What a machine costs at the seller. */
+USTRUCT()
+struct FKraterMachinePrice
+{
+	GENERATED_BODY()
+
+	/** Money that opens its lock, once. */
+	UPROPERTY(EditAnywhere, Category = "Machines", meta = (ClampMin = 0))
+	float Open = 100;
+	/** Money for the first one. */
+	UPROPERTY(EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float First = 100;
+	/** How many times dearer each is than the one before. */
+	UPROPERTY(EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float Growth = 2;
+	/** How many the crew may own. */
+	UPROPERTY(EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	int32 Top = 6;
+};
+
 /** How the crystals of one layer are shared out. The shares of a layer add up to 1. */
 USTRUCT()
 struct FKraterCrystalMix
@@ -143,13 +163,61 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
 	float SaleStep = 0.2f;
 
-	/** Prices of the tool, the bag, the jetpack and the furnace. */
+	/** Prices of the tool, the bag, the jetpack, the furnace and the hoist's level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 } };
+	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
 	float BenchReach = 3.f;
+
+	/** Prices of the machines: the bucket hoist. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	TArray<FKraterMachinePrice> MachinePrice = { { 20.f, 30.f, 5.f, 6 } };
+
+	/** Kilos a hoist lifts at level 1, and how many times more with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HoistCap = 80.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HoistCapStep = 1.7f;
+
+	/** Metres a second its bucket moves at level 1, and how many times faster with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HoistSpeed = 5.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HoistSpeedStep = 1.2f;
+
+	/** Metres around the bucket it collects from at level 1, and what each level adds. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HoistCatch = 6.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HoistCatchStep = 0.6f;
+
+	/** Length of the boom, and the degrees it can be built to either side. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 4, ClampMax = 16))
+	float HoistBoom = 11.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0, ClampMax = 45))
+	float HoistTurn = 34.f;
+
+	/** Share of its bucket a hoist takes out of a bag each second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.1))
+	float HoistFill = 1.1f;
+
+	/** Seconds a bucket with something in it waits for more. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HoistWait = 2.2f;
+
+	/** Buckets the hopper on the rim holds. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float HopperTrips = 6.f;
+
+	/** How near the seller's stand has to be. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float VendorReach = 3.8f;
 
 	/** Money a new game starts with: raise it to try the upgrades. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))

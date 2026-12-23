@@ -32,7 +32,7 @@ UStaticMeshComponent* UKraterShapes::Add(USceneComponent* Parent, const FKraterS
 {
 	UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Parent->GetOwner());
 	Part->SetupAttachment(Parent);
-	Part->SetStaticMesh(GetDefault<UKraterShapes>()->Forms[Shape.Form]);
+	Part->SetStaticMesh(GetForm(Shape.Form));
 	Part->SetMaterial(0, Paint(Part, Shape.Colour, Shape.Glow, 0.7f));
 	Part->SetRelativeLocationAndRotation(Shape.Place * 100, Shape.Turn);
 	Part->SetRelativeScale3D(Shape.Size); // the engine's shapes are one metre across

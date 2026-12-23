@@ -2,11 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
+#include "KraterStock.h"
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
 #include "KraterGameState.generated.h"
 
-/** What the whole crew shares: the money, and the upgrades bought with it. */
+class AKraterHoist;
+
+/** What the whole crew shares: the money, and the upgrades and machines bought with it. */
 UCLASS()
 class AKraterGameState : public AGameStateBase
 {
@@ -26,4 +29,8 @@ public:
 
 	double Money = 0;
 	FKraterUpgrades Upgrades;
+	FKraterStock Stock;
+	/** The hoists that stand. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AKraterHoist>> Hoists;
 };

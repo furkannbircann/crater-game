@@ -126,6 +126,23 @@ double FKraterField::CraterHeight(double X, double Y)
 		+ T * (1.6 * FMath::Sin(X * 0.21) * FMath::Cos(Y * 0.17) + 0.8 * FMath::Sin(X * 0.53 + Y * 0.4));
 }
 
+double FKraterField::TopAt(double X, double Y) const
+{
+	constexpr double Step = 0.25;
+	double Above = 1, Before = Sample(FVector(X, Y, Above));
+	while (Above > Bottom)
+	{
+		const double Here = Sample(FVector(X, Y, Above - Step));
+		if (Here > 0)
+		{
+			return Above - Step * Before / FMath::Min(Before - Here, -UE_SMALL_NUMBER);
+		}
+		Above -= Step;
+		Before = Here;
+	}
+	return Bottom;
+}
+
 FVector2D FKraterField::PaintUV(const FVector& P)
 {
 	const double Ragged = 0.15 * FMath::PerlinNoise3D(P * 1.7);

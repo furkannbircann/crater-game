@@ -117,6 +117,9 @@ public:
 	/** The chunks changed since the last call. */
 	TArray<int32> TakeDirty();
 
+	/** Height of the ground under the open sky at a place. */
+	double TopAt(double X, double Y) const;
+
 	/** Every crystal of this dig, the ones already dug included. */
 	const TArray<FKraterCrystal>& GetCrystals() const { return Crystals; }
 

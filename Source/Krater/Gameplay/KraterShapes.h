@@ -8,6 +8,9 @@ class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+/** Dug ground, wherever it lies in a heap. */
+inline const FColor KraterSoil(0xc4, 0x62, 0x2f);
+
 /** One painted part of a model. Sizes and places are in metres. */
 struct FKraterShape
 {
@@ -30,6 +33,8 @@ class UKraterShapes : public UObject
 
 public:
 	UKraterShapes();
+
+	static UStaticMesh* GetForm(FKraterShape::EForm Form) { return GetDefault<UKraterShapes>()->Forms[Form]; }
 
 	/** Adds one part to an actor that is already in the world. */
 	static UStaticMeshComponent* Add(USceneComponent* Parent, const FKraterShape& Shape);

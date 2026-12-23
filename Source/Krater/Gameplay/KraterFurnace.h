@@ -24,6 +24,9 @@ public:
 	/** Whether someone standing here can empty a bag into it. */
 	bool IsInReach(const FVector& Place) const;
 
+	/** Where a load goes in. */
+	FVector GetMouth() const { return GetActorLocation() + FVector(0, 120, 130); }
+
 	/** What it pays for a load, at the level the crew has bought. */
 	double GetPrice(const FKraterLoad& Load) const;
 
