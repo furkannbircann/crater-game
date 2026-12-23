@@ -416,8 +416,10 @@ function sell(L, who) {
 }
 
 // ---- Player --------------------------------------------------------------------------------
-const V1 = new T.Vector3(), eye = () => state.p.y + 1.62;
+const V1 = new T.Vector3(), EYE = 1.5, eye = () => state.p.y + EYE;
 const facing = () => { const p = state.p, c = cos(p.pitch); return [-sin(p.yaw) * c, sin(p.pitch), -cos(p.yaw) * c]; };
+const BODY = () => { const r = tune.body_radius; return [r, 0.8, 1.25]; }; // the heights the body is tested at
+const fits = (x, y, z) => BODY().every(h => sample(x, y + h, z) + tune.body_radius < 0.06);
 function solids() { // round things to walk around: x, z, radius, top
   const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2]];
   for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]);
@@ -437,15 +439,21 @@ function updatePlayer(dt) {
   p.jet = on('Space') && p.air > 0.16 && state.fuel > 0 && p.y < 6;
   if (p.jet) { p.vy = min(S1.jet() / (state.core.held ? 1.15 : 1), p.vy + 26 * dt); state.fuel -= T0.fuel_jet * heavy * dt; if (floor(state.t * 14) !== floor((state.t - dt) * 14)) noise(420, 0.12, 0.09, 'lowpass'); }
   else p.vy = max(-17, p.vy - T0.gravity * dt);
-  const wasAir = !p.ground, fall = p.vy; p.ground = false;
+  const wasAir = !p.ground, fall = p.vy, sx = p.x, sy = p.y, sz = p.z, B = BODY(), rad0 = tune.body_radius; p.ground = false;
   for (let s = 0; s < 2; s++) {
     p.x += p.vx * dt / 2; p.y += p.vy * dt / 2; p.z += p.vz * dt / 2;
-    for (let it = 0; it < 2; it++) for (const h of [0.35, 0.95, 1.5]) {
-      const pen = sample(p.x, p.y + h, p.z) + 0.35; if (pen <= 0) continue;
+    for (let it = 0; it < 2; it++) for (const h of B) {
+      const pen = sample(p.x, p.y + h, p.z) + rad0; if (pen <= 0) continue;
       const n = grad(p.x, p.y + h, p.z, V1);
-      if (h < 0.5 && n.y > 0.5) { p.y += min(pen / n.y, 0.35); if (p.vy < 0) p.vy = 0; p.ground = true; }
+      if (h === B[0] && n.y > 0.5) { p.y += min(pen / n.y, 0.35); if (p.vy < 0) p.vy = 0; p.ground = true; }
       else { const q = min(pen, 0.4); p.x += n.x * q; p.y += n.y * q; p.z += n.z * q; const v = p.vx * n.x + p.vy * n.y + p.vz * n.z; if (v < 0) { p.vx -= n.x * v; p.vy -= n.y * v; p.vz -= n.z * v; } }
     }
+  }
+  if (!p.ground && fall <= 0 && p.y - sy > fall * dt * 0.3) { p.ground = true; p.vy = 0; } // wedged between steep sides still counts as standing, so a jump works
+  const want = hypot(f, r) * sp; // a ledge the digging left behind: climb it instead of stopping
+  if (want > 0.5 && (p.ground || p.air < 0.25)) {
+    const ux = (-sn * f + cs * r) * sp / want, uz = (-cs * f - sn * r) * sp / want;
+    if ((p.x - sx) * ux + (p.z - sz) * uz < want * dt * 0.5) for (let up = 0.1; up <= tune.step_up; up += 0.1) if (fits(p.x, p.y + up, p.z) && fits(p.x + ux * 0.25, p.y + up, p.z + uz * 0.25)) { p.y += min(up, 5 * dt); p.vy = 0; p.ground = true; break; }
   }
   for (const [x, z, rad, top] of solids()) {
     const dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d < rad + 0.35 && d > 0.001 && p.y < top - 0.3 && p.y > top - 6) { p.x = x + dx / d * (rad + 0.35); p.z = z + dz / d * (rad + 0.35); }
@@ -985,7 +993,7 @@ function syncGhost() {
 }
 function syncView(dt) { // the camera, the lamp and the hands
   const p = state.p, a = ALPHA, x = lerp(p.px, p.x, a), y = lerp(p.py, p.y, a), z = lerp(p.pz, p.z, a), deep = clamp(-y / 22, 0, 1);
-  cam.position.set(x, y + 1.62 + sin(p.bob * 3) * 0.035, z); cam.rotation.set(p.pitch, p.yaw, 0);
+  cam.position.set(x, y + EYE + sin(p.bob * 3) * 0.035, z); cam.rotation.set(p.pitch, p.yaw, 0);
   const [dx, dy, dz] = facing(); lamp.position.set(x, y + 1.8, z); lamp.target.position.set(x + dx * 5, y + 1.6 + dy * 5, z + dz * 5); lamp.intensity = lerp(0, 26, clamp((-y - 1) / 9, 0, 1)); mood(deep);
   if (toolLv !== state.lv.tool) { if (toolView) toolView.g.removeFromParent(); toolLv = state.lv.tool; toolView = MODEL.tool(toolLv); V3.add(toolView.g); }
   const s = p.swing, dig = toolLv < 3 ? sin(s * PI) : 0, v = hypot(p.vx, p.vz), b = p.ground ? min(1, v / 5) : 0, shake = toolLv > 2 && s > 0 ? (vr() - 0.5) * 0.014 : 0;

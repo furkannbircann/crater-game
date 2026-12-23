@@ -11,6 +11,7 @@ Birinci şahıs, artımlı kazı ve otomasyon simülasyonu. Steam üzerinden ço
 6. Zorluk: Zorluk sana bırakıyorum
 7. Hedef: En derin katmandaki özel çekirdeğe ulaşıp onu yüzeye çıkarmak
 8. Kapsam: Baştan sona oynanan kısa bir oyun dilimi
+After play: çukura indiğimde küçük parçalara takılıyorum karakteer takılıyor hareket etmiyor
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 

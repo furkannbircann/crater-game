@@ -12,6 +12,8 @@ window.CONFIG = {
   walk: { value: 5.2, min: 2, max: 10, step: 0.1 },            // m/s
   run_mult: { value: 1.55, min: 1, max: 2.5, step: 0.05 },     // Shift
   jump: { value: 5.4, min: 2, max: 10, step: 0.1 },            // m/s
+  body_radius: { value: 0.3, min: 0.2, max: 0.4, step: 0.02 }, // m
+  step_up: { value: 0.8, min: 0, max: 1.2, step: 0.05 },       // tallest ledge walked over without a jump, m
   gravity: { value: 14, min: 5, max: 30, step: 0.5 },          // m/s2
   jet_speed: { value: 3.8, min: 1, max: 12, step: 0.1 },       // climb speed at level 1, m/s
   jet_speed_step: { value: 1.1, min: 0, max: 4, step: 0.1 },   // more per level
