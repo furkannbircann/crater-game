@@ -103,6 +103,8 @@ DerivedDataCache/
 Intermediate/
 Saved/
 *.VC.opendb
+# Visual Studio solution, rewritten by UnrealBuildTool
+*.slnx
 *.opensdf
 *.sdf
 *.cachefile
