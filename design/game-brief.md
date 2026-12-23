@@ -12,6 +12,7 @@ Birinci şahıs, artımlı kazı ve otomasyon simülasyonu. Steam üzerinden ço
 7. Hedef: En derin katmandaki özel çekirdeğe ulaşıp onu yüzeye çıkarmak
 8. Kapsam: Baştan sona oynanan kısa bir oyun dilimi
 After play: çukura indiğimde küçük parçalara takılıyorum karakteer takılıyor hareket etmiyor
+After play: o küçük kalıntılar kalmasın onlar ilerde sorun yaratır
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
@@ -67,6 +68,7 @@ Yaklaşık 4. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın ge
 -
 
 ## Avoid
+- Kazıdan sonra zeminde kalan küçük kalıntılar *(you said)*
 - Prestij ya da sıfırlama
 - 50 Trillion Grains Of Sand ve Lost Bitcoin'in adı, çizimleri, karakterleri ve arayüzü
 

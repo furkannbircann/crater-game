@@ -297,6 +297,30 @@ function touch(i0, i1, j0, j1, k0, k1) {
   for (let c = lo(k0); c <= hi(k1, CZ); c++) for (let b = lo(j0); b <= hi(j1, CY); b++) for (let a = lo(i0); a <= hi(i1, CX); a++) dirty.add(a + CX * (b + CY * c));
 }
 const fr = d => clamp(d / CELL + 0.5, 0, 1);
+// Clears what a cut leaves behind, in and just around the cut's box: bumps are worn down, ridges and pillars one
+// cell thick fall, and pieces joined to nothing go whole. Ground the tool cannot break stays.
+const SIDES = [1, NX, NX * NY];
+function tidy(i0, i1, j0, j1, k0, k1, maxL, cut) {
+  i0 = max(1, i0 - 2); j0 = max(1, j0 - 2); k0 = max(1, k0 - 2); i1 = min(NX - 2, i1 + 2); j1 = min(NY - 2, j1 + 2); k1 = min(NZ - 2, k1 + 2);
+  const each = f => { for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const id = at(i, j, k); if (den[id] > 0) f(i, j, k, id); } };
+  const floorOf = (i, j, k) => { const x = i * CELL - HALF, z = k * CELL - HALF; return max(layerTop(maxL + 1, x, z) - (Y0 + j * CELL), max(abs(x), abs(z)) - EDGE); };
+  const lower = (i, j, k, id, to) => { const nd = max(to, floorOf(i, j, k)); if (nd < den[id]) { cut(i, j, k, id, nd, layerAt(i * CELL - HALF, Y0 + j * CELL, k * CELL - HALF)); return true; } return false; };
+  const c1 = v => clamp(v, -CELL, CELL);
+  each((i, j, k, id) => { let a = 0, open = false; for (const s of SIDES) { a += c1(den[id - s]) + c1(den[id + s]); open = open || den[id - s] <= 0 || den[id + s] <= 0; } if (open && a / 6 < c1(den[id])) lower(i, j, k, id, lerp(c1(den[id]), a / 6, tune.tidy_wear)); });
+  for (let pass = 0, more = true; pass < 8 && more; pass++) { more = false; each((i, j, k, id) => { if (SIDES.some(s => den[id - s] <= 0 && den[id + s] <= 0) && lower(i, j, k, id, -0.2)) more = true; }); }
+  const held = new Set(); // flood each piece: one that ends before the limit hangs on nothing
+  each((i, j, k, id) => {
+    if (held.has(id) || !SIDES.some(s => den[id - s] <= 0 || den[id + s] <= 0)) return;
+    const got = new Set([id]), list = [id]; let safe = false;
+    for (let n = 0; n < list.length && !safe; n++) {
+      const q = list[n], qi = q % NX, qj = floor(q / NX) % NY, qk = floor(q / (NX * NY));
+      if (qi < 1 || qj < 1 || qk < 1 || qi > NX - 2 || qj > NY - 2 || qk > NZ - 2 || list.length > tune.tidy_piece) { safe = true; break; }
+      for (const s of SIDES) for (const o of [q - s, q + s]) { if (held.has(o)) { safe = true; break; } if (den[o] > 0 && !got.has(o)) { got.add(o); list.push(o); } }
+    }
+    if (safe) { for (const q of list) held.add(q); return; }
+    for (const q of list) { const a = q % NX, b = floor(q / NX) % NY, c = floor(q / (NX * NY)); cut(a, b, c, q, -0.2, layerAt(a * CELL - HALF, Y0 + b * CELL, c * CELL - HALF)); }
+  });
+}
 // Cuts a ball out of the ground, down to the first layer the tool cannot break.
 function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
   const R = r + CELL * 1.6, I = (v, o) => (v - o) / CELL;
@@ -304,6 +328,11 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
   const j0 = max(0, ceil(I(y - R, Y0))), j1 = min(NY - 1, floor(I(y + R, Y0)));
   const k0 = max(0, ceil(I(z - R, -HALF))), k1 = min(NZ - 1, floor(I(z + R, -HALF)));
   let vol = 0, blocked = -1, a0 = 1e9, a1 = -1, b0 = 1e9, b1 = -1, c0 = 1e9, c1 = -1, big = 0, bigV = 0;
+  const cut = (i, j, k, id, nd, L) => { // lowers one lattice point and pays out what it held
+    const v = (fr(den[id]) - fr(nd)) * C3, wy = Y0 + j * CELL; den[id] = nd;
+    if (v > 0) { vol += v; const kg = v * tune.kg_per_m3; put(load, L, kg, kg * dirt(L) * rich(wy)); if (v > bigV) { bigV = v; big = L; } }
+    a0 = min(a0, i); a1 = max(a1, i); b0 = min(b0, j); b1 = max(b1, j); c0 = min(c0, k); c1 = max(c1, k);
+  };
   for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
     const wx = i * CELL - HALF, wz = k * CELL - HALF, stop = layerTop(maxL + 1, wx, wz), wall = max(abs(wx), abs(wz)) - EDGE;
     for (let j = j0; j <= j1; j++) {
@@ -313,14 +342,15 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
       const nd = max(ball, stop - wy, wall);
       if (d > 0 && ball < 0 && stop - wy > 0) blocked = L > maxL ? L : maxL + 1;
       if (nd >= d) continue;
-      const v = (fr(d) - fr(nd)) * C3; den[id] = nd;
-      if (v > 0) { vol += v; const kg = v * tune.kg_per_m3; put(load, L, kg, kg * dirt(L) * rich(wy)); if (v > bigV) { bigV = v; big = L; } }
-      a0 = min(a0, i); a1 = max(a1, i); b0 = min(b0, j); b1 = max(b1, j); c0 = min(c0, k); c1 = max(c1, k);
+      cut(i, j, k, id, nd, L);
     }
   }
+  if (a1 >= 0) tidy(i0, i1, j0, j1, k0, k1, maxL, cut);
   if (a1 >= 0) touch(a0, a1, b0, b1, c0, c1);
   const got = [];
-  for (let n = 0; n < ore.n; n++) if (ore.live[n] && hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z) < r + 0.32 && layerAt(ore.x[n], ore.y[n], ore.z[n]) <= maxL) {
+  const box1 = [a0, b0, c0].map((v, i) => v * CELL - [HALF, -Y0, HALF][i] - 0.5), box2 = [a1, b1, c1].map((v, i) => v * CELL - [HALF, -Y0, HALF][i] + 0.5);
+  const bare = n => ore.x[n] > box1[0] && ore.x[n] < box2[0] && ore.y[n] > box1[1] && ore.y[n] < box2[1] && ore.z[n] > box1[2] && ore.z[n] < box2[2] && sample(ore.x[n], ore.y[n], ore.z[n]) < -0.12; // its ground is gone: never leave it floating
+  for (let n = 0; n < ore.n; n++) if (ore.live[n] && (bare(n) || hypot(ore.x[n] - x, ore.y[n] - y, ore.z[n] - z) < r + 0.32 && layerAt(ore.x[n], ore.y[n], ore.z[n]) <= maxL)) {
     const o = ore.k[n]; ore.live[n] = false; hideOre(n); got.push(n);
     put(load, 4 + o, OREKG[o], [tune.val_turquoise, tune.val_gold, tune.val_star][o] * rich(ore.y[n]));
   }

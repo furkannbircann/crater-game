@@ -27,6 +27,8 @@ window.CONFIG = {
   hard_clay: { value: 0.92, min: 0.4, max: 1, step: 0.02 },    // bite size kept in each layer
   hard_rock: { value: 0.8, min: 0.4, max: 1, step: 0.02 },
   hard_basalt: { value: 0.72, min: 0.4, max: 1, step: 0.02 },
+  tidy_wear: { value: 0.6, min: 0, max: 1, step: 0.05 },       // how much of each bump a bite wears off
+  tidy_piece: { value: 500, min: 0, max: 2000, step: 50 },     // a loose piece up to this many voxels falls whole
 
   // Layers: depth where each starts, m (a restart applies them)
   depth_clay: { value: 6, min: 3, max: 10, step: 0.5 },
