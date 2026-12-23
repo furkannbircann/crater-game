@@ -157,6 +157,16 @@ window.CONFIG = {
   lamp_light: { value: 2, min: 0.5, max: 20, step: 0.5 },
   lamp_range: { value: 12, min: 4, max: 24, step: 1 },         // m (a reload applies it)
 
+  // The star maze that seals the core (a reload applies these; a changed maze starts over)
+  maze_size: { value: 10, min: 6, max: 13, step: 1 },           // cells a side
+  maze_cell: { value: 3.2, min: 2.8, max: 4.5, step: 0.1 },    // m
+  maze_height: { value: 3.4, min: 2.8, max: 6, step: 0.1 },    // m, taller than a jump
+  maze_loops: { value: 6, min: 0, max: 30, step: 1 },         // walls taken out, so there is more than one way round
+  maze_gates: { value: 28, min: 4, max: 40, step: 1 },         // light walls, turquoise and pink
+  maze_switches: { value: 8, min: 2, max: 10, step: 1 },
+  maze_presses: { value: 4, min: 1, max: 8, step: 1 },         // the fewest switch presses the way through must need
+  maze_steps: { value: 46, min: 10, max: 90, step: 2 },        // and the fewest cells it must cross
+
   // The cheat screen (type hile while playing), for testing only
   cheat_cash: { value: 1000000, min: 1000, max: 100000000, step: 1000 }, // money one press gives
   cheat_speed: { value: 10, min: 2, max: 40, step: 1 },        // times faster the machines run

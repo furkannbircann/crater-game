@@ -301,6 +301,7 @@ function makeGround() {
     put(x, y, z, k);
   }
   for (let c = 0; c < CX * CY * CZ; c++) dirty.add(c);
+  makeMaze();
 }
 
 const dirty = new Set(), stale = new Set(); // chunks to draw again, nothing else is ever rebuilt; and chunks to save again
@@ -369,6 +370,56 @@ function dig(x, y, z, r, maxL, load, who, jag = 0.12) {
   state.dug[who] += vol;
   return { vol, blocked, layer: big, got };
 }
+
+// ---- The star maze: it hangs far off the claim, and its heart holds the core's seal ------------
+// Turquoise light walls let you through while pol is 0, pink ones while it is 1; every switch turns both.
+const MAZE_X = 300, maze = { N: 0, V: [], H: [], sw: [], goal: 0, presses: 0, steps: 0 }; // V, H: the edges, 0 open, 1 wall, 2 turquoise, 3 pink
+const inMaze = () => state.p.x > 200, mazeSig = () => [CONFIG.seed, params.get('seed'), ...['size', 'cell', 'loops', 'gates', 'switches', 'presses', 'steps'].map(k => tune['maze_' + k])].join();
+const shutEdge = (e, pol) => e === 1 || e > 1 && e - 2 !== pol, cellAt = c => ({ x: MAZE_X + (c % maze.N + 0.5) * tune.maze_cell, y: 0, z: (floor(c / maze.N) + 0.5) * tune.maze_cell });
+const mazeCell = () => floor((state.p.x - MAZE_X) / tune.maze_cell) + maze.N * floor(state.p.z / tune.maze_cell);
+function edgeOf(c, d) { const N = maze.N, i = c % N, j = floor(c / N); return d < 2 ? [maze.V, i + d + (N + 1) * j, c + (d ? 1 : -1)] : [maze.H, i + N * (j + d - 2), c + (d === 3 ? N : -N)]; } // d: left, right, up, down
+function solveMaze() { // the fewest presses to the heart, and the steps of that way; null when there is none
+  const best = new Map([[0, [0, 0]]]), list = [[0, 0, 0]]; let end = null;
+  while (list.length) {
+    let q = 0; for (let n = 1; n < list.length; n++) if (list[n][0] < list[q][0] || list[n][0] === list[q][0] && list[n][1] < list[q][1]) q = n;
+    const [pr, st, k] = list.splice(q, 1)[0], c = k >> 1, pol = k & 1; if (best.get(k)[0] !== pr || best.get(k)[1] !== st) continue;
+    if (c === maze.goal) { end = { presses: pr, steps: st }; break; }
+    const add = (p2, s2, k2) => { const b = best.get(k2); if (!b || p2 < b[0] || p2 === b[0] && s2 < b[1]) { best.set(k2, [p2, s2]); list.push([p2, s2, k2]); } };
+    if (maze.sw.includes(c)) add(pr + 1, st, k ^ 1);
+    for (let d = 0; d < 4; d++) { const [E, e, to] = edgeOf(c, d); if (!shutEdge(E[e], pol)) add(pr, st + 1, to * 2 + pol); }
+  }
+  return end;
+}
+function makeMaze() { // drawn again until the way through needs enough switches; nothing done in it can lock you in
+  const keep = seed, N = maze.N = tune.maze_size, pick1 = a => a.splice(floor(rng() * a.length), 1)[0]; let best = null; maze.goal = N * N - 1; seed = (seed * 7919 + 17) | 0;
+  for (let t = 0; t < 1200 && !(best && best.presses >= tune.maze_presses && best.steps >= tune.maze_steps); t++) {
+    maze.V = Array((N + 1) * N).fill(1); maze.H = Array(N * (N + 1)).fill(1);
+    const seen = new Set([0]), path = [0], inner = [], open = [];
+    while (path.length) {
+      const c = path[path.length - 1], ways = [0, 1, 2, 3].filter(d => (d === 0 ? c % N > 0 : d === 1 ? c % N < N - 1 : d === 2 ? c >= N : c < N * (N - 1)) && !seen.has(edgeOf(c, d)[2]));
+      if (!ways.length) { path.pop(); continue; } const [E, e, to] = edgeOf(c, ways[floor(rng() * ways.length)]); E[e] = 0; seen.add(to); path.push(to);
+    }
+    for (let c = 0; c < N * N; c++) for (const d of [1, 3]) if (d === 1 ? c % N < N - 1 : c < N * (N - 1)) { const q = edgeOf(c, d); (q[0][q[1]] ? inner : open).push(q); }
+    for (let n = 0; n < tune.maze_loops && inner.length; n++) { const q = pick1(inner); q[0][q[1]] = 0; open.push(q); }
+    for (let n = 0; n < tune.maze_gates && open.length; n++) { const q = pick1(open); q[0][q[1]] = 2 + n % 2; }
+    const cells = Array.from({ length: N * N - 2 }, (_, i) => i + 1); maze.sw = Array.from({ length: tune.maze_switches }, () => pick1(cells));
+    const w = solveMaze(); const worth = q => min(q.presses, tune.maze_presses) * 1000 + min(q.steps, tune.maze_steps) * 10 + q.presses; if (w && (!best || worth(w) > worth(best))) best = { ...w, V: maze.V, H: maze.H, sw: maze.sw };
+  }
+  if (!best) best = { presses: 0, steps: 0, V: maze.V.map((e, i) => i % (N + 1) % N ? 0 : 1), H: maze.H.map((e, i) => i < N || i >= N * N ? 1 : 0), sw: [] }; // no way found: an open hall, never a dead end
+  Object.assign(maze, best); seed = keep;
+}
+function mazeSolid(x, y, z) {
+  if (y < 0) return true; if (y > tune.maze_height) return false;
+  const C = tune.maze_cell, N = maze.N, a = (x - MAZE_X) / C, b = z / C, i = round(a), j = round(b), da = abs(a - i) * C, db = abs(b - j) * C, ci = floor(a), cj = floor(b), pol = state.maze.pol;
+  if (i < 0 || j < 0 || i > N || j > N) return false;
+  if (da < 0.25 && db < 0.25) return true;
+  const hit1 = (e, d) => shutEdge(e, pol) && d < (e === 1 ? 0.2 : 0.1);
+  return cj >= 0 && cj < N && hit1(maze.V[i + (N + 1) * cj], da) || ci >= 0 && ci < N && hit1(maze.H[ci + N * j], db);
+}
+function goTo(x, y, z) { Object.assign(state.p, { x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; }
+function coreRoom() { const x = core.x + 2.4; goTo(x, floorUnder(x, core.z, core.y, core.y - 6) + 0.05, core.z); state.p.yaw = PI / 2; }
+function enterMaze() { putAway(); const c = cellAt(0); goTo(c.x, 0.05, c.z); state.p.yaw = shutEdge(maze.V[1], 0) ? PI : -PI / 2; state.p.pitch = 0; toast('Turkuaz açıkken pembe kapalı. Şalterler ikisini değiştirir.', false, 5); }
+function breakSeal() { state.maze.open = true; coreRoom(); toast('Mühür kırıldı: çekirdeği sök', false, 4); [262, 392, 523, 784, 1046].forEach((q, i) => setTimeout(() => tone(q, 0.8, 'triangle', 0.2), i * 110)); chips(core, '#d9b8ff', 26, 6); }
 
 // ---- Loads: what a bag, bucket, hopper or belt lump holds ---------------------------------
 const load0 = () => ({ kg: 0, val: 0, k: Array(NK).fill(0) });
@@ -465,7 +516,7 @@ function reset(saved = null) {
     hoists: [], drills: [], hubs: [], dishes: [], lasers: [], gate: null, open: {}, stock: {}, lamps: [], hand: 1, scanT: 0, warp: 0, won: false, belt: {}, belts: 0, items: [], build: 0, rot: 0, ghost: null, shop: false, selling: 0,
     mate: { x: 7.5, y: 0, z: -22.2, yaw: PI, st: 'idle', path: [], load: load0(), t: 1, n: 0, bad: 0, walk: 0, jet: 0, hid: 0 },
     core: { x: 0, y: 0, z: 0, held: false, pull: 0 }, rescue: 0, seen: -1, chunks: { last: 0, total: 0, max: CX * CY * CZ },
-    toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '',
+    toast: '', toastT: 0, toastBad: false, sure: 0, cheat: {}, cheated: '', maze: { open: false, pol: 0, seen: [], sig: mazeSig() },
   };
   makeGround();
   state.core.x = core.x; state.core.z = core.z; state.core.y = core.y - 1.1; packed = {}; stale.clear(); saveT = tune.save_every;
@@ -503,6 +554,8 @@ function readSave(key = SAVE) { try { const s = JSON.parse(localStorage.getItem(
 function restore(s) {
   for (const c in s.packed) unpack(+c, s.packed[c]); packed = s.packed; [...s.ore].forEach((v, i) => { ore.live[i] = v === '1'; });
   Object.assign(state, s.state, { lv: { ...state.lv, ...s.state.lv } }); seed = s.seed; nextId = s.nextId;
+  if (!s.state.maze && (state.won || state.core.held || state.ever.core)) state.maze.open = true; // a save from before the maze
+  if (state.maze.sig !== mazeSig()) { Object.assign(state.maze, { pol: 0, seen: [], sig: mazeSig() }); if (inMaze()) enterMaze(); }
   if (!s.state.open) for (const m of MACH) if (state.ever[m.k]) state.open[m.k] = true; // a save from before the seller
 }
 function toast(s, bad = false, t = 2.6) { state.toast = s; state.toastT = t; state.toastBad = bad; }
@@ -516,7 +569,7 @@ const EYE = 1.5, eye = () => state.p.y + EYE + state.p.off; // off: a step taken
 const facing = () => { const p = state.p, c = cos(p.pitch); return [-sin(p.yaw) * c, sin(p.pitch), -cos(p.yaw) * c]; };
 // The body against the ground asks one thing only: is this point solid? Voxel values are not true
 // distances once the ground has been cut, so nothing here reads how deep or how far a point is.
-const solid = (x, y, z) => sample(x, y, z) > 0;
+const solid = (x, y, z) => x > 200 ? mazeSolid(x, y, z) : sample(x, y, z) > 0;
 function floorUnder(x, z, from, to) { // the first ground met going down, or null
   if (solid(x, from, z)) return Infinity;
   for (let y = from; y > to; y -= 0.1) if (solid(x, y - 0.1, z)) { let a = y - 0.1, b = y; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (solid(x, m, z)) a = m; else b = m; } return b; }
@@ -557,6 +610,7 @@ function camAt(k) { // k: how far between the last step and this one
   return { x: x0, y: y0, z: z0 };
 }
 function solids() { // round things to walk around: x, z, radius, top
+  if (inMaze()) return maze.sw.map(c => { const q = cellAt(c); return [q.x, q.z, 0.35, 1.4]; });
   const a = [[FURN.x - 1, FURN.z, 1.5, 4], [FURN.x + 1, FURN.z, 1.5, 4], [BENCH.x - 0.9, BENCH.z, 0.7, 1.2], [BENCH.x + 0.9, BENCH.z, 0.7, 1.2], ...[-4.6, -3.2, -1.9, -0.6, 0.6, 1.9, 3.2].map(q => [VEND.x + q, VEND.z, 1, 3.4])];
   for (const h of state.hoists) a.push([h.x, h.z, 1.1, 5]); for (const h of state.hubs) a.push([h.x, h.z, 1.6, 3]); for (const h of state.dishes) a.push([h.x, h.z, 2.7, 4]);
   for (const d of state.drills) a.push([d.x, d.z, 1, d.y + 2.2]);
@@ -572,7 +626,7 @@ function updatePlayer(dt) {
   p.air = p.ground ? 0 : p.air + dt;
   if (act && pressed('Space') && p.ground) { p.vy = T0.jump; p.ground = false; noise(500, 0.08, 0.1); }
   const heavy = state.core.held ? T0.fuel_core : 1; if (state.cheat.fuel) state.fuel = S1.fuel();
-  p.jet = on('Space') && p.air > 0.16 && state.fuel > 0 && p.y < 6;
+  p.jet = !inMaze() && on('Space') && p.air > 0.16 && state.fuel > 0 && p.y < 6;
   if (p.jet) { p.vy = min(S1.jet() / (state.core.held ? 1.15 : 1), p.vy + 26 * dt); state.fuel -= T0.fuel_jet * heavy * dt; if (floor(state.t * 14) !== floor((state.t - dt) * 14)) noise(420, 0.12, 0.09, 'lowpass'); }
   else p.vy = max(-17, p.vy - T0.gravity * dt);
   const wasAir = !p.ground, speed = p.vy;
@@ -580,9 +634,10 @@ function updatePlayer(dt) {
   for (const [x, z, rad, top] of solids()) {
     const dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d < rad + 0.35 && d > 0.001 && p.y < top - 0.3 && p.y > top - 6) { p.x = x + dx / d * (rad + 0.35); p.z = z + dz / d * (rad + 0.35); }
   }
-  const out = hypot(p.x, p.z); if (out > 62) { p.x *= 62 / out; p.z *= 62 / out; }
+  const out = inMaze() ? 0 : hypot(p.x, p.z); if (out > 62) { p.x *= 62 / out; p.z *= 62 / out; }
   if (wasAir && p.ground && speed < -6) noise(180, 0.16, 0.25, 'lowpass');
   if (p.ground) { const v = hypot(p.vx, p.vz) * dt; if (v > 0.01) { const b = floor(p.bob / 2.1); p.bob += v; if (floor(p.bob / 2.1) !== b) noise(320, 0.07, 0.07); } }
+  if (inMaze()) { const c = mazeCell(); if (!state.maze.seen.includes(c)) state.maze.seen.push(c); return; } // no fuel burns there: take your time
   // Fuel: burns below the rim, faster with depth; fills up on the surface
   const deep = -p.y;
   if (deep > 1.2) {
@@ -639,8 +694,12 @@ function scan(dt) { // Q: crystals around you shine through the ground for a whi
 // ---- What E does ---------------------------------------------------------------------------
 function target() { // the nearest thing to use, with its prompt
   const p = state.p, d = (x, z) => hypot(p.x - x, p.z - z), up = p.y > -1.2;
+  if (inMaze()) {
+    const near1 = (c, r) => { const q = cellAt(c); return d(q.x, q.z) < r; }, sw = maze.sw.find(c => c === mazeCell() && near1(c, 1.2)); // from inside its own cell, so no light wall can close on you
+    return near1(maze.goal, 1.7) ? { do: 'heart', s: 'Mührü kır' } : sw ? { do: 'flip', s: `Şalter: ${state.maze.pol ? 'turkuazı aç, pembeyi' : 'pembeyi aç, turkuazı'} kapat` } : near1(0, 1.3) ? { do: 'leave', s: 'Çekirdek odasına dön' } : null;
+  }
   if (state.core.held) return up && d(PAD.x, PAD.z) < 3.4 ? { do: 'win', s: 'Çekirdeği platforma yerleştir' } : null;
-  if (!state.won && hypot(p.x - state.core.x, p.y + 0.8 - state.core.y, p.z - state.core.z) < 3) return { do: 'core', s: 'Çekirdeği sök (basılı tut)' };
+  if (!state.won && hypot(p.x - state.core.x, p.y + 0.8 - state.core.y, p.z - state.core.z) < 3) return !state.maze.open ? { do: 'maze', s: 'Çekirdek mühürlü: yıldız labirentine gir' } : { do: 'core', s: 'Çekirdeği sök (basılı tut)' };
   if (up && d(FURN.x, FURN.z) < 4.1) return state.bag.kg > 0 ? { do: 'sell', s: `Fırına boşalt: ${fmt(state.bag.val * S1.sale())} para` } : { do: '', s: 'Çanta boş' };
   if (state.gate && up && d(HOMEGATE.x, HOMEGATE.z) < 1.7) return { do: 'gate', s: `Geçitten ${n0(-state.gate.y)} metreye in`, to: state.gate };
   if (state.gate && hypot(p.x - state.gate.x, p.y - state.gate.y, p.z - state.gate.z) < 2) return { do: 'gate', s: 'Geçitten kampa çık', to: { x: HOMEGATE.x, y: 0.1, z: HOMEGATE.z }, x: state.gate, m: 4 };
@@ -680,6 +739,10 @@ function interact(dt) {
     else if (g.do === 'bench' || g.do === 'mach') openShop(g.do);
     else if (g.do === 'hop') { const s = room(); if (s < 1) toast('Çanta dolu', true); else { merge(state.bag, take(g.h.hop, s)); noise(600, 0.2, 0.25); } }
     else if (g.do === 'gate') { Object.assign(p0(), { x: g.to.x, y: g.to.y + 0.05, z: g.to.z, px: g.to.x, py: g.to.y + 0.05, pz: g.to.z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; tone(200, 0.6, 'sine', 0.25, 1600); tone(1600, 0.6, 'triangle', 0.1, 300); }
+    else if (g.do === 'maze') { enterMaze(); tone(200, 0.9, 'sine', 0.25, 1600); }
+    else if (g.do === 'leave') { coreRoom(); tone(1600, 0.6, 'sine', 0.2, 300); }
+    else if (g.do === 'flip') { state.maze.pol ^= 1; tone(state.maze.pol ? 520 : 390, 0.35, 'triangle', 0.25, state.maze.pol ? 780 : 260); noise(900, 0.2, 0.15); }
+    else if (g.do === 'heart') breakSeal();
     else if (g.do === 'win') { events.push('win'); state.won = true; state.core.held = false; state.core.x = PAD.x; state.core.y = 1.5; state.core.z = PAD.z; state.gained = 'Çekirdek yüzeyde'; scene = 'results'; unlock(); [262, 330, 392, 523, 659, 784].forEach((q, i) => setTimeout(() => tone(q, 0.7, 'triangle', 0.22), i * 130)); }
   } else if (pressed('KeyX') && g.x && state.hand !== 3) { // a machine taken down goes back on the belt
     const m = MACH[g.m], add = k => { state.stock[k] = (state.stock[k] || 0) + 1; }; if (m.k === 'gate') state.gate = null; else state[m.a].splice(state[m.a].indexOf(g.x), 1);
@@ -940,6 +1003,7 @@ function goal() {
   const s = state, e = s.ever, f = { x: 0, y: 1.8, z: -26 }, bench = { x: BENCH.x, y: 1.4, z: BENCH.z }, c = upCost('tool'), need = m => (s.open[m.k] ? 0 : tune['open_' + m.k]) + buildCost(m);
   const say = { hoist: 'vinci çukurun kenarına kur', drill: 'matkabı çukura kur', belt: 'bandı vinçle fırının arasına kur', drone: 'yuvayı kraterin kenarına kur', gate: 'geçidi çukurun dibine kur', dish: 'yakalayıcıyı kraterin dışına kur', laser: 'lazeri çukura kur' };
   const get = k => { const m = mach(k); return held(m) ? [`${s.build && MACH[s.build - 1] === m ? 'Sol tıkla:' : '4\'e bas,'} ${say[k]}`, null] : cash() >= need(m) ? [`Makine satıcısından ${m.n.toLocaleLowerCase('tr')} al`, { x: VEND.x, y: 1.6, z: VEND.z + 1 }] : [`${m.n} için ${fmt(need(m))} para topla`, k === 'hoist' && s.bag.kg > S1.bag() * 0.9 ? f : null]; };
+  if (inMaze()) return [`Labirentin kalbindeki mührü kır · açık duvarlar: ${s.maze.pol ? 'pembe' : 'turkuaz'}`, { ...cellAt(maze.goal), y: 1.6 }];
   if (s.core.held) return ['Çekirdeği platforma taşı', { x: PAD.x, y: 1.2, z: PAD.z }];
   if (!e.dug) return ['Zemini kaz: sol tıkı basılı tut', null];
   if (!e.ore) { let b = -1, bd = 1e9; for (let i = 0; i < min(3, ore.n); i++) { const d = hypot(ore.x[i] - s.p.x, ore.z[i] - s.p.z); if (ore.live[i] && d < bd) { bd = d; b = i; } } return ['Parlayan turkuaza doğru kaz', b < 0 ? null : { x: ore.x[b], y: ore.y[b], z: ore.z[b] }]; }
@@ -954,7 +1018,7 @@ function goal() {
   if (s.won) return ['Krater senin: makineleri büyütmeye devam et', null];
   for (const m of MACH.slice(3)) if (held(m) || !e[m.k] && cash() >= need(m)) return get(m.k);
   if (s.lv.tool < 9) return cash() >= c ? [`Tezgâhtan ${TOOLS[s.lv.tool]} al`, bench] : [`Sonraki alet ${TOOLS[s.lv.tool]}: ${fmt(c)} para`, null];
-  return ['Çekirdeğe in ve onu sök', s.core];
+  return [s.maze.open ? 'Çekirdeğe in ve onu sök' : 'Çekirdeğe in: mührü yıldız labirentinde', s.core];
 }
 
 // ---- Looks: machines, figures and tools, built from parts ------------------------------------
@@ -1205,6 +1269,47 @@ function surroundings() {
   W3.add(mk(c, 0.05));
 }
 
+// The star maze has a sky of its own, and is drawn in place of the crater
+const M3 = new T.Scene(), mazeView = {}; M3.background = new T.Color('#0d0a24'); M3.fog = new T.Fog('#0d0a24', 14, 70);
+const TQL = '#2ff0dc', PKL = '#ff5ad0', ring3 = (r, w) => [[new T.TorusGeometry(r, w, 6, 6), '#d9b8ff'], [new T.TorusGeometry(r * 0.82, w, 6, 6), '#ffd76a', 0, 0, 0, PI / 2], [new T.TorusGeometry(r * 0.66, w, 6, 6), '#d9b8ff', 0, 0, 0, 0, PI / 2]];
+function mazeSky() {
+  const P = [], C = [], c = new T.Color(); for (let i = 0; i < 1600; i++) { const y = vr() * 2 - 1, a = vr() * 6.28, r = sqrt(1 - y * y) * 240; P.push(cos(a) * r, y * 240, sin(a) * r); c.set(['#ffffff', '#bcd4ff', '#ffe2b0', '#d9b8ff'][i % 4]).multiplyScalar(0.35 + vr() * 0.65); C.push(c.r, c.g, c.b); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+  const sky = mazeView.sky = new T.Group(); sky.add(new T.Points(g, new T.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false })));
+  const far = new T.MeshLambertMaterial({ vertexColors: true, fog: false }), world = mk([[ico(34, 3), '#b8402c'], [new T.TorusGeometry(52, 3.2, 3, 40), '#dba040', 0, 0, 0, 1.35, 0.2], [new T.TorusGeometry(60, 1.6, 3, 40), '#8350a3', 0, 0, 0, 1.35, 0.2]], 0, far); world.position.set(90, 62, 170); sky.add(world);
+  const moon = mk([[ico(12, 2), '#5f83a4'], [ico(4, 1), '#4a6a88', 7, 7, -4]], 0, far); moon.position.set(-150, 70, -90); sky.add(moon); M3.add(sky);
+  const stones = []; for (let i = 0; i < 46; i++) { const a = vr() * 6.28, r = 32 + vr() * 34, s = 0.5 + vr() * vr() * 3.5; stones.push([new T.DodecahedronGeometry(s), ['#4a3a6a', '#6b3f86', '#3d4a72'][i % 3], cos(a) * r, -9 + vr() * 20, sin(a) * r, vr() * 3, vr() * 3, vr() * 3]); }
+  mazeView.stones = mk(stones, 0.05); M3.add(mazeView.stones, new T.HemisphereLight('#c9c4ff', '#4a2f6e', 2.1), at3(new T.DirectionalLight('#ffd9a8', 1.6), 5, 9, 7));
+}
+function mazeLooks() { // a new dig: the walls of this maze
+  const v = mazeView, N = maze.N, C = tune.maze_cell, h = tune.maze_height, wall = [], trim = [], light = [[], []], sill = [[], []]; if (!v.sky) mazeSky();
+  if (v.g) { v.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); v.g.removeFromParent(); } v.g = new T.Group(); v.g.position.x = MAZE_X; M3.add(v.g);
+  v.sky.position.set(MAZE_X + N * C / 2, 0, N * C / 2); v.stones.position.copy(v.sky.position);
+  const edge = (e, x, z, along) => { // along: the wall runs along z
+    const b = (len, y, t) => along ? box(t, y, len) : box(len, y, t), L = C - 0.5;
+    if (e === 1) { wall.push([b(L, h, 0.36), '#6a5bb0', x, h / 2, z], [b(L * 0.42, 1.5, 0.42), '#8f80d6', along ? x : x - L * 0.24, 1.6, along ? z - L * 0.24 : z], [b(L * 0.42, 1.5, 0.42), '#7d6dc6', along ? x : x + L * 0.24, 1.6, along ? z + L * 0.24 : z]);
+      let u = -0.4, w = 1.1 + vr(); for (let n = 0; n < 4; n++) { const u2 = u + 0.26, w2 = 1.05 + vr() * 1.1, len = hypot((u2 - u) * L, w2 - w), a = atan2(w2 - w, (u2 - u) * L), at1 = (q, y, g, r) => [g, r, along ? x : x + q * L, y, along ? z + q * L : z]; // a constellation on each wall: landmarks to find the way back by
+        trim.push(at1(u, w, new T.OctahedronGeometry(0.24), n % 2 ? '#ffd76a' : '#ffffff')); if (n < 3) trim.push([...at1((u + u2) / 2, (w + w2) / 2, b(len, 0.035, 0.45), '#d9b8ff'), along ? -a : 0, 0, along ? 0 : a]); u = u2; w = w2; }
+      trim.push([b(L, 0.07, 0.44), '#b48aff', x, h - 0.5, z], [b(L, 0.05, 0.44), '#7a63c9', x, 0.35, z]); }
+    if (e > 1) { const k = e - 2, col = [TQL, PKL][k]; sill[k].push([b(L, 0.04, 0.3), col, x, 0.03, z], [b(L, 0.1, 0.16), col, x, h - 0.1, z]);
+      for (let n = 0; n < 7; n++) { const q = (n + 0.5) / 7 - 0.5; light[k].push(k ? [b(L, 0.09, 0.1), col, x, h / 2 + q * (h - 0.4), z] : [box(0.09, h - 0.2, 0.09), col, along ? x : x + q * L, h / 2, along ? z + q * L : z]); } } // turquoise stands in upright bars, pink in level ones
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i <= N; i++) { edge(maze.V[i + (N + 1) * j], i * C, (j + 0.5) * C, true); edge(maze.H[j + N * i], (j + 0.5) * C, i * C, false); }
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { wall.push([box(0.5, h + 0.2, 0.5), '#5d4fa3', i * C, h / 2, j * C]); trim.push([new T.OctahedronGeometry(0.2), '#ffd76a', i * C, h + 0.35, j * C]); }
+  v.light = light.map(a => mk(a.length ? a : [[box(0.01, 0.01, 0.01), BK, 0, -9]], 0, GLOW)); v.g.add(mk(wall, 0.03), mk(trim, 0, GLOW), ...v.light, ...sill.map(a => mk(a.length ? a : [[box(0.01, 0.01, 0.01), BK, 0, -9]], 0, GLOW)));
+  v.floor = new T.InstancedMesh(box(C - 0.08, 0.3, C - 0.08), new T.MeshLambertMaterial(), N * N); v.floor.frustumCulled = false; v.n = -1; v.g.add(v.floor);
+  for (let c = 0; c < N * N; c++) v.floor.setMatrixAt(c, M0.makeTranslation((c % N + 0.5) * C, -0.15, (floor(c / N) + 0.5) * C));
+  v.sw = maze.sw.map(c => { const q = cellAt(c), g = new T.Group(), gems = [TQL, PKL].map(col => at3(mk([[new T.OctahedronGeometry(0.24), col]], 0, GLOW), 0, 1.45, 0)); g.add(mk([[cyl(0.3, 0.42, 0.25, 6), '#ffb43d', 0, 0.12, 0], [cyl(0.16, 0.24, 0.8, 6), '#8d97a3', 0, 0.6, 0], [cyl(0.34, 0.2, 0.18, 6), '#ffb43d', 0, 1.05, 0]]), ...gems); g.position.set(q.x - MAZE_X, 0, q.z); v.g.add(g); return gems; });
+  const a = cellAt(maze.goal), b = cellAt(0); v.heart = new T.Group(); v.heart.add(mk(ring3(0.95, 0.07), 0, GLOW), mk([[new T.OctahedronGeometry(0.34), '#fff0b0']], 0, GLOW)); v.heart.position.set(a.x - MAZE_X, 1.55, a.z); v.g.add(v.heart);
+  v.door = MODEL.gate(); v.door.g.scale.setScalar(0.62); v.door.g.position.set(b.x - MAZE_X - 1, 0, b.z - 1); v.door.g.rotation.y = PI / 4; v.g.add(v.door.g);
+}
+function syncMaze(dt) {
+  const v = mazeView, s = state.maze, c = new T.Color(); v.light[0].visible = s.pol === 1; v.light[1].visible = s.pol === 0;
+  for (const [a, b] of v.sw) { a.visible = s.pol === 0; b.visible = s.pol === 1; a.rotation.y = b.rotation.y += dt * 1.6; }
+  v.heart.rotation.y += dt * 0.7; v.heart.rotation.x = sin(clockT * 0.6) * 0.3; v.door.swirl.rotation.z -= dt * 2.4; v.stones.rotation.y += dt * 0.006;
+  if (v.n !== s.seen.length) { v.n = s.seen.length; for (let i = 0; i < maze.N ** 2; i++) v.floor.setColorAt(i, c.set(i === maze.goal ? '#ffd76a' : s.seen.includes(i) ? '#8f7be0' : '#2d2552')); v.floor.instanceColor.needsUpdate = true; } // the tiles you have walked stay lit
+}
+
 // Figures that move, found by id
 const views = new Map(), fixed = {}; let mateView, coreView, toolView, toolLv = 0, flare = 0, ghostView = null, ghostKey = '';
 const M0 = new T.Matrix4(), Q0 = new T.Quaternion(), E0 = new T.Euler(), P0 = new T.Vector3(), S0 = new T.Vector3(), HIDE = new T.Matrix4().makeScale(0, 0, 0);
@@ -1233,7 +1338,7 @@ function resetLooks() { // a new dig: the crystals of this ground, and no machin
   for (const m of oreMesh) { m.removeFromParent(); m.dispose(); } oreSlot = [];
   oreMesh = ORES.map((_, k) => { const c = KCOL[ND + k]; return instanced(MODEL.crystal('#ffffff'), max(1, ore.k.filter(o => o === k).length), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.38 })); });
   for (let n = 0; n < ore.n; n++) if (ore.live[n]) showOre(n);
-  redrawChunks(999); toolLv = 0;
+  redrawChunks(999); toolLv = 0; mazeLooks();
 }
 function tint(m, L) { m.children[0].material.color.copy(KCOL[L.k.indexOf(max(...L.k))]); }
 const UP = new T.Vector3(0, 1, 0); let ALPHA = 1, clockT = 0, scanMesh, toolBeam, lampMesh; const lampL = [], inHand = {}, DARK = new T.MeshBasicMaterial({ color: '#2b2440' });
@@ -1290,6 +1395,7 @@ function syncWorld(dt) { // state to screen
   lampL.forEach((L, i) => { const q = nl[i]; L.intensity = q ? tune.lamp_light * clamp((far - q[0]) / 3, 0, 1) : 0; if (q) L.position.set(q[1].x + q[1].nx * 1.1, q[1].y + q[1].ny * 1.1, q[1].z + q[1].nz * 1.1); });
   poseMate(mateView, s.mate, dt);
   const c = s.core, held = c.held; coreView.g.visible = !held || scene !== 'play'; coreView.g.position.set(c.x, c.y + sin(clockT * 1.4) * 0.12, c.z); coreView.shell.rotation.y += dt * (0.4 + c.pull * 9); coreView.orbit.rotation.y -= dt * 0.9; coreView.g.scale.setScalar(1 - c.pull * 0.25);
+  sealView.visible = !s.maze.open; if (sealView.visible) { sealView.position.set(c.x, c.y, c.z); sealView.rotation.set(clockT * 0.3, clockT * 0.5, 0); }
   if (held) coreL.position.set(s.p.x - sin(s.p.yaw), s.p.y + 1.2, s.p.z - cos(s.p.yaw)); else coreL.position.set(c.x, c.y + 0.2, c.z);
   marksT -= dt; n = 0; if (marksT > 0) for (const id of marks) if (ore.live[id]) { const q = (0.2 + 0.05 * sin(clockT * 6 + id)) * min(1, marksT) * clamp(hypot(ore.x[id] - s.p.x, ore.y[id] - s.p.y - 1.5, ore.z[id] - s.p.z) / 7, 0.12, 1); scanMesh.setMatrixAt(n, M0.compose(P0.set(ore.x[id], ore.y[id], ore.z[id]), Q0.identity(), S0.set(q, q * 1.5, q))); scanMesh.setColorAt(n++, KCOL[ND + ore.k[id]]); } scanMesh.count = n; if (n) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
   syncGhost();
@@ -1322,16 +1428,16 @@ function syncView(dt) { // the camera, the lamp and the hands
   if (lit) { const c0 = cos(p.yaw), s0 = sin(p.yaw), ox = x + c0 * 0.3 + dx * 0.9, oy = y + EYE - 0.24 + dy * 0.9, oz = z - s0 * 0.3 + dz * 0.9, w = (0.03 + (toolLv - BEAM) * 0.012) * (0.7 + 0.3 * sin(clockT * 60)); P0.set(bm.x - ox, bm.y - oy, bm.z - oz); toolBeam.scale.set(w, P0.length(), w); toolBeam.quaternion.setFromUnitVectors(UP, S0.copy(P0).normalize()); toolBeam.position.set((bm.x + ox) / 2, (bm.y + oy) / 2, (bm.z + oz) / 2); toolBeam.material.color.set(BEAMC[toolLv - BEAM]); }
   heldCore.visible = state.core.held; heldCore.position.set(0, -0.34, -0.85); heldCore.rotation.y += dt * 0.6;
 }
-let heldCore; const FAR = new T.Color('#e9a877'), DEEPC = new T.Color('#1a1226');
+let heldCore, sealView; const FAR = new T.Color('#e9a877'), DEEPC = new T.Color('#1a1226');
 function mood(deep) { hemi.intensity = lerp(1.75, 0.85, deep); W3.fog.color.copy(FAR).lerp(DEEPC, deep); W3.fog.near = lerp(45, 9, deep); W3.fog.far = lerp(190, 48, deep); if (audio && audio.wind) audio.wind.gain.value = lerp(0.05, 0.012, deep); }
 function render(second = true) {
-  if (!CHEAP) { renderer.shadowMap.autoUpdate = true; } renderer.clear(); renderer.render(W3, cam); if (second) { renderer.clearDepth(); renderer.render(V3, vcam); }
+  const off = cam.position.x > 200; if (!CHEAP) { renderer.shadowMap.autoUpdate = true; } renderer.clear(); renderer.render(off ? M3 : W3, cam); if (second && !off) { renderer.clearDepth(); renderer.render(V3, vcam); }
 }
 
 function setup() {
   surroundings(); fit();
   for (const [k, p] of [['furnace', FURN], ['bench', BENCH], ['pad', PAD], ['vendor', VEND]]) { fixed[k] = MODEL[k](); fixed[k].g.position.set(p.x, 0, p.z); W3.add(fixed[k].g); }
-  mateView = MODEL.mate(); const nm = sign('Çırak · bot'); nm.scale.set(1.9, 0.38, 1); nm.position.y = 2.35; mateView.g.add(nm); coreView = MODEL.core(); W3.add(mateView.g, coreView.g);
+  mateView = MODEL.mate(); const nm = sign('Çırak · bot'); nm.scale.set(1.9, 0.38, 1); nm.position.y = 2.35; mateView.g.add(nm); coreView = MODEL.core(); sealView = mk(ring3(1.75, 0.09), 0.03); W3.add(mateView.g, coreView.g, sealView);
   const [lb, lg] = MODEL.lamp(); lampMesh = [instanced(lb, tune.lamp_max), instanced(lg, tune.lamp_max, GLOW)]; for (let i = 0; i < 4; i++) { const l = new T.PointLight('#ffd49a', 0, tune.lamp_range, 1.3); lampL.push(l); W3.add(l); }
   for (const n of [2, 3]) { inHand[n] = MODEL.inHand(n); V3.add(inHand[n]); }
   heldCore = MODEL.core().g; heldCore.scale.setScalar(0.24); V3.add(heldCore);
@@ -1374,7 +1480,7 @@ function syncHud() {
   const own = MACH.filter(held), inh = s.build ? MACH[s.build - 1] : own[0], more = own.reduce((a, m) => a + held(m), 0), left = tune.lamp_max - s.lamps.length;
   setH('build', [[BELT[s.lv.tool < 3 ? 0 : 1], s.lv.tool < 3 ? 'Kürek' : s.lv.tool < BEAM ? 'Matkap' : 'Işın', `seviye ${s.lv.tool}`, true], [BELT[2], 'Tarayıcı', s.scanT > 0 ? `${n0(ceil(s.scanT))} sn` : 'hazır', s.scanT <= 0], [BELT[3], 'Fener', `${left} tane`, left > 0], [inh ? ICON[MACH.indexOf(inh)] : BELT[4], inh ? inh.n : 'Makine', more ? `${held(inh)} tane${more > held(inh) ? ` +${more - held(inh)}` : ''}` : 'yok', !!more]]
     .map(([ic, n, t, on], i) => `<div class="slot${on ? ' can' : ' shut'}${s.hand === i + 1 ? ' on' : ''}"><div class="row">${ic}<b class="key">${i + 1}</b></div><div class="nm">${n}</div>${t}</div>`).join(''));
-  const dp = max(0, -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / DMAX, 0, 1) * 100 + '%';
+  show('build', !inMaze()); const dp = inMaze() ? -core.y : max(0, -s.p.y); setT('me', `${n0(dp)} m`); $('me').style.top = $('ln').style.top = clamp(dp / DMAX, 0, 1) * 100 + '%';
   let pr = ''; const g = s.ghost; if (g) pr = g.why ? g.why : `<b>Sol tık</b> kur${g.n === 1 ? ' · <b>R</b> döndür' : ''}${own.length > 1 ? ' · <b>4</b> sıradaki' : ''} · <b>1</b> bırak${g.note ? `<br>${g.note}` : ''}`; else if (s.prompt) pr = `<b>E</b> ${s.prompt}${s.promptX && s.hand !== 3 ? ' · <b>X</b> sök' : ''}`; else if (s.hand === 2) pr = '<b>Sol tık</b> tara'; else if (s.hand === 3) pr = `<b>Sol tık</b> tak${s.lamps.length ? ' · <b>X</b> yakındakini sök' : ''}`;
   if (s.core.pull > 0) pr = `Sökülüyor: %${n0(s.core.pull * 100)}`; show('prompt', !!pr && !s.shop); setH('prompt', pr);
   show('toast', s.toastT > 0 && !s.shop); setT('toast', s.toast); $('toast').className = s.toastBad ? 'bad' : '';
@@ -1400,11 +1506,10 @@ function upgrade(k, title) {
 const CHEATS = [
   ['Aç / kapat', [['money', 'Sınırsız para', () => 'alırken para eksilmez'], ['fuel', 'Sınırsız yakıt', () => 'jetpack de hiç bitmez'], ['bag', 'Dolmayan çanta', () => 'istediğin kadar taşı'],
     ['dig', 'Süper kazma', () => 'her katmanı kırar, büyük ve hızlı kazar'], ['speed', 'Hızlı makineler', () => `makineler ve çırak ${n0(tune.cheat_speed)} kat hızlı`]]],
-  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'yedi makine de satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'],
+  ['Bir kerelik', [['cash', 'Para ver', () => `${fmt(tune.cheat_cash)} para`], ['open', 'Bütün kilitleri aç', () => 'yedi makine de satışa açılır'], ['stock', 'Her makineden bir tane', () => 'kemerine gelir, 4 ile kur'], ['max', 'Bütün seviyeleri en üste çıkar', () => 'alet, çanta, makineler, kamp'], ['seal', 'Çekirdeğin mührünü aç', () => 'labirenti çözmeden'],
     ['back', 'Hileden önceki kazıya dön', () => ({ '': 'henüz hile kullanmadın', yes: 'ilk hileden önceki kaydı geri getirir', no: 'yedek alınamadı, dönülemez' })[state.cheated]]]],
-  ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`]]],
+  ['Işınlan', [['go0', 'Kamp', () => 'fırının önü'], ...[1, 2, 3, 4, 5].map(L => ['go' + L, LAYERS[L], () => `${n0(DEPTH[L])} metrenin altı, küçük bir oyuk açar`]), ['go6', 'Çekirdek odası', () => `${n0(-core.y)} metre`], ['go7', 'Yıldız labirenti', () => 'girişi']]],
 ];
-function goTo(x, y, z) { Object.assign(state.p, { x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, off: 0 }); state.warp = 1; }
 function cheat(k) {
   const s = state;
   if (k === 'back') { const old = s.cheated === 'yes' && readSave(SAVE + '-once'); if (!old) { tone(150, 0.15, 'square', 0.12); return; } reset(old); drawStrata(); save(); lock(); toast('Hileden önceki kazına döndün'); return; }
@@ -1414,7 +1519,9 @@ function cheat(k) {
   else if (k === 'stock') { for (const m of MACH) if (buildCost(m) < Infinity) s.stock[m.k] = held(m) + 1; }
   else if (k === 'max') { for (const u in UPS) s.lv[u] = UPS[u][1]; s.fuel = S1.fuel(); }
   else if (k === 'go0') goTo(0, 0.3, -23.2);
-  else if (k === 'go6') { const x = core.x + 2.4; goTo(x, floorUnder(x, core.z, core.y, core.y - 6) + 0.05, core.z); }
+  else if (k === 'seal') s.maze.open = true;
+  else if (k === 'go6') coreRoom();
+  else if (k === 'go7') enterMaze();
   else if (k.startsWith('go')) {
     const L = +k[2], x = clamp(s.p.x, -18, 18), z = clamp(s.p.z, -18, 18), y = layerTop(L, x, z) - 3;
     dig(x, y, z, 2.4 / hard(L), ND - 1, load0(), 'auto'); goTo(x, floorUnder(x, z, y, y - 6) + 0.05, z);
@@ -1484,13 +1591,13 @@ const scenes = {
       if (pressed('F3')) dbg = !dbg;
       s.t += dt; s.toastT -= dt; s.rate *= Math.exp(-dt / 20); s.shown = abs(s.money - s.shown) < 0.6 ? s.money : lerp(s.shown, s.money, 1 - Math.exp(-9 * dt));
       updatePlayer(dt);
-      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop) { building(); lamps(dt); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
+      if (!s.shop && s.rescue <= 0) { interact(dt); if (scene !== 'play') { summary(); return; } if (!s.shop && !inMaze()) { building(); lamps(dt); playerDig(dt); scan(dt); } } else { s.selling = 0; s.ghost = null; }
       for (let n = s.cheat.speed ? tune.cheat_speed : 1; n > 0; n--) { for (const h of s.hoists) updateHoist(h, dt); for (const d of s.drills) updateDrill(d, dt); for (const h of s.hubs) updateHub(h, dt); for (const d of s.dishes) updateDish(d, dt); for (const d of s.lasers) updateLaser(d, dt); updateItems(dt); updateMate(dt); }
       s.warp = max(0, s.warp - dt * 1.6); if (s.gate) { const f = floorUnder(s.gate.x, s.gate.z, s.gate.y + 0.3, s.gate.y - 0.3); if (f === null) s.gate.y -= 5 * dt; else if (f !== Infinity) s.gate.y = f; } // dug out from under, the gate comes down with the floor
       if ((saveT -= dt) <= 0) save();
       for (const f of flash) f.t -= dt; while (flash.length && (flash[0].t <= 0 || flash.length > 12)) flash.shift();
     },
-    draw(dt) { syncView(dt); syncWorld(dt); render(); syncHud(); },
+    draw(dt) { syncView(dt); syncWorld(dt); if (inMaze()) syncMaze(dt); render(); syncHud(); },
   },
   pause: {
     update() {

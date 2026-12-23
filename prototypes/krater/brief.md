@@ -18,6 +18,7 @@ After play: tamam genel mantık bu daha teknolojik aletler kullanabilir daha tek
 After play: bir çıkıntıya yerleşip bakınca böyle bir bug oluyor düzelt
 After play: makineler bir makine satıcısında kilitli vaziyette dursun belirli bir ücret karşılığı açılsın makine ile alakalı geliştirmeler satın almalar tamamen oradan yönetilsin 1 2 3 4 gibi hazır şekilde kurulmasın 1 2 3 4 yerine başka bir yenilik getiririz
 After play: benim kolay test edebilmem için hile ekranı ekle bir komut ile açılsın sınırsız para veya diğer hileler olsun
+After play: çekirdeğe ulaşmak için en sona uzaysal bir bulmaca veya labirent ekleyelim bulmaca veya labirent çözülünce çekirdeğe ulaşabilsinler
 
 **Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
 
@@ -50,7 +51,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Leads: kazı turu, kamera ve kayıp: mining · makineler ve akış: factory-automation · fiyatlar ve sayılar: idle-incremental · ortak: co-op *(guessed)*
 
 ## Goal & fail state
-- Kazanma: En derin katmandaki çekirdeği söküp yüzeydeki platforma taşımak.
+- Kazanma: Çekirdeğin mührünü yıldız labirentinde kırıp en derin katmandaki çekirdeği söküp yüzeydeki platforma taşımak.
 - Kayıp: Yakıt bitince çantanın yarısı gider; oyun bitmez. *(provisional)*
 
 ## Features
@@ -67,6 +68,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Uzay makineleri: dron yuvası, ışınlanma geçidi, asteroit yakalayıcı, yörünge lazeri
 - [x] Uzun oyun dengesi: alımlar arası süre 1 dakikadan 8 dakikaya uzar, hesapla yaklaşık 5 saatte çekirdek
 - [x] Otomatik kayıt; çekirdekten sonra da oynanır
+- [x] Yıldız labirenti: çekirdek mühürlü; uzayda duran 10 x 10 odalı labirentte şalterler turkuaz ve pembe ışık duvarlarını değiştirir, kalbe ulaşınca mühür kırılır. Orada yakıt azalmaz, jetpack çalışmaz, yürünen karolar ışıklı kalır; hiçbir hamle oyuncuyu kilitlemez *(guessed)*
 - [x] Hile ekranı (yalnızca deneme için): sınırsız para ve yakıt, dolmayan çanta, süper kazma, hızlı makineler, kilit ve seviye açma, katmanlara ışınlanma, hileden önceki kazıya dönüş
 - [x] Bot ortak: yanında kazar ve taşır (thin stand-in)
 
@@ -78,6 +80,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - Uzay makineleri · in the slice
 - Makine satıcısı · in the slice
 - Alet kemeri ve fenerler · in the slice
+- Yıldız labirenti · in the slice
 - Kayıt · in the slice
 - Çok oyunculu · thin stand-in *(guessed)*
 
