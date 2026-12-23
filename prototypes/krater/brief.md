@@ -1,0 +1,89 @@
+# Game Brief: Krater
+
+## In your words
+Birinci şahıs, artımlı kazı ve otomasyon simülasyonu. Steam üzerinden çok oyunculu oynanabilecek.Voxel tabanlı, chunk'lara bölünmüş, gerçekten kazılabilen zemin; yalnızca değişen chunk'lar yeniden çizilsin.
+
+1. Kazı turu: Kazı turu Aşağı kazıp çantayı doldurmak, yukarı çıkıp satmak ve ekipman yükseltmek
+2. Otomasyon: Otomasyon aslında bütün yapı için var ilk başlarda düşük seviye otomasyon daha sonra yükseltilebilir otomasyon
+3. Büyüme: Artımlı büyüme Her yükseltmenin bir öncekinden pahalı olduğu tek bir uzun tırmanış
+4. His: His sana bırakıyorum
+5. Görünüm: 50 Trillion Grains Of Sand Lost Bitcoin
+6. Zorluk: Zorluk sana bırakıyorum
+7. Hedef: En derin katmandaki özel çekirdeğe ulaşıp onu yüzeye çıkarmak
+8. Kapsam: Baştan sona oynanan kısa bir oyun dilimi
+
+**Pitch:** Elinde küçük bir kürekle göktaşı kraterini kazmaya başla, işi adım adım makinelere devret ve en dipteki çekirdeği yüzeye çıkar. *(guessed)*
+
+**Genre:** Birinci şahıs artımlı kazı + otomasyon
+
+**Controls:** WASD yürüme, fare bakış, sol tık kazma, Space zıplama / basılı tutunca jetpack, E etkileşim, 1-3 makine seçme, R döndürme. *(guessed)*
+
+**Question:** Elle kazmaktan makinelere geçiş, 20 dakika boyunca "bir yükseltme daha" dedirtiyor mu? *(guessed)*
+
+**Hooks:** Zemin gerçekten oyulur ve çukur kalıcıdır. Kazma, taşıma ve satışın her biri zamanla makineye geçer.
+
+**Intent:** soft or no failure (*provisional*)
+
+## Look and references
+- Look: Sıcak, stilize 3D. Yumuşak oyulan zemin, kalın hatlı ve iri makineler, gün batımına yakın ışık, soğuk mavi gölgeler. Pas kırmızısı toz, koyu sarı kil, mavi-gri kaya, mor bazalt; cevherler parlak turkuaz ve altın, makineler turuncu-siyah uyarı şeritli. İmza ayrıntı: çukurun duvarında katmanların renkli şeritler hâlinde görünmesi. Every figure drawn, no emoji, no plain circles. *(guessed)*
+- References: 50 Trillion Grains Of Sand (yumuşak oyulan zemin, eldeki aletin büyümesi, çukurun kenarındaki kamp, sade HUD). Lost Bitcoin (fırına atıp para kazanma, kule vinçler ve bantlar, yükseltme ağacı, dakikalık fabrika geliri).
+- View: 3D · Camera: birinci şahıs, eldeki alet görünür
+
+## First minute
+Kraterin kenarında, elinde kürekle başlarsın. İlk vuruşta zemin oyulur, toz sıçrar, çanta dolar. Parlayan ilk cevheri görüp ona doğru kazarsın. Yukarıda fırına boşaltınca para sayarak artar. İlk para kovalı vince yeter: onu çukurun kenarına kurarsın ve sen kazarken yükünü kendi başına taşımaya başlar *(guessed)*.
+
+## Challenge
+Yaklaşık 4. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın gerektiğini söyler. Derine indikçe yakıt daha hızlı azalır. Yakıt biterse yüzeye çekilirsin ve çantadakilerin yarısını kaybedersin; para, makineler ve çukur kalır *(provisional)*.
+
+## Core loop
+- Kaz: zemin oyulur, çanta cevherle dolar.
+- Yukarı çık ve sat: para artar.
+- Yükselt ya da makine kur: daha derine inersin, iş kendi kendine akar.
+- Daha sert katmana takıl, tekrar yükselt. Yakıt biterse yükün yarısı gider, yeniden inersin.
+- Leads: kazı turu, kamera ve kayıp: mining · makineler ve akış: factory-automation · fiyatlar ve sayılar: idle-incremental · ortak: co-op *(guessed)*
+
+## Goal & fail state
+- Kazanma: En derin katmandaki çekirdeği söküp yüzeydeki platforma taşımak.
+- Kayıp: Yakıt bitince çantanın yarısı gider; oyun bitmez. *(provisional)*
+
+## Features
+- [x] Chunk'lı voxel zemin: her yönde gerçekten kazılır, yalnızca değişen chunk'lar yeniden çizilir
+- [x] Kaz, çantayı doldur, fırında sat, yükselt
+- [x] 4 katman ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*
+- [x] Yakıt ve çanta göstergesi; yakıt bitince yük kaybı *(provisional)*
+- [x] Kademeli otomasyon: kovalı vinç, otomatik matkap, fırına giden bant; her biri seviye atlar, cevher üzerlerinde görünür
+- [x] Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler
+- [x] Bot ortak: yanında kazar ve taşır (thin stand-in)
+
+## Your systems
+- Kazılabilen voxel zemin · in the slice
+- Kazı turu ve satış · in the slice *(guessed)*
+- Otomasyon · in the slice *(guessed)*
+- Artımlı yükseltmeler · in the slice *(guessed)*
+- Çok oyunculu · thin stand-in *(guessed)*
+
+## Keep
+-
+
+## Avoid
+- Prestij ya da sıfırlama
+- 50 Trillion Grains Of Sand ve Lost Bitcoin'in adı, çizimleri, karakterleri ve arayüzü
+
+## Out of scope
+- Online: session: needs a server, so not built; built instead: aynı madende, bot olduğu belli bir ortak
+- Patlayıcılar, göçükler ve düşen kaya: change it after play
+- Makineleri açan araştırma: grow it
+- Güç, sıvılar ve ikinci bir ağ: add it as a feature
+- Gizli odalar, kalıntılar ve yeraltı hikâyesi: grow it
+
+## Build order
+1. Tek ve tam bir oturum: kazılan chunk'lı zemin, satış, yükseltme, kademeli otomasyon, yakıt kaybı, çekirdek ve bitiş.
+2. Oyundan sonraki değişiklikler.
+3. Steam için motor seçimi ve gerçek co-op.
+
+---
+**Kill condition:** İki ayar turundan sonra kazmak hâlâ tatmin etmiyorsa. *(guessed)*
+
+**Who it's for / what they feel:** Artımlı oyun sevenler; küçük bir kürekten koca bir işletmeye büyüme hissi. *(guessed)*
+
+**Games you love / don't:** 50 Trillion Grains Of Sand, Lost Bitcoin (görünümleri).

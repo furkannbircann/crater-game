@@ -1,0 +1,5 @@
+Birinci şahıs	Göz hizasından kamera, eldeki alet ekranda	evidence/play.png
+Voxel	0,5 m'lik yoğunluk alanı, yüzeyi surface nets ile yumuşak çizilir (index.html: den, dig)	evidence/play.png
+chunk'lara bölünmüş	16x16x16 voxellik 96 chunk; yalnız değişenler yeniden çizilir (index.html: touch, redrawChunks; oyunda F3)	evidence/play.png
+50 Trillion Grains Of Sand	Yumuşak oyulan sıcak renkli zemin, eldeki aletin büyümesi, çukur kenarında kamp, sade HUD	evidence/play.png
+Lost Bitcoin	Fırına atıp para kazanma, kule vinç, bant, yükseltme tezgâhı, dakikalık gelir	evidence/figures.png

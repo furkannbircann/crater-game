@@ -1,0 +1,133 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-23 13:54:34"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/title.png"
+    item: "Look: Sıcak, stilize 3D. Yumuşak oyulan zemin, kalın hatlı ve iri makineler, gün batımına yakın ışık, soğuk mavi gölgeler. Pas kırmızısı toz, koyu sarı kil, mavi-gri kaya, mor bazalt; cevherler parlak turkuaz ve altın, makineler turuncu-siyah uyarı şeritli. İmza ayrıntı: çukurun duvarında katmanların renkli şeritler hâlinde görünmesi. Every figure drawn, no emoji, no plain circles. *(guessed)*"
+  - id: L2
+    result: pass
+    evidence: "evidence/shop.png"
+    item: "References: 50 Trillion Grains Of Sand (yumuşak oyulan zemin, eldeki aletin büyümesi, çukurun kenarındaki kamp, sade HUD). Lost Bitcoin (fırına atıp para kazanma, kule vinçler ve bantlar, yükseltme ağacı, dakikalık fabrika geliri)."
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 3D · Camera: birinci şahıs, eldeki alet görünür"
+  - id: F1
+    result: pass
+    evidence: "index.html:879"
+    item: "Chunk'lı voxel zemin: her yönde gerçekten kazılır, yalnızca değişen chunk'lar yeniden çizilir"
+  - id: F2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Kaz, çantayı doldur, fırında sat, yükselt"
+  - id: F3
+    result: pass
+    evidence: "index.html:269"
+    item: "4 katman ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*"
+  - id: F4
+    result: pass
+    evidence: "index.html:463"
+    item: "Yakıt ve çanta göstergesi; yakıt bitince yük kaybı *(provisional)*"
+  - id: F5
+    result: pass
+    evidence: "index.html:621"
+    item: "Kademeli otomasyon: kovalı vinç, otomatik matkap, fırına giden bant; her biri seviye atlar, cevher üzerlerinde görünür"
+  - id: F6
+    result: pass
+    evidence: "index.html:373"
+    item: "Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler"
+  - id: F7
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Bot ortak: yanında kazar ve taşır (thin stand-in)"
+  - id: S1
+    result: pass
+    evidence: "index.html:301"
+    item: "Kazılabilen voxel zemin · in the slice"
+  - id: S2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Kazı turu ve satış · in the slice *(guessed)*"
+  - id: S3
+    result: pass
+    evidence: "index.html:587"
+    item: "Otomasyon · in the slice *(guessed)*"
+  - id: S4
+    result: pass
+    evidence: "evidence/shop.png"
+    item: "Artımlı yükseltmeler · in the slice *(guessed)*"
+  - id: S5
+    result: pass
+    evidence: "index.html:648"
+    item: "Çok oyunculu · thin stand-in *(guessed)*"
+  - id: M1
+    result: pass
+    evidence: "evidence/pit.png"
+    item: "Kraterin kenarında, elinde kürekle başlarsın."
+  - id: M2
+    result: pass
+    evidence: "evidence/pit.png"
+    item: "İlk vuruşta zemin oyulur, toz sıçrar, çanta dolar."
+  - id: M3
+    result: pass
+    evidence: "index.html:702"
+    item: "Parlayan ilk cevheri görüp ona doğru kazarsın."
+  - id: M4
+    result: pass
+    evidence: "index.html:510"
+    item: "Yukarıda fırına boşaltınca para sayarak artar."
+  - id: M5
+    result: pass
+    evidence: "evidence/play.png"
+    item: "İlk para kovalı vince yeter: onu çukurun kenarına kurarsın ve sen kazarken yükünü kendi başına taşımaya başlar *(guessed)*."
+  - id: C1
+    result: not_run
+    mark: not assessed
+    why: "Engel ve uyarı kodda var; 4. dakikaya denk geldiği oynanmadan bilinemez"
+    evidence: "index.html:483"
+    item: "Yaklaşık 4. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın gerektiğini söyler."
+  - id: C2
+    result: pass
+    evidence: "index.html:459"
+    item: "Derine indikçe yakıt daha hızlı azalır."
+  - id: C3
+    result: pass
+    evidence: "index.html:463"
+    item: "Yakıt biterse yüzeye çekilirsin ve çantadakilerin yarısını kaybedersin; para, makineler ve çukur kalır *(provisional)*."
+measures:
+  - id: step-time
+    value: 55.900
+    unit: ms
+    by: browser
+    detail: "mean 0.049 ms, slowest 55.900 ms, 1919 steps"

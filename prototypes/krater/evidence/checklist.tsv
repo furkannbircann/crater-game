@@ -1,0 +1,23 @@
+L1	pass	evidence/title.png	Gün batımı ışığı, iri siyah hatlı makineler, yumuşak oyulan zemin, krater duvarında renkli şeritler. Kil, kaya ve bazalt şeritleri çukur içinde görülmedi; renkleri kodda (index.html:828)
+L2	pass	evidence/shop.png	Kamp, fırın, vinç, üç dallı yükseltme ekranı ve dakikalık gelir görüntülerde var
+L3	pass	evidence/play.png	Birinci şahıs, eldeki kürek görünüyor
+F1	pass	index.html:879	Zemin çukur açıyor (evidence/pit.png); yalnızca touch() ile işaretlenen chunk yeniden kuruluyor
+F2	pass	evidence/play.png	Kaz, sat, vinç al zinciri tuşlarla oynandı; yükseltme alındı (evidence/shop.png)
+F3	pass	index.html:269	Koddan okundu: 4 katman, oda, sertlik ve değer farkı; derinlere inilerek oynanmadı
+F4	pass	index.html:463	Göstergeler görüntüde; yakıtın bitmesi koddan okundu, oynanmadı
+F5	pass	index.html:621	Vinç kuruldu ve çalıştı (evidence/play.png); matkap, bant ve seviyeleri koddan okundu, oynanmadı
+F6	pass	index.html:373	Her alımda fiyat katlanıyor; çanta yükseltmesi alındı
+F7	pass	evidence/play.png	Çırak kazıyor ve yükünü satıyor (kendiliğinden gelir görünüyor); hazneden taşıma koddan okundu
+S1	pass	index.html:301	Yoğunluk alanı her yönde oyuluyor
+S2	pass	evidence/play.png	Kazılan yük satıldı, para vince harcandı
+S3	pass	index.html:587	Vinç çalıştı; matkap ve bant koddan okundu, oynanmadı
+S4	pass	evidence/shop.png	Yükseltme alındı, fiyat ve kapasite arttı
+S5	pass	index.html:648	Çırak adlı bot, üstünde bot yazıyor
+M1	pass	evidence/pit.png	Kenarda kürekle başlıyor
+M2	pass	evidence/pit.png	Zemin oyuldu, çanta doldu
+M3	pass	index.html:702	İlk üç turkuaz başlangıcın önünde, işaretçi gösteriyor
+M4	pass	index.html:510	Boşaltınca para sayarak artıyor; satış oynandı
+M5	pass	evidence/play.png	İlk çantanın parası vince yetti ve vinç kuruldu; oyuncunun yükünü alması koddan okundu
+C1	not_assessed	index.html:483	Engel ve uyarı kodda var; 4. dakikaya denk geldiği oynanmadan bilinemez
+C2	pass	index.html:459	Tüketim derinlikle artıyor
+C3	pass	index.html:463	Koddan okundu: çantanın yarısı gider, kalanlara dokunulmaz

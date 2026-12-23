@@ -1,0 +1,66 @@
+time	2026-12-23 13:54:34
+keep	lines	0	pinned	0
+briefword	Voxel	shown	evidence/play.png
+checklist	L1	unlisted	-	Look: Sıcak, stilize 3D. Yumuşak oyulan zemin, kalın hatlı ve iri makineler, gün batımına yakın ışık, soğuk mavi gölgeler. Pas kırmızısı toz, koyu sarı kil, mavi-gri kaya, mor bazalt; cevherler parlak turkuaz ve altın, makineler turuncu-siyah uyarı şeritli. İmza ayrıntı: çukurun duvarında katmanların renkli şeritler hâlinde görünmesi. Every figure drawn, no emoji, no plain circles. *(guessed)*	
+checklist	L2	unlisted	-	References: 50 Trillion Grains Of Sand (yumuşak oyulan zemin, eldeki aletin büyümesi, çukurun kenarındaki kamp, sade HUD). Lost Bitcoin (fırına atıp para kazanma, kule vinçler ve bantlar, yükseltme ağacı, dakikalık fabrika geliri).	
+checklist	L3	unlisted	-	View: 3D · Camera: birinci şahıs, eldeki alet görünür	
+checklist	F1	unlisted	-	Chunk'lı voxel zemin: her yönde gerçekten kazılır, yalnızca değişen chunk'lar yeniden çizilir	
+checklist	F2	unlisted	-	Kaz, çantayı doldur, fırında sat, yükselt	
+checklist	F3	unlisted	-	4 katman ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*	
+checklist	F4	unlisted	-	Yakıt ve çanta göstergesi; yakıt bitince yük kaybı *(provisional)*	
+checklist	F5	unlisted	-	Kademeli otomasyon: kovalı vinç, otomatik matkap, fırına giden bant; her biri seviye atlar, cevher üzerlerinde görünür	
+checklist	F6	unlisted	-	Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler	
+checklist	F7	unlisted	-	Bot ortak: yanında kazar ve taşır (thin stand-in)	
+checklist	S1	unlisted	-	Kazılabilen voxel zemin · in the slice	
+checklist	S2	unlisted	-	Kazı turu ve satış · in the slice *(guessed)*	
+checklist	S3	unlisted	-	Otomasyon · in the slice *(guessed)*	
+checklist	S4	unlisted	-	Artımlı yükseltmeler · in the slice *(guessed)*	
+checklist	S5	unlisted	-	Çok oyunculu · thin stand-in *(guessed)*	
+checklist	M1	unlisted	-	Kraterin kenarında, elinde kürekle başlarsın.	
+checklist	M2	unlisted	-	İlk vuruşta zemin oyulur, toz sıçrar, çanta dolar.	
+checklist	M3	unlisted	-	Parlayan ilk cevheri görüp ona doğru kazarsın.	
+checklist	M4	unlisted	-	Yukarıda fırına boşaltınca para sayarak artar.	
+checklist	M5	unlisted	-	İlk para kovalı vince yeter: onu çukurun kenarına kurarsın ve sen kazarken yükünü kendi başına taşımaya başlar.	
+checklist	M6	unlisted	-	*(guessed)*	
+checklist	C1	unlisted	-	Yaklaşık 4. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın gerektiğini söyler.	
+checklist	C2	unlisted	-	Derine indikçe yakıt daha hızlı azalır.	
+checklist	C3	unlisted	-	Yakıt biterse yüzeye çekilirsin ve çantadakilerin yarısını kaybedersin; para, makineler ve çukur kalır.	
+checklist	C4	unlisted	-	*(provisional)*	
+webgl	ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+browser	HeadlessChrome/159.0.0.0
+console	play	1883	[.WebGL-0x2b4400607600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+scene	play	0	title
+scene	play	1	play
+measure	step-time	play	0.049	55.900	1919
+lane	play	stop	32.0	2144
+console	play	0	[.WebGL-0x2b4400607600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	0	[.WebGL-0x2b4400607600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+uncaught	play	0
+text	play	html	79,30,110,59	13.5	14.99	inside	72
+text	play	html	38,63,148,74	13.5	11.15	inside	kendiliğinden 55 / dk
+text	play	html	482,29,798,44	13.5	14.99	inside	Vincin kovasının yanında kaz: yükünü o taşısın
+text	play	html	38,614,116,628	13.5	14.99	inside	Küçük kürek
+text	play	html	38,631,68,642	13.5	11.15	inside	Çanta
+text	play	html	224,631,276,642	13.5	11.15	inside	0 / 100 kg
+text	play	html	38,665,63,676	13.5	11.15	inside	Yakıt
+text	play	html	227,665,276,676	13.5	11.15	inside	100 / 100
+text	play	html	414,658,421,672	13.5	11.96	inside	1
+text	play	html	425,660,483,671	13.5	11.15	inside	Kovalı vinç
+text	play	html	414,675,436,689	13.5	14.99	inside	200
+text	play	html	598,658,605,672	13.5	11.96	inside	2
+text	play	html	609,660,700,671	13.5	11.15	inside	Otomatik matkap
+text	play	html	598,675,620,689	13.5	14.99	inside	160
+text	play	html	782,658,789,672	13.5	11.96	inside	3
+text	play	html	793,660,818,671	13.5	11.15	inside	Bant
+text	play	html	782,675,814,689	13.5	14.99	inside	9 / m
+text	play	html	1211,213,1228,224	13.5	15.03	inside	Toz
+text	play	html	1214,268,1228,279	13.5	15.03	inside	Kil
+text	play	html	1176,339,1228,350	13.5	15.03	inside	Mavi kaya
+text	play	html	1194,445,1228,456	13.5	15.03	inside	Bazalt
+text	play	html	1120,187,1142,201	13.5	16.12	inside	0 m
+text	play	html	616,220,644,233	13.5	15.03	inside	12 m
+text	play	html	560,431,569,446	13.5	11.96	inside	E
+text	play	html	569,431,720,446	13.5	14.99	inside	Tezgâh: yükseltmeler
+screen	play	drawn
+shot	play	prototypes/krater/evidence/play.png
+responds	changed	4
