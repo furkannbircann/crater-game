@@ -1,0 +1,123 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UKraterTuning;
+
+/** The kinds of ground, from the surface down. */
+namespace EKraterLayer
+{
+	enum Type : int32 { Dust, Clay, BlueRock, Basalt, MeteorIron, VoidGlass, Bedrock, Count };
+}
+
+/** One bite out of the ground. Everything a second player's game needs to cut the same hole. */
+struct FKraterBite
+{
+	/** In metres, on the field's own axes. */
+	FVector Center = FVector::ZeroVector;
+	float Radius = 0.f;
+	/** Hardest layer the tool breaks. */
+	int32 MaxLayer = 0;
+};
+
+/** What a bite did. */
+struct FKraterBiteResult
+{
+	/** Ground taken away, in m3. */
+	double Volume = 0.0;
+	/** The layer that was too hard for the tool, or INDEX_NONE. */
+	int32 BlockedLayer = INDEX_NONE;
+};
+
+/** The drawn surface of one chunk. Positions are in centimetres, ready for the engine. */
+struct FKraterChunkMesh
+{
+	TArray<FVector> Vertices;
+	TArray<int32> Triangles;
+	TArray<FVector> Normals;
+	TArray<FVector2D> UVs;
+};
+
+/**
+ * The ground as a field of voxels in chunks: 48 x 48 m wide and 70 m deep.
+ * Each voxel holds its distance to the surface in metres, above zero inside the ground.
+ * Plain data and rules without an actor, so it can be tested and later run on a server.
+ * Implements design/game-brief.md, Features: "Chunk'lı voxel zemin".
+ */
+class FKraterField
+{
+public:
+	static constexpr double Cell = 0.5;
+	static constexpr int32 ChunkCells = 16;
+	static constexpr int32 ChunksXY = 6;
+	static constexpr int32 ChunksZ = 9;
+	static constexpr int32 NumChunks = ChunksXY * ChunksXY * ChunksZ;
+	static constexpr int32 NXY = ChunksXY * ChunkCells + 1;
+	static constexpr int32 NZ = ChunksZ * ChunkCells + 1;
+	/** The field runs from -Half to Half on X and Y, and up from Bottom on Z. */
+	static constexpr double Half = 24.0;
+	static constexpr double Bottom = -70.0;
+	/** Digging stops here: the ground past it holds up the crater floor. */
+	static constexpr double Edge = 22.9;
+	static constexpr double BedDepth = 62.0;
+	/** Where the drawn claim ends and the crater floor around it begins. */
+	static constexpr double Rim = Half - Cell / 2;
+	/** Heights the ground's texture covers. */
+	static constexpr double PaintTop = 32.0;
+	static constexpr double PaintBottom = -72.0;
+
+	/** Fills the field with untouched ground and marks every chunk to be drawn. */
+	void Reset(const UKraterTuning& Tuning);
+
+	/** Cuts one bite, clears the bumps and loose pieces it leaves, and marks the chunks it changed. */
+	FKraterBiteResult Dig(const FKraterBite& Bite);
+
+	/** Metres to the surface, above zero inside the ground. */
+	double Sample(const FVector& P) const;
+
+	/** Walks a line until it enters the ground. Direction must be a unit vector. */
+	bool Ray(const FVector& From, const FVector& Direction, double Reach, FVector& OutHit) const;
+
+	/** The layer at a point, wherever the ground there has gone. */
+	int32 LayerAt(const FVector& P) const;
+
+	/** Height of the crater floor around the claim, rising to its walls. */
+	static double CraterHeight(double X, double Y);
+
+	/** Texture position for a point of the ground. */
+	static FVector2D PaintUV(const FVector& P);
+
+	/** Works out the surface of one chunk. Only reads, so chunks can be built side by side. */
+	void BuildChunk(int32 Chunk, FKraterChunkMesh& Out) const;
+
+	/** The chunks changed since the last call. */
+	TArray<int32> TakeDirty();
+
+	static int32 Index(int32 I, int32 J, int32 K) { return I + NXY * (J + NXY * K); }
+	static FVector PointAt(int32 I, int32 J, int32 K) { return FVector(I * Cell - Half, J * Cell - Half, K * Cell + Bottom); }
+	const TArray<float>& GetDensity() const { return Density; }
+
+private:
+	/** The lattice points a cut has changed. */
+	struct FCut
+	{
+		FIntVector Low = FIntVector(MAX_int32);
+		FIntVector High = FIntVector(-1);
+		double Volume = 0.0;
+	};
+
+	double LayerTop(int32 Layer, double X, double Y) const;
+	/** How deep a point lies in ground this tool cannot cut, or past the claim's edge. Zero or less is free. */
+	double KeepAt(const FVector& P, int32 MaxLayer) const;
+	void Lower(int32 I, int32 J, int32 K, float To, FCut& Cut);
+	void Tidy(FIntVector Low, FIntVector High, int32 MaxLayer, FCut& Cut);
+	void MarkDirty(const FCut& Cut);
+
+	TArray<float> Density;
+	TSet<int32> Dirty;
+	TArray<float> LayerDepth;
+	TArray<float> LayerHardness;
+	float BiteJag = 0.f;
+	float TidyWear = 0.f;
+	int32 TidyPiece = 0;
+};

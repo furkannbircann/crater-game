@@ -1,0 +1,49 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "KraterDemo.generated.h"
+
+class AKraterDigger;
+
+/**
+ * Plays a short dig by itself, takes pictures, writes what it measured to the log, then quits.
+ * Development builds only: start the game with -KraterDemo -KraterShots=<folder>.
+ * -KraterLast=<step> stops it early.
+ */
+UCLASS()
+class AKraterDemo : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AKraterDemo();
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	/** Holds a key down or lets it go, the way the keyboard does. */
+	void Hold(const FKey& Key, bool bDown);
+	void MoveMouse(float X, float Y) const;
+	void Look(float Yaw, float Pitch) const;
+	void Walk(const FVector& To) const;
+	/** Takes the step's picture once its time has come. */
+	void ShootAt(float Seconds, const TCHAR* Name);
+	/** Writes the step's measurements and goes to the next one. */
+	void Next(const TCHAR* Measured);
+	void DigBigPit() const;
+	void Put(const FVector& Place) const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterDigger> Digger;
+
+	FVector Shaft = FVector::ZeroVector;
+	FVector StepStart = FVector::ZeroVector;
+	int32 Step = 0;
+	float StepTime = 0;
+	float ShotTime = -1;
+	int32 Frames = 0;
+	float FrameSeconds = 0;
+	float WorstFrame = 0;
+	double WorstRedraw = 0;
+	int32 MostChunks = 0;
+};

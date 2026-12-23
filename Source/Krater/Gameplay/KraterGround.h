@@ -1,0 +1,64 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "KraterField.h"
+#include "KraterGround.generated.h"
+
+class UMaterialInterface;
+class UProceduralMeshComponent;
+class UTexture2D;
+
+/**
+ * The diggable ground in the world: one mesh for each chunk of the field, and the crater around it.
+ * Only the chunks a bite changed are drawn again.
+ */
+UCLASS()
+class AKraterGround : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AKraterGround();
+
+	/** Cuts a bite and redraws the chunks it changed. The one way into the ground, for every player and machine. */
+	FKraterBiteResult Dig(const FKraterBite& Bite);
+
+	/** Finds the ground along a line, in world centimetres. OutHit is in the field's metres. */
+	bool Aim(const FVector& From, const FVector& Direction, float ReachMetres, FVector& OutHit) const;
+
+	/** World centimetres to the field's metres. */
+	FVector ToField(const FVector& World) const { return (World - GetActorLocation()) / 100; }
+
+	const FKraterField& GetField() const { return Field; }
+
+	/** What the last redraw after a bite cost: chunks, and milliseconds on the game thread. */
+	int32 GetLastRedrawChunks() const { return LastRedrawChunks; }
+	double GetLastRedrawMs() const { return LastRedrawMs; }
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void Redraw();
+	void BuildCrater();
+	/** Gives a mesh its surface, with the fine grain of the soil laid over it. */
+	void Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface) const;
+	UProceduralMeshComponent* AddMesh();
+
+	/** The ready-made lit material the ground's texture goes into. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> BaseMaterial;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> GroundMaterial;
+
+	/** One for each chunk, empty until the chunk has a surface. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProceduralMeshComponent>> Meshes;
+
+	FKraterField Field;
+	bool bReady = false;
+	int32 LastRedrawChunks = 0;
+	double LastRedrawMs = 0;
+};

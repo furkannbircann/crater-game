@@ -18,13 +18,18 @@ public class Krater : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"UMG",
-			"Slate"
+			"Slate",
+			"SlateCore",
+			"DeveloperSettings",
+			"ApplicationCore",
+			"ProceduralMeshComponent"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Krater",
+			"Krater/Gameplay",
 			"Krater/Variant_Horror",
 			"Krater/Variant_Horror/UI",
 			"Krater/Variant_Shooter",

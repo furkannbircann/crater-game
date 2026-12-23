@@ -1,0 +1,313 @@
+#include "KraterGround.h"
+#include "KraterTuning.h"
+#include "Krater.h"
+#include "Async/ParallelFor.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+#include "TextureResource.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	constexpr double GrainMetres = 2; // the soil's grain repeats after this far
+
+	/** Makes a texture with every smaller size of it, or the far walls shimmer. */
+	UTexture2D* MakeTexture(TArray<FLinearColor> Texels, int32 Width, int32 Tall, bool bColour)
+	{
+		UTexture2D* Texture = UTexture2D::CreateTransient(Width, Tall, PF_B8G8R8A8);
+		Texture->SRGB = bColour;
+		Texture->CompressionSettings = bColour ? TC_Default : TC_Normalmap;
+		Texture->NeverStream = true;
+		Texture->Filter = TF_Trilinear;
+		FTexturePlatformData* Data = Texture->GetPlatformData();
+		for (int32 W = Width, H = Tall, Level = 0;; Level++)
+		{
+			if (Level > 0)
+			{
+				const int32 HalfW = FMath::Max(1, W / 2), HalfH = FMath::Max(1, H / 2);
+				TArray<FLinearColor> Smaller;
+				Smaller.SetNumUninitialized(HalfW * HalfH);
+				for (int32 Y = 0; Y < HalfH; Y++)
+				{
+					for (int32 X = 0; X < HalfW; X++)
+					{
+						const int32 X1 = FMath::Min(W - 1, X * 2 + 1), Y1 = FMath::Min(H - 1, Y * 2 + 1);
+						Smaller[Y * HalfW + X] = (Texels[Y * 2 * W + X * 2] + Texels[Y * 2 * W + X1] + Texels[Y1 * W + X * 2] + Texels[Y1 * W + X1]) * 0.25f;
+					}
+				}
+				Texels = MoveTemp(Smaller);
+				W = HalfW;
+				H = HalfH;
+				Data->Mips.Add(new FTexture2DMipMap(W, H));
+				Data->Mips[Level].BulkData.Lock(LOCK_READ_WRITE);
+				Data->Mips[Level].BulkData.Realloc(W * H * sizeof(FColor));
+				Data->Mips[Level].BulkData.Unlock();
+			}
+			FColor* Out = static_cast<FColor*>(Data->Mips[Level].BulkData.Lock(LOCK_READ_WRITE));
+			for (int32 N = 0; N < W * H; N++)
+			{
+				Out[N] = Texels[N].ToFColor(bColour);
+			}
+			Data->Mips[Level].BulkData.Unlock();
+			if (W == 1 && H == 1)
+			{
+				break;
+			}
+		}
+		Texture->UpdateResource();
+		return Texture;
+	}
+
+	/** The strata: coloured bands by height, the brief's signature look, painted into a tall texture. */
+	UTexture2D* PaintLayers()
+	{
+		struct FPaint { FLinearColor Base, Band; double Frequency, Sharpness; };
+		static const FPaint Paints[] = {
+			{ { .47f, .085f, .042f }, { .62f, .155f, .068f }, 2.3, .35 }, // dust
+			{ { .66f, .33f, .055f }, { .86f, .50f, .13f }, 1.9, .2 },     // clay
+			{ { .10f, .20f, .32f }, { .19f, .33f, .46f }, 1.35, .1 },     // blue rock
+			{ { .135f, .045f, .23f }, { .27f, .09f, .40f }, 1.7, .08 },   // basalt
+			{ { .022f, .12f, .105f }, { .07f, .30f, .24f }, 1.2, .06 },   // meteor iron
+			{ { .17f, .012f, .075f }, { .52f, .05f, .22f }, 1.5, .05 },   // void glass
+			{ { .035f, .025f, .045f }, { .056f, .04f, .072f }, 2.3, .35 }, // bedrock
+			{ { .50f, .13f, .09f }, { .72f, .30f, .12f }, 1.1, .35 },     // the crater's walls
+		};
+		constexpr int32 Width = 64, Tall = 4096, Walls = 7;
+		const TArray<float>& Depths = GetDefault<UKraterTuning>()->LayerDepth;
+		FRandomStream Random(1);
+		TArray<FLinearColor> Texels;
+		Texels.SetNumUninitialized(Width * Tall);
+		for (int32 Y = 0; Y < Tall; Y++)
+		{
+			const double Height = FMath::Lerp(FKraterField::PaintTop, FKraterField::PaintBottom, (Y + 0.5) / Tall);
+			int32 Layer = Height > 3 ? Walls : EKraterLayer::Dust;
+			for (int32 N = 0; N < Depths.Num() && Height < -Depths[N]; N++)
+			{
+				Layer = N + 1;
+			}
+			if (Height < -FKraterField::BedDepth)
+			{
+				Layer = EKraterLayer::Bedrock;
+			}
+			const FPaint& Paint = Paints[Layer];
+			const double Turn = Height * Paint.Frequency * 0.5, Band = FMath::Floor(Turn), Within = Turn - Band;
+			const double Chance = FMath::Frac(FMath::Abs(FMath::Sin(Band * 12.9898 + Layer * 78.233) * 43758.5453)); // each band its own strength
+			double Strength = FMath::SmoothStep(0.0, Paint.Sharpness, Within) * (1 - FMath::SmoothStep(1 - Paint.Sharpness, 1.0, Within)) * (Chance > 0.3 ? 0.75 : 0.15);
+			if (Height > -1.6 && Height < 3)
+			{
+				Strength *= 0.25; // the open floor stays calm: flat ground would show the bands as wood grain
+			}
+			const float Row = Random.FRandRange(0.96f, 1.04f);
+			for (int32 X = 0; X < Width; X++)
+			{
+				Texels[Y * Width + X] = FMath::Lerp(Paint.Base, Paint.Band, float(Strength)) * Row;
+			}
+		}
+		return MakeTexture(MoveTemp(Texels), Width, Tall, true);
+	}
+
+	/** The soil's grain: lumps and grit in five sizes, as a repeating texture of slopes. */
+	UTexture2D* PaintGrain()
+	{
+		constexpr int32 Size = 512;
+		FRandomStream Random(2);
+		TArray<double> Height;
+		Height.Init(0, Size * Size);
+		for (int32 Lumps = 8; Lumps <= 128; Lumps *= 2)
+		{
+			TArray<double> Knots;
+			for (int32 N = 0; N < Lumps * Lumps; N++)
+			{
+				Knots.Add(Random.FRand());
+			}
+			for (int32 Y = 0; Y < Size; Y++)
+			{
+				for (int32 X = 0; X < Size; X++)
+				{
+					const double U = double(X) * Lumps / Size, V = double(Y) * Lumps / Size;
+					const int32 I = int32(U), J = int32(V), I1 = (I + 1) % Lumps, J1 = (J + 1) % Lumps;
+					const double A = FMath::SmoothStep(0.0, 1.0, U - I), B = FMath::SmoothStep(0.0, 1.0, V - J);
+					Height[Y * Size + X] += FMath::Lerp(FMath::Lerp(Knots[J * Lumps + I], Knots[J * Lumps + I1], A), FMath::Lerp(Knots[J1 * Lumps + I], Knots[J1 * Lumps + I1], A), B) / Lumps;
+				}
+			}
+		}
+		TArray<FLinearColor> Texels;
+		for (int32 Y = 0; Y < Size; Y++)
+		{
+			for (int32 X = 0; X < Size; X++)
+			{
+				const auto At = [&](int32 I, int32 J) { return Height[(Y + J + Size) % Size * Size + (X + I + Size) % Size]; };
+				const FVector Slope = FVector(At(-1, 0) - At(1, 0), At(0, -1) - At(0, 1), 2.0 / Size / 0.35).GetSafeNormal();
+				Texels.Add(FLinearColor(Slope.X * 0.5 + 0.5, Slope.Y * 0.5 + 0.5, Slope.Z * 0.5 + 0.5));
+			}
+		}
+		return MakeTexture(MoveTemp(Texels), Size, Size, false);
+	}
+}
+
+AKraterGround::AKraterGround()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque.MI_Default_Opaque"));
+	BaseMaterial = Lit.Object;
+}
+
+void AKraterGround::BeginPlay()
+{
+	Super::BeginPlay();
+	const double Start = FPlatformTime::Seconds();
+	UMaterialInstanceDynamic* Painted = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+	Painted->SetTextureParameterValue(TEXT("BaseColorTexture"), PaintLayers());
+	Painted->SetTextureParameterValue(TEXT("NormalTexture"), PaintGrain());
+	Painted->SetScalarParameterValue(TEXT("NormalTexture_TexCoord"), 1.f);
+	Painted->SetScalarParameterValue(TEXT("NormalScale"), 0.55f);
+	Painted->SetScalarParameterValue(TEXT("RoughnessFactor"), 0.95f);
+	Painted->SetScalarParameterValue(TEXT("MetallicFactor"), 0.f);
+	GroundMaterial = Painted;
+
+	Field.Reset(*GetDefault<UKraterTuning>());
+	Meshes.SetNum(FKraterField::NumChunks);
+	Redraw();
+	BuildCrater();
+	bReady = true;
+	UE_LOG(LogKrater, Display, TEXT("Ground ready in %.0f ms"), (FPlatformTime::Seconds() - Start) * 1000);
+}
+
+FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite)
+{
+	const FKraterBiteResult Result = Field.Dig(Bite);
+	Redraw();
+	return Result;
+}
+
+bool AKraterGround::Aim(const FVector& From, const FVector& Direction, float ReachMetres, FVector& OutHit) const
+{
+	return Field.Ray(ToField(From), Direction, ReachMetres, OutHit);
+}
+
+UProceduralMeshComponent* AKraterGround::AddMesh()
+{
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetupAttachment(RootComponent);
+	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+	Mesh->SetCanEverAffectNavigation(false);
+	// The first ground must be solid before anyone lands on it; later cuts can wait a frame or two for their collision
+	Mesh->bUseAsyncCooking = bReady;
+	Mesh->SetMaterial(0, GroundMaterial);
+	Mesh->RegisterComponent();
+	return Mesh;
+}
+
+void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface) const
+{
+	// Each triangle takes its grain from the side it faces most, so walls do not smear it. Vertices between two sides are doubled.
+	FKraterChunkMesh Laid;
+	TArray<FVector2D> Grain;
+	TArray<FProcMeshTangent> Tangents;
+	TArray<int32> Copies;
+	Copies.Init(INDEX_NONE, Surface.Vertices.Num() * 3);
+	const FVector Near = (Surface.Vertices[0] / (GrainMetres * 100)).GridSnap(1); // the mesh keeps few digits of a texture position
+	for (int32 T = 0; T < Surface.Triangles.Num(); T += 3)
+	{
+		const FVector Facing = (Surface.Normals[Surface.Triangles[T]] + Surface.Normals[Surface.Triangles[T + 1]] + Surface.Normals[Surface.Triangles[T + 2]]).GetAbs();
+		const int32 Side = Facing.Z >= FMath::Max(Facing.X, Facing.Y) ? 2 : Facing.X > Facing.Y ? 0 : 1;
+		for (int32 N = T; N < T + 3; N++)
+		{
+			const int32 From = Surface.Triangles[N];
+			int32& Copy = Copies[From * 3 + Side];
+			if (Copy == INDEX_NONE)
+			{
+				const FVector P = Surface.Vertices[From] / (GrainMetres * 100) - Near, Up = Surface.Normals[From];
+				const FVector Along = Side == 0 ? FVector::RightVector : FVector::ForwardVector;
+				Copy = Laid.Vertices.Add(Surface.Vertices[From]);
+				Laid.Normals.Add(Up);
+				Laid.UVs.Add(Surface.UVs[From]);
+				Grain.Add(Side == 2 ? FVector2D(P.X, P.Y) : FVector2D(Side == 0 ? P.Y : P.X, P.Z));
+				Tangents.Add(FProcMeshTangent((Along - Up * (Along | Up)).GetSafeNormal(), false));
+			}
+			Laid.Triangles.Add(Copy);
+		}
+	}
+	Mesh->CreateMeshSection(0, Laid.Vertices, Laid.Triangles, Laid.Normals, Laid.UVs, Grain, {}, {}, TArray<FColor>(), Tangents, true);
+}
+
+void AKraterGround::Redraw()
+{
+	const TArray<int32> Chunks = Field.TakeDirty();
+	if (Chunks.IsEmpty())
+	{
+		return;
+	}
+	const double Start = FPlatformTime::Seconds();
+	TArray<FKraterChunkMesh> Built;
+	Built.SetNum(Chunks.Num());
+	ParallelFor(Chunks.Num(), [&](int32 N) { Field.BuildChunk(Chunks[N], Built[N]); });
+
+	for (int32 N = 0; N < Chunks.Num(); N++)
+	{
+		TObjectPtr<UProceduralMeshComponent>& Mesh = Meshes[Chunks[N]];
+		if (Built[N].Triangles.IsEmpty())
+		{
+			if (Mesh)
+			{
+				Mesh->ClearAllMeshSections();
+			}
+			continue;
+		}
+		if (!Mesh)
+		{
+			Mesh = AddMesh();
+		}
+		Mesh->bUseAsyncCooking = bReady;
+		Show(Mesh, Built[N]);
+	}
+	LastRedrawChunks = bReady ? Chunks.Num() : 0;
+	LastRedrawMs = bReady ? (FPlatformTime::Seconds() - Start) * 1000 : 0;
+}
+
+/** The crater floor and walls around the claim: never dug, so it is drawn once. */
+void AKraterGround::BuildCrater()
+{
+	TArray<double> Lines;
+	for (double X = FKraterField::Rim; X < 140; X += X < 40 ? 4 : X < 96 ? 2 : 6)
+	{
+		Lines.Add(X);
+		Lines.Add(-X);
+	}
+	for (double X = -20; X <= 20; X += 4)
+	{
+		Lines.Add(X);
+	}
+	Lines.Sort();
+
+	FKraterChunkMesh Crater;
+	const int32 Count = Lines.Num();
+	for (const double Y : Lines)
+	{
+		for (const double X : Lines)
+		{
+			const FVector P(X, Y, FKraterField::CraterHeight(X, Y));
+			constexpr double E = 0.5;
+			Crater.Vertices.Add(P * 100);
+			Crater.UVs.Add(FKraterField::PaintUV(P));
+			Crater.Normals.Add(FVector(FKraterField::CraterHeight(X - E, Y) - FKraterField::CraterHeight(X + E, Y),
+				FKraterField::CraterHeight(X, Y - E) - FKraterField::CraterHeight(X, Y + E), 2 * E).GetSafeNormal());
+		}
+	}
+	for (int32 J = 0; J + 1 < Count; J++)
+	{
+		for (int32 I = 0; I + 1 < Count; I++)
+		{
+			const bool bClaim = Lines[I] >= -FKraterField::Rim && Lines[I + 1] <= FKraterField::Rim && Lines[J] >= -FKraterField::Rim && Lines[J + 1] <= FKraterField::Rim;
+			if (!bClaim)
+			{
+				const int32 A = I + Count * J;
+				Crater.Triangles.Append({ A, A + Count, A + 1, A + 1, A + Count, A + Count + 1 });
+			}
+		}
+	}
+	Show(AddMesh(), Crater);
+}
