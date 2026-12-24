@@ -77,6 +77,8 @@ public:
 	bool Buy(int32 Kind);
 	/** Opens the lock of an EKraterMachine, or buys one more. */
 	bool BuyMachine(int32 Machine);
+	/** Lets the click of a finger on the tablet be heard. */
+	void Tap();
 	const UKraterBuilder& GetBuilder() const { return *Builder; }
 	/** The last thing the player was told, or an empty line once it is old. */
 	const FString& GetNotice() const { return Notice; }

@@ -66,14 +66,14 @@ public:
 
 	/** How fast its motor or beam runs, from 0 to 1. */
 	float GetRun() const { return Run; }
+	/** The levels from which the tools have a motor, and from which they cut with a beam. */
+	static constexpr int32 FirstDrill = 3, FirstBeam = 7;
 	/** Whether a tool of this level is swung by hand and has nothing in it that runs. */
 	static bool IsShovel(int32 Level) { return Level < FirstDrill; }
 	/** How a tool sounds. Strain is how hard the ground is for it, from 0 to 1. */
 	static FKraterHum Hum(int32 Level, float Run, float Strain);
 
 private:
-	static constexpr int32 FirstDrill = 3, FirstBeam = 7;
-
 	/** The models, two of each kind of tool, made by make_shovel.py, make_drill.py and make_cutter.py in tools/asset-pipeline. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> Shovels;

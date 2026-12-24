@@ -287,17 +287,19 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		ShootAt(1.2f, TEXT("bench_far")); ShootAt(2.9f, TEXT("bench"));
 		if (StepTime > 4) { Next(TEXT("at the workbench")); }
 		break;
-	case 6: // choosing with the keys alone
+	case 6: // choosing with the keys alone: in and out of the first three pages, and twice on the last
 		Hold(EKeys::E, StepTime < 0.2f);
 		ShootAt(0.3f, TEXT("leaning")); ShootAt(1.2f, TEXT("shop"));
-		Press({ EKeys::Enter, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Enter }, 1.6f);
-		if (StepTime > 4) { Next(TEXT("buy")); }
+		Press({ EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::Left, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Left, EKeys::Down, EKeys::Right, EKeys::Enter, EKeys::Left, EKeys::Down, EKeys::Right, EKeys::Enter, EKeys::Enter }, 1.6f);
+		if (StepTime > 5.8f) { Next(TEXT("buy")); }
 		break;
 	case 7:
-		Click(0.5f, 0.45f, 0.2f, 0); // the second row
-		Click(0.02f, 0.5f, 1, 1); // beside the tablet, which must keep the keys
-		if (Pressed >= 2) { Press({ EKeys::E, EKeys::E, EKeys::E }, 1.3f); } // only the third is left
-		ShootAt(0.3f, TEXT("bought"));
+		Click(0.25f, 0.38f, 0.2f, 0); // the second line of the list, and what it opens
+		ShootAt(0.5f, TEXT("chosen"));
+		Click(0.6f, 0.52f, 0.8f, 1); // the card on it
+		Click(0.02f, 0.5f, 1.2f, 2); // beside the tablet, which must keep the keys
+		if (Pressed >= 3) { Press({ EKeys::E, EKeys::E, EKeys::E, EKeys::E }, 1.3f); } // only the last is left
+		ShootAt(1, TEXT("bought"));
 		if (StepTime > 3) { Next(Digger->GetShop() != EKraterShop::None ? TEXT("STILL AT THE BENCH") : TEXT("leave the bench")); }
 		break;
 	case 8: // walking over the hole must drop into it
@@ -481,7 +483,7 @@ void AKraterDemo::PlayHoist()
 		Look(-90, 0);
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
 		ShootAt(1.3f, TEXT("locked"));
-		Press({ EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.8f); // the third has no money left
+		Press({ EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f); // the page, the lock, the hoist, and one more with no money left
 		if (StepTime > 3) { Next(TEXT("unlock and buy")); }
 		break;
 	case 2:
@@ -585,9 +587,11 @@ void AKraterDemo::PlayBelt()
 		break;
 	case 1: // a hoist, and the belt that shows up below it: the last press finds no use for another
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
-		Press({ EKeys::Enter, EKeys::Enter, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter }, 1.8f);
-		ShootAt(3.9f, TEXT("bought"));
-		if (StepTime > 4.3f) { Next(TEXT("buy a hoist and a belt")); }
+		Press({ EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Left, EKeys::Up, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::Left, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f); // no belt before there is a hoist
+		ShootAt(2.2f, TEXT("hoist-first"));
+		ShootAt(3.55f, TEXT("hoist"));
+		ShootAt(5.2f, TEXT("bought"));
+		if (StepTime > 5.6f) { Next(TEXT("buy a hoist and a belt")); }
 		break;
 	case 2:
 		Press({ EKeys::Enter, EKeys::E }, 0.3f);

@@ -589,13 +589,18 @@ bool AKraterDigger::Buy(int32 Kind)
 
 bool AKraterDigger::BuyMachine(int32 Machine)
 {
-	const bool bUseful = Machine != EKraterMachine::Belt || !Crew().Stock.bOpen[Machine] || Crew().HasUseForBelt();
+	const bool bUseful = Machine != EKraterMachine::Belt || Crew().HasUseForBelt();
 	if (!Answer(Shop == EKraterShop::Machines && bUseful && Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Sale))
 	{
 		return false;
 	}
 	BoughtMachine = Crew().Stock.Held[Machine] > 0 ? Machine : BoughtMachine;
 	return true;
+}
+
+void AKraterDigger::Tap()
+{
+	Ears->Play(EKraterSound::Click, 0.6f, 1.25f);
 }
 
 float AKraterDigger::GetDepth() const
