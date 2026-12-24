@@ -412,7 +412,10 @@ void AKraterDemo::PlayHoist()
 	case 2:
 		ShootAt(0.3f, TEXT("unlocked"));
 		Press({ EKeys::E }, 0.8f);
-		if (StepTime > 1.3f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("hoist in hand") : TEXT("NO HOIST IN HAND")); Put(FVector(1200, -3080, 110)); }
+		if (StepTime > 1.4f && StepTime < 1.5f) { Put(FVector(1290, -3060, 90)); } // back a little, to see the grille go up
+		ShootAt(2.3f, TEXT("winding"));
+		ShootAt(4.2f, TEXT("open"));
+		if (StepTime > 4.6f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("hoist in hand") : TEXT("NO HOIST IN HAND")); Put(FVector(1200, -3080, 110)); }
 		break;
 	case 3: // a place on the rim
 		Look(90, -13);

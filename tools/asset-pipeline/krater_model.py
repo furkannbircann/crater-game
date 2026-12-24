@@ -286,6 +286,7 @@ def dome(at, up, radius, tall, sides=20):
 # ---------------------------------------------------------------- machines
 UP = (0, -90, 0)  # stands a round piece on its end
 FRONT = (90, 0, 0)  # turns a plate that lies on the ground to look along -Y
+LOOK = (0, 0, -90)  # turns a round piece to look along -Y
 
 
 class Big(Part):
@@ -367,6 +368,37 @@ def arch(half, spring, foot, sides=20):
     """The outline of an arched hole, from its right foot over the top to its left foot."""
     a = np.linspace(0, math.pi, sides)
     return [(half, foot)] + [(half * math.cos(t), spring + half * math.sin(t)) for t in a] + [(-half, foot)]
+
+
+def along(part, shape, place, turn=(0, 0, 0), wear=0.0):
+    """Wood whose grain runs along the piece, however it lies."""
+    part.solid(shape, place, turn, wear)
+    part.grain[-1] = shape[0] + [place[0] + 7 * place[2], place[1], place[2]]
+
+
+def spoke(part, start, to, radius, wear=0.2, sides=14):
+    """A round bar between two points."""
+    a, b = np.array(start, float), np.array(to, float)
+    way = b - a
+    long = np.linalg.norm(way)
+    turn = (0, -math.degrees(math.asin(way[2] / long)), math.degrees(math.atan2(way[1], way[0])))
+    part.grid(moved(lathe([(0, 0.0001), (0, radius), (long, radius), (long, 0.0001)], sides, 0.002), a, turn), wear, ring=True)
+
+
+def ball(part, at, radius, wear=0.6):
+    a = np.linspace(0, math.pi, 9)
+    part.grid(moved(np.array([np.stack([np.full(16, -radius * math.cos(t)), radius * max(math.sin(t), 1e-4) * np.sin(b), radius * max(math.sin(t), 1e-4) * np.cos(b)], -1) for t in a for b in [np.arange(16) / 8 * math.pi]]), at), wear, ring=True)
+
+
+def crate_of(part, x, y, z):
+    """A bin for small parts, open at the top and low at the front."""
+    t = 0.009
+    part.solid(block((0.166, 0.230, t), 0.002), (x, y, z + t / 2))
+    part.solid(block((0.164, t, 0.133), 0.002), (x, y + 0.116, z + 0.0675))
+    part.solid(block((0.164, t, 0.058), 0.002), (x, y - 0.116, z + 0.030))
+    side = plate([(-0.12, 0), (0.12, 0), (0.12, 0.135), (0.02, 0.135), (-0.12, 0.060)], t, 0.002, 1)
+    for a in (-0.0855, 0.0855):
+        part.solid(side, (x + a, y, z), (90, 0, 90))
 
 
 # ---------------------------------------------------------------- paint

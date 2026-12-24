@@ -16,13 +16,13 @@ from scipy.io import wavfile
 
 from make_sounds import RATE, finish, high_pass, loudness, low_pass, put, seconds
 
-SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964"
+SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964", "1498"
 tapes = {}
 
 
 def load(folder):
     warnings.filterwarnings("ignore", category=wavfile.WavFileWarning) # the files carry notes that are not sound
-    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH):
+    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER):
         rate, x = wavfile.read(folder / f"{name}.wav")
         x = x.reshape(len(x), -1).mean(axis=1) / np.iinfo(x.dtype).max
         tapes[name] = signal.resample_poly(x, 160, 147) if rate == 44100 else x
@@ -98,6 +98,12 @@ def make():
     # An impact wrench on compressed air, one squeeze of the trigger each, driving the new part home
     for n, (at, long) in enumerate(((0.15, 0.72), (2.3, 0.62), (4.1, 0.78), (6.2, 0.86)), 1):
         yield f"Wrench{n}", heavy(cut(WRENCH, at, long, 0.2), 0.7, 420)
+    # An electric shutter: its motor starts, and then its last second with the stop at the top. The half minute between them is left out
+    start, stop = (tapes[SHUTTER][seconds(a):seconds(b)].copy() for a, b in ((0.05, 1.95), (26.9, 28.35)))
+    rise = np.sin(np.linspace(0, np.pi / 2, seconds(0.3)))
+    start[-len(rise):] *= rise[::-1]
+    stop[:len(rise)] *= rise
+    yield "Shutter", heavy(mix(3.05, (0, 1, start), (1.6, 1, stop)), 0.5)
     # A small drill in concrete, slowed down to the size of a machine for rock, over its own rumble at a fifth of the speed
     motor, rumble = (slow(tapes[DRILL][seconds(at):seconds(at + 14 / times)], times)[:seconds(13)] for at, times in ((12, 2), (28, 5)))
     rumble = low_pass(rumble, 260)

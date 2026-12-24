@@ -41,6 +41,8 @@ public:
 	void LeanIn(APlayerController* Player);
 	/** Moves them back into the player's own head. */
 	void LeanOut(APlayerController* Player);
+	/** Whether somebody is leaning in to it. */
+	bool IsInUse() const { return bInUse; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -53,4 +55,5 @@ private:
 	/** Where the eyes go. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UCameraComponent> View;
+	bool bInUse = false;
 };

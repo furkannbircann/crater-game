@@ -16,7 +16,6 @@ from krater_model import *
 
 Big.small = 1 / 4
 rng = np.random.default_rng(11)
-LOOK = (0, 0, -90)  # turns a round piece to look along -Y
 TOP = 0.98  # the table
 BOARD = 0.555  # where the tools hang, before the board
 SLOPE = 8  # of the roof, up towards the front
@@ -26,26 +25,6 @@ def hung(part, shape, x, z, angle=0.0, y=BOARD, wear=0.0):
     """A flat thing on the board, turned in the board's plane."""
     part.solid(shape, (x, y, z), (90, -angle, 0), wear)
     return part
-
-
-def along(part, shape, place, turn=(0, 0, 0), wear=0.0):
-    """Wood whose grain runs along the piece, however it lies."""
-    part.solid(shape, place, turn, wear)
-    part.grain[-1] = shape[0] + [place[0] + 7 * place[2], place[1], place[2]]
-
-
-def spoke(part, start, to, radius, wear=0.2, sides=14):
-    """A round bar between two points."""
-    a, b = np.array(start, float), np.array(to, float)
-    way = b - a
-    long = np.linalg.norm(way)
-    turn = (0, -math.degrees(math.asin(way[2] / long)), math.degrees(math.atan2(way[1], way[0])))
-    part.grid(moved(lathe([(0, 0.0001), (0, radius), (long, radius), (long, 0.0001)], sides, 0.002), a, turn), wear, ring=True)
-
-
-def ball(part, at, radius, wear=0.6):
-    a = np.linspace(0, math.pi, 9)
-    part.grid(moved(np.array([np.stack([np.full(16, -radius * math.cos(t)), radius * max(math.sin(t), 1e-4) * np.sin(b), radius * max(math.sin(t), 1e-4) * np.cos(b)], -1) for t in a for b in [np.arange(16) / 8 * math.pi]]), at), wear, ring=True)
 
 
 # ---------------------------------------------------------------- the bench
@@ -116,19 +95,8 @@ def coat(material):
     # the grinder's motor
     part.grid(moved(lathe([(-0.135, 0.0001), (-0.135, 0.078), (-0.115, 0.090), (0.115, 0.090), (0.135, 0.078), (0.135, 0.0001)], 40, 0.006), (0.98, 0.26, 1.21)), ring=True)
     for n in (0, 2, 4):
-        crate_of(part, -0.60 + n * 0.20)
+        crate_of(part, -0.60 + n * 0.20, 0.40, TOP + 0.004)
     return part.build()
-
-
-def crate_of(part, x):
-    """A bin for small parts, open at the top and low at the front."""
-    y, z, t = 0.40, TOP + 0.004, 0.009
-    part.solid(block((0.166, 0.230, t), 0.002), (x, y, z + t / 2))
-    part.solid(block((0.164, t, 0.133), 0.002), (x, y + 0.116, z + 0.0675))
-    part.solid(block((0.164, t, 0.058), 0.002), (x, y - 0.116, z + 0.030))
-    side = plate([(-0.12, 0), (0.12, 0), (0.12, 0.135), (0.02, 0.135), (-0.12, 0.060)], t, 0.002, 1)
-    for a in (-0.0855, 0.0855):
-        part.solid(side, (x + a, y, z), (90, 0, 90))
 
 
 def red(material):
@@ -148,7 +116,7 @@ def red(material):
     for n in (0, 2, 3):
         driver(part, n)
     for n in (1, 3):
-        crate_of(part, -0.60 + n * 0.20)
+        crate_of(part, -0.60 + n * 0.20, 0.40, TOP + 0.004)
     return part.build()
 
 

@@ -75,10 +75,12 @@ void AKraterTablet::LeanIn(APlayerController* Player)
 	View->SetFieldOfView(FMath::RadiansToDegrees(2 * FMath::Atan(FMath::Max(HalfWide, HalfTall * Shape) / EyeAway))); // the whole tablet, on a window of any shape
 	Player->SetViewTargetWithBlend(this, 0.7f, VTBlend_EaseInOut, 2);
 	Screen->SetRedrawTime(0);
+	bInUse = true;
 }
 
 void AKraterTablet::LeanOut(APlayerController* Player)
 {
 	Player->SetViewTargetWithBlend(Player->GetPawn(), 0.5f, VTBlend_EaseInOut, 2);
 	Screen->SetRedrawTime(Idle);
+	bInUse = false;
 }
