@@ -9,6 +9,7 @@
 #include "KraterHoist.h"
 #include "KraterMole.h"
 #include "KraterShaker.h"
+#include "KraterSite.h"
 #include "KraterTuning.h"
 #include "AudioDevice.h"
 #include "Engine/World.h"
@@ -21,6 +22,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "Slate/SceneViewport.h"
 #include "UnrealClient.h"
 #include "Widgets/SViewport.h"
@@ -32,11 +34,10 @@ AKraterDemo::AKraterDemo()
 
 void AKraterDemo::ShootAt(float Seconds, const TCHAR* Name)
 {
-	if (ShotTime < Seconds && StepTime > Seconds)
+	FString Folder;
+	if (ShotTime < Seconds && StepTime > Seconds && FParse::Value(FCommandLine::Get(), TEXT("KraterShots="), Folder))
 	{
 		ShotTime = StepTime;
-		FString Folder;
-		FParse::Value(FCommandLine::Get(), TEXT("KraterShots="), Folder);
 		FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder, FString(Name) + TEXT(".png")), true, false);
 	}
 }
@@ -168,6 +169,22 @@ void AKraterDemo::DigBigPit() const
 	UE_LOG(LogKrater, Display, TEXT("KraterDemo: %d bites in %.2f s"), Bites, FPlatformTime::Seconds() - Start);
 }
 
+void AKraterDemo::Quit() const
+{
+#if CSV_PROFILER
+	FCsvProfiler& Profile = *FCsvProfiler::Get();
+	if (Profile.IsCapturing() && !Profile.IsEndCapturePending())
+	{
+		Profile.EndCapture();
+	}
+	if (Profile.IsEndCapturePending())
+	{
+		return;
+	}
+#endif
+	FPlatformMisc::RequestExit(false);
+}
+
 void AKraterDemo::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -188,14 +205,14 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	const double Clock = FPlatformTime::Seconds();
 	const float Took = LastClock > 0 ? float(Clock - LastClock) : DeltaSeconds;
 	LastClock = Clock;
-	// Saving a picture stalls the game, and so does the first moment after a jump to another place
-	int32 Last = MAX_int32;
+	int32 Last = Over - 1;
 	FParse::Value(FCommandLine::Get(), TEXT("KraterLast="), Last);
 	if (Step > Last)
 	{
-		Step = MAX_int32;
+		Quit();
+		return;
 	}
-	if (StepTime > (Step == 0 ? 3.f : 0.5f) && (ShotTime < 0 || StepTime > ShotTime + 1))
+	if (IsMeasured())
 	{
 		Frames++;
 		FrameSeconds += Took;
@@ -210,7 +227,12 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		MostChunks = FMath::Max(MostChunks, Digger->GetGround()->GetLastRedrawChunks());
 		WorstRedraw = FMath::Max(WorstRedraw, Digger->GetGround()->GetLastRedrawMs());
 	}
+	Play();
+	CSV_CUSTOM_STAT_GLOBAL(KraterStep, IsMeasured() ? Step : 0, ECsvCustomStatOp::Set); // after playing, which may have dug a whole pit and gone on to the next step
+}
 
+void AKraterDemo::Play()
+{
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterHoist")))
 	{
 		PlayHoist();
@@ -234,6 +256,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMole")))
 	{
 		PlayMole();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCrowd")))
+	{
+		PlayCrowd();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
@@ -355,14 +382,14 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		if (StepTime > 3.6f) { Next(TEXT("sell at the better furnace")); }
 		break;
 	case 14: // quieter, silent, back again
-		if (!FParse::Param(FCommandLine::Get(), TEXT("KraterSound"))) { FPlatformMisc::RequestExit(false); return; }
+		if (!FParse::Param(FCommandLine::Get(), TEXT("KraterSound"))) { Step = Over; return; }
 		Hold(EKeys::PageDown, StepTime > 1 && StepTime < 1.2f);
 		Hold(EKeys::M, (StepTime > 2 && StepTime < 2.2f) || (StepTime > 3 && StepTime < 3.2f));
 		ShootAt(2.3f, TEXT("silent"));
 		if (StepTime > 4) { Next(TEXT("volume keys")); }
 		break;
 	default:
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
 	}
 }
 
@@ -427,7 +454,7 @@ void AKraterDemo::PlayWork()
 	}
 	else
 	{
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
 	}
 }
 
@@ -440,7 +467,7 @@ void AKraterDemo::PlayTaps()
 		{ 0.7f, true, TEXT("slow press") }, { 0.08f, false, TEXT("tap to close once more") }, { 1.6f, false, TEXT("held, then let go") }, { 0.08f, true, TEXT("tap after that") } };
 	if (Step >= UE_ARRAY_COUNT(Taps))
 	{
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
 		return;
 	}
 	if (Step == 0 && StepTime < 4)
@@ -477,7 +504,7 @@ void AKraterDemo::PlayTools()
 		Next(*Name);
 		if (!bFirst && Tool >= FKraterUpgrades::Top(EKraterUpgrade::Tool, *GetDefault<UKraterTuning>()))
 		{
-			FPlatformMisc::RequestExit(false);
+			Step = Over;
 			return;
 		}
 		Tool += bFirst ? 0 : 1;
@@ -574,7 +601,7 @@ void AKraterDemo::PlayHoist()
 		if (StepTime > 2.5f) { Next(TEXT("sell")); }
 		break;
 	default:
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
 	}
 }
 
@@ -691,7 +718,7 @@ void AKraterDemo::PlayBelt()
 		if (StepTime > 2.2f) { Next(TEXT("the shop")); }
 		break;
 	default:
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
 	}
 }
 
@@ -784,7 +811,7 @@ void AKraterDemo::PlayShaker()
 		if (StepTime > 1.8f) { Next(!Shaker && Crew->Stock.Held[EKraterMachine::Shaker] == 1 ? TEXT("taken down") : TEXT("NOT TAKEN DOWN")); }
 		break;
 	default:
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
 	}
 }
 
@@ -920,7 +947,7 @@ void AKraterDemo::PlayBore()
 		if (StepTime > 14) { Next(Crew->Hoists[0]->GetHopper().Kg > 50 ? TEXT("the hoist empties it") : TEXT("NOTHING IN THE HOPPER")); }
 		break;
 	default:
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
 	}
 }
 
@@ -1074,6 +1101,179 @@ void AKraterDemo::PlayMole()
 		if (StepTime > 1.6f) { Next(Crew->Moles.IsEmpty() && Crew->Stock.Held[EKraterMachine::Mole] == 1 && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("taken down with its belt") : TEXT("NOT TAKEN DOWN")); }
 		break;
 	default:
-		FPlatformMisc::RequestExit(false);
+		Step = Over;
+	}
+}
+
+namespace
+{
+	/** The first shaker among the parts of the crowd, and how many parts there are. */
+	constexpr int32 CrowdShakers = 14, CrowdParts = CrowdShakers + 4;
+	/** In the pit, in metres: a drill with a shaker on it, another shaker, and between them the place to dig from. The same is there a quarter of the way round. */
+	const FVector2D FreeDrill(-2, 15), NearDig(-12.3, 8.6), DigFrom(-9.2, 11.8);
+}
+
+/** Everything the crew may own, at its last level and at work, seen from over the rim, while digging and in the camp, by day and then by night. */
+void AKraterDemo::PlayCrowd()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FKraterField& Field = Digger->GetGround()->GetField();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	constexpr const TCHAR* Names[] = { TEXT("the crowd is up"), TEXT("rim-by-day"), TEXT("digging-by-day"), TEXT("camp-by-day"), TEXT("rim-by-night"), TEXT("digging-by-night"), TEXT("camp-by-night") };
+	if (Step >= UE_ARRAY_COUNT(Names))
+	{
+		Step = Over;
+		return;
+	}
+	const bool bNight = Step > 3;
+	if (StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(bNight ? 1 : 13, Tune) - Crew->GetServerWorldTimeSeconds(); }
+	switch (Step == 0 && StepTime > 8 ? 1 : Step % 3) // the first look at all of them does not count
+	{
+	case 1: // over a corner of the pit, as by the jetpack, with all of it in view
+		Put(FVector(-2350, -2350, 500));
+		Look(45 + 18 * FMath::Sin(StepTime), -20);
+		break;
+	case 2: // beside a drill with a shaker on it. By night a quarter of the way round, where it is just the same and not dug yet
+		if (StepTime < 0.2f)
+		{
+			const FVector2D Place = bNight ? DigFrom.GetRotated(90) : DigFrom;
+			Put(FVector(Place, Field.TopAt(Place.X, Place.Y)) * 100 + FVector(0, 0, 110));
+		}
+		Look((bNight ? 80 : -10) + 100 * FMath::Sin(StepTime * 2), -72); // straight down and all around, or the ground is soon out of reach
+		Hold(EKeys::LeftMouseButton, StepTime > 0.4f && StepTime < 6.9f);
+		Pressed += Digger->GetBag().Kg > BagWas; // here it counts the bites
+		BagWas = Digger->GetBag().Kg;
+		break;
+	default: // the camp, from over the pit
+		Put(FVector(650, -1700, 200));
+		Look(-92 + 20 * FMath::Sin(StepTime), 0);
+	}
+	if (Step == 0) // one after the other, as a player would, or they would all bite and strike in the same frame
+	{
+		if (Pressed < CrowdParts && StepTime > (Pressed < CrowdShakers ? 2 + Pressed * 0.17f : 4.6f + (Pressed - CrowdShakers) * 1.6f)) { AddToCrowd(Pressed++); }
+		if (StepTime > 14) { Next(Names[Step]); }
+		return;
+	}
+	ShootAt(4, Names[Step]);
+	if (StepTime > 7)
+	{
+		int32 Cut = 0, Struck = 0, Dig = 0;
+		FString Feet;
+		for (const AKraterBore* Bore : Crew->Bores)
+		{
+			Cut += Bore->GetWork().State == FKraterBoreWork::Cuts;
+			Feet += FString::Printf(TEXT(" %.1f"), Bore->GetStand().Foot.Z);
+		}
+		for (const AKraterShaker* Shaker : Crew->Shakers) { Struck += Field.IsLoose(Shaker->GetWorkPlace() - FVector(0, 0, 0.6)); }
+		for (const AKraterMole* Mole : Crew->Moles) { Dig += Mole->GetWork().State == FKraterMoleWork::Digs || Mole->GetWork().State == FKraterMoleWork::Goes; }
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %d hoists, %d of %d drills cut and are down at%s, %d of %d shakers have struck, %d of %d moles dig, %d piles on the belts, %d hoppers without one, %d bites by the player"),
+			Crew->Hoists.Num(), Cut, Crew->Bores.Num(), *Feet, Struck, Crew->Shakers.Num(), Dig, Crew->Moles.Num(), Crew->Belt.Lines[0].Piles.Num() + Crew->Belt.Lines[1].Piles.Num(), Crew->GetHoppersWithoutBelt(), Pressed);
+		const auto IsAll = [&Tune](int32 Machine, int32 Count) { return Count == Tune.MachinePrice[Machine].Top; };
+		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0
+			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
+		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
+	}
+}
+
+void AKraterDemo::AddToCrowd(int32 Nth) const
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterGround* Ground = Digger->GetGround();
+	const FKraterField& Field = Ground->GetField();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FVector Feet = Ground->ToField(Digger->GetActorLocation());
+	TArray<double> Others;
+	for (const FKraterRimHopper& Hopper : Crew->GetHoppers()) { Others.Add(Hopper.Along); }
+	FKraterSite Site;
+	for (const AKraterShaker* Shaker : Crew->Shakers) { Site.Shakers.Add(Shaker->GetStand().Foot); }
+	for (const AKraterBore* Bore : Crew->Bores) { Site.Bores.Add(Bore->GetStand().Foot); }
+	for (const AKraterHoist* Hoist : Crew->Hoists) { Site.Buckets.Add(Hoist->GetSpot().Bucket); }
+
+	const TCHAR* Problem = nullptr;
+	const auto Shelf = [&](const FVector2D& Place) // the pit's walls are too steep to stand on: level with the lowest ground a step away, and open above
+	{
+		const double Top = Field.TopAt(Place.X, Place.Y);
+		double Low = Top;
+		for (int32 Turn = 0; Turn < 360; Turn += 45)
+		{
+			const FVector2D Beside = Place + FVector2D(1.3, 0).GetRotated(Turn);
+			Low = FMath::Min(Low, Field.TopAt(Beside.X, Beside.Y));
+		}
+		for (double Up = Low + 2; Up < Top + 8; Up++) { Ground->Dig({ FVector(Place, Up), 3, EKraterLayer::VoidGlass }); }
+		return FVector(Place, Field.TopAt(Place.X, Place.Y));
+	};
+	const auto AddBore = [&](const FVector2D& Place)
+	{
+		const FKraterPlan Plan = Site.PlaceBore(Field, Shelf(Place), Feet);
+		AKraterBore* Bore = GetWorld()->SpawnActor<AKraterBore>();
+		Bore->Start(Plan.Stand);
+		Crew->Bores.Add(Bore);
+		Problem = Plan.Problem;
+	};
+	const auto AddShaker = [&](const FVector& Place)
+	{
+		const FKraterPlan Plan = Site.PlaceShaker(Field, Place, Feet);
+		AKraterShaker* Shaker = GetWorld()->SpawnActor<AKraterShaker>();
+		Shaker->Start(Plan.Stand);
+		Crew->Shakers.Add(Shaker);
+		Problem = Plan.Problem;
+	};
+	FVector2D Inward;
+	switch (Nth)
+	{
+	case 0:
+		for (int32 Kind = 0; Kind < EKraterUpgrade::Count; Kind++) { Crew->Upgrades.Level[Kind] = FKraterUpgrades::Top(Kind, Tune); }
+		for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++) { Crew->Stock.bOpen[Machine] = true; Crew->Stock.Owned[Machine] = Tune.MachinePrice[Machine].Top; }
+		DigBigPit();
+		break;
+	case 1: case 2: case 3: case 4: case 5: case 6: // a hoist, and a drill right under its bucket
+	{
+		constexpr double Along[] = { 12, 38, 72, 88, 130, 184 };
+		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(KraterRing::At(Along[Nth - 1], Inward), 0, Tune);
+		AKraterHoist* Hoist = GetWorld()->SpawnActor<AKraterHoist>();
+		Hoist->Start(Spot);
+		Crew->Hoists.Add(Hoist);
+		Site.Buckets.Add(Spot.Bucket);
+		AddBore(Spot.Bucket);
+		Problem = Problem ? Problem : Spot.Problem(Feet, Others);
+		break;
+	}
+	case 7: // two more drills, where a bucket still reaches them
+		AddBore(FreeDrill);
+		break;
+	case 8:
+		AddBore(FreeDrill.GetRotated(90));
+		break;
+	case 9: case 10: case 11: case 12: // each mole down along one edge of the claim, where the ground is still whole
+	{
+		const FVector2D Place = KraterRing::At(47 + (Nth - 9) * KraterRing::Side, Inward);
+		const FKraterMoleSpot Spot = FKraterMoleSpot::Plan(Place);
+		AKraterMole* Mole = GetWorld()->SpawnActor<AKraterMole>();
+		Mole->Start(Spot);
+		Crew->Moles.Add(Mole);
+		const FKraterMoleWay Way = Mole->Plan(FVector(Place + Inward * 42, -30));
+		Mole->Send(Way);
+		Problem = Way.Problem == FKraterMoleWay::None ? Spot.Problem(Feet, Others) : TEXT("no way for the mole");
+		break;
+	}
+	case 13: // the belts, and enough in the moles' hoppers to keep them full to the end
+		for (const double Along : { 47, 88, 130, 209, 184, 155 }) { Crew->Belt.Lines[FKraterBelt::SideOf(Along)].Lay(FKraterBelt::WayOf(Along)); }
+		for (AKraterMole* Mole : Crew->Moles)
+		{
+			FKraterLoad Load = { 400000, 80000 };
+			for (float& Kilos : Load.Ground) { Kilos = Load.Kg / UE_ARRAY_COUNT(Load.Ground); }
+			for (float& Count : Load.Crystals) { Count = 2000; }
+			Mole->GetHopper().Add(Load);
+		}
+		break;
+	case CrowdShakers: case CrowdShakers + 1: // on the decks of those two
+		AddShaker(Site.Bores[Nth - CrowdShakers + 6]);
+		break;
+	default: // and near where the digging will be
+		AddShaker(Shelf(Nth == CrowdShakers + 2 ? NearDig : NearDig.GetRotated(90)));
+	}
+	if (Problem)
+	{
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: IT CANNOT STAND THERE, part %d: %s"), Nth, Problem);
 	}
 }

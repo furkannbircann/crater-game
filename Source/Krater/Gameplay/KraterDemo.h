@@ -8,8 +8,10 @@ class AKraterDigger;
 
 /**
  * Plays a short dig by itself, takes pictures, writes what it measured to the log, then quits.
- * Development builds only: start the game with -KraterDemo -KraterShots=<folder>.
+ * Development builds only: start the game with -KraterDemo -KraterShots=<folder>. Without a folder it takes no pictures, for they stall the game.
+ * tools/perf/measure.py plays it to measure every frame: in the engine's CSV profile KraterStep is the step a frame counts for, or 0 when it does not count.
  * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker, -KraterBore and -KraterMole play with that machine instead, and -KraterTools digs with every tool.
+ * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full.
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
@@ -23,6 +25,15 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	/** The step after the last one: the game quits. */
+	static constexpr int32 Over = MAX_int32;
+
+	/** Goes on with the tour that the command line asks for. */
+	void Play();
+	/** Whether this frame counts. Saving a picture stalls the game, and so does the first moment after a jump to another place. */
+	bool IsMeasured() const { return StepTime > (Step == 0 ? 3.f : 0.5f) && (ShotTime < 0 || StepTime > ShotTime + 1); }
+	/** Ends the game once the profile of its frames is written, if there is one. */
+	void Quit() const;
 	/** Holds a key down or lets it go, the way the keyboard does. */
 	void Hold(const FKey& Key, bool bDown);
 	/** Presses keys on whatever screen has the focus, one every quarter of a second. */
@@ -43,6 +54,9 @@ private:
 	void PlayShaker();
 	void PlayBore();
 	void PlayMole();
+	void PlayCrowd();
+	/** Puts up the crowd piece by piece. */
+	void AddToCrowd(int32 Nth) const;
 	void PlayTools();
 	void PlayTaps();
 	void PlayWork();
@@ -62,6 +76,8 @@ private:
 	float ShotTime = -1;
 	/** The hopper's kilos a moment ago, and when the bucket was tipped into it. */
 	double HopperWas = 0;
+	/** The bag's kilos a moment ago. */
+	double BagWas = 0;
 	float Poured = 0;
 	int32 Frames = 0;
 	float FrameSeconds = 0;
