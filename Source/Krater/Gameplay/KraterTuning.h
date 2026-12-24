@@ -273,5 +273,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float LampBrightness = 6.f;
 
+	/** How loud the game is until the player changes it with Page Up and Page Down. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 1))
+	float Volume = 0.8f;
+
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
 };

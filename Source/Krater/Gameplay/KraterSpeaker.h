@@ -1,0 +1,64 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/SceneComponent.h"
+#include "KraterSpeaker.generated.h"
+
+class UAudioComponent;
+class USoundAttenuation;
+class USoundWave;
+
+/** Every sound of the game, made by tools/asset-pipeline/make_sounds.py. The ones after Build run on until they are stopped. */
+enum class EKraterSound : uint8
+{
+	Dig, Clank, Step, Land, Crystal, Coin, Buy, No, Click, Pour, Dump, Build,
+	Drill, Grind, Laser, Ion, Gravity, Singularity, Jet, Winch, Fire, Wind, Deep,
+	Count
+};
+
+/** How the place sounds at a depth: the wind over the crater, the hum under it, and how much everything echoes. From 0 to 1. */
+struct FKraterAir
+{
+	float Wind = 1, Deep = 0, Echo = 0;
+
+	/** Metres is how far under the crater floor the ears are. */
+	static FKraterAir At(float Metres);
+};
+
+/** A place that sounds come from: the player's own ears, or a machine that fades away with distance. */
+UCLASS()
+class UKraterSpeaker : public USceneComponent
+{
+	GENERATED_BODY()
+
+public:
+	UKraterSpeaker();
+
+	/** Puts it out in the world: it is loudest within Near metres and silent beyond Far. Without this it is in the player's ears. */
+	void SetReach(float Near, float Far);
+
+	/** Plays a sound once. */
+	void Play(EKraterSound Sound, float Volume = 1, float Pitch = 1);
+
+	/** Keeps a sound running at this volume. Zero stops it. */
+	void Run(EKraterSound Sound, float Volume, float Pitch = 1);
+
+	/** One take of a sound, or null when there is no such take. */
+	static USoundWave* Find(EKraterSound Sound, int32 Take);
+
+private:
+	/** How its sounds travel to the ears. */
+	USoundAttenuation* GetWay();
+
+	/** All takes of all sounds in order. Only the class's default object has them. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USoundWave>> Waves;
+	/** The sounds that run, each at its own place in the list of sounds. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAudioComponent>> Running;
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> Way;
+
+	float NearCm = 0, FarCm = 0;
+	int32 LastTake = 0;
+};

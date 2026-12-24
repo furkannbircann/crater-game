@@ -4,6 +4,7 @@
 #include "KraterGround.h"
 #include "KraterLumps.h"
 #include "KraterShapes.h"
+#include "KraterSpeaker.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -105,6 +106,10 @@ AKraterHoist::AKraterHoist()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Speaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Speaker"));
+	Speaker->SetupAttachment(RootComponent);
+	Speaker->SetRelativeLocation(FVector(0, 0, 480)); // the winch on top
+	Speaker->SetReach(4, 45);
 }
 
 void AKraterHoist::BeginPlay()
@@ -211,7 +216,11 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	}
 	const bool bLow = Work.State == FKraterHoistWork::Down || Work.State == FKraterHoistWork::Fill;
 	const double Floor = bLow ? Ground->GetField().TopAt(Spot.Bucket.X, Spot.Bucket.Y) + 0.1 : 0;
-	const FKraterHoistWork::FStep Step = Work.Run(FMath::Min(DeltaSeconds, 0.1f), Floor, Power, Bags, Tune);
+	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f), Was = Work.Height + Work.RunIn * Tune.HoistBoom;
+	const FKraterHoistWork::FStep Step = Work.Run(Seconds, Floor, Power, Bags, Tune);
+	const double Turned = FMath::Abs(Work.Height + Work.RunIn * Tune.HoistBoom - Was) / (Power.Speed * Seconds);
+	Winding = FMath::FInterpTo(Winding, float(FMath::Min(1.0, Turned)), DeltaSeconds, 6.f);
+	Speaker->Run(EKraterSound::Winch, Winding, (0.7f + 0.3f * Winding) * FMath::Pow(Power.Speed / Tune.HoistSpeed, 0.3) * (1 - 0.12f * Work.Load.Kg / Power.Cap)); // a full bucket slows it
 
 	UKraterLumps* Lumps = Ground->GetLumps();
 	const FVector Bucket = GetBucketPlace() + FVector(0, 0, 90);
@@ -226,6 +235,7 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	}
 	if (Step.bEmptied)
 	{
+		Speaker->Play(EKraterSound::Dump);
 		for (int32 N = 0; N < 8; N++)
 		{
 			Lumps->Throw(Bucket, FVector(Spot.Hopper, 2) * 100 + FVector(FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(-50.f, 50.f), 0), N * 0.05f);

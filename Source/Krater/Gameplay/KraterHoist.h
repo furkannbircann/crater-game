@@ -6,6 +6,7 @@
 #include "KraterHoist.generated.h"
 
 class AKraterGround;
+class UKraterSpeaker;
 class UStaticMeshComponent;
 
 /** The parts of a hoist that move. */
@@ -71,6 +72,8 @@ private:
 	FKraterHoistPower GetPower() const;
 	void Place(const FKraterHoistSpot& NewSpot);
 
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterSpeaker> Speaker;
 	UPROPERTY(Transient)
 	FKraterHoistModel Model;
 	UPROPERTY(Transient)
@@ -84,4 +87,6 @@ private:
 	FKraterHoistSpot Spot;
 	FKraterHoistWork Work;
 	float LumpTime = 0;
+	/** How fast the winch turns, as a share of its full speed. */
+	float Winding = 0;
 };

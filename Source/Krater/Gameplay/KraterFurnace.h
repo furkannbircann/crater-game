@@ -5,6 +5,7 @@
 #include "KraterLoad.h"
 #include "KraterFurnace.generated.h"
 
+class UKraterSpeaker;
 class UPointLightComponent;
 class UStaticMeshComponent;
 
@@ -39,6 +40,8 @@ protected:
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPointLightComponent> Glow;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterSpeaker> Speaker;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Flames;
 

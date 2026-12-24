@@ -2,11 +2,19 @@
 
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "KraterSpeaker.h"
 #include "KraterTool.generated.h"
 
 class UKraterBeam;
 class UStaticMesh;
 class UStaticMeshComponent;
+
+/** The sound a tool makes while it runs, and how loudly rock breaks up under it. */
+struct FKraterHum
+{
+	EKraterSound Sound = EKraterSound::Drill;
+	float Volume = 0, Pitch = 1, Grind = 0;
+};
 
 /** The tool in the player's hand: a shovel, then a drill, then a cutter with a beam. It looks different at every level. */
 UCLASS()
@@ -22,6 +30,13 @@ public:
 
 	/** Moves it with the work. Stroke falls from 1 to 0 with each bite; a beam reaches to Target while the tool cuts. */
 	void Work(float Stroke, bool bCutting, const FVector& Target, float DeltaSeconds);
+
+	/** How fast its motor or beam runs, from 0 to 1. */
+	float GetRun() const { return Run; }
+	/** Whether a tool of this level is swung by hand and has nothing in it that runs. */
+	static bool IsShovel(int32 Level) { return Level < FirstDrill; }
+	/** How a tool sounds. Strain is how hard the ground is for it, from 0 to 1. */
+	static FKraterHum Hum(int32 Level, float Run, float Strain);
 
 private:
 	static constexpr int32 FirstDrill = 3, FirstBeam = 7;

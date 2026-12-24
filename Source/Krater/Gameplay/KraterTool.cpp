@@ -87,6 +87,20 @@ void UKraterTool::Hold(int32 NewLevel)
 	Beam->Dress(Step);
 }
 
+FKraterHum UKraterTool::Hum(int32 Level, float Run, float Strain)
+{
+	if (IsShovel(Level))
+	{
+		return {};
+	}
+	if (Level < FirstBeam) // the motor climbs as it picks up speed, and labours in hard rock
+	{
+		return { EKraterSound::Drill, Run, (0.5f + 0.5f * Run) * (0.88f + 0.07f * (Level - FirstDrill)) * (1 - 0.16f * Strain), Run * (0.35f + 0.65f * Strain) };
+	}
+	constexpr EKraterSound Beams[] = { EKraterSound::Laser, EKraterSound::Ion, EKraterSound::Gravity, EKraterSound::Singularity };
+	return { Beams[FMath::Min(Level - FirstBeam, int32(UE_ARRAY_COUNT(Beams)) - 1)], Run, 0.7f + 0.3f * Run, 0 };
+}
+
 void UKraterTool::Work(float Stroke, bool bCutting, const FVector& Target, float DeltaSeconds)
 {
 	Time += DeltaSeconds;

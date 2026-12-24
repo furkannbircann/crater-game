@@ -1,6 +1,7 @@
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterShapes.h"
+#include "KraterSpeaker.h"
 #include "KraterTuning.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -17,6 +18,10 @@ AKraterFurnace::AKraterFurnace()
 	Glow->SetLightColor(FLinearColor(1.f, 0.42f, 0.12f));
 	Glow->SetAttenuationRadius(1400.f);
 	Glow->SetCastShadows(false);
+	Speaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Speaker"));
+	Speaker->SetupAttachment(RootComponent);
+	Speaker->SetRelativeLocation(FVector(0, 120, 130));
+	Speaker->SetReach(3, 32);
 }
 
 void AKraterFurnace::BeginPlay()
@@ -77,6 +82,7 @@ void AKraterFurnace::Tick(float DeltaSeconds)
 		Flames[N]->SetRelativeLocation(Place);
 	}
 	Glow->SetIntensity(4 + 0.7f * FMath::Sin(Time * 11) + 8 * Flare);
+	Speaker->Run(EKraterSound::Fire, 0.6f + 0.6f * Flare, 1 + 0.15f * Flare);
 }
 
 bool AKraterFurnace::IsInReach(const FVector& Place) const

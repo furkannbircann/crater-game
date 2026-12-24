@@ -7,6 +7,7 @@
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterTuning.h"
+#include "AudioDevice.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -14,6 +15,7 @@
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -32,6 +34,24 @@ void AKraterDemo::ShootAt(float Seconds, const TCHAR* Name)
 		FParse::Value(FCommandLine::Get(), TEXT("KraterShots="), Folder);
 		FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder, FString(Name) + TEXT(".png")), true, false);
 	}
+}
+
+void AKraterDemo::Record(const FString& Name) const
+{
+	FAudioDeviceHandle Device = GetWorld()->GetAudioDevice();
+	if (!Device || !FParse::Param(FCommandLine::Get(), TEXT("KraterSound")))
+	{
+		return;
+	}
+	if (!Name.IsEmpty())
+	{
+		FString Folder;
+		FParse::Value(FCommandLine::Get(), TEXT("KraterShots="), Folder);
+		float Channels = 0, Rate = 0;
+		const Audio::FAlignedFloatBuffer& Heard = Device->StopRecording(nullptr, Channels, Rate);
+		FFileHelper::SaveArrayToFile(MakeArrayView(reinterpret_cast<const uint8*>(Heard.GetData()), Heard.Num() * sizeof(float)), *FPaths::Combine(Folder, FString::Printf(TEXT("%02d %s.%.0fx%.0f.f32"), Step, *Name, Rate, Channels)));
+	}
+	Device->StartRecording(nullptr, 30);
 }
 
 void AKraterDemo::Hold(const FKey& Key, bool bDown)
@@ -78,9 +98,10 @@ void AKraterDemo::Next(const TCHAR* Measured)
 {
 	const AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const FVector Moved = (Digger->GetActorLocation() - StepStart) / 100;
-	UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | %.1f s, sideways %.1f m, up %.1f m, depth %.1f m | %.0f fps, worst frame %.0f ms | most chunks at once %d, worst redraw %.1f ms | bag %.0f kg worth %.1f, money %.1f, levels %d %d %d %d | hopper %.0f kg worth %.1f"),
-		Measured, StepTime, Moved.Size2D(), Moved.Z, Digger->GetDepth(), Frames / FMath::Max(FrameSeconds, 0.01f), WorstFrame * 1000, MostChunks, WorstRedraw, Digger->GetBag().Kg, Digger->GetBag().Value, Crew->Money, Crew->Upgrades.Level[0], Crew->Upgrades.Level[1], Crew->Upgrades.Level[2], Crew->Upgrades.Level[3],
+	UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | %.1f s, sideways %.1f m, up %.1f m, depth %.1f m | %.0f fps, worst frame %.0f ms at %.1f s | most chunks at once %d, worst redraw %.1f ms | bag %.0f kg worth %.1f, money %.1f, levels %d %d %d %d | hopper %.0f kg worth %.1f"),
+		Measured, StepTime, Moved.Size2D(), Moved.Z, Digger->GetDepth(), Frames / FMath::Max(FrameSeconds, 0.01f), WorstFrame * 1000, WorstAt, MostChunks, WorstRedraw, Digger->GetBag().Kg, Digger->GetBag().Value, Crew->Money, Crew->Upgrades.Level[0], Crew->Upgrades.Level[1], Crew->Upgrades.Level[2], Crew->Upgrades.Level[3],
 		Crew->Hoists.IsEmpty() ? 0 : Crew->Hoists[0]->GetHopper().Kg, Crew->Hoists.IsEmpty() ? 0 : Crew->Hoists[0]->GetHopper().Value);
+	Record(Measured);
 	Step++;
 	Pressed = 0;
 	StepTime = FrameSeconds = WorstFrame = 0;
@@ -132,8 +153,13 @@ void AKraterDemo::Tick(float DeltaSeconds)
 			return;
 		}
 		StepStart = Digger->GetActorLocation();
+		Digger->SetVolume(GetDefault<UKraterTuning>()->Volume, false); // not the one this player likes
+		Record(FString());
 	}
 	StepTime += DeltaSeconds;
+	const double Clock = FPlatformTime::Seconds();
+	const float Took = LastClock > 0 ? float(Clock - LastClock) : DeltaSeconds;
+	LastClock = Clock;
 	// Saving a picture stalls the game, and so does the first moment after a jump to another place
 	int32 Last = MAX_int32;
 	FParse::Value(FCommandLine::Get(), TEXT("KraterLast="), Last);
@@ -144,8 +170,12 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	if (StepTime > (Step == 0 ? 3.f : 0.5f) && (ShotTime < 0 || StepTime > ShotTime + 1))
 	{
 		Frames++;
-		FrameSeconds += DeltaSeconds;
-		WorstFrame = FMath::Max(WorstFrame, DeltaSeconds);
+		FrameSeconds += Took;
+		if (Took > WorstFrame)
+		{
+			WorstFrame = Took;
+			WorstAt = StepTime;
+		}
 	}
 	if (Step > 0)
 	{
@@ -260,6 +290,13 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		Look(-90, 6);
 		Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
 		if (StepTime > 2.8f) { Next(TEXT("sell at the better furnace")); }
+		break;
+	case 14: // quieter, silent, back again
+		if (!FParse::Param(FCommandLine::Get(), TEXT("KraterSound"))) { FPlatformMisc::RequestExit(false); return; }
+		Hold(EKeys::PageDown, StepTime > 1 && StepTime < 1.2f);
+		Hold(EKeys::M, (StepTime > 2 && StepTime < 2.2f) || (StepTime > 3 && StepTime < 3.2f));
+		ShootAt(2.3f, TEXT("silent"));
+		if (StepTime > 4) { Next(TEXT("volume keys")); }
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);

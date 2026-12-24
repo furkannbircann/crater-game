@@ -10,6 +10,7 @@ class AKraterDigger;
  * Plays a short dig by itself, takes pictures, writes what it measured to the log, then quits.
  * Development builds only: start the game with -KraterDemo -KraterShots=<folder>.
  * -KraterLast=<step> stops it early. -KraterHoist plays with the hoist instead, and -KraterTools digs with every tool.
+ * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
 UCLASS()
 class AKraterDemo : public AActor
@@ -32,6 +33,8 @@ private:
 	void ShootAt(float Seconds, const TCHAR* Name);
 	/** Writes the step's measurements and goes to the next one. */
 	void Next(const TCHAR* Measured);
+	/** Writes what was heard in the step that ends, and listens on. */
+	void Record(const FString& Name) const;
 	void PlayHoist();
 	void PlayTools();
 	void DigBigPit() const;
@@ -49,6 +52,10 @@ private:
 	int32 Frames = 0;
 	float FrameSeconds = 0;
 	float WorstFrame = 0;
+	/** When in the step that was. */
+	float WorstAt = 0;
+	/** The real clock at the last frame: the game's own never shows a frame longer than 0.4 s. */
+	double LastClock = 0;
 	double WorstRedraw = 0;
 	int32 MostChunks = 0;
 };

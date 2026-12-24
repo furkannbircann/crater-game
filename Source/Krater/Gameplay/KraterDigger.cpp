@@ -6,6 +6,7 @@
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterLumps.h"
+#include "KraterSpeaker.h"
 #include "KraterTool.h"
 #include "KraterTuning.h"
 #include "KraterVendor.h"
@@ -19,7 +20,10 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "AudioDevice.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Sound/ReverbEffect.h"
 
 AKraterDigger::AKraterDigger()
 {
@@ -51,6 +55,8 @@ AKraterDigger::AKraterDigger()
 	Tool = CreateDefaultSubobject<UKraterTool>(TEXT("Tool"));
 	Tool->SetupAttachment(Camera);
 	Builder = CreateDefaultSubobject<UKraterBuilder>(TEXT("Builder"));
+	Ears = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Ears"));
+	Ears->SetupAttachment(Camera);
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = Tune.Walk * 100;
@@ -65,6 +71,13 @@ AKraterDigger::AKraterDigger()
 void AKraterDigger::BeginPlay()
 {
 	Super::BeginPlay();
+	Cave = NewObject<UReverbEffect>(this);
+	Cave->Gain = 0.5f;
+	Cave->GainHF = 0.55f;
+	Cave->DecayTime = 2.6f;
+	Cave->DecayHFRatio = 0.55f;
+	Cave->ReflectionsDelay = 0.02f;
+	Cave->LateDelay = 0.03f;
 	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
 	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
 	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
@@ -79,6 +92,9 @@ void AKraterDigger::PawnClientRestart()
 	{
 		return;
 	}
+	float Kept = GetDefault<UKraterTuning>()->Volume;
+	GConfig->GetFloat(TEXT("Krater"), TEXT("Volume"), Kept, GGameUserSettingsIni);
+	SetVolume(Kept, bMuted);
 	if (auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()))
 	{
 		Input->AddMappingContext(Keys, 0);
@@ -142,6 +158,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		}
 		else if (Builder->Build())
 		{
+			Ears->Play(EKraterSound::Build);
 			Say(TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 		}
 		else
@@ -164,6 +181,9 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
 	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
 	OnPress({ EKeys::X }, [this] { TakeDown(); });
+	OnPress({ EKeys::M }, [this] { ChangeVolume(0); });
+	OnPress({ EKeys::PageUp }, [this] { ChangeVolume(0.1f); });
+	OnPress({ EKeys::PageDown }, [this] { ChangeVolume(-0.1f); });
 }
 
 void AKraterDigger::OnMove(const FInputActionValue& Value)
@@ -238,6 +258,10 @@ void AKraterDigger::Tick(float DeltaSeconds)
 		else
 		{
 			Selling = 0;
+			if (Open)
+			{
+				Ears->Play(EKraterSound::Coin);
+			}
 		}
 	}
 	if ((Shop == EKraterShop::Bench && !GetBenchInReach()) || (Shop == EKraterShop::Machines && !GetVendorInReach()))
@@ -259,6 +283,84 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	}
 	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool]);
 	Tool->Work(FMath::Square(Cooldown / StrokeTime), bCutting && Cooldown > 0, CutAt, DeltaSeconds);
+	Sound(DeltaSeconds);
+}
+
+void AKraterDigger::Sound(float DeltaSeconds)
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+	Strain = FMath::FInterpTo(Strain, Hardness, DeltaSeconds, 6.f);
+	const FKraterHum Hum = UKraterTool::Hum(Crew().Upgrades.Level[EKraterUpgrade::Tool], Tool->GetRun(), Strain);
+	for (const EKraterSound Kind : { EKraterSound::Drill, EKraterSound::Laser, EKraterSound::Ion, EKraterSound::Gravity, EKraterSound::Singularity })
+	{
+		Ears->Run(Kind, Kind == Hum.Sound ? Hum.Volume : 0, Hum.Pitch);
+	}
+	Ears->Run(EKraterSound::Grind, Hum.Grind);
+
+	const UCharacterMovementComponent* Movement = GetCharacterMovement();
+	JetRun = FMath::FInterpTo(JetRun, bJumping && Movement->IsFalling() ? 1.f : 0.f, DeltaSeconds, 8.f);
+	Ears->Run(EKraterSound::Jet, JetRun, 0.75f + 0.25f * JetRun);
+
+	const float Speed = Movement->Velocity.Size2D() / 100;
+	if (Movement->IsMovingOnGround() && Speed > 1)
+	{
+		Stride += Speed * DeltaSeconds;
+		if (Stride > 1.1f + 0.19f * Speed) // longer steps when running
+		{
+			Stride = 0;
+			Ears->Play(EKraterSound::Step, FMath::Clamp(Speed / 5.2f, 0.5f, 1.4f));
+		}
+	}
+
+	const FKraterAir Air = FKraterAir::At(GetDepth());
+	Ears->Run(EKraterSound::Wind, Air.Wind);
+	Ears->Run(EKraterSound::Deep, Air.Deep);
+	const float NewEcho = FMath::GridSnap(Air.Echo, 0.05f);
+	if (NewEcho != Echo)
+	{
+		Echo = NewEcho;
+		UGameplayStatics::ActivateReverbEffect(this, Cave, TEXT("Krater"), 0, Echo, 0.4f);
+	}
+}
+
+void AKraterDigger::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	const float Speed = -GetCharacterMovement()->Velocity.Z / 100;
+	if (Speed > 3) // not every bump in the ground
+	{
+		Ears->Play(EKraterSound::Land, FMath::GetMappedRangeValueClamped(FVector2f(3, 14), FVector2f(0.35f, 1.2f), Speed));
+	}
+}
+
+void AKraterDigger::SetVolume(float NewVolume, bool bSilent)
+{
+	Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	bMuted = bSilent;
+	if (FAudioDeviceHandle Device = GetWorld()->GetAudioDevice())
+	{
+		Device->SetTransientPrimaryVolume(bMuted ? 0 : Volume);
+	}
+}
+
+void AKraterDigger::ChangeVolume(float Step)
+{
+	SetVolume(Volume + Step, Step == 0 && !bMuted);
+	if (Step != 0)
+	{
+		GConfig->SetFloat(TEXT("Krater"), TEXT("Volume"), Volume, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	Say(bMuted ? FString(TEXT("Ses kapalı")) : FString::Printf(TEXT("Ses %%%d"), FMath::RoundToInt32(Volume * 100)), false);
+}
+
+bool AKraterDigger::Answer(bool bBought)
+{
+	Ears->Play(bBought ? EKraterSound::Buy : EKraterSound::No);
+	return bBought;
 }
 
 void AKraterDigger::Bite()
@@ -285,8 +387,14 @@ void AKraterDigger::Bite()
 	Cut.MaxLayer = FKraterUpgrades::Breaks(Level, Tune);
 	bCutting = true;
 	CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
+	Hardness = FMath::Min(1.f, float(Ground->GetField().LayerAt(Hit)) / FMath::Max(1, Cut.MaxLayer));
 	const FKraterBiteResult Result = Ground->Dig(Cut);
-	if (Result.Volume < 0.03 && Result.Crystals.IsEmpty())
+	const bool bNothing = Result.Volume < 0.03 && Result.Crystals.IsEmpty();
+	if (UKraterTool::IsShovel(Level))
+	{
+		Ears->Play(bNothing && Result.BlockedLayer != INDEX_NONE ? EKraterSound::Clank : EKraterSound::Dig);
+	}
+	if (bNothing)
 	{
 		if (Result.BlockedLayer == EKraterLayer::Bedrock)
 		{
@@ -305,12 +413,19 @@ void AKraterDigger::Bite()
 	Bag.Pack(Result.Load, !Result.Crystals.IsEmpty(), Room);
 	if (!Result.Crystals.IsEmpty())
 	{
-		Say(KraterCrystalNames[Ground->GetField().GetCrystals()[Result.Crystals.Last()].Kind], false);
+		const int32 Kind = Ground->GetField().GetCrystals()[Result.Crystals.Last()].Kind;
+		Say(KraterCrystalNames[Kind], false);
+		constexpr float Notes[] = { 0, 2, 4, 7, 9 }; // the dearer the higher
+		Ears->Play(EKraterSound::Crystal, 1, FMath::Pow(2.f, Notes[Kind] / 12));
 	}
 }
 
 void AKraterDigger::Say(const FString& Line, bool bBad)
 {
+	if (bBad && Notice != Line)
+	{
+		Ears->Play(EKraterSound::No);
+	}
 	Notice = Line;
 	bNoticeBad = bBad;
 	NoticeTime = 2;
@@ -341,6 +456,10 @@ void AKraterDigger::Use()
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	if (GetFurnaceInReach())
 	{
+		if (Bag.Kg > 0 && Selling <= 0)
+		{
+			Ears->Play(EKraterSound::Pour);
+		}
 		Selling = Bag.Kg > 0 ? FMath::Max<double>(Tune.SellSpeed, Bag.Kg / Tune.SellTime) : 0;
 	}
 	else if (GetBenchInReach())
@@ -360,11 +479,16 @@ void AKraterDigger::Use()
 		}
 		else
 		{
+			if (Hoist->GetHopper().Kg > 0)
+			{
+				Ears->Play(EKraterSound::Pour);
+			}
 			Bag.Add(Hoist->GetHopper().Take(Room));
 		}
 	}
 	if (Shop != EKraterShop::None)
 	{
+		Ears->Play(EKraterSound::Click);
 		SetDigging(false);
 		Builder->PutAway();
 	}
@@ -373,6 +497,7 @@ void AKraterDigger::Use()
 void AKraterDigger::LeaveShop()
 {
 	Shop = EKraterShop::None;
+	Ears->Play(EKraterSound::Click);
 	if (bBoughtMachine)
 	{
 		Builder->Take();
@@ -395,6 +520,7 @@ void AKraterDigger::TakeDown()
 	Crew().Hoists.Remove(Hoist);
 	Crew().Stock.Held[EKraterMachine::Hoist]++;
 	Hoist->Destroy();
+	Ears->Play(EKraterSound::Build, 0.8f, 0.85f);
 	Say(TEXT("Kovalı vinç söküldü: 4 ile yeniden kur"), false);
 }
 
@@ -417,12 +543,12 @@ bool AKraterDigger::IsUnderHoist() const
 bool AKraterDigger::Buy(int32 Kind)
 {
 	const EKraterShop Sells = Kind == EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
-	return Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>());
+	return Answer(Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>()));
 }
 
 bool AKraterDigger::BuyMachine(int32 Machine)
 {
-	if (Shop != EKraterShop::Machines || !Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>()))
+	if (!Answer(Shop == EKraterShop::Machines && Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>())))
 	{
 		return false;
 	}

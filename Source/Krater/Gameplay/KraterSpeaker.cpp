@@ -1,0 +1,122 @@
+#include "KraterSpeaker.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundWave.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	/** The files are all equally loud, so these volumes are the whole mix. Sway is how far the pitch may differ from one time to the next. */
+	struct FTakes
+	{
+		const TCHAR* Name;
+		int32 Count;
+		float Volume, Sway;
+	};
+	constexpr FTakes List[] = {
+		{ TEXT("Dig"), 4, 1.3f, 0.07f }, { TEXT("Clank"), 2, 1.f, 0.04f }, { TEXT("Step"), 5, 0.6f, 0.08f }, { TEXT("Land"), 1, 1.1f, 0.05f },
+		{ TEXT("Crystal"), 1, 1.1f, 0 }, { TEXT("Coin"), 1, 1.2f, 0 }, { TEXT("Buy"), 1, 1.1f, 0 }, { TEXT("No"), 1, 0.8f, 0 }, { TEXT("Click"), 1, 0.7f, 0 },
+		{ TEXT("Pour"), 2, 1.2f, 0.04f }, { TEXT("Dump"), 1, 2.2f, 0.04f }, { TEXT("Build"), 1, 1.5f, 0 },
+		{ TEXT("Drill"), 1, 2.f }, { TEXT("Grind"), 1, 2.2f }, { TEXT("Laser"), 1, 1.8f }, { TEXT("Ion"), 1, 2.6f }, { TEXT("Gravity"), 1, 2.6f }, { TEXT("Singularity"), 1, 2.9f },
+		{ TEXT("Jet"), 1, 1.6f }, { TEXT("Winch"), 1, 2.f }, { TEXT("Fire"), 1, 1.2f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("Deep"), 1, 0.9f },
+	};
+	static_assert(UE_ARRAY_COUNT(List) == int32(EKraterSound::Count));
+}
+
+FKraterAir FKraterAir::At(float Metres)
+{
+	const float Under = FMath::Max(0.f, Metres);
+	return { FMath::Max(0.06f, FMath::Exp(-Under / 5)), FMath::SmoothStep(3.f, 24.f, Under), FMath::SmoothStep(1.f, 22.f, Under) };
+}
+
+UKraterSpeaker::UKraterSpeaker()
+{
+	if (HasAnyFlags(RF_ClassDefaultObject))
+	{
+		for (const FTakes& Takes : List)
+		{
+			for (int32 N = 1; N <= Takes.Count; N++)
+			{
+				const FString Name = Takes.Count > 1 ? FString::Printf(TEXT("S_%s%d"), Takes.Name, N) : FString::Printf(TEXT("S_%s"), Takes.Name);
+				ConstructorHelpers::FObjectFinder<USoundWave> Wave(*FString::Printf(TEXT("/Game/Krater/Sounds/%s.%s"), *Name, *Name));
+				Waves.Add(Wave.Object);
+			}
+		}
+	}
+}
+
+USoundWave* UKraterSpeaker::Find(EKraterSound Sound, int32 Take)
+{
+	int32 First = 0;
+	for (int32 N = 0; N < int32(Sound); N++)
+	{
+		First += List[N].Count;
+	}
+	return Take >= 0 && Take < List[int32(Sound)].Count ? GetDefault<UKraterSpeaker>()->Waves[First + Take] : nullptr;
+}
+
+void UKraterSpeaker::SetReach(float Near, float Far)
+{
+	NearCm = Near * 100;
+	FarCm = Far * 100;
+}
+
+USoundAttenuation* UKraterSpeaker::GetWay()
+{
+	if (!Way)
+	{
+		Way = NewObject<USoundAttenuation>(this);
+		FSoundAttenuationSettings& To = Way->Attenuation;
+		const bool bFar = FarCm > 0;
+		To.bAttenuate = To.bSpatialize = To.bAttenuateWithLPF = bFar;
+		To.AttenuationShape = EAttenuationShape::Sphere;
+		To.AttenuationShapeExtents = FVector(NearCm);
+		To.FalloffDistance = FarCm - NearCm;
+		To.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
+		To.dBAttenuationAtMax = -48;
+		To.LPFRadiusMin = NearCm;
+		To.LPFRadiusMax = FarCm;
+		To.LPFFrequencyAtMax = 1500;
+		To.bEnableReverbSend = true; // how much of it echoes depends on how deep the player is
+		To.ReverbSendMethod = EReverbSendMethod::Manual;
+		To.ManualReverbSendLevel = 0.5f;
+	}
+	return Way;
+}
+
+void UKraterSpeaker::Play(EKraterSound Sound, float Volume, float Pitch)
+{
+	const FTakes& Takes = List[int32(Sound)];
+	LastTake = (LastTake + FMath::RandRange(1, FMath::Max(1, Takes.Count - 1))) % Takes.Count; // never the same one twice in a row
+	UGameplayStatics::SpawnSoundAttached(Find(Sound, LastTake), this, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Takes.Volume * Volume, Pitch * FMath::FRandRange(1 - Takes.Sway, 1 + Takes.Sway), 0, GetWay());
+}
+
+void UKraterSpeaker::Run(EKraterSound Sound, float Volume, float Pitch)
+{
+	Running.SetNum(int32(EKraterSound::Count));
+	TObjectPtr<UAudioComponent>& Voice = Running[int32(Sound)];
+	if (Volume < 0.004f)
+	{
+		if (Voice && Voice->IsPlaying())
+		{
+			Voice->Stop();
+		}
+		return;
+	}
+	if (!Voice)
+	{
+		Voice = NewObject<UAudioComponent>(GetOwner());
+		Voice->SetupAttachment(this);
+		Voice->bAutoActivate = false;
+		Voice->SetSound(Find(Sound, 0));
+		Voice->AttenuationSettings = GetWay();
+		Voice->RegisterComponent();
+	}
+	Voice->SetVolumeMultiplier(List[int32(Sound)].Volume * Volume);
+	Voice->SetPitchMultiplier(Pitch);
+	if (!Voice->IsPlaying())
+	{
+		Voice->Play(FMath::FRand() * Voice->Sound->GetDuration()); // two machines of a kind do not run in step
+	}
+}

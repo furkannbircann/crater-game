@@ -15,7 +15,9 @@ class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UKraterBuilder;
+class UKraterSpeaker;
 class UKraterTool;
+class UReverbEffect;
 class USpotLightComponent;
 struct FInputActionValue;
 
@@ -32,6 +34,7 @@ public:
 	AKraterDigger();
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void PawnClientRestart() override;
+	virtual void Landed(const FHitResult& Hit) override;
 
 	/** Starts or stops digging where the player looks. */
 	void SetDigging(bool bOn) { bDigging = bOn; }
@@ -75,6 +78,8 @@ public:
 	const FString& GetNotice() const { return Notice; }
 	bool IsNoticeBad() const { return bNoticeBad; }
 	AKraterGround* GetGround() const { return Ground; }
+	/** How loud the whole game is, from 0 to 1, and whether it is silent for now. */
+	void SetVolume(float NewVolume, bool bSilent);
 
 protected:
 	virtual void BeginPlay() override;
@@ -88,6 +93,12 @@ private:
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
 	void SetRunning(bool bOn);
+	/** The volume keys: a step up or down is remembered, no step turns the sound off and on. */
+	void ChangeVolume(float Step);
+	/** Tells the player's ears whether something could be bought, and passes the answer on. */
+	bool Answer(bool bBought);
+	/** Runs the sounds of the tool, the jetpack, the boots and the place around. */
+	void Sound(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UCameraComponent> Camera;
@@ -98,6 +109,11 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterBuilder> Builder;
+	/** What sounds in the player's own ears. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterSpeaker> Ears;
+	UPROPERTY(Transient)
+	TObjectPtr<UReverbEffect> Cave;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
@@ -141,4 +157,14 @@ private:
 	FString Notice;
 	float NoticeTime = 0;
 	bool bNoticeBad = false;
+
+	float Volume = 1;
+	bool bMuted = false;
+	/** How hard the ground being cut is for the tool, and what the ear makes of it. */
+	float Hardness = 0;
+	float Strain = 0;
+	float JetRun = 0;
+	/** Metres walked since the last step. */
+	float Stride = 0;
+	float Echo = 0;
 };
