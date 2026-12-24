@@ -4,6 +4,7 @@
 #include "UObject/Object.h"
 #include "KraterShapes.generated.h"
 
+class FKraterField;
 class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -20,6 +21,23 @@ struct FKraterShape
 	FRotator Turn = FRotator::ZeroRotator;
 	/** Above zero the part shines by itself. */
 	float Glow = 0;
+};
+
+/** Shows a machine that is still in the hand: see-through, green where it can stand and red where it cannot, with a ring of posts round the ground it would work on. */
+USTRUCT()
+struct FKraterSketch
+{
+	GENERATED_BODY()
+
+	/** Paints all of an actor, which nothing bumps into from then on, and puts the posts up. The middle and the radius are in metres. */
+	void Show(AActor* Owner, bool bCanStand, const FKraterField& Field, const FVector& Middle, double Radius);
+
+private:
+	/** Can stand, cannot. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInterface>> Paints;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Posts;
 };
 
 /** Ropes, posts and other plain parts made of the engine's own shapes, and paints for them. */

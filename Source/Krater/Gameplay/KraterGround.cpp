@@ -162,7 +162,7 @@ AKraterGround::AKraterGround()
 	Dust = CreateDefaultSubobject<UKraterDust>(TEXT("Dust"));
 	Dust->SetupAttachment(RootComponent);
 	Dust->IsSolid = [this](const FVector& Place) { return Field.Sample(ToField(Place)) > 0; };
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque.MI_Default_Opaque"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/Game/Krater/Effects/M_Soil.M_Soil"));
 	BaseMaterial = Lit.Object;
 }
 
@@ -171,12 +171,8 @@ void AKraterGround::BeginPlay()
 	Super::BeginPlay();
 	const double Start = FPlatformTime::Seconds();
 	UMaterialInstanceDynamic* Painted = UMaterialInstanceDynamic::Create(BaseMaterial, this);
-	Painted->SetTextureParameterValue(TEXT("BaseColorTexture"), PaintLayers());
-	Painted->SetTextureParameterValue(TEXT("NormalTexture"), PaintGrain());
-	Painted->SetScalarParameterValue(TEXT("NormalTexture_TexCoord"), 1.f);
-	Painted->SetScalarParameterValue(TEXT("NormalScale"), 0.55f);
-	Painted->SetScalarParameterValue(TEXT("RoughnessFactor"), 0.95f);
-	Painted->SetScalarParameterValue(TEXT("MetallicFactor"), 0.f);
+	Painted->SetTextureParameterValue(TEXT("Layers"), PaintLayers());
+	Painted->SetTextureParameterValue(TEXT("Grain"), PaintGrain());
 	GroundMaterial = Painted;
 
 	Field.Reset(*GetDefault<UKraterTuning>());
@@ -210,6 +206,12 @@ FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite)
 		ShowCrystals(Result.Changed.ExpandBy(1));
 	}
 	return Result;
+}
+
+void AKraterGround::Loosen(const FVector& Center, double Radius, int32 MaxLayer)
+{
+	Field.Loosen(Center, Radius, MaxLayer);
+	Redraw();
 }
 
 void AKraterGround::ShowCrystals(const FBox& Space)
@@ -277,6 +279,7 @@ void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh&
 	FKraterChunkMesh Laid;
 	TArray<FVector2D> Grain;
 	TArray<FProcMeshTangent> Tangents;
+	TArray<FColor> Looseness;
 	TArray<int32> Copies;
 	Copies.Init(INDEX_NONE, Surface.Vertices.Num() * 3);
 	const FVector Near = (Surface.Vertices[0] / (GrainMetres * 100)).GridSnap(1); // the mesh keeps few digits of a texture position
@@ -295,13 +298,14 @@ void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh&
 				Copy = Laid.Vertices.Add(Surface.Vertices[From]);
 				Laid.Normals.Add(Up);
 				Laid.UVs.Add(Surface.UVs[From]);
+				Looseness.Add(FColor(Surface.Loose.IsEmpty() ? 0 : uint8(Surface.Loose[From] * 255), 0, 0));
 				Grain.Add(Side == 2 ? FVector2D(P.X, P.Y) : FVector2D(Side == 0 ? P.Y : P.X, P.Z));
 				Tangents.Add(FProcMeshTangent((Along - Up * (Along | Up)).GetSafeNormal(), false));
 			}
 			Laid.Triangles.Add(Copy);
 		}
 	}
-	Mesh->CreateMeshSection(0, Laid.Vertices, Laid.Triangles, Laid.Normals, Laid.UVs, Grain, {}, {}, TArray<FColor>(), Tangents, true);
+	Mesh->CreateMeshSection(0, Laid.Vertices, Laid.Triangles, Laid.Normals, Laid.UVs, Grain, {}, {}, Looseness, Tangents, true);
 }
 
 void AKraterGround::Redraw()

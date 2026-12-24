@@ -28,6 +28,9 @@ public:
 	/** Cuts a bite and redraws the chunks it changed. The one way into the ground, for every player and machine. */
 	FKraterBiteResult Dig(const FKraterBite& Bite);
 
+	/** Breaks up the firm ground in a ball without taking any away, and redraws it. In the field's metres. */
+	void Loosen(const FVector& Center, double Radius, int32 MaxLayer);
+
 	/** Finds the ground along a line, in world centimetres. OutHit is in the field's metres. */
 	bool Aim(const FVector& From, const FVector& Direction, float ReachMetres, FVector& OutHit) const;
 
@@ -63,7 +66,7 @@ private:
 	/** Draws the crystals in a space that the digging has come close to. */
 	void ShowCrystals(const FBox& Space);
 
-	/** The ready-made lit material the ground's texture goes into. */
+	/** The material the ground's textures go into. It draws cracks where the ground is loose. */
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> BaseMaterial;
 

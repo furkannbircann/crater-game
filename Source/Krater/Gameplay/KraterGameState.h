@@ -10,6 +10,7 @@
 #include "KraterGameState.generated.h"
 
 class AKraterHoist;
+class AKraterShaker;
 
 /** What the whole crew shares: the money, and the upgrades and machines bought with it. */
 UCLASS()
@@ -39,6 +40,9 @@ public:
 	/** The hoists that stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterHoist>> Hoists;
+	/** The shakers that stand. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AKraterShaker>> Shakers;
 	/** The belts that are laid, and all that is on them. */
 	FKraterBelt Belt;
 };

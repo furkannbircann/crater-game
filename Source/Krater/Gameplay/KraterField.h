@@ -36,7 +36,7 @@ struct FKraterBite
 	/** In metres, on the field's own axes. */
 	FVector Center = FVector::ZeroVector;
 	float Radius = 0.f;
-	/** Hardest layer the tool breaks. */
+	/** Hardest layer the tool breaks. Where the ground is loose it breaks the next one too. */
 	int32 MaxLayer = 0;
 };
 
@@ -62,6 +62,8 @@ struct FKraterChunkMesh
 	TArray<int32> Triangles;
 	TArray<FVector> Normals;
 	TArray<FVector2D> UVs;
+	/** How loose the ground is at each vertex, from 0 to 1. */
+	TArray<float> Loose;
 };
 
 /**
@@ -98,6 +100,13 @@ public:
 	/** Cuts one bite, clears the bumps and loose pieces it leaves, and marks the chunks it changed. */
 	FKraterBiteResult Dig(const FKraterBite& Bite);
 
+	/** Breaks up the firm ground in a ball and leaves it where it is, but for layers harder than this one. Marks the chunks that look different now. */
+	void Loosen(const FVector& Center, double Radius, int32 MaxLayer);
+	/** How many voxels that would break up. */
+	int32 CountFirm(const FVector& Center, double Radius, int32 MaxLayer) const;
+	/** Whether the ground at a point is broken up. */
+	bool IsLoose(const FVector& P) const;
+
 	/** Metres to the surface, above zero inside the ground. */
 	double Sample(const FVector& P) const;
 
@@ -119,8 +128,8 @@ public:
 	/** The chunks changed since the last call. */
 	TArray<int32> TakeDirty();
 
-	/** Height of the ground under the open sky at a place. */
-	double TopAt(double X, double Y) const;
+	/** Height of the first ground below this height at a place, which is under the open sky without one. */
+	double TopAt(double X, double Y, double Below = 1) const;
 
 	/** Every crystal of this dig, the ones already dug included. */
 	const TArray<FKraterCrystal>& GetCrystals() const { return Crystals; }
@@ -137,11 +146,21 @@ private:
 		FIntVector High = FIntVector(-1);
 		double Volume = 0.0;
 		FKraterLoad Load;
+
+		void Include(int32 I, int32 J, int32 K)
+		{
+			Low = FIntVector(FMath::Min(Low.X, I), FMath::Min(Low.Y, J), FMath::Min(Low.Z, K));
+			High = FIntVector(FMath::Max(High.X, I), FMath::Max(High.Y, J), FMath::Max(High.Z, K));
+		}
 	};
 
 	double LayerTop(int32 Layer, double X, double Y) const;
-	/** How deep a point lies in ground this tool cannot cut, or past the claim's edge. Zero or less is free. */
-	double KeepAt(const FVector& P, int32 MaxLayer) const;
+	/** How deep a voxel lies in ground this tool cannot cut, or past the claim's edge. Zero or less is free. */
+	double KeepAt(int32 I, int32 J, int32 K, int32 MaxLayer) const;
+	/** The lattice points no further than this from a place, as the first and the last of a box. */
+	static void Around(const FVector& Center, double Reach, FIntVector& OutLow, FIntVector& OutHigh);
+	/** Visits the solid voxels in a ball that can be broken up and are not yet. */
+	void ForFirm(const FVector& Center, double Radius, int32 MaxLayer, TFunctionRef<void(int32, int32, int32)> Visit) const;
 	void Lower(int32 I, int32 J, int32 K, float To, FCut& Cut);
 	void Tidy(FIntVector Low, FIntVector High, int32 MaxLayer, FCut& Cut);
 	void PlaceCrystals(const UKraterTuning& Tuning);
@@ -151,6 +170,8 @@ private:
 	void MarkDirty(const FCut& Cut);
 
 	TArray<float> Density;
+	/** 1 where the ground is broken up. */
+	TArray<uint8> Loose;
 	TSet<int32> Dirty;
 	TArray<float> LayerDepth;
 	TArray<float> LayerHardness;
@@ -161,6 +182,7 @@ private:
 	float KgPerCubicMetre = 0.f;
 	float DepthBonus = 0.f;
 	float BiteJag = 0.f;
+	float LooseBite = 1.f;
 	float TidyWear = 0.f;
 	int32 TidyPiece = 0;
 };

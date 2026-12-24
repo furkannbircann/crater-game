@@ -10,6 +10,7 @@ class AKraterFurnace;
 class AKraterGameState;
 class AKraterGround;
 class AKraterHoist;
+class AKraterShaker;
 class AKraterVendor;
 class UCameraComponent;
 class UInputAction;
@@ -58,6 +59,8 @@ public:
 	AKraterVendor* GetVendorInReach() const;
 	/** The hoist whose hopper can be reached from here. */
 	AKraterHoist* GetHopperInReach() const;
+	/** The shaker that can be taken down from here. */
+	AKraterShaker* GetShakerInReach() const;
 	/** Whether a hoist's bucket collects from here. */
 	bool IsUnderHoist() const;
 	/** The bag, when a hoist may take from it. */
@@ -65,7 +68,9 @@ public:
 
 	/** The E key: empties the bag into the furnace, steps up to a shop or fills the bag from a hopper. Walking away stops the first two. */
 	void Use();
-	/** Takes down the hoist in reach. What is in it is sold. */
+	/** Shakes the view for a moment, by a strength up to 1. */
+	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.f, Strength)); }
+	/** Takes down the machine in reach. What is in it is sold. */
 	void TakeDown();
 	/** The shop the player stands at. Its screen shows while this is so. */
 	EKraterShop GetShop() const { return Shop; }
@@ -149,6 +154,7 @@ private:
 	double Selling = 0;
 
 	float LumpTime = 0;
+	float Shaken = 0;
 
 	EKraterShop Shop = EKraterShop::None;
 	/** What was bought last at the seller, to be taken in the hand on the way out. */

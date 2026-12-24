@@ -7,7 +7,7 @@ class UKraterTuning;
 /** The machines the seller keeps. */
 namespace EKraterMachine
 {
-	enum Type : int32 { Hoist, Belt, Count };
+	enum Type : int32 { Hoist, Belt, Shaker, Count };
 }
 
 /**

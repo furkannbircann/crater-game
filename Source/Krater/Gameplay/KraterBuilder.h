@@ -7,6 +7,7 @@
 class AKraterBelt;
 class AKraterGround;
 class AKraterHoist;
+class AKraterShaker;
 
 /** Puts bought machines up: shows where the one in hand would stand, and builds it there. */
 UCLASS()
@@ -36,10 +37,22 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	/** Takes away the preview, if there is one. */
+	void Hide();
+	/** The preview, as a machine of this class. */
+	template <typename T>
+	T* Show()
+	{
+		if (!Cast<T>(Shown))
+		{
+			Hide();
+			Shown = GetWorld()->SpawnActor<T>();
+		}
+		return CastChecked<T>(Shown);
+	}
+
 	UPROPERTY(Transient)
-	TObjectPtr<AKraterHoist> Shown;
-	UPROPERTY(Transient)
-	TObjectPtr<AKraterBelt> ShownBelt;
+	TObjectPtr<AActor> Shown;
 	int32 InHand = INDEX_NONE;
 	int32 Side = 0;
 	/** Where on the ring the hoist stands that the belt in the hand would go to. */

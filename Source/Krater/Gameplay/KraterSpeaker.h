@@ -11,7 +11,7 @@ class USoundWave;
 /** Every sound of the game, from make_sounds.py, cut_sounds.py and cut_made.py in tools/asset-pipeline. The ones after Flare run on until they are stopped. */
 enum class EKraterSound : uint8
 {
-	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Flare,
+	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare,
 	Drill, Grind, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Fire, Wind, Deep, Night,
 	Count
 };

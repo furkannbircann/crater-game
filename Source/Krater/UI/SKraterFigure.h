@@ -6,7 +6,7 @@
 /** The things that are drawn on the shops' screens. */
 namespace EKraterFigure
 {
-	enum Type : int32 { Shovel, Drill, Cutter, Bag, Jet, Furnace, Hoist, Belt, Count };
+	enum Type : int32 { Shovel, Drill, Cutter, Bag, Jet, Furnace, Hoist, Belt, Shaker, Count };
 }
 
 /** A thing drawn in thin lines, as on a workshop plan. */

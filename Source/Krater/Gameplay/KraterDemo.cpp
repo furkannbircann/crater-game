@@ -6,6 +6,7 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
+#include "KraterShaker.h"
 #include "KraterTuning.h"
 #include "AudioDevice.h"
 #include "Engine/World.h"
@@ -216,6 +217,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBelt")))
 	{
 		PlayBelt();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterShaker")))
+	{
+		PlayShaker();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
@@ -671,6 +677,99 @@ void AKraterDemo::PlayBelt()
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
 		ShootAt(1.8f, TEXT("shop"));
 		if (StepTime > 2.2f) { Next(TEXT("the shop")); }
+		break;
+	default:
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+/** Buys a shaker, stands it in a pit, digs beside it before and after it strikes, digs it down a step and takes it away. */
+void AKraterDemo::PlayShaker()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const AKraterShaker* Shaker = Crew->Shakers.IsEmpty() ? nullptr : Crew->Shakers[0].Get();
+	AKraterGround* Ground = Digger->GetGround();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Floor = [Ground](double X, double Y) { return FVector(X, Y, Ground->GetField().TopAt(X, Y)) * 100; };
+	switch (Step)
+	{
+	case 0:
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1: // its page, the lock, and one of them
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press({ EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::E }, 1.6f);
+		ShootAt(2.05f, TEXT("listed"));
+		ShootAt(2.8f, TEXT("bought"));
+		if (StepTime > 4)
+		{
+			Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Shaker && Crew->Stock.Held[EKraterMachine::Shaker] == 1 ? TEXT("a shaker in hand") : TEXT("NO SHAKER IN HAND"));
+			for (double Y = -6; Y <= 6; Y += 1.5) // a wide shallow pit down to the clay
+			{
+				for (double X = -6; X <= 6; X += 1.5)
+				{
+					Ground->Dig({ FVector(X, Y, -0.4), 2.2f, EKraterLayer::Clay });
+				}
+			}
+			Put(Floor(0, -4.6) + FVector(0, 0, 110));
+		}
+		break;
+	case 2: // where it can stand and where it cannot
+		LookAt(StepTime < 1.6f ? Floor(0, 0) : Floor(8.2, 0) + FVector(0, 0, -120));
+		ShootAt(1.4f, TEXT("preview"));
+		ShootAt(2.6f, TEXT("steep"));
+		if (StepTime > 2.8f) { LookAt(Floor(0, 0)); }
+		Hold(EKeys::LeftMouseButton, StepTime > 3.2f && StepTime < 3.4f);
+		if (StepTime > 3.8f) { Next(Crew->Shakers.Num() == 1 && Crew->Stock.Held[EKraterMachine::Shaker] == 0 ? TEXT("it stands") : TEXT("NOT BUILT")); }
+		break;
+	case 3: // digging firm ground beside it while it winds up
+		LookAt(Floor(1.7, -3.4));
+		Hold(EKeys::LeftMouseButton, StepTime > 0.5f && StepTime < 3.5f);
+		if (StepTime > 4) { Next(TEXT("three seconds in firm ground")); Put(Floor(-1.4, -5) + FVector(0, 0, 110)); }
+		break;
+	case 4: // up to the strike, and what it leaves
+		LookAt(Shaker->GetActorLocation() + FVector(0, 0, 110));
+		if (!Shaker->GetWork().bWaits && Shaker->GetWork().Weight > 0.55 && Pressed == 0) { Pressed = 1; ShotTime = -1; ShootAt(0, TEXT("winds")); }
+		if (Shaker->GetWork().bFalls && Pressed == 1) { Pressed = 2; Poured = StepTime; }
+		if (Pressed == 2) { ShootAt(Poured + 0.45f, TEXT("strikes")); ShootAt(Poured + 4, TEXT("struck")); }
+		if (Pressed == 2 && StepTime > Poured + 5) { Next(Ground->GetField().IsLoose(FVector(-1.4, 0, Shaker->GetStand().Foot.Z - 0.6)) ? TEXT("it struck") : TEXT("STILL FIRM")); Put(Floor(-2.4, -3.5) + FVector(0, 0, 110)); }
+		break;
+	case 5: // as far away as the firm ground was
+		LookAt(Floor(-0.7, -2.3));
+		ShootAt(0.4f, TEXT("cracks"));
+		Hold(EKeys::LeftMouseButton, StepTime > 0.5f && StepTime < 3.5f);
+		ShootAt(3.7f, TEXT("dug-loose"));
+		if (StepTime > 4) { Next(TEXT("three seconds in loose ground")); Put(Floor(-1.4, -5) + FVector(0, 0, 110)); }
+		break;
+	case 6: // the ground under it goes, and it comes down
+		LookAt(Shaker->GetActorLocation() + FVector(0, 0, 110));
+		if (Pressed == 0 && StepTime > 1)
+		{
+			Pressed = 1;
+			Poured = Shaker->GetActorLocation().Z;
+			for (int32 N = 0; N < 9; N++)
+			{
+				Ground->Dig({ Shaker->GetStand().Foot + FVector(N % 3 - 1, N / 3 - 1, -0.1), 1.3f, EKraterLayer::Clay });
+			}
+		}
+		ShootAt(4, TEXT("lower"));
+		if (StepTime > 4.4f) { Next(Shaker->GetActorLocation().Z < Poured - 60 ? TEXT("it came down with the ground") : TEXT("IT HANGS IN THE AIR")); }
+		break;
+	case 7: // into it on foot, which must not lift or trap the digger
+		Walk(Shaker->GetActorLocation());
+		if (StepTime > 2.5f) { Next(FVector::Dist2D(Digger->GetActorLocation(), Shaker->GetActorLocation()) > 80 ? TEXT("walked against it") : TEXT("INSIDE THE SHAKER")); }
+		break;
+	case 8:
+		LookAt(Shaker ? Shaker->GetActorLocation() + FVector(0, 0, 120) : Digger->GetActorLocation() + FVector(0, 300, 0));
+		ShootAt(0.8f, TEXT("prompt"));
+		Hold(EKeys::X, StepTime > 1.2f && StepTime < 1.4f);
+		if (StepTime > 1.8f) { Next(!Shaker && Crew->Stock.Held[EKraterMachine::Shaker] == 1 ? TEXT("taken down") : TEXT("NOT TAKEN DOWN")); }
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);

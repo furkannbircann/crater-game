@@ -3,6 +3,7 @@
 #include "KraterField.h"
 #include "KraterGameState.h"
 #include "KraterHoistWork.h"
+#include "KraterShakerWork.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
 #include "KraterTool.h"
@@ -48,6 +49,7 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		FOffer& More = Things.Last().Offers[0];
 		More.Price = [this, Price = More.Price] { return Crew() && Crew()->HasUseForBelt() ? Price() : TOptional<double>(); };
 		More.NoPrice = [this, Full = More.NoPrice, Have = More.Have, Top = More.Top] { return Have() >= Top ? Full() : Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] > 0 ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("HoistFirst", "önce vinç al"); };
+		Things.Add(Machine(EKraterMachine::Shaker, EKraterUpgrade::Shaker, LOCTEXT("Shaker", "Sarsıcı"), LOCTEXT("ShakerDoes", "Ağırlığını düşürüp çevresindeki kayayı çatlatır. Gevşek zemin çok daha hızlı, bir kat daha sert kazılır."), EKraterFigure::Shaker));
 	}
 	else
 	{
@@ -431,6 +433,14 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
 			{ LOCTEXT("HoistHolds", "Kova"), FText::Format(LOCTEXT("Kilos", "{0} kg"), Amount(Power.Cap)) },
 			{ LOCTEXT("HoistReaches", "Menzil"), FText::Format(LOCTEXT("Metres", "{0} m"), Decimal(Power.Catch)) },
 			{ LOCTEXT("HoistLifts", "Hız"), FText::Format(LOCTEXT("Speed", "{0} m/sn"), Decimal(Power.Speed)) } };
+	}
+	case EKraterUpgrade::Shaker:
+	{
+		const FKraterShakerPower Power = FKraterShakerPower::At(Level, Tune);
+		return {
+			{ LOCTEXT("ShakerBreaks", "Kırar"), FText::FromString(KraterLayerNames[Power.MaxLayer]) },
+			{ LOCTEXT("ShakerReaches", "Menzil"), FText::Format(LOCTEXT("Metres", "{0} m"), Decimal(Power.Radius)) },
+			{ LOCTEXT("ShakerWinds", "Kurulma"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Power.Wind)) } };
 	}
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };

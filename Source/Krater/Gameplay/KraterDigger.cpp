@@ -7,6 +7,7 @@
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterLumps.h"
+#include "KraterShaker.h"
 #include "KraterSpeaker.h"
 #include "KraterTablet.h"
 #include "KraterTool.h"
@@ -159,10 +160,10 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		{
 			SetDigging(true);
 		}
-		else if (const bool bBelt = Builder->GetInHand() == EKraterMachine::Belt; Builder->Build())
+		else if (const int32 Machine = Builder->GetInHand(); Builder->Build())
 		{
 			Ears->Play(EKraterSound::Build);
-			Say(bBelt ? TEXT("Bant kuruldu: üstündeki her vincin yükünü fırına taşır") : Crew().Belt.Serves(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+			Say(Machine == EKraterMachine::Belt ? TEXT("Bant kuruldu: üstündeki her vincin yükünü fırına taşır") : Machine == EKraterMachine::Shaker ? TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz") : Crew().Belt.Serves(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 		}
 		else
 		{
@@ -291,7 +292,9 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Tool->Work({ 1 - Cooldown / StrokeTime, bCutting, bDigging, bBounced, Hardness, CutAt, CutColour }, DeltaSeconds);
 	Tool->AddRelativeLocation(FVector(0, 0, -70 * FMath::Square(Away)));
 	Camera->ClearAdditiveOffset();
-	Camera->AddAdditiveOffset(FTransform(Tool->GetNod()), 0);
+	Shaken = FMath::Max(0.f, Shaken - DeltaSeconds * 2);
+	const float Swing = FMath::Square(Shaken) * 1.1f, Beat = GetWorld()->GetTimeSeconds();
+	Camera->AddAdditiveOffset(FTransform(Tool->GetNod() + FRotator(Swing * FMath::Sin(Beat * 71), Swing * 0.5f * FMath::Sin(Beat * 53), Swing * 0.7f * FMath::Sin(Beat * 61))), 0);
 	Sound(DeltaSeconds);
 }
 
@@ -537,8 +540,20 @@ void AKraterDigger::LeaveShop()
 
 void AKraterDigger::TakeDown()
 {
+	if (Builder->IsBuilding())
+	{
+		return;
+	}
 	AKraterHoist* Hoist = GetHopperInReach();
-	if (!Hoist || Builder->IsBuilding())
+	if (AKraterShaker* Shaker = Hoist ? nullptr : GetShakerInReach())
+	{
+		Crew().Shakers.Remove(Shaker);
+		Crew().Stock.Held[EKraterMachine::Shaker]++;
+		Shaker->Destroy();
+		Ears->Play(EKraterSound::Build, 0.8f, 0.85f);
+		Say(TEXT("Sarsıcı söküldü: 4 ile yeniden kur"), false);
+	}
+	if (!Hoist)
 	{
 		return;
 	}
@@ -573,6 +588,12 @@ AKraterVendor* AKraterDigger::GetVendorInReach() const
 AKraterHoist* AKraterDigger::GetHopperInReach() const
 {
 	const TObjectPtr<AKraterHoist>* Found = Crew().Hoists.FindByPredicate([this](const AKraterHoist* Hoist) { return Hoist->IsHopperInReach(GetActorLocation()); });
+	return Found ? Found->Get() : nullptr;
+}
+
+AKraterShaker* AKraterDigger::GetShakerInReach() const
+{
+	const TObjectPtr<AKraterShaker>* Found = Crew().Shakers.FindByPredicate([this](const AKraterShaker* Shaker) { return Shaker->IsInReach(GetActorLocation()); });
 	return Found ? Found->Get() : nullptr;
 }
 

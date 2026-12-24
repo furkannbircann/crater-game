@@ -15,7 +15,6 @@ import numpy as np
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from krater_model import *
 
-SIDE = (90, 0, 90)  # stands a plate up so that its outline is Y and Z
 FOOT, HEAD, PLATE = 0.30, 4.60, 4.70  # the legs run between the first two, the tower ends at the third
 BACK, RIM = 1.80, 1.95  # the hopper's middle and its rim
 CHORD, TOP, HALF = 5.30, 5.95, 0.34  # the boom's lower tubes, its upper one, and how far the lower ones are from the middle
@@ -35,44 +34,6 @@ def on_leg(part, shape, a, b, wear=0.2):
     points = shape[0].copy()
     points[:, :2] += np.array([leg(a, b, z)[:2] for z in points[:, 2]])
     part.solid((points, shape[1]), wear=wear)
-
-
-def way(start, to):
-    """The middle, the length and the turn of a straight piece that is modelled along X."""
-    a, b = np.array(start, float), np.array(to, float)
-    d = b - a
-    long = np.linalg.norm(d)
-    return (a + b) / 2, long, -math.degrees(math.asin(d[2] / long)), math.degrees(math.atan2(d[1], d[0]))
-
-
-def bar(part, start, to, wide, tall, bevel=0.008, wear=0.2, roll=0):
-    at, long, up, round_ = way(start, to)
-    part.solid(block((long, wide, tall), bevel), at, (roll, up, round_), wear)
-
-
-def rolled(part, outline, start, to, roll=0, bevel=0.003, wear=0.2):
-    """A steel section of this outline between two points."""
-    at, long, up, round_ = way(start, to)
-    points, faces = plate(outline, long, bevel, 1)
-    part.solid((moved(points, (0, 0, 0), SIDE), faces), at, (roll, up, round_), wear)
-
-
-def ell(s, t=0.012):
-    return [(-s / 2, -s / 2), (s / 2, -s / 2), (s / 2, -s / 2 + t), (-s / 2 + t, -s / 2 + t), (-s / 2 + t, s / 2), (-s / 2, s / 2)]
-
-
-def eye(w, h, f=0.022, t=0.016):
-    a, b, c, d = w / 2, h / 2, t / 2, h / 2 - f
-    return [(-a, -b), (a, -b), (a, -d), (c, -d), (c, d), (a, d), (a, b), (-a, b), (-a, d), (-c, d), (-c, -d), (-a, -d)]
-
-
-def disc(part, at, radius, thick, turn=(0, 0, 0), sides=32, b=0.004, wear=0.3):
-    part.grid(moved(lathe([(-thick / 2, 0.0001), (-thick / 2, radius), (thick / 2, radius), (thick / 2, 0.0001)], sides, b, light=sides < 24), at, turn), wear, ring=True)
-
-
-def sheave(part, at, radius, thick=0.05, turn=(0, 0, 0)):
-    t = thick / 2
-    part.grid(moved(lathe([(-t, 0.0001), (-t, radius), (-t * 0.55, radius), (-t * 0.2, radius - 0.022), (t * 0.2, radius - 0.022), (t * 0.55, radius), (t, radius), (t, 0.0001)], 36, 0.002, light=True), at, turn), 0.6, ring=True)
 
 
 # ---------------------------------------------------------------- the chute through the tower
@@ -717,12 +678,7 @@ def soil():
     return p
 
 
-ORANGE, TEAL = (0.78, 0.200, 0.020), (0.040, 0.095, 0.130)
-PAINTS = {
-    "orange": lambda: painted("Orange coat", ORANGE), "teal": lambda: painted("Teal coat", TEAL, gloss=0.42), "red": lambda: painted("Red coat", (0.40, 0.030, 0.018), soil=0.30, chipped=2.5),
-    "cream": lambda: painted("Cream coat", (0.52, 0.42, 0.28)), "warning": lambda: painted("Stripes", ORANGE, (-9, 9), flat=True, chipped=2.0),
-    "iron": lambda: metal("Cast", (0.145, 0.14, 0.14), (0.42, 0.66), True), "steel": lambda: metal("Steel", (0.42, 0.41, 0.395), (0.24, 0.46)),
-    "dark": lambda: rubber("Rubber"), "glass": glass, "soil": soil}
+PAINTS = {**COATS, "glass": glass, "soil": soil}
 LIGHT, STATUS, BEACON = ("M_HoistLight", (1.0, 0.80, 0.52), 6.0), ("M_HoistStatus", (0.15, 1.0, 0.35), 5.0), ("M_HoistBeacon", (1.0, 0.10, 0.05), 6.0)
 MODELS = {  # what each model is made of, what shines on it, and how wide its picture is
     "HoistTower": (((tower_orange, "orange"), (tower_iron, "iron"), (tower_steel, "steel"), (tower_teal, "teal"), (tower_cream, "cream"), (tower_dark, "dark"), (tower_warning, "warning")), ((tower_status, STATUS),), 4096),
@@ -740,18 +696,6 @@ VIEWS = (("front", (-5.2, -8.6, 2.2), (0.3, -1.6, 3.5), 26), ("eye", (3.0, -4.6,
     ("bucket", (-1.4, -4.3, 4.6), (0, -2.0, 4.25), 32), ("trolley", (-1.3, -3.2, 4.75), (0, -2.0, 5.1), 38), ("clod", (-1.8, -5.4, 1.5), (-3.0, -3.0, 0.5), 40), ("tip", (1.6, -6.6, 5.6), (0, -5.0, 5.5), 34), ("foot", (-2.6, -2.8, 1.7), (-0.3, 0, 1.0), 28))
 
 
-def fresh():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    light_up()
-
-
-def built(name, paints):
-    body, shining, _ = MODELS[name]
-    for _, key in body:
-        paints.setdefault(key, PAINTS[key]())
-    return [make(paints[key].m) for make, key in body], [make(glowing(*light)) for make, light in shining]
-
-
 def put(objects, at, turn=0, size=(1, 1, 1)):
     for o in objects:
         o.location = [c * Big.small for c in at]
@@ -766,7 +710,7 @@ if arguments()[1] == "look":
     pieces = round((boom + 0.45 + ROOT) / SECTION)
     long = (boom + 0.45 + ROOT) / pieces
     for name in MODELS:
-        body, shining = built(name, paints)
+        body, shining = built(MODELS[name], paints, PAINTS)
         parts, plain = parts + body, plain + shining
         everything = body + shining
         if name == "HoistJib":
@@ -801,5 +745,5 @@ else:
     for name in os.environ.get("ONLY", " ".join(MODELS)).split():
         fresh()
         paints = {}
-        body, shining = built(name, paints)
+        body, shining = built(MODELS[name], paints, PAINTS)
         machine(name, body, shining, paints.values(), VIEWS, LAMP, MODELS[name][2])

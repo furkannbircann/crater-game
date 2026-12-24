@@ -3,7 +3,6 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterLumps.h"
-#include "KraterShapes.h"
 #include "KraterSpeaker.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -165,37 +164,17 @@ void AKraterHoist::Start(const FKraterHoistSpot& NewSpot)
 void AKraterHoist::Preview(const FKraterHoistSpot& NewSpot, bool bCanStand)
 {
 	Place(NewSpot);
-	constexpr int32 PostCount = 16;
-	if (Posts.IsEmpty())
+	if (!Plumb)
 	{
-		SetActorEnableCollision(false);
-		PreviewPaints = { UKraterShapes::Paint(this, FColor::FromHex("2ff0a0"), 0.5f, 0.6f, 0.35f), UKraterShapes::Paint(this, FColor::FromHex("ff4030"), 0.5f, 0.6f, 0.35f) };
-		for (int32 N = 0; N <= PostCount; N++) // the last one is the line the bucket comes down along
-		{
-			UStaticMeshComponent* Post = UKraterShapes::Add(RootComponent, { FKraterShape::Box, N < PostCount ? FVector(0.12, 0.12, 0.7) : FVector(0.08, 0.08, 1) });
-			Post->SetUsingAbsoluteLocation(true);
-			Post->SetUsingAbsoluteScale(true);
-			Posts.Add(Post);
-		}
+		Plumb = UKraterShapes::Add(RootComponent, {});
+		Plumb->SetUsingAbsoluteLocation(true);
+		Plumb->SetUsingAbsoluteScale(true);
 	}
-	ForEachComponent<UStaticMeshComponent>(false, [this, bCanStand](UStaticMeshComponent* Part)
-	{
-		Part->SetCastShadow(false);
-		for (int32 N = 0; N < Part->GetNumMaterials(); N++)
-		{
-			Part->SetMaterial(N, PreviewPaints[bCanStand ? 0 : 1]);
-		}
-	});
 	const FKraterField& Field = Ground->GetField();
-	const double Catch = GetPower().Catch;
-	for (int32 N = 0; N < PostCount; N++)
-	{
-		const FVector2D Way = FVector2D(Catch, 0).GetRotated(N * 360.0 / PostCount), P = Spot.Bucket + Way;
-		Posts[N]->SetWorldLocation(FVector(P, Field.TopAt(P.X, P.Y) + 0.3) * 100);
-	}
+	Sketch.Show(this, bCanStand, Field, FVector(Spot.Bucket, 0), GetPower().Catch);
 	const double Floor = Field.TopAt(Spot.Bucket.X, Spot.Bucket.Y), Tall = FKraterHoistWork::Top - Floor;
-	Posts[PostCount]->SetWorldLocation(FVector(Spot.Bucket, Floor + Tall / 2) * 100);
-	Posts[PostCount]->SetWorldScale3D(FVector(0.08, 0.08, Tall));
+	Plumb->SetWorldLocation(FVector(Spot.Bucket, Floor + Tall / 2) * 100);
+	Plumb->SetWorldScale3D(FVector(0.08, 0.08, Tall));
 }
 
 FKraterHoistPower AKraterHoist::GetPower() const

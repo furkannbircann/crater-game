@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the fire, the smoke, the dug bits, the stars and the belt, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the fire, the smoke, the dug bits, the stars, the belt and the ground, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -31,9 +31,11 @@ struct FNoise
 """
 
 
-def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, **settings):
+def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, laid=(), **settings):
     """each: numbers that every instance has of its own. skin: a colour and a normal texture. lit: shaded by the lights of the place.
-    bumps: code that gives a direction on the sheet, for a surface whose colour code gives its roughness as well."""
+    bumps: code that gives a direction on the sheet, for a surface whose colour code gives its roughness as well.
+    laid: a colour and a normal texture that the game gives it, on the first and the second sheet of a mesh. Its code also knows the place
+    (P), the colour of the corners (C) and how far the eye is (Far)."""
     path = f"{PLACE}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):  # the game holds on to it from the start, so it cannot be emptied here
         unreal.log(f"KEPT {path}")
@@ -70,7 +72,19 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         nodes["Free"] = edit.create_material_expression(m, unreal.MaterialExpressionDepthFade, -900, 1400)
         nodes["Free"].set_editor_property("fade_distance_default", 40.0)
         nodes["Far"] = edit.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -900, 1500)
-    if bumps:
+    for n, key in enumerate(laid):
+        nodes[key] = edit.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -900, 1300 + n * 300)
+        nodes[key].set_editor_property("parameter_name", key)
+        nodes[key].set_editor_property("texture", unreal.load_asset("/Engine/EngineMaterials/DefaultNormal" if n else "/Engine/EngineResources/DefaultTexture"))
+        nodes[key].set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL if n else unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        sheet = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1200, 1300 + n * 300)
+        sheet.set_editor_property("coordinate_index", n)
+        assert edit.connect_material_expressions(sheet, "", nodes[key], "UVs"), key
+    if laid:
+        nodes["P"] = edit.create_material_expression(m, unreal.MaterialExpressionLocalPosition, -900, 300)
+        nodes["C"] = edit.create_material_expression(m, unreal.MaterialExpressionVertexColor, -900, 400)
+        nodes["Far"] = edit.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -900, 1900)
+    elif bumps:
         nodes["U"] = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 1300)
     if skin:
         for n, (key, texture) in enumerate(zip(("Skin", "Bumps"), skin)):
@@ -243,4 +257,56 @@ return float4(lerp(rubber, float3(0.36, 0.105, 0.036) * (0.6 + 0.6 * fine), soil
 const float e = 0.004;
 float h = Belt.High(u);
 return normalize(float3(h - Belt.High(u + float2(e, 0)), h - Belt.High(u + float2(0, e)), e));
+""")
+
+# The ground. Where it has been shaken loose it is cracked through: big pieces, and small ones inside them. The pieces are cut out of space, so that the
+# cracks run on round every corner. Near gives the way across the nearest crack and how far it is, both in pieces.
+CRACKS = """
+struct FCracks
+{
+	float3 Any(float3 p) { return frac(sin(float3(dot(p, float3(127.1, 311.7, 74.7)), dot(p, float3(269.5, 183.3, 246.1)), dot(p, float3(113.5, 271.9, 124.6)))) * 43758.5453); }
+	float4 Near(float3 p, out float3 Piece)
+	{
+		float3 c = floor(p), f = p - c, a = 9, b = 9;
+		float da = 99, db = 99;
+		Piece = c;
+		for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+		{
+			float3 o = float3(x, y, z), v = o + 0.1 + 0.8 * Any(c + o) - f;
+			float d = dot(v, v);
+			if (d < da) { db = da; b = a; da = d; a = v; Piece = c + o; }
+			else if (d < db) { db = d; b = v; }
+		}
+		float3 across = normalize(b - a);
+		return float4(across, dot((a + b) * 0.5, across));
+	}
+	float3 Bent(float3 p) { return p + 4 * sin(p.yzx * 0.11 + 1) + 1.6 * sin(p.zxy * 0.31); }
+	float Pixel(float far) { return far * 0.0011; }
+} Cracks;
+float loose = saturate(C.r);
+float3 bent = Cracks.Bent(P), big, small;
+"""
+material("M_Soil", unreal.BlendMode.BLEND_OPAQUE, CRACKS + """
+float3 ground = Layers.rgb;
+[branch] if (loose > 0.01)
+{
+	float pixel = Cracks.Pixel(Far);
+	float4 a = Cracks.Near(bent / 52, big), b = Cracks.Near(bent / 17 + 5, small);
+	float wideA = 2.6 * loose, wideB = 0.9 * loose; // centimetres to each side
+	float deepA = smoothstep(wideA + pixel, wideA * 0.35, a.w * 52) * saturate(wideA / pixel), deepB = smoothstep(wideB + pixel, wideB * 0.3, b.w * 17) * saturate(wideB / pixel);
+	float pale = 0.86 + 0.34 * Cracks.Any(big + 3).x + 0.16 * (Cracks.Any(small + 7).x - 0.5);
+	ground *= lerp(1, pale, loose);
+	ground *= 1 - 0.93 * max(deepA, 0.7 * deepB);
+}
+return float4(ground, 0.95);
+""", {}, {"Long": 0.0}, lit=True, laid=("Layers", "Grain"), bumps=CRACKS + """
+float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));
+[branch] if (loose > 0.01)
+{
+	float4 a = Cracks.Near(bent / 52, big), b = Cracks.Near(bent / 17 + 5, small);
+	float3 lean = a.xyz * smoothstep(9, 1, a.w * 52) * 0.8 + b.xyz * smoothstep(3.2, 0.5, b.w * 17) * 0.45; // the pieces are worn round at their edges
+	lean += (Cracks.Any(big + 11) - 0.5) * 0.5 + (Cracks.Any(small + 13) - 0.5) * 0.22; // and lie a little askew
+	way = normalize(way + TransformWorldVectorToTangent(Parameters.TangentToWorld, lean) * float3(1, 1, 0) * loose);
+}
+return way;
 """)

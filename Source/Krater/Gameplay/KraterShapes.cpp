@@ -1,4 +1,5 @@
 #include "KraterShapes.h"
+#include "KraterField.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -51,6 +52,37 @@ void UKraterShapes::AddWalls(AActor* Owner, TConstArrayView<FBox> Walls)
 		Wall->SetRelativeLocation(Walls[N].GetCenter() * 100);
 		Wall->SetBoxExtent(Walls[N].GetExtent() * 100);
 		Wall->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+}
+
+void FKraterSketch::Show(AActor* Owner, bool bCanStand, const FKraterField& Field, const FVector& Middle, double Radius)
+{
+	constexpr int32 PostCount = 16;
+	if (Posts.IsEmpty())
+	{
+		Owner->SetActorEnableCollision(false);
+		Paints = { UKraterShapes::Paint(Owner, FColor::FromHex("2ff0a0"), 0.5f, 0.6f, 0.35f), UKraterShapes::Paint(Owner, FColor::FromHex("ff4030"), 0.5f, 0.6f, 0.35f) };
+		for (int32 N = 0; N < PostCount; N++)
+		{
+			UStaticMeshComponent* Post = UKraterShapes::Add(Owner->GetRootComponent(), { FKraterShape::Box, FVector(0.12, 0.12, 0.7) });
+			Post->SetUsingAbsoluteLocation(true);
+			Post->SetUsingAbsoluteRotation(true);
+			Post->SetUsingAbsoluteScale(true);
+			Posts.Add(Post);
+		}
+	}
+	Owner->ForEachComponent<UStaticMeshComponent>(false, [this, bCanStand](UStaticMeshComponent* Part)
+	{
+		Part->SetCastShadow(false);
+		for (int32 N = 0; N < Part->GetNumMaterials(); N++)
+		{
+			Part->SetMaterial(N, Paints[bCanStand ? 0 : 1]);
+		}
+	});
+	for (int32 N = 0; N < PostCount; N++)
+	{
+		const FVector2D P = FVector2D(Middle) + FVector2D(Radius, 0).GetRotated(N * 360.0 / PostCount);
+		Posts[N]->SetWorldLocation(FVector(P, Field.TopAt(P.X, P.Y, Middle.Z + 1) + 0.3) * 100);
 	}
 }
 

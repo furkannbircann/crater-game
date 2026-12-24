@@ -287,6 +287,7 @@ def dome(at, up, radius, tall, sides=20):
 UP = (0, -90, 0)  # stands a round piece on its end
 FRONT = (90, 0, 0)  # turns a plate that lies on the ground to look along -Y
 LOOK = (0, 0, -90)  # turns a round piece to look along -Y
+SIDE = (90, 0, 90)  # stands a plate up so that its outline is Y and Z
 
 
 class Big(Part):
@@ -388,6 +389,44 @@ def spoke(part, start, to, radius, wear=0.2, sides=14):
 def ball(part, at, radius, wear=0.6):
     a = np.linspace(0, math.pi, 9)
     part.grid(moved(np.array([np.stack([np.full(16, -radius * math.cos(t)), radius * max(math.sin(t), 1e-4) * np.sin(b), radius * max(math.sin(t), 1e-4) * np.cos(b)], -1) for t in a for b in [np.arange(16) / 8 * math.pi]]), at), wear, ring=True)
+
+
+def way(start, to):
+    """The middle, the length and the turn of a straight piece that is modelled along X."""
+    a, b = np.array(start, float), np.array(to, float)
+    d = b - a
+    long = np.linalg.norm(d)
+    return (a + b) / 2, long, -math.degrees(math.asin(d[2] / long)), math.degrees(math.atan2(d[1], d[0]))
+
+
+def bar(part, start, to, wide, tall, bevel=0.008, wear=0.2, roll=0):
+    at, long, up, round_ = way(start, to)
+    part.solid(block((long, wide, tall), bevel), at, (roll, up, round_), wear)
+
+
+def rolled(part, outline, start, to, roll=0, bevel=0.003, wear=0.2):
+    """A steel section of this outline between two points."""
+    at, long, up, round_ = way(start, to)
+    points, faces = plate(outline, long, bevel, 1)
+    part.solid((moved(points, (0, 0, 0), SIDE), faces), at, (roll, up, round_), wear)
+
+
+def ell(s, t=0.012):
+    return [(-s / 2, -s / 2), (s / 2, -s / 2), (s / 2, -s / 2 + t), (-s / 2 + t, -s / 2 + t), (-s / 2 + t, s / 2), (-s / 2, s / 2)]
+
+
+def eye(w, h, f=0.022, t=0.016):
+    a, b, c, d = w / 2, h / 2, t / 2, h / 2 - f
+    return [(-a, -b), (a, -b), (a, -d), (c, -d), (c, d), (a, d), (a, b), (-a, b), (-a, d), (-c, d), (-c, -d), (-a, -d)]
+
+
+def disc(part, at, radius, thick, turn=(0, 0, 0), sides=32, b=0.004, wear=0.3):
+    part.grid(moved(lathe([(-thick / 2, 0.0001), (-thick / 2, radius), (thick / 2, radius), (thick / 2, 0.0001)], sides, b, light=sides < 24), at, turn), wear, ring=True)
+
+
+def sheave(part, at, radius, thick=0.05, turn=(0, 0, 0)):
+    t = thick / 2
+    part.grid(moved(lathe([(-t, 0.0001), (-t, radius), (-t * 0.55, radius), (-t * 0.2, radius - 0.022), (t * 0.2, radius - 0.022), (t * 0.55, radius), (t, radius), (t, 0.0001)], 36, 0.002, light=True), at, turn), 0.6, ring=True)
 
 
 def crate_of(part, x, y, z):
@@ -666,6 +705,21 @@ def glowing(name, colour, strength):
     return m
 
 
+ORANGE, TEAL = (0.78, 0.200, 0.020), (0.040, 0.095, 0.130)
+COATS = {
+    "orange": lambda: painted("Orange coat", ORANGE), "teal": lambda: painted("Teal coat", TEAL, gloss=0.42), "red": lambda: painted("Red coat", (0.40, 0.030, 0.018), soil=0.30, chipped=2.5),
+    "cream": lambda: painted("Cream coat", (0.52, 0.42, 0.28)), "warning": lambda: painted("Stripes", ORANGE, (-9, 9), flat=True, chipped=2.0),
+    "iron": lambda: metal("Cast", (0.145, 0.14, 0.14), (0.42, 0.66), True), "steel": lambda: metal("Steel", (0.42, 0.41, 0.395), (0.24, 0.46)), "dark": lambda: rubber("Rubber")}
+
+
+def built(model, paints, coats):
+    """Makes the parts of a model: what it is made of with the coat of each, and what shines on it. Coats already in paints are used again."""
+    body, shining = model[:2]
+    for _, key in body:
+        paints.setdefault(key, coats[key]())
+    return [make(paints[key].m) for make, key in body], [make(glowing(*light)) for make, light in shining]
+
+
 # ---------------------------------------------------------------- pictures
 def light_up():
     scene = bpy.context.scene
@@ -702,6 +756,12 @@ def light_up():
     print("DEVICE", scene.cycles.device, [d.name for d in prefs.devices if d.use])
     scene.view_settings.view_transform = "AgX"
     scene.render.threads_mode, scene.render.threads = "FIXED", 9
+
+
+def fresh():
+    """An empty scene with the light of the crater."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    light_up()
 
 
 def picture(name, eye, target, lens, size=(1280, 720)):

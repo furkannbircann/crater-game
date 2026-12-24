@@ -34,10 +34,12 @@ void FKraterField::Reset(const UKraterTuning& Tuning)
 	KgPerCubicMetre = Tuning.KgPerCubicMetre;
 	DepthBonus = Tuning.DepthBonus;
 	BiteJag = Tuning.BiteJag;
+	LooseBite = Tuning.LooseBite;
 	TidyWear = Tuning.TidyWear;
 	TidyPiece = Tuning.TidyPiece;
 
 	Density.SetNumUninitialized(NXY * NXY * NZ);
+	Loose.Init(0, NXY * NXY * NZ);
 	for (int32 J = 0; J < NXY; J++)
 	{
 		for (int32 I = 0; I < NXY; I++)
@@ -108,9 +110,66 @@ int32 FKraterField::LayerAt(const FVector& P) const
 	return EKraterLayer::Dust;
 }
 
-double FKraterField::KeepAt(const FVector& P, int32 MaxLayer) const
+double FKraterField::KeepAt(int32 I, int32 J, int32 K, int32 MaxLayer) const
 {
-	return FMath::Max(LayerTop(MaxLayer + 1, P.X, P.Y) - P.Z, FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) - Edge);
+	const FVector P = PointAt(I, J, K);
+	return FMath::Max(LayerTop(MaxLayer + Loose[Index(I, J, K)] + 1, P.X, P.Y) - P.Z, FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) - Edge);
+}
+
+void FKraterField::Around(const FVector& Center, double Reach, FIntVector& OutLow, FIntVector& OutHigh)
+{
+	const FVector From = (Center - FVector(-Half, -Half, Bottom) - Reach) / Cell, To = (Center - FVector(-Half, -Half, Bottom) + Reach) / Cell;
+	OutLow = FIntVector(FMath::Max(0, FMath::CeilToInt32(From.X)), FMath::Max(0, FMath::CeilToInt32(From.Y)), FMath::Max(0, FMath::CeilToInt32(From.Z)));
+	OutHigh = FIntVector(FMath::Min(NXY - 1, FMath::FloorToInt32(To.X)), FMath::Min(NXY - 1, FMath::FloorToInt32(To.Y)), FMath::Min(NZ - 1, FMath::FloorToInt32(To.Z)));
+}
+
+void FKraterField::ForFirm(const FVector& Center, double Radius, int32 MaxLayer, TFunctionRef<void(int32, int32, int32)> Visit) const
+{
+	FIntVector Low, High;
+	Around(Center, Radius, Low, High);
+	for (int32 K = Low.Z; K <= High.Z; K++)
+	{
+		for (int32 J = Low.Y; J <= High.Y; J++)
+		{
+			for (int32 I = Low.X; I <= High.X; I++)
+			{
+				const int32 At = Index(I, J, K);
+				const FVector P = PointAt(I, J, K);
+				if (Density[At] > 0 && !Loose[At] && FVector::DistSquared(P, Center) < Radius * Radius && FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) < Edge
+					&& LayerAt(P) <= FMath::Min<int32>(MaxLayer, EKraterLayer::VoidGlass))
+				{
+					Visit(I, J, K);
+				}
+			}
+		}
+	}
+}
+
+int32 FKraterField::CountFirm(const FVector& Center, double Radius, int32 MaxLayer) const
+{
+	int32 Count = 0;
+	ForFirm(Center, Radius, MaxLayer, [&Count](int32, int32, int32) { Count++; });
+	return Count;
+}
+
+void FKraterField::Loosen(const FVector& Center, double Radius, int32 MaxLayer)
+{
+	FCut Seen;
+	ForFirm(Center, Radius, MaxLayer, [&](int32 I, int32 J, int32 K)
+	{
+		Loose[Index(I, J, K)] = 1;
+		Seen.Include(I, J, K);
+	});
+	if (Seen.High.X >= 0)
+	{
+		MarkDirty(Seen);
+	}
+}
+
+bool FKraterField::IsLoose(const FVector& P) const
+{
+	const FIntVector At(FMath::RoundToInt32((P.X + Half) / Cell), FMath::RoundToInt32((P.Y + Half) / Cell), FMath::RoundToInt32((P.Z - Bottom) / Cell));
+	return At.X >= 0 && At.Y >= 0 && At.Z >= 0 && At.X < NXY && At.Y < NXY && At.Z < NZ && Loose[Index(At.X, At.Y, At.Z)];
 }
 
 double FKraterField::CraterHeight(double X, double Y)
@@ -126,10 +185,14 @@ double FKraterField::CraterHeight(double X, double Y)
 		+ T * (1.6 * FMath::Sin(X * 0.21) * FMath::Cos(Y * 0.17) + 0.8 * FMath::Sin(X * 0.53 + Y * 0.4));
 }
 
-double FKraterField::TopAt(double X, double Y) const
+double FKraterField::TopAt(double X, double Y, double Below) const
 {
 	constexpr double Step = 0.25;
-	double Above = 1, Before = Sample(FVector(X, Y, Above));
+	double Above = Below, Before = Sample(FVector(X, Y, Above));
+	if (Before > 0)
+	{
+		return Below;
+	}
 	while (Above > Bottom)
 	{
 		const double Here = Sample(FVector(X, Y, Above - Step));
@@ -206,19 +269,15 @@ void FKraterField::Lower(int32 I, int32 J, int32 K, float To, FCut& Cut)
 	Cut.Load.Value += Kg * LayerValue[Layer] * Worth(P.Z);
 	Cut.Load.Ground[FMath::Min<int32>(Layer, EKraterLayer::VoidGlass)] += Kg;
 	Value = To;
-	Cut.Low = FIntVector(FMath::Min(Cut.Low.X, I), FMath::Min(Cut.Low.Y, J), FMath::Min(Cut.Low.Z, K));
-	Cut.High = FIntVector(FMath::Max(Cut.High.X, I), FMath::Max(Cut.High.Y, J), FMath::Max(Cut.High.Z, K));
+	Cut.Include(I, J, K);
 }
 
 FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
 {
 	FKraterBiteResult Result;
 	FCut Cut;
-	const double R = Bite.Radius + Cell * 1.6;
-	const FVector From = (Bite.Center - FVector(-Half, -Half, Bottom) - R) / Cell, To = (Bite.Center - FVector(-Half, -Half, Bottom) + R) / Cell;
-	const FIntVector Low(FMath::Max(0, FMath::CeilToInt32(From.X)), FMath::Max(0, FMath::CeilToInt32(From.Y)), FMath::Max(0, FMath::CeilToInt32(From.Z)));
-	const FIntVector High(FMath::Min(NXY - 1, FMath::FloorToInt32(To.X)), FMath::Min(NXY - 1, FMath::FloorToInt32(To.Y)), FMath::Min(NZ - 1, FMath::FloorToInt32(To.Z)));
-
+	FIntVector Low, High;
+	Around(Bite.Center, Bite.Radius * LooseBite + Cell * 1.6, Low, High);
 	for (int32 K = Low.Z; K <= High.Z; K++)
 	{
 		for (int32 J = Low.Y; J <= High.Y; J++)
@@ -227,19 +286,21 @@ FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
 			{
 				const FVector P = PointAt(I, J, K);
 				const double Distance = FVector::Dist(P, Bite.Center);
-				if (Distance > R)
+				const int32 Eased = Loose[Index(I, J, K)]; // loose ground cuts like the layer above it, and further
+				const double Radius = Eased ? Bite.Radius * LooseBite : Bite.Radius;
+				if (Distance > Radius + Cell * 1.6)
 				{
 					continue;
 				}
-				const int32 Layer = LayerAt(P);
+				const int32 Layer = LayerAt(P), MaxLayer = Bite.MaxLayer + Eased;
 				const double Jag = 1 + BiteJag * FMath::Sin(P.X * 5.1 + P.Z * 3.7) * FMath::Cos(P.Y * 4.3);
-				const double Ball = Distance - Bite.Radius * LayerHardness[FMath::Min<int32>(Layer, EKraterLayer::VoidGlass)] * Jag;
+				const double Ball = Distance - Radius * LayerHardness[FMath::Clamp<int32>(Layer - Eased, 0, EKraterLayer::VoidGlass)] * Jag;
 				const float Now = Density[Index(I, J, K)];
-				if (Now > 0 && Ball < 0 && LayerTop(Bite.MaxLayer + 1, P.X, P.Y) > P.Z)
+				if (Now > 0 && Ball < 0 && LayerTop(MaxLayer + 1, P.X, P.Y) > P.Z)
 				{
-					Result.BlockedLayer = FMath::Max(Layer, Bite.MaxLayer + 1);
+					Result.BlockedLayer = FMath::Min<int32>(FMath::Max(Layer, MaxLayer + 1), EKraterLayer::Bedrock);
 				}
-				const float Next = FMath::Max(Ball, KeepAt(P, Bite.MaxLayer));
+				const float Next = FMath::Max(Ball, KeepAt(I, J, K, Bite.MaxLayer));
 				if (Next < Now)
 				{
 					Lower(I, J, K, Next, Cut);
@@ -250,7 +311,8 @@ FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
 
 	if (Cut.High.X >= 0)
 	{
-		Tidy(Low, High, Bite.MaxLayer, Cut);
+		Around(Bite.Center, Bite.Radius + Cell * 1.6, Low, High);
+		Tidy(Low.ComponentMin(Cut.Low), High.ComponentMax(Cut.High), Bite.MaxLayer, Cut);
 		MarkDirty(Cut);
 		Result.Changed = FBox(PointAt(Cut.Low.X, Cut.Low.Y, Cut.Low.Z), PointAt(Cut.High.X, Cut.High.Y, Cut.High.Z));
 	}
@@ -272,7 +334,8 @@ void FKraterField::LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Re
 		{
 			continue;
 		}
-		const bool bReached = FVector::DistSquared(P, Bite.Center) < FMath::Square(Bite.Radius + 0.32) && LayerAt(P) <= Bite.MaxLayer;
+		const bool bEased = IsLoose(P);
+		const bool bReached = FVector::DistSquared(P, Bite.Center) < FMath::Square(Bite.Radius * (bEased ? LooseBite : 1) + 0.32) && LayerAt(P) <= Bite.MaxLayer + int32(bEased);
 		if (bReached || (Near.IsValid && Near.IsInside(P) && Sample(P) < -0.12))
 		{
 			Crystal.bDug = true;
@@ -307,7 +370,7 @@ void FKraterField::Tidy(FIntVector Low, FIntVector High, int32 MaxLayer, FCut& C
 	};
 	const auto TryLower = [&](int32 I, int32 J, int32 K, double To)
 	{
-		const float Next = FMath::Max(To, KeepAt(PointAt(I, J, K), MaxLayer));
+		const float Next = FMath::Max(To, KeepAt(I, J, K, MaxLayer));
 		if (Next >= Density[Index(I, J, K)])
 		{
 			return false;
@@ -432,10 +495,11 @@ void FKraterField::BuildChunk(int32 Chunk, FKraterChunkMesh& Out) const
 {
 	constexpr int32 S = ChunkCells, Row = S + 1;
 	const FIntVector Origin(Chunk % ChunksXY * S, Chunk / ChunksXY % ChunksXY * S, Chunk / (ChunksXY * ChunksXY) * S);
-	const auto At = [&](int32 I, int32 J, int32 K)
+	const auto IndexAt = [&](int32 I, int32 J, int32 K)
 	{
-		return Density[Index(FMath::Clamp(Origin.X + I, 0, NXY - 1), FMath::Clamp(Origin.Y + J, 0, NXY - 1), FMath::Clamp(Origin.Z + K, 0, NZ - 1))];
+		return Index(FMath::Clamp(Origin.X + I, 0, NXY - 1), FMath::Clamp(Origin.Y + J, 0, NXY - 1), FMath::Clamp(Origin.Z + K, 0, NZ - 1));
 	};
+	const auto At = [&](int32 I, int32 J, int32 K) { return Density[IndexAt(I, J, K)]; };
 	const auto CellAt = [](int32 I, int32 J, int32 K) { return (I + 1) + Row * ((J + 1) + Row * (K + 1)); };
 	static constexpr int32 Ends[12][2] = { {0,1}, {2,3}, {4,5}, {6,7}, {0,2}, {1,3}, {4,6}, {5,7}, {0,4}, {1,5}, {2,6}, {3,7} };
 
@@ -450,11 +514,13 @@ void FKraterField::BuildChunk(int32 Chunk, FKraterChunkMesh& Out) const
 			for (int32 I = -1; I < S; I++)
 			{
 				double V[8];
-				int32 Inside = 0;
+				int32 Inside = 0, Broken = 0;
 				for (int32 N = 0; N < 8; N++)
 				{
-					V[N] = At(I + (N & 1), J + (N >> 1 & 1), K + (N >> 2));
+					const int32 Corner = IndexAt(I + (N & 1), J + (N >> 1 & 1), K + (N >> 2));
+					V[N] = Density[Corner];
 					Inside += V[N] > 0;
+					Broken += V[N] > 0 && Loose[Corner];
 				}
 				if (Inside == 0 || Inside == 8)
 				{
@@ -481,6 +547,7 @@ void FKraterField::BuildChunk(int32 Chunk, FKraterChunkMesh& Out) const
 				VertexOf[CellAt(I, J, K)] = Out.Vertices.Add(P * 100);
 				Out.Normals.Add(Normal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
 				Out.UVs.Add(PaintUV(P));
+				Out.Loose.Add(float(Broken) / Inside);
 			}
 		}
 	}

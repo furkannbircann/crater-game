@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "KraterHoistWork.h"
+#include "KraterShapes.h"
 #include "KraterHoist.generated.h"
 
 class AKraterGround;
@@ -89,11 +90,11 @@ private:
 	FKraterHoistModel Model;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
+	/** What a preview shows on top of the hoist: the ring it would collect from, and the line its bucket comes down along. */
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> Posts;
-	/** What a preview is painted with: can stand, cannot. */
+	FKraterSketch Sketch;
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UMaterialInterface>> PreviewPaints;
+	TObjectPtr<UStaticMeshComponent> Plumb;
 
 	FKraterHoistSpot Spot;
 	FKraterHoistWork Work;
