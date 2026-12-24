@@ -1,4 +1,5 @@
 #include "KraterPitGameMode.h"
+#include "KraterBelt.h"
 #include "KraterBench.h"
 #include "KraterDemo.h"
 #include "KraterDigger.h"
@@ -29,6 +30,7 @@ void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options
 	World->SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
 	World->SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
 	World->SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);
+	World->SpawnActor<AKraterBelt>();
 	// Inside the claim, so the first stroke already digs, looking over it
 	Start = World->SpawnActor<APlayerStart>(FVector(0, -2180, 100), FRotator(0, 90, 0));
 #if !UE_BUILD_SHIPPING

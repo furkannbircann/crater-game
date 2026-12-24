@@ -149,7 +149,8 @@ private:
 	float LumpTime = 0;
 
 	EKraterShop Shop = EKraterShop::None;
-	bool bBoughtMachine = false;
+	/** What was bought last at the seller, to be taken in the hand on the way out. */
+	int32 BoughtMachine = INDEX_NONE;
 	/** How far the tool is put away while the hands are at a shop, from 0 to 1. */
 	float Away = 0;
 	bool bDigging = false;

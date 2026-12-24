@@ -1,4 +1,5 @@
 #include "KraterUpgrades.h"
+#include "KraterBeltWork.h"
 #include "KraterHoistWork.h"
 #include "KraterTuning.h"
 
@@ -26,6 +27,7 @@ double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)
 	case EKraterUpgrade::Bag: return Tuning.BagCap * FMath::Pow(double(Tuning.BagStep), At - 1);
 	case EKraterUpgrade::Jet: return Tuning.JetSpeed + (At - 1) * Tuning.JetSpeedStep;
 	case EKraterUpgrade::Furnace: return 1 + (At - 1) * Tuning.SaleStep;
+	case EKraterUpgrade::Belt: return FKraterBeltPower::At(At, Tuning).Rate();
 	default: return FKraterHoistPower::At(At, Tuning).Cap;
 	}
 }

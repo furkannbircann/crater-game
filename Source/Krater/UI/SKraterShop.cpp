@@ -36,6 +36,14 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		FRow Level = UpgradeRow(EKraterUpgrade::Hoist, LOCTEXT("HoistLevel", "Vinç seviyesi"));
 		Level.OnSale = [this] { return Crew() && Crew()->Stock.bOpen[EKraterMachine::Hoist]; };
 		OnSale.Add(Level);
+		FRow Belt = MachineRow(EKraterMachine::Belt, LOCTEXT("Belt", "Bant"), LOCTEXT("BeltDoes", "Üstündeki bütün vinçlerin yükünü fırına taşır"));
+		Belt.OnSale = [this] { return Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] > 0; };
+		Belt.Next = [this, Next = Belt.Next] { return Crew() && Crew()->Stock.bOpen[EKraterMachine::Belt] && !Crew()->HasUseForBelt() ? LOCTEXT("BeltNoUse", "her vincin bandı var, yenisi gerekmez") : Next(); };
+		Belt.Price = [this, Price = Belt.Price] { return Crew() && Crew()->Stock.bOpen[EKraterMachine::Belt] && !Crew()->HasUseForBelt() ? TOptional<double>() : Price(); };
+		OnSale.Add(Belt);
+		FRow BeltLevel = UpgradeRow(EKraterUpgrade::Belt, LOCTEXT("BeltLevel", "Bant seviyesi"));
+		BeltLevel.OnSale = [this] { return Crew() && Crew()->Stock.bOpen[EKraterMachine::Belt]; };
+		OnSale.Add(BeltLevel);
 	}
 	else
 	{
@@ -220,10 +228,10 @@ TSharedRef<SWidget> SKraterShop::MakeRow(const FRow& Row)
 						SNew(SBox).WidthOverride(200).HeightOverride(66).HAlign(HAlign_Center).VAlign(VAlign_Center)
 						[
 							SNew(STextBlock)
-							.Text_Lambda([Price = Row.Price]
+							.Text_Lambda([Price = Row.Price, Have = Row.Have, Top = Row.Top]
 							{
 								const TOptional<double> Cost = Price();
-								return Cost ? FText::Format(LOCTEXT("Price", "{0} para"), FText::FromString(KraterText::Amount(*Cost))) : LOCTEXT("Top", "en üst");
+								return Cost ? FText::Format(LOCTEXT("Price", "{0} para"), FText::FromString(KraterText::Amount(*Cost))) : Have() < Top ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("Top", "en üst");
 							})
 							.Font(Letters(21, true))
 							.ColorAndOpacity_Lambda([this, Price = Row.Price] { return FSlateColor(Colour(CanPay(Price()) ? TEXT("1b1218") : TEXT("a08a80"))); })
@@ -264,6 +272,7 @@ FText SKraterShop::Describe(int32 Kind, int32 Level)
 		const FKraterHoistPower Power = FKraterHoistPower::At(Level, Tune);
 		return FText::Format(LOCTEXT("HoistGives", "{0} kg kova, {1} m menzil, saniyede {2} m"), Number(KraterText::Amount(Power.Cap)), Number(KraterText::Decimal(Power.Catch)), Number(KraterText::Decimal(Power.Speed)));
 	}
+	case EKraterUpgrade::Belt: return FText::Format(LOCTEXT("BeltGives", "saniyede {0} kg taşır"), Number(KraterText::Amount(Gives)));
 	default: return FText::Format(LOCTEXT("FurnaceGives", "satış fiyatı ×{0}"), Number(KraterText::Decimal(Gives)));
 	}
 }

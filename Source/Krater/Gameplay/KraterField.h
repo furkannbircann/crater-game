@@ -17,6 +17,8 @@ namespace EKraterCrystal
 	enum Type : int32 { Turquoise, Gold, StarGlass, Iridium, Nebula, Count };
 }
 
+static_assert(UE_ARRAY_COUNT(FKraterLoad::Ground) == EKraterLayer::Bedrock && UE_ARRAY_COUNT(FKraterLoad::Crystals) == EKraterCrystal::Count);
+
 inline const TCHAR* const KraterLayerNames[EKraterLayer::Count] = { TEXT("Toz"), TEXT("Kil"), TEXT("Mavi kaya"), TEXT("Bazalt"), TEXT("Meteor demiri"), TEXT("Boşluk camı"), TEXT("Ana kaya") };
 inline const TCHAR* const KraterCrystalNames[EKraterCrystal::Count] = { TEXT("Turkuaz"), TEXT("Altın"), TEXT("Yıldız camı"), TEXT("İridyum"), TEXT("Nebula taşı") };
 

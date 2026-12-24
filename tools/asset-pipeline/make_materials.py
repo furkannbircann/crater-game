@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the fire, the smoke, the dug bits and the stars, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the fire, the smoke, the dug bits, the stars and the belt, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -31,8 +31,9 @@ struct FNoise
 """
 
 
-def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, **settings):
-    """each: numbers that every instance has of its own. skin: a colour and a normal texture. lit: shaded by the lights of the place."""
+def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, **settings):
+    """each: numbers that every instance has of its own. skin: a colour and a normal texture. lit: shaded by the lights of the place.
+    bumps: code that gives a direction on the sheet, for a surface whose colour code gives its roughness as well."""
     path = f"{PLACE}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):  # the game holds on to it from the start, so it cannot be emptied here
         unreal.log(f"KEPT {path}")
@@ -69,6 +70,8 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         nodes["Free"] = edit.create_material_expression(m, unreal.MaterialExpressionDepthFade, -900, 1400)
         nodes["Free"].set_editor_property("fade_distance_default", 40.0)
         nodes["Far"] = edit.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -900, 1500)
+    if bumps:
+        nodes["U"] = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 1300)
     if skin:
         for n, (key, texture) in enumerate(zip(("Skin", "Bumps"), skin)):
             sample = edit.create_material_expression(m, unreal.MaterialExpressionTextureSample, -900, 1300 + n * 300)
@@ -90,15 +93,26 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         nodes[key].set_editor_property("parameter_name", key)
         nodes[key].set_editor_property("default_value", value)
 
-    shade = edit.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 200)
-    pins = [unreal.CustomInput() for _ in nodes]
-    for pin, key in zip(pins, nodes):
-        pin.set_editor_property("input_name", key)
-    shade.set_editor_property("inputs", pins)
-    shade.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
-    shade.set_editor_property("code", FACING + code)
-    for key, node in nodes.items():
-        assert edit.connect_material_expressions(node, "", shade, key), key
+    def written(text, kind, y):
+        node = edit.create_material_expression(m, unreal.MaterialExpressionCustom, -400, y)
+        pins = [unreal.CustomInput() for _ in nodes]
+        for pin, key in zip(pins, nodes):
+            pin.set_editor_property("input_name", key)
+        node.set_editor_property("inputs", pins)
+        node.set_editor_property("output_type", kind)
+        node.set_editor_property("code", FACING + text)
+        for key, source in nodes.items():
+            assert edit.connect_material_expressions(source, "", node, key), key
+        return node
+
+    shade = written(code, unreal.CustomMaterialOutputType.CMOT_FLOAT4, 200)
+    if bumps:
+        assert edit.connect_material_property(written(bumps, unreal.CustomMaterialOutputType.CMOT_FLOAT3, 700), "", unreal.MaterialProperty.MP_NORMAL)
+        rough = edit.create_material_expression(m, unreal.MaterialExpressionComponentMask, -150, 500)
+        for channel, on in zip("rgba", (False, False, False, True)):
+            rough.set_editor_property(channel, on)
+        edit.connect_material_expressions(shade, "", rough, "")
+        assert edit.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     light = edit.create_material_expression(m, unreal.MaterialExpressionComponentMask, -150, 200)
     for channel, on in zip("rgba", (True, True, True, False)):
         light.set_editor_property(channel, on)
@@ -197,3 +211,36 @@ for (int k = 0; k < 3; k++)
 }
 return float4(light * smoothstep(-0.01, 0.22, -V.z) * Show, 1);
 """, {}, {"Long": 0.0, "Show": 1.0, "Band": 0.6, "Size": 1.0}, True, two_sided=True, use_translucency_vertex_fog=False)
+# The belt's rubber, as metres along it and across. Run is how far it has gone: everything on it comes round again after 16 metres.
+BELT = """
+struct FBelt
+{
+	float Any(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+	float Soft(float2 p, float Round)
+	{
+		float2 i = floor(p), t = frac(p);
+		t = t * t * (3 - 2 * t);
+		float a = i.x - Round * floor(i.x / Round), b = i.x + 1 - Round * floor((i.x + 1) / Round);
+		return lerp(lerp(Any(float2(a, i.y)), Any(float2(b, i.y)), t.x), lerp(Any(float2(a, i.y + 1)), Any(float2(b, i.y + 1)), t.x), t.y);
+	}
+	float Cloud(float2 p, float Round) { return Soft(p, Round) * 0.5 + Soft(p * 2, Round * 2) * 0.27 + Soft(p * 4, Round * 4) * 0.15 + Soft(p * 8, Round * 8) * 0.08; }
+	float Rib(float2 u)
+	{
+		float s = frac((u.x + abs(u.y) * 0.7) * 4);
+		return smoothstep(0, 0.05, s) * smoothstep(0.20, 0.15, s) * smoothstep(0.305, 0.29, abs(u.y));
+	}
+	float High(float2 u) { return Rib(u) * 0.005 + Cloud(u * float2(24, 24), 384) * 0.0012; }
+} Belt;
+float2 u = float2(U.x + Run, U.y);
+"""
+material("M_Belt", unreal.BlendMode.BLEND_OPAQUE, BELT + """
+float rib = Belt.Rib(u), big = Belt.Cloud(u * float2(2, 5), 32), fine = Belt.Cloud(u * float2(20, 26), 320);
+float middle = smoothstep(0.32, 0.12, abs(u.y));
+float soil = saturate(smoothstep(0.62, 0.30, big + (fine - 0.5) * 0.5) * (0.25 + 0.65 * middle) * (1 - 0.65 * rib) + 0.12 * middle);
+float3 rubber = lerp(float3(0.016, 0.015, 0.015), float3(0.050, 0.046, 0.044), fine) * (1 + 0.8 * rib);
+return float4(lerp(rubber, float3(0.36, 0.105, 0.036) * (0.6 + 0.6 * fine), soil), lerp(0.62 + 0.15 * fine, 0.95, soil));
+""", {}, {"Long": 0.0, "Run": 0.0}, lit=True, two_sided=True, bumps=BELT + """
+const float e = 0.004;
+float h = Belt.High(u);
+return normalize(float3(h - Belt.High(u + float2(e, 0)), h - Belt.High(u + float2(0, e)), e));
+""")

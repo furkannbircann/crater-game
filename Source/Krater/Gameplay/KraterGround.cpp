@@ -242,7 +242,12 @@ bool AKraterGround::Aim(const FVector& From, const FVector& Direction, float Rea
 
 FLinearColor AKraterGround::GetColour(const FVector& Place) const
 {
-	return Paints[Field.LayerAt(Place)].Base;
+	return GetPaint(Field.LayerAt(Place));
+}
+
+FLinearColor AKraterGround::GetPaint(int32 Layer)
+{
+	return Paints[Layer].Base;
 }
 
 FVector AKraterGround::GetSlope(const FVector& Place) const

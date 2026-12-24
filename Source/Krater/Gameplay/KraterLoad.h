@@ -8,20 +8,48 @@ struct FKraterLoad
 	double Kg = 0;
 	/** Money the furnace pays for it. */
 	double Value = 0;
+	/** What can be seen in it: the kilos of each layer's ground, and how many crystals of each kind. */
+	float Ground[6] = {};
+	float Crystals[5] = {};
 
 	void Add(const FKraterLoad& Other)
 	{
 		Kg += Other.Kg;
 		Value += Other.Value;
+		for (int32 N = 0; N < UE_ARRAY_COUNT(Ground); N++)
+		{
+			Ground[N] += Other.Ground[N];
+		}
+		for (int32 N = 0; N < UE_ARRAY_COUNT(Crystals); N++)
+		{
+			Crystals[N] += Other.Crystals[N];
+		}
+	}
+
+	/** This share of it. */
+	FKraterLoad Part(double Share) const
+	{
+		FKraterLoad Some = *this;
+		Some.Kg *= Share;
+		Some.Value *= Share;
+		for (float& Kilos : Some.Ground)
+		{
+			Kilos *= Share;
+		}
+		for (float& Count : Some.Crystals)
+		{
+			Count *= Share;
+		}
+		return Some;
 	}
 
 	/** Takes out up to this many kilos, with their share of the value. */
 	FKraterLoad Take(double Kilos)
 	{
 		const double Share = Kg > 0 ? FMath::Clamp(Kilos / Kg, 0.0, 1.0) : 0.0;
-		const FKraterLoad Part = { Kg * Share, Value * Share };
-		*this = Share < 0.9999 ? FKraterLoad{ Kg - Part.Kg, Value - Part.Value } : FKraterLoad();
-		return Part;
+		const FKraterLoad Taken = Part(Share);
+		*this = Share < 0.9999 ? Part(1 - Share) : FKraterLoad();
+		return Taken;
 	}
 
 	/** Puts a bite's load in while there is room. Ground that does not fit is left behind; a crystal always fits. */

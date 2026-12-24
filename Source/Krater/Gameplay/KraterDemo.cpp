@@ -213,6 +213,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		PlayHoist();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBelt")))
+	{
+		PlayBelt();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
 	{
 		PlayTaps();
@@ -547,6 +552,121 @@ void AKraterDemo::PlayHoist()
 		Hold(EKeys::E, StepTime > 0.5f && StepTime < 0.7f);
 		ShootAt(0.9f, TEXT("selling"));
 		if (StepTime > 2.5f) { Next(TEXT("sell")); }
+		break;
+	default:
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+/** Lays a belt to a hoist round the corner, builds another hoist over it and one where there is no belt, and takes them down again. */
+void AKraterDemo::PlayBelt()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FKraterBeltLine& Line = Crew->Belt.Lines[0];
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Fill = [Crew](int32 Hoist, float Soil, float Sand, float Crystals)
+	{
+		FKraterLoad Load = { Soil + Sand, (Soil + Sand) * 0.2 };
+		Load.Ground[EKraterLayer::Dust] = Soil;
+		Load.Ground[EKraterLayer::Clay] = Sand;
+		Load.Crystals[0] = Load.Crystals[2] = Crystals / 2;
+		Crew->Hoists[Hoist]->GetHopper().Add(Load);
+	};
+	switch (Step)
+	{
+	case 0:
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1: // a hoist, and the belt that shows up below it: the last press finds no use for another
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press({ EKeys::Enter, EKeys::Enter, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter }, 1.8f);
+		ShootAt(3.9f, TEXT("bought"));
+		if (StepTime > 4.3f) { Next(TEXT("buy a hoist and a belt")); }
+		break;
+	case 2:
+		Press({ EKeys::Enter, EKeys::E }, 0.3f);
+		if (StepTime > 1.6f) { Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Hoist && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("one of each, the hoist in hand") : TEXT("WRONG THINGS IN HAND")); Put(FVector(3120, -900, 110)); }
+		break;
+	case 3:
+		LookAt(FVector(2700, -900, 0));
+		ShootAt(1, TEXT("far-hoist"));
+		Hold(EKeys::LeftMouseButton, StepTime > 1.6f && StepTime < 1.8f);
+		if (StepTime > 2.2f) { Next(Crew->GetHoistsWithoutBelt() == 1 ? TEXT("a hoist without a belt") : TEXT("NOT BUILT")); Put(FVector(1500, -3250, 110)); }
+		break;
+	case 4:
+		LookAt(StepTime < 3 ? FVector(2300, -2600, 60) : FVector(2700, -800, 40));
+		if (StepTime > 3) { Put(FVector(2960, -560, 110)); }
+		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
+		ShootAt(1.4f, TEXT("preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2 && StepTime < 2.2f);
+		ShootAt(2.8f, TEXT("laid"));
+		ShootAt(4, TEXT("end"));
+		if (StepTime > 4.4f) { Next(Crew->GetHoistsWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("belt laid") : TEXT("NO BELT")); Fill(0, 500, 220, 14); Put(FVector(2380, -1230, 110)); }
+		break;
+	case 5: // the piles from the hopper to the fire
+		if (StepTime < 5) { LookAt(FVector(2700, -930, 60)); }
+		else if (StepTime < 13) { Put(FVector(2440, -2250, 110)); LookAt(FVector(2680, -2660, 40)); }
+		else if (StepTime < 21) { Put(FVector(2060, -2510, 110)); LookAt(FVector(1700, -2700, 40)); }
+		else if (StepTime < 33) { Put(FVector(560, -2330, 110)); LookAt(FVector(330, -2700, 70)); }
+		else { Put(FVector(380, -3000, 110)); LookAt(FVector(250, -2700, 70)); }
+		ShootAt(4, TEXT("under-the-hopper"));
+		ShootAt(12.4f, TEXT("corner"));
+		ShootAt(20.5f, TEXT("close"));
+		ShootAt(32, TEXT("into-the-fire"));
+		ShootAt(34, TEXT("behind"));
+		if (StepTime > 34.5f) { Next(TEXT("the belt runs")); Put(FVector(1500, -3080, 110)); Crew->Stock.Held[EKraterMachine::Hoist] = 2; Crew->Stock.Owned[EKraterMachine::Hoist] = 3; }
+		break;
+	case 6: // over the belt
+		LookAt(FVector(1500, -2700, 0));
+		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
+		ShootAt(1.2f, TEXT("second-hoist"));
+		Hold(EKeys::LeftMouseButton, StepTime > 1.8f && StepTime < 2);
+		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 2 && Crew->GetHoistsWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("a second hoist on the same belt") : TEXT("THE SECOND HOIST HAS NO BELT")); Fill(0, 100, 260, 6); Fill(1, 300, 0, 0); Put(FVector(1250, -3010, 110)); }
+		break;
+	case 7:
+		LookAt(FVector(1560, -2700, 50));
+		if (StepTime > 9) { Put(FVector(1060, -2905, 110)); LookAt(FVector(1080, -2700, 40)); }
+		ShootAt(8.5f, TEXT("two-hoists"));
+		ShootAt(12, TEXT("piles"));
+		if (StepTime > 12.4f) { Next(TEXT("both on one belt")); Put(FVector(-1200, -3080, 110)); }
+		break;
+	case 8: // where there is none
+		LookAt(FVector(-1200, -2700, 0));
+		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
+		ShootAt(1.2f, TEXT("third-hoist"));
+		Hold(EKeys::LeftMouseButton, StepTime > 1.8f && StepTime < 2);
+		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 3 && Crew->GetHoistsWithoutBelt() == 1 && Crew->HasUseForBelt() ? TEXT("the third one needs a belt") : TEXT("THE THIRD ONE NEEDS NONE")); Put(FVector(-1200, -2890, 110)); }
+		break;
+	case 9:
+		LookAt(FVector(-1200, -2700, 60));
+		ShootAt(1, TEXT("no-belt"));
+		if (StepTime > 1.4f) { Next(TEXT("look at its hopper")); Put(FVector(800, -2950, 110)); }
+		break;
+	case 10: // over the belt on foot
+		Look(90, -20);
+		Walk(FVector(800, -2380, 0));
+		ShootAt(0.45f, TEXT("across"));
+		if (StepTime > 2.5f) { Next(Digger->GetActorLocation().Y > -2560 ? TEXT("walked across the belt") : TEXT("CAUGHT ON THE BELT")); Put(FVector(-1200, -2890, 110)); }
+		break;
+	case 11: // down again: the one without a belt, the one that is served with the other, and the last
+		LookAt(StepTime < 1 ? FVector(-1200, -2700, 60) : StepTime < 2 ? FVector(1500, -2700, 60) : FVector(2700, -900, 60));
+		if (StepTime > 1 && StepTime < 2) { Put(FVector(1500, -2890, 110)); }
+		if (StepTime > 2) { Put(FVector(2890, -900, 110)); }
+		Hold(EKeys::X, FMath::Fmod(StepTime, 1.f) > 0.4f && FMath::Fmod(StepTime, 1.f) < 0.6f && StepTime < 3);
+		ShootAt(1.9f, TEXT("still-laid"));
+		if (StepTime > 3.4f) { Next(Crew->Hoists.IsEmpty() && Line.Ends.IsEmpty() && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("all down, the belt is back") : TEXT("NOT ALL DOWN")); Put(FVector(1260, -3240, 110)); }
+		break;
+	case 12:
+		Look(-90, 0);
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		ShootAt(1.8f, TEXT("shop"));
+		if (StepTime > 2.2f) { Next(TEXT("the shop")); }
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);

@@ -39,6 +39,7 @@ private:
 	/** Writes what was heard in the step that ends, and listens on. */
 	void Record(const FString& Name) const;
 	void PlayHoist();
+	void PlayBelt();
 	void PlayTools();
 	void PlayTaps();
 	void PlayWork();

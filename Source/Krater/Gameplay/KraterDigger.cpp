@@ -159,10 +159,10 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		{
 			SetDigging(true);
 		}
-		else if (Builder->Build())
+		else if (const bool bBelt = Builder->GetInHand() == EKraterMachine::Belt; Builder->Build())
 		{
 			Ears->Play(EKraterSound::Build);
-			Say(TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+			Say(bBelt ? TEXT("Bant kuruldu: üstündeki her vincin yükünü fırına taşır") : Crew().Belt.Serves(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 		}
 		else
 		{
@@ -527,11 +527,12 @@ void AKraterDigger::LeaveShop()
 	}
 	Shop = EKraterShop::None;
 	Ears->Play(EKraterSound::Click);
-	if (bBoughtMachine)
+	if (BoughtMachine != INDEX_NONE)
 	{
-		Builder->Take();
+		// A belt goes to a hoist: the one that was bought with it has to stand first
+		Builder->Take(Crew().GetHoistsWithoutBelt() == 0 && Crew().Stock.Held[EKraterMachine::Hoist] > 0 ? int32(EKraterMachine::Hoist) : BoughtMachine);
 	}
-	bBoughtMachine = false;
+	BoughtMachine = INDEX_NONE;
 }
 
 void AKraterDigger::TakeDown()
@@ -541,16 +542,27 @@ void AKraterDigger::TakeDown()
 	{
 		return;
 	}
-	const FKraterLoad Left = Hoist->TakeAll();
+	FKraterLoad Left = Hoist->TakeAll();
+	Crew().Hoists.Remove(Hoist);
+	Crew().Stock.Held[EKraterMachine::Hoist]++;
+	const int32 Side = FKraterBelt::SideOf(Hoist->GetSpot().Along);
+	TArray<double> Others;
+	for (const AKraterHoist* Other : Crew().Hoists)
+	{
+		if (FKraterBelt::SideOf(Other->GetSpot().Along) == Side)
+		{
+			Others.Add(FKraterBelt::WayOf(Other->GetSpot().Along));
+		}
+	}
+	const int32 Belts = Crew().Belt.Lines[Side].TakeUp(Others, Left);
+	Crew().Stock.Held[EKraterMachine::Belt] += Belts;
 	if (Left.Kg > 0 && Furnace)
 	{
 		Furnace->Burn(Left);
 	}
-	Crew().Hoists.Remove(Hoist);
-	Crew().Stock.Held[EKraterMachine::Hoist]++;
 	Hoist->Destroy();
 	Ears->Play(EKraterSound::Build, 0.8f, 0.85f);
-	Say(TEXT("Kovalı vinç söküldü: 4 ile yeniden kur"), false);
+	Say(Belts > 0 ? TEXT("Kovalı vinç ve boş kalan bandı söküldü: 4 ile yeniden kur") : TEXT("Kovalı vinç söküldü: 4 ile yeniden kur"), false);
 }
 
 AKraterVendor* AKraterDigger::GetVendorInReach() const
@@ -571,17 +583,18 @@ bool AKraterDigger::IsUnderHoist() const
 
 bool AKraterDigger::Buy(int32 Kind)
 {
-	const EKraterShop Sells = Kind == EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
+	const EKraterShop Sells = Kind >= EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
 	return Answer(Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Buy);
 }
 
 bool AKraterDigger::BuyMachine(int32 Machine)
 {
-	if (!Answer(Shop == EKraterShop::Machines && Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Sale))
+	const bool bUseful = Machine != EKraterMachine::Belt || !Crew().Stock.bOpen[Machine] || Crew().HasUseForBelt();
+	if (!Answer(Shop == EKraterShop::Machines && bUseful && Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Sale))
 	{
 		return false;
 	}
-	bBoughtMachine = Crew().Stock.Held[Machine] > 0;
+	BoughtMachine = Crew().Stock.Held[Machine] > 0 ? Machine : BoughtMachine;
 	return true;
 }
 

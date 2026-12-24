@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
+#include "KraterBeltWork.h"
 #include "KraterDay.h"
 #include "KraterStock.h"
 #include "KraterTuning.h"
@@ -17,20 +18,18 @@ class AKraterGameState : public AGameStateBase
 	GENERATED_BODY()
 
 public:
-	virtual void PostInitializeComponents() override
-	{
-		Super::PostInitializeComponents();
-		const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-		Money = Tune.StartMoney;
-		DayStart = FKraterDay::Until(Tune.StartHour, Tune);
-		Upgrades.Level[EKraterUpgrade::Tool] = FMath::Clamp(Tune.ToolLevel, 1, FKraterUpgrades::Top(EKraterUpgrade::Tool, Tune));
-	}
+	virtual void PostInitializeComponents() override;
 
 	/** What the crew's level of this kind gives. */
 	double Give(int32 Kind) const { return FKraterUpgrades::Give(Kind, Upgrades.Level[Kind], *GetDefault<UKraterTuning>()); }
 
 	/** The time of day, by the clock that all players share. */
 	FKraterDay GetDay() const { return FKraterDay::At(DayStart + GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()); }
+
+	/** How many of the hoists that stand are not over a belt. */
+	int32 GetHoistsWithoutBelt() const;
+	/** Whether one more belt would be of use: to a hoist that has none, or to one that still waits to be built. */
+	bool HasUseForBelt() const { return Stock.Held[EKraterMachine::Belt] < GetHoistsWithoutBelt() + Stock.Held[EKraterMachine::Hoist]; }
 
 	/** Seconds after dawn at which the game started. */
 	double DayStart = 0;
@@ -40,4 +39,6 @@ public:
 	/** The hoists that stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterHoist>> Hoists;
+	/** The belts that are laid, and all that is on them. */
+	FKraterBelt Belt;
 };

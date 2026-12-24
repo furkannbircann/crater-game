@@ -201,7 +201,10 @@ void FKraterField::Lower(int32 I, int32 J, int32 K, float To, FCut& Cut)
 	const double Volume = FMath::Max(0.0, Fill(Value) - Fill(To)) * Cell * Cell * Cell, Kg = Volume * KgPerCubicMetre;
 	const FVector P = PointAt(I, J, K);
 	Cut.Volume += Volume;
-	Cut.Load.Add({ Kg, Kg * LayerValue[LayerAt(P)] * Worth(P.Z) });
+	const int32 Layer = LayerAt(P);
+	Cut.Load.Kg += Kg;
+	Cut.Load.Value += Kg * LayerValue[Layer] * Worth(P.Z);
+	Cut.Load.Ground[FMath::Min<int32>(Layer, EKraterLayer::VoidGlass)] += Kg;
 	Value = To;
 	Cut.Low = FIntVector(FMath::Min(Cut.Low.X, I), FMath::Min(Cut.Low.Y, J), FMath::Min(Cut.Low.Z, K));
 	Cut.High = FIntVector(FMath::Max(Cut.High.X, I), FMath::Max(Cut.High.Y, J), FMath::Max(Cut.High.Z, K));
@@ -275,6 +278,7 @@ void FKraterField::LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Re
 			Crystal.bDug = true;
 			Result.Crystals.Add(N);
 			Result.Load.Add({ CrystalKg[Crystal.Kind], CrystalValue[Crystal.Kind] * Worth(P.Z) });
+			Result.Load.Crystals[Crystal.Kind]++;
 		}
 	}
 }

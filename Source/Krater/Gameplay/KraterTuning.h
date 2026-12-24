@@ -163,17 +163,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
 	float SaleStep = 0.2f;
 
-	/** Prices of the tool, the bag, the jetpack, the furnace and the hoist's level. */
+	/** Prices of the tool, the bag, the jetpack, the furnace, the hoist's level and the belt's level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 } };
+	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
 	float BenchReach = 3.f;
 
-	/** Prices of the machines: the bucket hoist. */
+	/** Prices of the machines: the bucket hoist and the belt. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
-	TArray<FKraterMachinePrice> MachinePrice = { { 20.f, 30.f, 5.f, 6 } };
+	TArray<FKraterMachinePrice> MachinePrice = { { 20.f, 30.f, 5.f, 6 }, { 150.f, 200.f, 2.f, 6 } };
 
 	/** Kilos a hoist lifts at level 1, and how many times more with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
@@ -214,6 +214,20 @@ public:
 	/** Buckets the hopper on the rim holds. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
 	float HopperTrips = 6.f;
+
+	/** Metres a second a belt runs at level 1, and how many times faster with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.1))
+	float BeltSpeed = 1.6f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float BeltSpeedStep = 1.15f;
+
+	/** The most kilos in each pile on a belt at level 1, and how many times more with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.1))
+	float BeltPile = 12.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float BeltPileStep = 1.7f;
 
 	/** How near the seller's stand has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
