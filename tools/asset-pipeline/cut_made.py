@@ -1,0 +1,80 @@
+"""Cuts sounds for the game out of takes that were generated for it.
+
+python tools/asset-pipeline/cut_made.py <folder with the takes> <out dir> [name ...]
+
+The takes were made by OpenAI's Sound plugin in Codex, from prompts written for this game; the chosen ones are in assets/audio/made,
+since the same prompt never gives the same sound twice. A game on Steam has to declare such sounds in its content survey.
+Writes S_Made<name>.wav files for import_sounds.py, as loud as the ones of make_sounds.py and cut_sounds.py.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy import signal
+from scipy.io import wavfile
+
+import cut_sounds
+from make_sounds import RATE, finish, loudness, seconds
+
+# How many versions to cut out of a take, and how long each may last in seconds
+ONCE = {
+    "Clank": (5, 0.8), "Land": (1, 1.2), "Pour": (3, 2.4), "Crystal": (1, 1.8), "Coin": (1, 1.4),
+    "No": (1, 0.8), "Click": (1, 0.25), "Dump": (1, 3.4), "Build": (1, 1.5),
+}
+LOOPS = ("Drill", "Grind", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Fire", "Deep")
+
+
+def events(x, count, long):
+    """The pieces of a take between its silences: the ones that are most like the others in loudness, each up to this long."""
+    step = seconds(0.01)
+    level = 20 * np.log10(np.sqrt(np.convolve(x ** 2, np.ones(step) / step, "same")) + 1e-6)
+    on = level > level.max() - 22
+    starts, last = [], -RATE
+    for at in np.flatnonzero(on):
+        if at - last > seconds(0.28):
+            starts.append(at)
+        last = at
+    pieces = []
+    for n, at in enumerate(starts):
+        begin = max(0, at - seconds(0.012))
+        end = min(len(x), begin + seconds(long), starts[n + 1] - seconds(0.06) if n + 1 < len(starts) else len(x))
+        piece = x[begin:end].copy()
+        out = min(seconds(0.12), len(piece) // 3)
+        piece[:96] *= np.linspace(0, 1, 96)
+        piece[-out:] *= np.cos(np.linspace(0, np.pi / 2, out)) ** 2
+        pieces.append(piece)
+    assert len(pieces) >= count, f"only {len(pieces)} of {count}"
+    loud = np.array([loudness(p)[0] for p in pieces])
+    best = sorted(np.argsort(np.abs(loud - np.median(loud)), kind="stable")[:count])
+    return [pieces[n] for n in best]
+
+
+def make(name, file):
+    """Every version of a sound, from one take."""
+    rate, x = wavfile.read(file)
+    assert rate == RATE, f"{file} has {rate} samples a second"
+    x = x.reshape(len(x), -1).mean(axis=1) / np.iinfo(x.dtype).max
+    if name in LOOPS:
+        cut_sounds.tapes[name] = x
+        yield name, finish(name, cut_sounds.endless(name, 0.5, len(x) / RATE - 1.9), True)
+        return
+    count, long = ONCE[name]
+    for n, piece in enumerate(events(x, count, long), 1):
+        piece = np.tanh(1.8 * piece / np.abs(piece).max())  # rounds off the tips, which would keep the rest of the sound quiet
+        yield name + (str(n) if count > 1 else ""), finish(name, piece, False)
+
+
+def main(takes, out, only):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    for file in sorted(Path(takes).glob("*.wav")):
+        if only and file.stem not in only:
+            continue
+        for name, x in make(file.stem, file):
+            wavfile.write(out / f"S_Made{name}.wav", RATE, (x * 32767).round().astype(np.int16))
+            most, mean = loudness(x)
+            print(f"{name:12} {len(x) / RATE:5.2f} s, loudest {most:6.1f}, mean {mean:6.1f}, peak {20 * np.log10(np.abs(x).max()):5.1f} dB")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3:])

@@ -7,7 +7,7 @@
 
 namespace
 {
-	/** Real ones are cut from recordings, the others are made out of numbers. The files are all equally loud, so these volumes are the whole mix. Sway is how far the pitch may differ from one time to the next. */
+	/** Real ones are cut from recordings, Made ones were generated, the others are made out of numbers. The files are all equally loud, so these volumes are the whole mix. Sway is how far the pitch may differ from one time to the next. */
 	struct FTakes
 	{
 		const TCHAR* Name;
@@ -15,11 +15,11 @@ namespace
 		float Volume, Sway;
 	};
 	constexpr FTakes KraterSounds[] = {
-		{ TEXT("RealDig"), 6, 1.3f, 0.06f }, { TEXT("RealClank"), 5, 1.f, 0.04f }, { TEXT("RealStep"), 8, 0.6f, 0.06f }, { TEXT("RealLand"), 1, 1.1f, 0.05f },
-		{ TEXT("Crystal"), 1, 1.1f, 0 }, { TEXT("RealCoin"), 1, 1.2f, 0 }, { TEXT("RealWrench"), 4, 1.4f, 0.05f }, { TEXT("No"), 1, 0.8f, 0 }, { TEXT("Click"), 1, 0.7f, 0 },
-		{ TEXT("RealPour"), 3, 1.2f, 0.04f }, { TEXT("RealDump"), 1, 2.2f, 0.04f }, { TEXT("RealShutter"), 1, 1.8f, 0 }, { TEXT("Build"), 1, 1.5f, 0 },
-		{ TEXT("RealDrill"), 1, 2.f }, { TEXT("RealGrind"), 1, 2.2f }, { TEXT("Laser"), 1, 1.8f }, { TEXT("Ion"), 1, 2.6f }, { TEXT("Gravity"), 1, 2.6f }, { TEXT("Singularity"), 1, 2.9f },
-		{ TEXT("Jet"), 1, 1.6f }, { TEXT("RealWinch"), 1, 2.f }, { TEXT("Fire"), 1, 1.2f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("Deep"), 1, 0.9f },
+		{ TEXT("RealDig"), 6, 1.3f, 0.06f }, { TEXT("MadeClank"), 5, 1.f, 0.04f }, { TEXT("RealStep"), 8, 0.6f, 0.06f }, { TEXT("MadeLand"), 1, 0.75f, 0.05f },
+		{ TEXT("MadeCrystal"), 1, 1.1f, 0 }, { TEXT("MadeCoin"), 1, 2.1f, 0 }, { TEXT("RealWrench"), 4, 1.4f, 0.05f }, { TEXT("MadeNo"), 1, 0.8f, 0 }, { TEXT("MadeClick"), 1, 0.7f, 0 },
+		{ TEXT("MadePour"), 3, 0.9f, 0.04f }, { TEXT("MadeDump"), 1, 2.2f, 0.04f }, { TEXT("RealShutter"), 1, 1.8f, 0 }, { TEXT("MadeBuild"), 1, 1.5f, 0 },
+		{ TEXT("MadeDrill"), 1, 2.f }, { TEXT("MadeGrind"), 1, 2.2f }, { TEXT("MadeLaser"), 1, 1.8f }, { TEXT("MadeIon"), 1, 2.6f }, { TEXT("MadeGravity"), 1, 2.6f }, { TEXT("MadeSingularity"), 1, 2.9f },
+		{ TEXT("MadeJet"), 1, 2.6f }, { TEXT("MadeWinch"), 1, 2.f }, { TEXT("MadeFire"), 1, 0.9f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("MadeDeep"), 1, 0.9f },
 	};
 	static_assert(UE_ARRAY_COUNT(KraterSounds) == int32(EKraterSound::Count));
 }

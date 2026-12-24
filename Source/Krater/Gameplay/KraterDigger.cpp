@@ -308,7 +308,7 @@ void AKraterDigger::Sound(float DeltaSeconds)
 
 	const UCharacterMovementComponent* Movement = GetCharacterMovement();
 	JetRun = FMath::FInterpTo(JetRun, bJumping && Movement->IsFalling() ? 1.f : 0.f, DeltaSeconds, 8.f);
-	Ears->Run(EKraterSound::Jet, JetRun, 0.75f + 0.25f * JetRun);
+	Ears->Run(EKraterSound::Jet, JetRun, 1 + 0.3f * JetRun);
 
 	const float Speed = Movement->Velocity.Size2D() / 100;
 	if (Movement->IsMovingOnGround() && Speed > 1)
