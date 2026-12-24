@@ -9,7 +9,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler
+from mathutils import Euler, Matrix
 
 
 def arguments():
@@ -427,15 +427,16 @@ def dirty(p, colour, rough, metal, bump, soil=0.25, reach=0.014):
     return colour, rough, metal, p.math("ADD", bump, p.math("MULTIPLY", cake, p.math("MULTIPLY", fine, 0.5 * min(1.0, soil * 3))))
 
 
-def painted(name, coat, stripes=None, rings=(), gloss=0.36, soil=0.22, chipped=1.0):
-    """Sheet metal under a coat that is chipped at the edges and scratched. Stripes warn between two places along X."""
+def painted(name, coat, stripes=None, rings=(), gloss=0.36, soil=0.22, chipped=1.0, flat=False):
+    """Sheet metal under a coat that is chipped at the edges and scratched. Stripes warn between two places along X; they wind round it, or run aslant over flat sides."""
     p = Paint(name)
     x, y, z = p.axes()
     big, fine = p.noise(14, detail=8), p.noise(140, detail=5)
     colour = p.mix(p.band(big, 0.3, 0.75), coat, tuple(c * 0.72 for c in coat))
     if stripes:
         slant = p.n("ShaderNodeMath", operation="FRACT")
-        p.put(slant.inputs[0], p.math("MULTIPLY", p.math("ADD", x, p.math("MULTIPLY", p.math("ARCTAN2", y, z), 10 * 0.036 / (2 * math.pi))), 1 / 0.036))
+        across = p.math("ADD", y, z) if flat else p.math("MULTIPLY", p.math("ARCTAN2", y, z), 10 * 0.036 / (2 * math.pi))
+        p.put(slant.inputs[0], p.math("MULTIPLY", p.math("ADD", x, across), 1 / 0.036))
         black = p.math("GREATER_THAN", slant.outputs[0], 0.5)
         inside = p.math("MULTIPLY", p.math("GREATER_THAN", x, stripes[0]), p.math("LESS_THAN", x, stripes[1]))
         colour = p.mix(inside, colour, p.mix(black, (0.80, 0.235, 0.022), (0.018, 0.014, 0.014)))
@@ -564,8 +565,8 @@ def held(name, objects, where, pitch, yaw, roll=0.0):
         o.matrix_world = before[o]
 
 
-def join(parts, name, weigh=False):
-    """One mesh out of the parts, with the sheets of all of them laid out side by side."""
+def join(parts, name, weigh=False, gap=0.004):
+    """One mesh out of the parts, with the sheets of all of them laid out side by side, this far apart."""
     for o in bpy.context.selected_objects:
         o.select_set(False)
     for o in parts:
@@ -581,14 +582,14 @@ def join(parts, name, weigh=False):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="SCALED", margin=0.004)
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="SCALED", margin=gap)
     bpy.ops.object.mode_set(mode="OBJECT")
     return obj
 
 
-def bake(obj, paints, name, side=2048, plain=()):
+def bake(obj, paints, name, side=2048, plain=(), size=1.0):
     """Turns the paints into a texture for the colour, one for occlusion, roughness and metal, and one for the bumps. Plain parts keep
-    their own material, for the game to colour."""
+    their own material, for the game to colour. What was modelled small comes out this many times bigger."""
     scene = bpy.context.scene
     scene.cycles.samples, scene.cycles.use_denoising = 12, False
     scene.render.bake.margin = 10
@@ -645,5 +646,6 @@ def bake(obj, paints, name, side=2048, plain=()):
     bpy.context.view_layer.objects.active = ready
     if plain:
         bpy.ops.object.join()
+    ready.data.transform(Matrix.Scale(size, 4))
     bpy.ops.export_scene.gltf(filepath=os.path.join(out(), f"SM_{name}.glb"), export_format="GLB", use_selection=True, export_tangents=True, export_animations=False)
     return ready

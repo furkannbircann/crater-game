@@ -3,21 +3,69 @@
 #include "KraterShapes.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
+#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 AKraterFurnace::AKraterFurnace()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
-	Glow->SetupAttachment(RootComponent);
-	Glow->SetRelativeLocation(FVector(0, 210, 130));
-	Glow->SetIntensityUnits(ELightUnits::Candelas);
-	Glow->SetLightColor(FLinearColor(1.f, 0.42f, 0.12f));
-	Glow->SetAttenuationRadius(1400.f);
-	Glow->SetCastShadows(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Model(TEXT("/Game/Krater/Machines/SM_Furnace.SM_Furnace"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sheet(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Fire(TEXT("/Game/Krater/Effects/M_Fire.M_Fire"));
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(RootComponent);
+	Body->SetStaticMesh(Model.Object);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	// Plain boxes to walk against, so that nobody catches on a screw or climbs into the fire. Size and middle in metres.
+	const FBox Walls[] = {
+		FBox(FVector(-2.52, -1.52, 0), FVector(2.52, 1.56, 0.44)), // what it stands on
+		FBox(FVector(-2.05, -1.35, 0.44), FVector(2.05, 1.10, 3.5)),
+		FBox(FVector(-1.53, 1.10, 0.44), FVector(1.53, 1.54, 3.55)), // the front with the door
+		FBox(FVector(-2.7, -0.35, 0.44), FVector(2.7, 1.15, 1.58)), // the ways in for a belt
+		FBox(FVector(-1.62, -0.98, 3.5), FVector(-0.18, 0.46, 6.06)),
+		FBox(FVector(0.6, -0.7, 3.5), FVector(1.4, 0.1, 5.4)),
+	};
+	for (int32 N = 0; N < UE_ARRAY_COUNT(Walls); N++)
+	{
+		UBoxComponent* Wall = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Wall%d"), N));
+		Wall->SetupAttachment(RootComponent);
+		Wall->SetRelativeLocation(Walls[N].GetCenter() * 100);
+		Wall->SetBoxExtent(Walls[N].GetExtent() * 100);
+		Wall->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+
+	for (int32 N = 0; N < 3; N++)
+	{
+		UStaticMeshComponent* Flame = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Flame%d"), N));
+		Flame->SetupAttachment(RootComponent);
+		Flame->SetStaticMesh(Sheet.Object);
+		Flame->SetMaterial(0, Fire.Object);
+		Flame->SetRelativeLocationAndRotation(FVector(0, 35 + N * 25, 137), FRotationMatrix::MakeFromZY(FVector::YAxisVector, FVector::ZAxisVector).Rotator());
+		Flame->SetRelativeScale3D(FVector(1.45, 1.15, 1));
+		Flame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Flame->SetCastShadow(false);
+		Flames.Add(Flame);
+	}
+	const auto Light = [this](const TCHAR* Name, const FVector& Place, float Reach)
+	{
+		UPointLightComponent* Lamp = CreateDefaultSubobject<UPointLightComponent>(Name);
+		Lamp->SetupAttachment(RootComponent);
+		Lamp->SetRelativeLocation(Place);
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetLightColor(FLinearColor(1.f, 0.42f, 0.12f));
+		Lamp->SetAttenuationRadius(Reach);
+		Lamp->SetCastShadows(false);
+		return Lamp;
+	};
+	Glow = Light(TEXT("Glow"), FVector(0, 210, 130), 1400);
+	Hearth = Light(TEXT("Hearth"), FVector(0, 70, 130), 180); // without shadows, so it must not reach through the walls
 	Speaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Speaker"));
 	Speaker->SetupAttachment(RootComponent);
 	Speaker->SetRelativeLocation(FVector(0, 120, 130));
@@ -27,42 +75,13 @@ AKraterFurnace::AKraterFurnace()
 void AKraterFurnace::BeginPlay()
 {
 	Super::BeginPlay();
-	using S = FKraterShape;
-	const FColor Dark = FColor::FromHex("4a3a44"), Red = FColor::FromHex("b8402c"), Black = FColor::FromHex("2b2027"), Cream = FColor::FromHex("f3d9b0"), Steel = FColor::FromHex("8d97a3"), Orange = FColor::FromHex("ff8a2b");
-	TArray<S> Parts = {
-		{ S::Box, { 5, 3, 0.4 }, Dark, { 0, 0, 0.2 } },
-		{ S::Box, { 4, 2.4, 2.6 }, Red, { 0, -0.1, 1.6 } },
-		{ S::Box, { 4.4, 2.7, 0.45 }, Black, { 0, -0.1, 3.05 } },
-		{ S::Box, { 0.5, 0.6, 2.3 }, Cream, { -1.35, 1.05, 1.5 } },
-		{ S::Box, { 0.5, 0.6, 2.3 }, Cream, { 1.35, 1.05, 1.5 } },
-		{ S::Box, { 3.2, 0.6, 0.5 }, Cream, { 0, 1.05, 2.45 } },
-		{ S::Cylinder, { 1.5, 1.5, 2.4 }, Red, { -0.9, -0.4, 4.3 } },
-		{ S::Cylinder, { 1.7, 1.7, 0.3 }, Black, { -0.9, -0.4, 5.5 } },
-		{ S::Cylinder, { 0.9, 0.9, 1.6 }, Steel, { 1, -0.4, 3.9 } },
-		{ S::Box, { 0.7, 1.3, 0.9 }, Steel, { -2.25, 0.4, 0.95 } },
-		{ S::Box, { 0.7, 1.3, 0.9 }, Steel, { 2.25, 0.4, 0.95 } },
-		{ S::Box, { 0.8, 1.4, 0.14 }, Orange, { -2.25, 0.4, 1.45 } },
-		{ S::Box, { 0.8, 1.4, 0.14 }, Orange, { 2.25, 0.4, 1.45 } },
-		{ S::Box, { 2.2, 0.1, 1.7 }, FColor::FromHex("ff7a1c"), { 0, 1.12, 1.3 }, FRotator::ZeroRotator, 0.3f },
-		{ S::Box, { 1.6, 0.12, 1.1 }, FColor::FromHex("ffc04a"), { 0, 1.14, 1.05 }, FRotator::ZeroRotator, 0.5f },
-	};
-	constexpr int32 Stripes = 11;
-	constexpr double Wide = 4.42 / Stripes;
-	for (int32 N = 0; N < Stripes; N++)
+	Embers = CastChecked<UMaterialInstanceDynamic>(UKraterShapes::Paint(this, FColor::FromHex("ff6418"), 1.3f, 0.6f));
+	Body->SetMaterial(1, Embers); // the second material of a model is for the game to colour
+	for (UStaticMeshComponent* Flame : Flames)
 	{
-		Parts.Add({ S::Box, { Wide, 2.72, 0.2 }, N % 2 ? Black : Orange, { (N + 0.5) * Wide - 2.21, -0.1, 2.72 } });
-	}
-	for (const S& Part : Parts)
-	{
-		UKraterShapes::Add(RootComponent, Part);
-	}
-	for (int32 N = 0; N < 5; N++)
-	{
-		const double Width = 0.55 + N % 2 * 0.15;
-		UStaticMeshComponent* Flame = UKraterShapes::Add(RootComponent, { S::Cone, { Width, Width * 0.5, 1 }, FColor::FromHex(N % 2 ? "ffe28a" : "ff9a2b"), { N * 0.4 - 0.8, 1.3, 0.9 }, FRotator::ZeroRotator, 0.7f });
-		Flame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Flame->SetCastShadow(false);
-		Flames.Add(Flame);
+		UMaterialInstanceDynamic* Fire = Flame->CreateDynamicMaterialInstance(0);
+		Fire->SetScalarParameterValue(TEXT("Seed"), 1.3f + Fires.Num() * 4.1f);
+		Fires.Add(Fire);
 	}
 }
 
@@ -71,17 +90,15 @@ void AKraterFurnace::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Flare = FMath::Max(0.f, Flare - DeltaSeconds * 2);
 	const float Time = GetWorld()->GetTimeSeconds();
-	for (int32 N = 0; N < Flames.Num(); N++)
+	for (int32 N = 0; N < Fires.Num(); N++)
 	{
-		const float Tall = (0.6f + 0.4f * FMath::Sin(Time * (7 + N) + N * 2)) * (1 + Flare * 0.9f);
-		FVector Size = Flames[N]->GetRelativeScale3D();
-		FVector Place = Flames[N]->GetRelativeLocation();
-		Size.Z = Tall;
-		Place.Z = 42 + Tall * 50; // the cone grows from its foot
-		Flames[N]->SetRelativeScale3D(Size);
-		Flames[N]->SetRelativeLocation(Place);
+		Fires[N]->SetScalarParameterValue(TEXT("Tall"), 0.68f + 0.07f * FMath::Sin(Time * (2 + N) + N * 2) + 0.35f * Flare);
+		Fires[N]->SetScalarParameterValue(TEXT("Bright"), 1 + 0.4f * Flare);
 	}
-	Glow->SetIntensity(4 + 0.7f * FMath::Sin(Time * 11) + 8 * Flare);
+	const float Flicker = FMath::Sin(Time * 11);
+	Embers->SetScalarParameterValue(TEXT("EmissiveStrength"), 1.3f + 0.2f * FMath::Sin(Time * 1.7f) + Flare);
+	Glow->SetIntensity(4 + 0.7f * Flicker + 8 * Flare);
+	Hearth->SetIntensity(1.2f + 0.2f * Flicker + 1.5f * Flare);
 	Speaker->Run(EKraterSound::Fire, 0.6f + 0.6f * Flare, 1 + 0.15f * Flare);
 }
 

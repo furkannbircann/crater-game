@@ -288,8 +288,9 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		break;
 	case 13: // the better furnace pays more for the same load
 		Look(-90, 6);
-		Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
-		if (StepTime > 2.8f) { Next(TEXT("sell at the better furnace")); }
+		ShootAt(0.5f, TEXT("hearth"));
+		Hold(EKeys::E, StepTime > 1.4f && StepTime < 1.6f); // the picture stalls the game for a moment
+		if (StepTime > 3.6f) { Next(TEXT("sell at the better furnace")); }
 		break;
 	case 14: // quieter, silent, back again
 		if (!FParse::Param(FCommandLine::Get(), TEXT("KraterSound"))) { FPlatformMisc::RequestExit(false); return; }

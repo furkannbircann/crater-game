@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams and of the fire, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -81,3 +81,24 @@ float s = pow(f, Soft);
 float wave = pow(0.5 + 0.5 * sin(6.2831853 * (P.z * 0.01 * Waves - T * Speed)), 3);
 return float4(Colour.rgb * s * (1 + wave * 1.5 * saturate(Waves)), saturate(s * Dim));
 """, {"Colour": (1, 0.1, 0.05, 1)}, {"Long": 1.0, "Soft": 2.0, "Dim": 0.4, "Waves": 0.0, "Speed": 0.0}, True)
+# Fire on an upright sheet a metre wide and tall: tongues that lick up and tear off. Seed keeps sheets behind each other apart.
+material("M_Fire", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, """
+struct FFlicker
+{
+	float Any(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+	float Soft(float2 p)
+	{
+		float2 i = floor(p), t = frac(p);
+		t = t * t * (3 - 2 * t);
+		return lerp(lerp(Any(i), Any(i + float2(1, 0)), t.x), lerp(Any(i + float2(0, 1)), Any(i + 1), t.x), t.y);
+	}
+} Flicker;
+float2 u = P.xy * 0.01 + 0.5;
+float rise = T * Speed + Seed;
+float n = Flicker.Soft(float2(u.x * 7 + Seed, u.y * 2.2 - rise * 1.7)) * 0.6 + Flicker.Soft(float2(u.x * 15 + Seed, u.y * 5 - rise * 2.8)) * 0.4;
+float x = u.x + (Flicker.Soft(float2(u.x * 3 + Seed, u.y * 2.5 - rise * 1.3)) - 0.5) * 0.34 * u.y;
+float tongue = Tall * lerp(0.12, 1, smoothstep(0, 1, Flicker.Soft(float2(x * 8 + Seed * 3, rise * 0.9)))) * sqrt(saturate(1 - abs(x - 0.5) * 2));
+float heat = saturate((1 - u.y / max(tongue, 0.01)) * 1.1 + (n - 0.5) * 1.5 - 0.12) * smoothstep(1, 0.8, u.y) * smoothstep(0, 0.22, u.y + 0.05);
+float3 light = lerp(Edge.rgb, Middle.rgb, smoothstep(0.15, 0.8, heat)) * (2.6 * heat * heat + 0.9 * smoothstep(0, 0.4, heat)) * Bright;
+return float4(light, saturate(heat * 0.35));
+""", {"Edge": (1, 0.10, 0.008, 1), "Middle": (1, 0.50, 0.10, 1)}, {"Long": 1.0, "Seed": 0.0, "Tall": 0.7, "Speed": 1.0, "Bright": 1.0}, True)

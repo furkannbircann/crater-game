@@ -14,14 +14,14 @@ namespace
 		int32 Count;
 		float Volume, Sway;
 	};
-	constexpr FTakes List[] = {
+	constexpr FTakes KraterSounds[] = {
 		{ TEXT("RealDig"), 6, 1.3f, 0.06f }, { TEXT("RealClank"), 5, 1.f, 0.04f }, { TEXT("RealStep"), 8, 0.6f, 0.06f }, { TEXT("RealLand"), 1, 1.1f, 0.05f },
 		{ TEXT("Crystal"), 1, 1.1f, 0 }, { TEXT("RealCoin"), 1, 1.2f, 0 }, { TEXT("Buy"), 1, 1.1f, 0 }, { TEXT("No"), 1, 0.8f, 0 }, { TEXT("Click"), 1, 0.7f, 0 },
 		{ TEXT("RealPour"), 3, 1.2f, 0.04f }, { TEXT("RealDump"), 1, 2.2f, 0.04f }, { TEXT("Build"), 1, 1.5f, 0 },
 		{ TEXT("RealDrill"), 1, 2.f }, { TEXT("RealGrind"), 1, 2.2f }, { TEXT("Laser"), 1, 1.8f }, { TEXT("Ion"), 1, 2.6f }, { TEXT("Gravity"), 1, 2.6f }, { TEXT("Singularity"), 1, 2.9f },
 		{ TEXT("Jet"), 1, 1.6f }, { TEXT("RealWinch"), 1, 2.f }, { TEXT("Fire"), 1, 1.2f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("Deep"), 1, 0.9f },
 	};
-	static_assert(UE_ARRAY_COUNT(List) == int32(EKraterSound::Count));
+	static_assert(UE_ARRAY_COUNT(KraterSounds) == int32(EKraterSound::Count));
 }
 
 FKraterAir FKraterAir::At(float Metres)
@@ -34,7 +34,7 @@ UKraterSpeaker::UKraterSpeaker()
 {
 	if (HasAnyFlags(RF_ClassDefaultObject))
 	{
-		for (const FTakes& Takes : List)
+		for (const FTakes& Takes : KraterSounds)
 		{
 			for (int32 N = 1; N <= Takes.Count; N++)
 			{
@@ -51,9 +51,9 @@ USoundWave* UKraterSpeaker::Find(EKraterSound Sound, int32 Take)
 	int32 First = 0;
 	for (int32 N = 0; N < int32(Sound); N++)
 	{
-		First += List[N].Count;
+		First += KraterSounds[N].Count;
 	}
-	return Take >= 0 && Take < List[int32(Sound)].Count ? GetDefault<UKraterSpeaker>()->Waves[First + Take] : nullptr;
+	return Take >= 0 && Take < KraterSounds[int32(Sound)].Count ? GetDefault<UKraterSpeaker>()->Waves[First + Take] : nullptr;
 }
 
 void UKraterSpeaker::SetReach(float Near, float Far)
@@ -87,7 +87,7 @@ USoundAttenuation* UKraterSpeaker::GetWay()
 
 void UKraterSpeaker::Play(EKraterSound Sound, float Volume, float Pitch)
 {
-	const FTakes& Takes = List[int32(Sound)];
+	const FTakes& Takes = KraterSounds[int32(Sound)];
 	LastTake = (LastTake + FMath::RandRange(1, FMath::Max(1, Takes.Count - 1))) % Takes.Count; // never the same one twice in a row
 	UGameplayStatics::SpawnSoundAttached(Find(Sound, LastTake), this, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Takes.Volume * Volume, Pitch * FMath::FRandRange(1 - Takes.Sway, 1 + Takes.Sway), 0, GetWay());
 }
@@ -113,7 +113,7 @@ void UKraterSpeaker::Run(EKraterSound Sound, float Volume, float Pitch)
 		Voice->AttenuationSettings = GetWay();
 		Voice->RegisterComponent();
 	}
-	Voice->SetVolumeMultiplier(List[int32(Sound)].Volume * Volume);
+	Voice->SetVolumeMultiplier(KraterSounds[int32(Sound)].Volume * Volume);
 	Voice->SetPitchMultiplier(Pitch);
 	if (!Voice->IsPlaying())
 	{
