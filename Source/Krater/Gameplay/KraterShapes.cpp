@@ -11,16 +11,17 @@ UKraterShapes::UKraterShapes()
 {
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Default(TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque.MI_Default_Opaque"));
-	Forms = { Cube.Object, Cylinder.Object, Cone.Object };
+	Forms = { Cube.Object, Cylinder.Object };
 	Lit = Default.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Blend(TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Blend.MI_Default_Blend"));
+	SeeThrough = Blend.Object;
 }
 
-UMaterialInterface* UKraterShapes::Paint(UObject* Owner, const FColor& Colour, float Glow, float Roughness)
+UMaterialInterface* UKraterShapes::Paint(UObject* Owner, const FColor& Colour, float Glow, float Roughness, float Opacity)
 {
-	const FLinearColor Linear = FLinearColor::FromSRGBColor(Colour);
-	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(GetDefault<UKraterShapes>()->Lit, Owner);
+	const FLinearColor Linear = FLinearColor::FromSRGBColor(Colour).CopyWithNewOpacity(Opacity);
+	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Opacity < 1 ? GetDefault<UKraterShapes>()->SeeThrough : GetDefault<UKraterShapes>()->Lit, Owner);
 	Paint->SetVectorParameterValue(TEXT("BaseColorFactor"), Linear);
 	Paint->SetVectorParameterValue(TEXT("EmissiveFactor"), Linear);
 	Paint->SetScalarParameterValue(TEXT("EmissiveStrength"), Glow);

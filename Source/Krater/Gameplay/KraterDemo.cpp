@@ -424,15 +424,24 @@ void AKraterDemo::PlayHoist()
 		if (StepTime > 2.2f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT BUILT") : TEXT("built")); Put(FVector(1360, -1650, 110)); }
 		break;
 	case 4: // digging beside the bucket
-		if (StepTime < 9 || StepTime > 11) { Look(117 + 70 * FMath::Sin(StepTime * 1.7f), -66); }
+		if (StepTime > 10.2f) // held up in the air beside the tower, to see the bucket tip into the chute
+		{
+			Put(FVector(1610, -2210, 430));
+			Look(-154, -14);
+			const double Kg = Crew->Hoists[0]->GetHopper().Kg;
+			if (Kg > HopperWas && StepTime > 10.4f && Poured == 0) { Poured = StepTime; }
+			HopperWas = Kg;
+			if (Poured > 0) { ShootAt(Poured + 0.05f, TEXT("tipping")); ShootAt(Poured + 0.3f, TEXT("pouring")); }
+		}
+		else if (StepTime < 9) { Look(117 + 70 * FMath::Sin(StepTime * 1.7f), -66); }
 		else
 		{
 			const FRotator View = (GetWorld()->GetGameStateChecked<AKraterGameState>()->Hoists[0]->GetBucketPlace() + FVector(0, 0, 60) - Digger->GetPawnViewLocation()).Rotation();
 			Look(View.Yaw, View.Pitch);
 		}
-		Hold(EKeys::LeftMouseButton, (StepTime > 0.5f && StepTime < 9) || (StepTime > 11 && StepTime < 15));
+		Hold(EKeys::LeftMouseButton, StepTime > 0.5f && StepTime < 9);
 		ShootAt(9.4f, TEXT("bucket"));
-		if (StepTime > 21) { Next(TEXT("dig beside the bucket")); Put(FVector(1720, -2060, 110)); }
+		if (StepTime > 18) { Next(TEXT("dig beside the bucket")); Put(FVector(1720, -2060, 110)); }
 		break;
 	case 5: // the hoist from the side
 		Look(-125, 10);

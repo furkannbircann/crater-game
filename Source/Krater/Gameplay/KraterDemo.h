@@ -53,6 +53,9 @@ private:
 	int32 Pressed = 0;
 	float StepTime = 0;
 	float ShotTime = -1;
+	/** The hopper's kilos a moment ago, and when the bucket was tipped into it. */
+	double HopperWas = 0;
+	float Poured = 0;
 	int32 Frames = 0;
 	float FrameSeconds = 0;
 	float WorstFrame = 0;

@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "KraterLumps.generated.h"
 
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /** Clods of ground on their way from one place to another. Only for the eye: what is carried is counted elsewhere. */
@@ -15,8 +16,11 @@ class UKraterLumps : public USceneComponent
 public:
 	UKraterLumps();
 
-	/** Throws one clod in an arc between two places in the world, after a delay in seconds. */
-	void Throw(const FVector& From, const FVector& To, float Delay = 0);
+	/** Seconds a clod is on its way. */
+	static constexpr float Flight = 0.42f;
+
+	/** Throws one clod between two places in the world, after a delay in seconds and in an arc of this many centimetres. */
+	void Throw(const FVector& From, const FVector& To, float Delay = 0, float Arc = 60);
 
 	virtual void TickComponent(float DeltaSeconds, ELevelTick Type, FActorComponentTickFunction* Function) override;
 
@@ -26,9 +30,12 @@ private:
 		FVector From, To;
 		float Time;
 		float Size;
+		float Arc;
 	};
 	TArray<FLump> Lumps;
 
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Clod;
 	/** Clods that have been drawn before and can be drawn again. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Drawn;

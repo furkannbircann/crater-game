@@ -96,12 +96,9 @@ void AKraterVendor::BeginPlay()
 	USceneComponent* Small = NewObject<USceneComponent>(this);
 	Small->SetupAttachment(RootComponent);
 	Small->SetRelativeLocationAndRotation(FVector(118, 0, 63), FRotator(0, 50, 0));
-	Small->SetRelativeScale3D(FVector(0.33));
+	Small->SetRelativeScale3D(FVector(0.28));
 	Small->RegisterComponent();
-	for (UStaticMeshComponent* Part : FKraterHoistModel::Build(Small, 3.4).Parts)
-	{
-		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	}
+	FKraterHoistModel::Build(Small, 3.4);
 
 	UWidgetComponent* Sign = NewObject<UWidgetComponent>(this);
 	Sign->SetupAttachment(RootComponent);

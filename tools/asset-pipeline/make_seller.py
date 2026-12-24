@@ -31,15 +31,6 @@ def corrugated(long, tall, deep=0.036, thick=0.010):
     return plate(line + [(x, y + thick) for x, y in line[::-1]], tall, 0)
 
 
-def gear(part, r, thick, teeth, place, turn=(0, 0, 0)):
-    t = thick / 2
-    web = [(-1.3 * t, 0.0001), (-1.3 * t, 0.24 * r), (-0.4 * t, 0.27 * r), (-0.4 * t, 0.72 * r), (-t, 0.76 * r), (-t, 0.90 * r)]
-    part.grid(moved(lathe(web + [(-x, y) for x, y in web[::-1]], 40, 0.03 * r), place, turn), 0.3, ring=True)
-    points, faces = block((thick * 0.96, 0.105 * r * 36 / teeth, 0.17 * r), 0.012 * r, 1)
-    for n in range(teeth):
-        part.solid((moved(moved(points, (0, 0, 0.95 * r)), (0, 0, 0), (n * 360 / teeth, 0, 0)), faces), place, turn, 0.3)
-
-
 def drum(part, x, y):
     side = [(0.0, 0.0001), (0.0, 0.275), (0.012, 0.292), (0.030, 0.285), (0.275, 0.285), (0.290, 0.297), (0.305, 0.285), (0.575, 0.285), (0.590, 0.297), (0.605, 0.285), (0.850, 0.285), (0.868, 0.292), (0.880, 0.280), (0.862, 0.270), (0.858, 0.0001)]
     part.grid(standing(side, (x, y, 0), 48, 0.004), ring=True)

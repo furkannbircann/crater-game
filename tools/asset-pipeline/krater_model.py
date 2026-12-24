@@ -401,6 +401,15 @@ def crate_of(part, x, y, z):
         part.solid(side, (x + a, y, z), (90, 0, 90))
 
 
+def gear(part, r, thick, teeth, place, turn=(0, 0, 0)):
+    t = thick / 2
+    web = [(-1.3 * t, 0.0001), (-1.3 * t, 0.24 * r), (-0.4 * t, 0.27 * r), (-0.4 * t, 0.72 * r), (-t, 0.76 * r), (-t, 0.90 * r)]
+    part.grid(moved(lathe(web + [(-x, y) for x, y in web[::-1]], 40, 0.03 * r), place, turn), 0.3, ring=True)
+    points, faces = block((thick * 0.96, 0.105 * r * 36 / teeth, 0.17 * r), 0.012 * r, 1)
+    for n in range(teeth):
+        part.solid((moved(moved(points, (0, 0, 0.95 * r)), (0, 0, 0), (n * 360 / teeth, 0, 0)), faces), place, turn, 0.3)
+
+
 # ---------------------------------------------------------------- paint
 class Paint:
     """A material whose colour, roughness, metal and bumps are kept as sockets, so that each can be baked alone."""

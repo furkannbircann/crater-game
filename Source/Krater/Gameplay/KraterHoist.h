@@ -7,34 +7,40 @@
 
 class AKraterGround;
 class UKraterSpeaker;
+class UStaticMesh;
 class UStaticMeshComponent;
 
-/** The parts of a hoist that move. */
+/** The parts of a hoist that move. Each hangs from the one that carries it. */
 USTRUCT()
 struct FKraterHoistModel
 {
 	GENERATED_BODY()
 
+	/** All that turns on top of the tower: cab, winch and boom. */
 	UPROPERTY(Transient)
-	TObjectPtr<USceneComponent> Boom;
+	TObjectPtr<UStaticMeshComponent> Head;
 	UPROPERTY(Transient)
-	TObjectPtr<USceneComponent> Drum;
+	TObjectPtr<UStaticMeshComponent> Drum;
 	UPROPERTY(Transient)
-	TObjectPtr<USceneComponent> Bucket;
+	TObjectPtr<UStaticMeshComponent> Trolley;
+	/** Holds the bucket, with its origin where the bucket stands. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Hook;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Bucket;
+	/** The ground in the bucket and in the hopper. */
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Heap;
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> Cable;
-	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Pile;
-	/** Every painted part, the moving ones included. */
+	/** Two that the hook hangs on, and one from the winch to the trolley. */
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> Parts;
+	TArray<TObjectPtr<UStaticMeshComponent>> Ropes;
 
-	/** Builds a hoist under a component. It looks along Y, with a boom of this many metres. */
+	/** Builds a hoist under a component, without anything to walk against. It looks along Y, with a boom of this many metres. */
 	static FKraterHoistModel Build(USceneComponent* Root, double BoomLength);
-	/** Hangs the bucket: how far out along the boom, how high, how full it is and how full the hopper is, from 0 to 1. */
-	void Pose(double Out, double Height, double BucketFull, double HopperFull) const;
+	/** Hangs the bucket: how far out along the boom, how high, how far tipped, how full it is and how full the hopper is, the last three from 0 to 1. */
+	void Pose(double Out, double Height, double Tipped, double BucketFull, double HopperFull) const;
 };
 
 /**
@@ -69,11 +75,16 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	friend FKraterHoistModel;
+
 	FKraterHoistPower GetPower() const;
 	void Place(const FKraterHoistSpot& NewSpot);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterSpeaker> Speaker;
+	/** What a model is built from. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> Pieces;
 	UPROPERTY(Transient)
 	FKraterHoistModel Model;
 	UPROPERTY(Transient)
@@ -89,4 +100,6 @@ private:
 	float LumpTime = 0;
 	/** How fast the winch turns, as a share of its full speed. */
 	float Winding = 0;
+	/** How far the bucket is tipped over the chute, from 0 to 1. */
+	float Tipped = 0;
 };
