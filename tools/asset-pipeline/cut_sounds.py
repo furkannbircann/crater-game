@@ -16,13 +16,13 @@ from scipy.io import wavfile
 
 from make_sounds import RATE, finish, high_pass, loudness, low_pass, put, seconds
 
-SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN = "1305", "1084", "1022", "0510", "0184", "0708", "0339"
+SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964"
 tapes = {}
 
 
 def load(folder):
     warnings.filterwarnings("ignore", category=wavfile.WavFileWarning) # the files carry notes that are not sound
-    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN):
+    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH):
         rate, x = wavfile.read(folder / f"{name}.wav")
         x = x.reshape(len(x), -1).mean(axis=1) / np.iinfo(x.dtype).max
         tapes[name] = signal.resample_poly(x, 160, 147) if rate == 44100 else x
@@ -95,6 +95,9 @@ def make():
     yield "Pour3", heavy(mix(1.3, (0, 0.8, falls[1]), (0.14, 1, falls[5]), (0.3, 0.8, falls[4]), (0.42, 0.5, falls[0])), 0.6)
     yield "Dump", heavy(mix(2.4, (0, 0.7, slow(cut(SHOVEL_ON_STONE, 10.3, 0.6, 0.3), 2)), *((0.09 * k, 1 - 0.07 * k, slow(falls[k % 6], 1.25 + 0.1 * (k % 3))) for k in range(11))), 1)
     yield "Coin", cut(COIN, 0, 0.5, 0.2)
+    # An impact wrench on compressed air, one squeeze of the trigger each, driving the new part home
+    for n, (at, long) in enumerate(((0.15, 0.72), (2.3, 0.62), (4.1, 0.78), (6.2, 0.86)), 1):
+        yield f"Wrench{n}", heavy(cut(WRENCH, at, long, 0.2), 0.7, 420)
     # A small drill in concrete, slowed down to the size of a machine for rock, over its own rumble at a fifth of the speed
     motor, rumble = (slow(tapes[DRILL][seconds(at):seconds(at + 14 / times)], times)[:seconds(13)] for at, times in ((12, 2), (28, 5)))
     rumble = low_pass(rumble, 260)

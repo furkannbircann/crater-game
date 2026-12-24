@@ -1,4 +1,4 @@
-"""What the scripts that model the tools share: building meshes out of sheets, painting them, pictures and the bake.
+"""What the scripts that model the tools and machines share: building meshes out of sheets, painting them, pictures and the bake.
 
 Metres. X runs from the hand to the tip and Z is up.
 """
@@ -283,6 +283,92 @@ def dome(at, up, radius, tall, sides=20):
     return np.array(rows)
 
 
+# ---------------------------------------------------------------- machines
+UP = (0, -90, 0)  # stands a round piece on its end
+FRONT = (90, 0, 0)  # turns a plate that lies on the ground to look along -Y
+
+
+class Big(Part):
+    """A part of a machine. It is written down at its real size but built this much smaller, where the paints of the tools fit it, and
+    grows back in the bake."""
+    small = 1 / 8
+
+    def build(self, merge=1e-5, flat=False):
+        self.points, self.grain = [p * Big.small for p in self.points], [g * Big.small for g in self.grain]
+        return super().build(merge, flat)
+
+
+def plate(outline, thick, bevel=0.02, segments=2, without=()):
+    """A slab with this outline in X and Y and broken edges. Sides that nobody sees are left out."""
+    bm = bmesh.new()
+    face = bm.faces.new([bm.verts.new((x, y, -thick / 2)) for x, y in outline])
+    side = bmesh.ops.extrude_face_region(bm, geom=[face])
+    bmesh.ops.translate(bm, verts=[v for v in side["geom"] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, thick))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    sharp = [e for e in bm.edges if e.calc_face_angle(0) > math.radians(35)]
+    if bevel:
+        bmesh.ops.bevel(bm, geom=sharp, offset=bevel, segments=segments, profile=0.5, affect="EDGES")
+    bm.normal_update()
+    for way in without:
+        far = max(sum(a * b for a, b in zip(f.calc_center_median(), way)) for f in bm.faces)
+        gone = [f for f in bm.faces if sum(a * b for a, b in zip(f.normal, way)) > 0.99 and sum(a * b for a, b in zip(f.calc_center_median(), way)) > far - 0.02]
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+    bm.verts.index_update()
+    shape = np.array([v.co[:] for v in bm.verts]), [[v.index for v in f.verts] for f in bm.faces]
+    bm.free()
+    return shape
+
+
+def rounded(corners, sides=7):
+    """An outline through (x, y, radius) corners."""
+    out = []
+    for k, (x, y, r) in enumerate(corners):
+        at = np.array([x, y], float)
+        if r <= 0:
+            out.append(at)
+            continue
+        a, b = np.array(corners[k - 1][:2]) - at, np.array(corners[(k + 1) % len(corners)][:2]) - at
+        a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+        for t in np.linspace(0, math.pi / 2, sides):  # right angles only
+            out.append(at + a * r * (1 - math.sin(t)) + b * r * (1 - math.cos(t)))
+    return out
+
+
+def box(x0, x1, y0, y1, r=0.0):
+    return rounded([(x0, y0, r), (x1, y0, r), (x1, y1, r), (x0, y1, r)])
+
+
+def big_screw(radius):
+    """The tools' cap screw with fewer points, as there are many of them."""
+    outside = lathe([(-0.3 * radius, radius), (0.75 * radius, radius), (0.75 * radius, 0.6 * radius)], 12, 0.1 * radius, light=True)
+    a = np.arange(12) / 12 * 2 * math.pi + math.pi
+    six = math.cos(math.pi / 6) / np.cos((a % (math.pi / 3)) - math.pi / 6)
+    hole = [np.stack([np.full(12, x * radius), k * radius * six * np.sin(a), k * radius * six * np.cos(a)], -1) for x, k in ((0.72, 0.58), (0.25, 0.56), (0.25, 0.01))]
+    return np.concatenate([outside, np.array(hole)])
+
+
+def screwed(part, radius, place, turn=(0, 0, 0)):
+    part.grid(moved(big_screw(radius), place, turn), 0.4, ring=True)
+
+
+def standing(profile, at, sides=48, b=0.010, shape=None):
+    """A round piece from heights and radii."""
+    return moved(lathe(profile, sides, b, shape), at, UP)
+
+
+def pipe(points, radius, n=60, sides=24, times=30, ribs=None):
+    line = smooth_path(points, n, times)
+    r = np.full(n, float(radius)) if ribs is None else radius + ribs * np.sin(np.arange(n) * 2.1)
+    return sweep(line, np.array([squared(q, q, 2.0, sides) for q in r]), (0.13, 0.97, 0.2))
+
+
+def arch(half, spring, foot, sides=20):
+    """The outline of an arched hole, from its right foot over the top to its left foot."""
+    a = np.linspace(0, math.pi, sides)
+    return [(half, foot)] + [(half * math.cos(t), spring + half * math.sin(t)) for t in a] + [(-half, foot)]
+
+
 # ---------------------------------------------------------------- paint
 class Paint:
     """A material whose colour, roughness, metal and bumps are kept as sockets, so that each can be baked alone."""
@@ -427,8 +513,9 @@ def dirty(p, colour, rough, metal, bump, soil=0.25, reach=0.014):
     return colour, rough, metal, p.math("ADD", bump, p.math("MULTIPLY", cake, p.math("MULTIPLY", fine, 0.5 * min(1.0, soil * 3))))
 
 
-def painted(name, coat, stripes=None, rings=(), gloss=0.36, soil=0.22, chipped=1.0, flat=False):
-    """Sheet metal under a coat that is chipped at the edges and scratched. Stripes warn between two places along X; they wind round it, or run aslant over flat sides."""
+def painted(name, coat, stripes=None, rings=(), gloss=0.36, soil=0.22, chipped=1.0, flat=False, holes=None):
+    """Sheet metal under a coat that is chipped at the edges and scratched. Stripes warn between two places along X; they wind round it, or run
+    aslant over flat sides. Holes are so far apart along X and Z, and so wide."""
     p = Paint(name)
     x, y, z = p.axes()
     big, fine = p.noise(14, detail=8), p.noise(140, detail=5)
@@ -454,6 +541,11 @@ def painted(name, coat, stripes=None, rings=(), gloss=0.36, soil=0.22, chipped=1
         gap = p.line(x, rings, 0.0011)
         colour, rough, bump = p.mix(gap, colour, (0.010, 0.008, 0.008)), p.mix(gap, rough, 0.8), p.math("SUBTRACT", bump, p.math("MULTIPLY", gap, 1.4))
         metal = p.mix(gap, metal, 0.0)
+    if holes:
+        off = [p.math("SUBTRACT", p.math("FRACT", p.math("DIVIDE", v, holes[0])), 0.5) for v in (x, z)]
+        far = p.math("SQRT", p.math("ADD", p.math("MULTIPLY", off[0], off[0]), p.math("MULTIPLY", off[1], off[1])))
+        gap = p.band(far, holes[1] / holes[0] * 0.55, holes[1] / holes[0] * 0.45)
+        colour, rough, metal, bump = p.mix(gap, colour, (0.006, 0.005, 0.005)), p.mix(gap, rough, 0.9), p.mix(gap, metal, 0.0), p.math("SUBTRACT", bump, p.math("MULTIPLY", gap, 1.6))
     colour, rough, metal, bump = dirty(p, colour, rough, metal, bump, soil)
     p.end(colour, rough, metal, bump, 0.0006)
     return p
@@ -486,6 +578,40 @@ def metal(name, tone=(0.40, 0.385, 0.37), rough=(0.26, 0.46), cast=False, soil=0
     bump = p.math("MULTIPLY", fine, 0.9) if cast else p.math("MULTIPLY", turned, 0.14)
     colour, shine, bare, bump = dirty(p, colour, shine, p.mix(stain, 1.0, 0.3), bump, soil)
     p.end(colour, shine, bare, bump, 0.0006)
+    return p
+
+
+def timber(name, painted):
+    """An ash shaft gone dark where the hands and the dirt have been. Painted, the wood shows only where it is rubbed off."""
+    p = Paint(name)
+    wear = p.wear()
+    rings = p.noise(3.6, (0.45, 17, 17), 5, 0.5, 0.7)
+    lines = p.n("ShaderNodeMath", operation="FRACT")
+    p.put(lines.inputs[0], p.math("MULTIPLY", rings, 7.0))
+    late = p.band(lines.outputs[0], 0.15, 0.95)
+    fibre, pores = p.noise(7, (1.1, 75, 75), 6, 0.75), p.noise(16, (0.9, 60, 60), 4, 0.7, 0.0, (4, 4, 1))
+    big, fine = p.noise(9, detail=8, shift=(1, 5, 3)), p.noise(130, detail=5)
+    colour = p.mix(late, (0.285, 0.150, 0.066), (0.155, 0.072, 0.029))
+    colour = p.mix(p.math("MULTIPLY", p.band(fibre, 0.42, 0.72), 0.45), colour, (0.37, 0.215, 0.105))
+    colour = p.mix(p.math("MULTIPLY", p.band(pores, 0.60, 0.70), 0.75), colour, (0.075, 0.032, 0.014))
+    grime = p.math("ADD", p.math("MULTIPLY", wear, 0.34), p.math("MULTIPLY", p.band(big, 0.40, 0.72), 0.55))
+    colour = p.mix(p.math("MULTIPLY", grime, 0.80, True), colour, (0.062, 0.030, 0.015))
+    rough = p.mix(wear, p.mix(fibre, 0.52, 0.74), p.mix(fibre, 0.30, 0.48))
+    bump = p.math("SUBTRACT", p.math("ADD", p.math("MULTIPLY", fibre, 0.32), p.math("MULTIPLY", late, 0.12)), p.math("MULTIPLY", p.band(pores, 0.58, 0.70), 0.42))
+    scar = p.band(p.noise(13, (0.5, 5, 5), 3, 0.5, 0.8, (7, 1, 1)), 0.665, 0.70)
+    colour, bump = p.mix(p.math("MULTIPLY", scar, 0.5), colour, (0.40, 0.25, 0.135)), p.math("SUBTRACT", bump, p.math("MULTIPLY", scar, 0.55))
+    if painted:
+        chip = p.math("ADD", p.math("MULTIPLY", wear, 0.30), p.math("ADD", p.math("MULTIPLY", p.math("SUBTRACT", big, 0.5), 1.0), p.math("MULTIPLY", p.math("SUBTRACT", p.noise(20, (0.6, 7, 7), 8, 0.75), 0.5), 1.1)))
+        coat = p.band(chip, 0.17, 0.13)
+        orange = p.mix(p.band(big, 0.3, 0.75), (0.80, 0.205, 0.022), (0.56, 0.125, 0.015))
+        colour, rough = p.mix(coat, colour, orange), p.mix(coat, rough, p.mix(fine, 0.34, 0.50))
+        bump = p.mix(coat, bump, p.math("ADD", 0.75, p.math("MULTIPLY", fibre, 0.08)))
+    corner = p.hollow(0.014)
+    soil = p.band(p.math("ADD", p.math("MULTIPLY", p.math("SUBTRACT", p.noise(34, detail=9, rough=0.7), 0.5), 1.5), p.math("MULTIPLY", corner, 1.3)), 0.40, 0.66)
+    soil = p.math("MAXIMUM", soil, p.math("MULTIPLY", p.band(p.noise(14, detail=8, shift=(3, 3, 3)), 0.42, 0.72), 0.34))
+    colour, rough = p.mix(soil, colour, tuple(c * 0.8 for c in SOIL)), p.mix(soil, rough, 0.95)
+    bump = p.math("ADD", bump, p.math("MULTIPLY", soil, p.math("MULTIPLY", fine, 0.7)))
+    p.end(colour, rough, 0.0, bump, 0.0008)
     return p
 
 
@@ -649,3 +775,27 @@ def bake(obj, paints, name, side=2048, plain=(), size=1.0):
     ready.data.transform(Matrix.Scale(size, 4))
     bpy.ops.export_scene.gltf(filepath=os.path.join(out(), f"SM_{name}.glb"), export_format="GLB", use_selection=True, export_tangents=True, export_animations=False)
     return ready
+
+
+def machine(name, parts, plain, paints, views, lamp, side=4096):
+    """Takes pictures of a machine that stands on the ground and has a lamp somewhere, or bakes it for the game and saves it."""
+    print("TRIS", {o.name: sum(len(f.vertices) - 2 for f in o.data.polygons) for o in parts + plain})
+    if arguments()[1] == "look":
+        light = bpy.data.objects.new("Lamp", bpy.data.lights.new("Lamp", "POINT"))
+        light.data.color, light.data.energy, light.data.shadow_soft_size, light.location = lamp[0], lamp[1] * Big.small ** 2, 0.2 * Big.small, [c * Big.small for c in lamp[2]]
+        bpy.context.scene.collection.objects.link(light)
+        bpy.ops.mesh.primitive_plane_add(size=8)
+        ground = bpy.data.materials.new("Ground")
+        ground.use_nodes = True
+        next(n for n in ground.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*SOIL, 1)
+        bpy.context.object.data.materials.append(ground)
+        for view, eye, target, lens in views:
+            if not os.environ.get("ONLY") or view in os.environ["ONLY"]:
+                picture(view, [c * Big.small for c in eye], [c * Big.small for c in target], lens, (960, 720))
+        return
+    ready = bake(join(parts, name, True, 0.0015), tuple(paints), name, side, plain, 1 / Big.small)
+    print("TRIS", name, sum(len(f.vertices) - 2 for f in ready.data.polygons))
+    bpy.data.objects.remove(ready)
+    for image in list(bpy.data.images):
+        bpy.data.images.remove(image)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out(), name.lower() + ".blend"), compress=True)

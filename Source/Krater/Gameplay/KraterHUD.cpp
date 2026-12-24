@@ -4,6 +4,7 @@
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterHoist.h"
+#include "KraterTablet.h"
 #include "KraterText.h"
 #include "SKraterShop.h"
 #include "KraterBuilder.h"
@@ -12,7 +13,9 @@
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/GameViewportClient.h"
+#include "Widgets/SViewport.h"
 #include "GameFramework/PlayerController.h"
 #include "Fonts/SlateFontInfo.h"
 #include "UObject/ConstructorHelpers.h"
@@ -37,34 +40,50 @@ void AKraterHUD::Write(const FString& Text, float X, float Y, int32 Size, const 
 	Canvas->DrawItem(Item);
 }
 
-/** Opens the screen for a player who stepped up to a shop, and closes it for nobody. */
-void AKraterHUD::ShowShop(AKraterDigger* Digger)
+/** Gives the mouse and the keys to the shop the player stepped up to, and back to the game after it. */
+void AKraterHUD::ShowShops(AKraterDigger* Digger)
 {
 	APlayerController* Player = GetOwningPlayerController();
-	UGameViewportClient* View = GetWorld()->GetGameViewport();
-	if (!Player || !View || (Digger != nullptr) == Shop.IsValid())
+	if (!Player || !Digger)
 	{
 		return;
 	}
-	if (Digger)
+	if (Screens.IsEmpty())
 	{
-		Shop = SNew(SKraterShop, Digger);
-		View->AddViewportWidgetContent(Shop.ToSharedRef(), 10);
+		for (const EKraterShop Place : { EKraterShop::Bench, EKraterShop::Machines })
+		{
+			Digger->GetTablet(Place)->Show(Screens.Add(Place, SNew(SKraterShop, Digger, Place)).ToSharedRef());
+		}
+	}
+	if (Open != Digger->GetShop())
+	{
+		Open = Digger->GetShop();
 		Player->FlushPressedKeys(); // or a key held now would stay down for the game
-		Player->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Shop));
+		if (Open != EKraterShop::None)
+		{
+			Screens[Open]->Open();
+			Player->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Screens[Open]));
+		}
+		else
+		{
+			Player->SetInputMode(FInputModeGameOnly());
+		}
 	}
-	else
+	const TSharedPtr<SViewport> View = GetWorld()->GetGameViewport() ? GetWorld()->GetGameViewport()->GetGameViewportWidget() : nullptr;
+	if (Open != EKraterShop::None && View && View->HasAnyUserFocus())
 	{
-		View->RemoveViewportWidgetContent(Shop.ToSharedRef());
-		Shop.Reset();
-		Player->SetInputMode(FInputModeGameOnly());
+		FSlateApplication::Get().SetAllUserFocus(Screens[Open], EFocusCause::SetDirectly); // a click beside the tablet took the keys away from it
 	}
-	Player->SetShowMouseCursor(Shop.IsValid());
+	Player->SetShowMouseCursor(Open != EKraterShop::None && Player->PlayerCameraManager->BlendTimeToGo <= 0);
 }
 
 void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
-	ShowShop(nullptr);
+	if (APlayerController* Player = GetOwningPlayerController(); Player && Open != EKraterShop::None)
+	{
+		Player->SetInputMode(FInputModeGameOnly());
+		Player->SetShowMouseCursor(false);
+	}
 	Super::EndPlay(Reason);
 }
 
@@ -93,8 +112,8 @@ void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
-	ShowShop(Digger && Digger->GetShop() != EKraterShop::None ? Digger : nullptr);
-	if (!Canvas || !Digger || Shop)
+	ShowShops(Digger);
+	if (!Canvas || !Digger || Open != EKraterShop::None || PlayerOwner->PlayerCameraManager->BlendTimeToGo > 0)
 	{
 		return;
 	}

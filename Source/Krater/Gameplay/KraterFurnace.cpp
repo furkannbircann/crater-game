@@ -3,7 +3,6 @@
 #include "KraterShapes.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
-#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -23,23 +22,14 @@ AKraterFurnace::AKraterFurnace()
 	Body->SetStaticMesh(Model.Object);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	// Plain boxes to walk against, so that nobody catches on a screw or climbs into the fire. Size and middle in metres.
-	const FBox Walls[] = {
+	UKraterShapes::AddWalls(this, {
 		FBox(FVector(-2.52, -1.52, 0), FVector(2.52, 1.56, 0.44)), // what it stands on
 		FBox(FVector(-2.05, -1.35, 0.44), FVector(2.05, 1.10, 3.5)),
 		FBox(FVector(-1.53, 1.10, 0.44), FVector(1.53, 1.54, 3.55)), // the front with the door
 		FBox(FVector(-2.7, -0.35, 0.44), FVector(2.7, 1.15, 1.58)), // the ways in for a belt
 		FBox(FVector(-1.62, -0.98, 3.5), FVector(-0.18, 0.46, 6.06)),
 		FBox(FVector(0.6, -0.7, 3.5), FVector(1.4, 0.1, 5.4)),
-	};
-	for (int32 N = 0; N < UE_ARRAY_COUNT(Walls); N++)
-	{
-		UBoxComponent* Wall = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Wall%d"), N));
-		Wall->SetupAttachment(RootComponent);
-		Wall->SetRelativeLocation(Walls[N].GetCenter() * 100);
-		Wall->SetBoxExtent(Walls[N].GetExtent() * 100);
-		Wall->SetCollisionProfileName(TEXT("BlockAll"));
-	}
+	});
 
 	for (int32 N = 0; N < 3; N++)
 	{

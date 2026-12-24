@@ -1,4 +1,5 @@
 #include "KraterShapes.h"
+#include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -38,6 +39,18 @@ UStaticMeshComponent* UKraterShapes::Add(USceneComponent* Parent, const FKraterS
 	Part->SetRelativeScale3D(Shape.Size); // the engine's shapes are one metre across
 	Part->RegisterComponent();
 	return Part;
+}
+
+void UKraterShapes::AddWalls(AActor* Owner, TConstArrayView<FBox> Walls)
+{
+	for (int32 N = 0; N < Walls.Num(); N++)
+	{
+		UBoxComponent* Wall = Owner->CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Wall%d"), N));
+		Wall->SetupAttachment(Owner->GetRootComponent());
+		Wall->SetRelativeLocation(Walls[N].GetCenter() * 100);
+		Wall->SetBoxExtent(Walls[N].GetExtent() * 100);
+		Wall->SetCollisionProfileName(TEXT("BlockAll"));
+	}
 }
 
 UStaticMesh* UKraterShapes::MakeCrystal(UObject* Owner)

@@ -4,7 +4,9 @@
 #include "GameFramework/HUD.h"
 #include "KraterHUD.generated.h"
 
-/** Money, depth, what to do next, the bag, what E does here, and the last thing the player was told. Opens the shop screens. */
+enum class EKraterShop : uint8;
+
+/** Money, depth, what to do next, the bag, what E does here, and the last thing the player was told. Puts the shops on their tablets. */
 UCLASS()
 class AKraterHUD : public AHUD
 {
@@ -23,9 +25,11 @@ private:
 	/** Counts up to the crew's money, so a sale can be watched. */
 	double ShownMoney = 0;
 
-	/** The screen of the shop the player stands at. */
-	TSharedPtr<class SKraterShop> Shop;
-	void ShowShop(class AKraterDigger* Digger);
+	/** What is on the tablet of each shop. */
+	TMap<EKraterShop, TSharedPtr<class SKraterShop>> Screens;
+	/** The shop that the mouse and the keys belong to now. */
+	EKraterShop Open{};
+	void ShowShops(class AKraterDigger* Digger);
 	/** What to do next, and whether it can be done now. */
 	FString Goal(const class AKraterGameState& Crew, bool& bOutReady) const;
 

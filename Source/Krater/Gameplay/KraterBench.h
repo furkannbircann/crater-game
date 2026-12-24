@@ -4,6 +4,10 @@
 #include "GameFramework/Actor.h"
 #include "KraterBench.generated.h"
 
+class AKraterTablet;
+class USpotLightComponent;
+class UStaticMeshComponent;
+
 /**
  * The workbench beside the furnace, where the crew's upgrades are bought.
  * Implements design/game-brief.md, Core loop: "Tezgâhta kendini yükselt".
@@ -18,7 +22,16 @@ public:
 
 	/** Whether someone standing here can work at it. */
 	bool IsInReach(const FVector& Place) const;
+	/** What its shop is run from. */
+	AKraterTablet* GetTablet() const { return Tablet; }
 
-protected:
+private:
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterTablet> Tablet;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<USpotLightComponent> Lamp;
+
 	virtual void BeginPlay() override;
 };

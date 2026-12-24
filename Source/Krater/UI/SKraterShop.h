@@ -5,9 +5,10 @@
 
 class AKraterDigger;
 class AKraterGameState;
+enum class EKraterShop : uint8;
 
 /**
- * The screen of the workbench or of the machine seller: a row for each thing on sale, with what there is now, what the
+ * What the tablet of the workbench or of the machine seller shows: a row for each thing on sale, with what there is now, what the
  * next step brings and its price. Reads the crew's levels as it is drawn and asks the player's character to buy; it
  * changes nothing itself.
  */
@@ -17,8 +18,10 @@ public:
 	SLATE_BEGIN_ARGS(SKraterShop) {}
 	SLATE_END_ARGS()
 
-	/** Shows what the shop the player stands at has on sale. */
-	void Construct(const FArguments& Args, AKraterDigger* InDigger);
+	/** Shows what this shop has on sale. */
+	void Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop Shop);
+	/** Starts a new visit. The screen itself stays on its tablet between visits. */
+	void Open();
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event) override;
@@ -36,7 +39,7 @@ private:
 		TFunction<FText()> Now;
 		TFunction<FText()> Next;
 		TFunction<TOptional<double>()> Price;
-		TFunction<void()> Buy;
+		TFunction<bool()> Buy;
 		/** Leaves the row out while it answers false. */
 		TFunction<bool()> OnSale = [] { return true; };
 	};
@@ -53,4 +56,6 @@ private:
 	TSharedPtr<SWidget> First;
 	/** A closing key went down on this screen. It closes as the key comes up, so the game does not see the same press. */
 	bool bClosing = false;
+	/** When the player came to it, in the world's seconds. */
+	double CameAt = 0;
 };

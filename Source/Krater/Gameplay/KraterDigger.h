@@ -17,6 +17,7 @@ class UInputMappingContext;
 class UKraterBuilder;
 class UKraterSpeaker;
 class UKraterTool;
+class AKraterTablet;
 class UReverbEffect;
 class USpotLightComponent;
 struct FInputActionValue;
@@ -67,6 +68,8 @@ public:
 	void TakeDown();
 	/** The shop the player stands at. Its screen shows while this is so. */
 	EKraterShop GetShop() const { return Shop; }
+	/** What a shop is run from. */
+	AKraterTablet* GetTablet(EKraterShop At) const;
 	/** Ends the shopping. A machine just bought goes into the hand. */
 	void LeaveShop();
 	/** Buys the next level of an EKraterUpgrade with the crew's money, at the shop that has it. */
@@ -146,6 +149,8 @@ private:
 
 	EKraterShop Shop = EKraterShop::None;
 	bool bBoughtMachine = false;
+	/** How far the tool is put away while the hands are at a shop, from 0 to 1. */
+	float Away = 0;
 	bool bDigging = false;
 	/** Whether the last bite went into the ground, and where. */
 	bool bCutting = false;

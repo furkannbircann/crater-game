@@ -219,6 +219,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
 	float VendorReach = 3.8f;
 
+	/** Seconds E has to be held for a shop to close when it is let go. A shorter press leaves the shop open. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
+	float PeekTime = 1.f;
+
 	/** Money a new game starts with: raise it to try the upgrades. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
 	float StartMoney = 0.f;

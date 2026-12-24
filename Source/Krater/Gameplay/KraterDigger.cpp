@@ -7,10 +7,12 @@
 #include "KraterHoist.h"
 #include "KraterLumps.h"
 #include "KraterSpeaker.h"
+#include "KraterTablet.h"
 #include "KraterTool.h"
 #include "KraterTuning.h"
 #include "KraterVendor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "EnhancedInputComponent.h"
@@ -270,7 +272,10 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	}
 	const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	Builder->Look(Camera->GetComponentLocation(), GetControlRotation().Vector(), Ground->ToField(Feet), *Ground);
-	Tool->SetHiddenInGame(Builder->IsBuilding(), true);
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	const bool bLeaning = Shop != EKraterShop::None || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
+	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
+	Tool->SetHiddenInGame(Builder->IsBuilding() || Away >= 1, true);
 	Cooldown = FMath::Max(0.f, Cooldown - DeltaSeconds);
 	if (bDigging && Cooldown <= 0)
 	{
@@ -283,6 +288,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	}
 	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool]);
 	Tool->Work(FMath::Square(Cooldown / StrokeTime), bCutting && Cooldown > 0, CutAt, DeltaSeconds);
+	Tool->AddRelativeLocation(FVector(0, 0, -70 * FMath::Square(Away)));
 	Sound(DeltaSeconds);
 }
 
@@ -491,11 +497,24 @@ void AKraterDigger::Use()
 		Ears->Play(EKraterSound::Click);
 		SetDigging(false);
 		Builder->PutAway();
+		if (APlayerController* Player = Cast<APlayerController>(GetController()))
+		{
+			GetTablet(Shop)->LeanIn(Player);
+		}
 	}
+}
+
+AKraterTablet* AKraterDigger::GetTablet(EKraterShop At) const
+{
+	return At == EKraterShop::Machines ? Vendor->GetTablet() : Bench->GetTablet();
 }
 
 void AKraterDigger::LeaveShop()
 {
+	if (APlayerController* Player = Cast<APlayerController>(GetController()))
+	{
+		GetTablet(Shop)->LeanOut(Player);
+	}
 	Shop = EKraterShop::None;
 	Ears->Play(EKraterSound::Click);
 	if (bBoughtMachine)

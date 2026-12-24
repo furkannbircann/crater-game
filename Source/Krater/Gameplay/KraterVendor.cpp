@@ -2,6 +2,7 @@
 #include "KraterGameState.h"
 #include "KraterHoist.h"
 #include "KraterShapes.h"
+#include "KraterTablet.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
@@ -46,6 +47,9 @@ void AKraterVendor::BeginPlay()
 		{ S::Box, { 5.8, 2.7, 0.14 }, Cream, { 0, 0.05, 3.42 }, { 0, 0, 3 } },
 		{ S::Cylinder, { 2.1, 2.1, 0.5 }, Black, { 0.9, -0.05, 0.55 } },
 		{ S::Cylinder, { 2.16, 2.16, 0.08 }, Orange, { 0.9, -0.05, 0.82 } },
+		{ S::Box, { 0.42, 0.42, 0.05 }, Black, { -0.72, 0.9, 0.325 } }, // the post its tablet stands on
+		{ S::Cylinder, { 0.1, 0.1, 0.7 }, Dark, { -0.72, 0.9, 0.67 } },
+		{ S::Box, { 0.36, 0.32, 0.04 }, Black, { -0.72, 0.9, 1.03 } },
 	};
 	constexpr int32 Stripes = 11;
 	for (int32 N = 0; N < Stripes; N++)
@@ -107,6 +111,7 @@ void AKraterVendor::BeginPlay()
 	Sign->SetRelativeLocationAndRotation(FVector(0, 145, 400), FRotator(0, 90, 0));
 	Sign->SetRelativeScale3D(FVector(0.55f));
 	Sign->RegisterComponent();
+	Tablet = GetWorld()->SpawnActor<AKraterTablet>(GetActorLocation() + FVector(-72, 94, 105), FRotator::ZeroRotator);
 }
 
 void AKraterVendor::Tick(float DeltaSeconds)

@@ -3,7 +3,6 @@
 blender -b --factory-startup -P make_furnace.py -- <out dir> [look | bake]
 
 Metres. The mouth looks along -Y, X is to its right and Z is up; it stands on the origin.
-Everything is written down at its real size but built at an eighth of it, where the paints of the tools fit it, and grows back in the bake.
 """
 import math
 import os
@@ -16,92 +15,13 @@ import numpy as np
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from krater_model import *
 
-MODE = arguments()[1]
-SMALL = 1 / 8
-UP = (0, -90, 0)  # stands a round piece on its end
-FRONT = (90, 0, 0)  # turns a plate that lies on the ground to look forward
+Big.small = 1 / 8
 rng = np.random.default_rng(7)
-
-
-class Big(Part):
-    def build(self, merge=1e-5, flat=False):
-        self.points, self.grain = [p * SMALL for p in self.points], [g * SMALL for g in self.grain]
-        return super().build(merge, flat)
-
-
-def plate(outline, thick, bevel=0.02, segments=2, without=()):
-    """A slab with this outline in X and Y and broken edges. Sides that nobody sees are left out."""
-    bm = bmesh.new()
-    face = bm.faces.new([bm.verts.new((x, y, -thick / 2)) for x, y in outline])
-    side = bmesh.ops.extrude_face_region(bm, geom=[face])
-    bmesh.ops.translate(bm, verts=[v for v in side["geom"] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, thick))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.normal_update()
-    sharp = [e for e in bm.edges if e.calc_face_angle(0) > math.radians(35)]
-    bmesh.ops.bevel(bm, geom=sharp, offset=bevel, segments=segments, profile=0.5, affect="EDGES")
-    bm.normal_update()
-    for way in without:
-        far = max(sum(a * b for a, b in zip(f.calc_center_median(), way)) for f in bm.faces)
-        gone = [f for f in bm.faces if sum(a * b for a, b in zip(f.normal, way)) > 0.99 and sum(a * b for a, b in zip(f.calc_center_median(), way)) > far - 0.02]
-        bmesh.ops.delete(bm, geom=gone, context="FACES")
-    bm.verts.index_update()
-    shape = np.array([v.co[:] for v in bm.verts]), [[v.index for v in f.verts] for f in bm.faces]
-    bm.free()
-    return shape
-
-
-def rounded(corners, sides=7):
-    """An outline through (x, y, radius) corners."""
-    out = []
-    for k, (x, y, r) in enumerate(corners):
-        at = np.array([x, y], float)
-        if r <= 0:
-            out.append(at)
-            continue
-        a, b = np.array(corners[k - 1][:2]) - at, np.array(corners[(k + 1) % len(corners)][:2]) - at
-        a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
-        for t in np.linspace(0, math.pi / 2, sides):  # right angles only
-            out.append(at + a * r * (1 - math.sin(t)) + b * r * (1 - math.cos(t)))
-    return out
-
-
-def box(x0, x1, y0, y1, r=0.0):
-    return rounded([(x0, y0, r), (x1, y0, r), (x1, y1, r), (x0, y1, r)])
-
-
-def big_screw(radius):
-    """The tools' cap screw with fewer points, as there are many of them."""
-    outside = lathe([(-0.3 * radius, radius), (0.75 * radius, radius), (0.75 * radius, 0.6 * radius)], 12, 0.1 * radius, light=True)
-    a = np.arange(12) / 12 * 2 * math.pi + math.pi
-    six = math.cos(math.pi / 6) / np.cos((a % (math.pi / 3)) - math.pi / 6)
-    hole = [np.stack([np.full(12, x * radius), k * radius * six * np.sin(a), k * radius * six * np.cos(a)], -1) for x, k in ((0.72, 0.58), (0.25, 0.56), (0.25, 0.01))]
-    return np.concatenate([outside, np.array(hole)])
-
-
-def screwed(part, radius, place, turn=(0, 0, 0)):
-    part.grid(moved(big_screw(radius), place, turn), 0.4, ring=True)
-
-
-def standing(profile, at, sides=48, b=0.010, shape=None):
-    """A round piece from heights and radii."""
-    return moved(lathe(profile, sides, b, shape), at, UP)
-
-
-def pipe(points, radius, n=60, sides=24, times=30, ribs=None):
-    line = smooth_path(points, n, times)
-    r = np.full(n, float(radius)) if ribs is None else radius + ribs * np.sin(np.arange(n) * 2.1)
-    return sweep(line, np.array([squared(q, q, 2.0, sides) for q in r]), (0.13, 0.97, 0.2))
 
 
 # ---------------------------------------------------------------- the pieces
 MOUTH, SPRING = 0.98, 1.32  # half the width of the hole in the front plate, and where its arch begins
 BACK = 0.10
-
-
-def arch(half, spring, foot, sides=20):
-    """The outline of an arched hole, from its right foot over the top to its left foot."""
-    a = np.linspace(0, math.pi, sides)
-    return [(half, foot)] + [(half * math.cos(t), spring + half * math.sin(t)) for t in a] + [(-half, foot)]
 
 
 def coat_parts(material):
@@ -348,24 +268,6 @@ paints = {
 hot = glowing("M_FurnaceHot", (1.0, 0.20, 0.02), 1.5)
 parts = [coat_parts(paints["coat"].m), warning(paints["warning"].m), iron(paints["iron"].m), steel(paints["steel"].m), dark(paints["dark"].m), bricks(paints["clay"].m), coal(paints["coal"].m)]
 plain = [embers(hot), lights(hot)]
-print("TRIS", {o.name: sum(len(f.vertices) - 2 for f in o.data.polygons) for o in parts + plain})
-if MODE == "look":
-    fire = bpy.data.objects.new("Fire", bpy.data.lights.new("Fire", "POINT"))
-    fire.data.energy, fire.data.color, fire.data.shadow_soft_size, fire.location = 1.6, (1.0, 0.42, 0.12), 0.03, [c * SMALL for c in (0, -0.75, 1.35)]
-    bpy.context.scene.collection.objects.link(fire)
-    bpy.ops.mesh.primitive_plane_add(size=8)
-    ground = bpy.data.materials.new("Ground")
-    ground.use_nodes = True
-    next(n for n in ground.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*SOIL, 1)
-    bpy.context.object.data.materials.append(ground)
-    for name, eye, target, lens in (("front", (-2.6, -6.6, 1.8), (0.0, 0, 2.55), 26), ("side", (6.2, -4.6, 2.3), (0, 0, 2.5), 26), ("back", (-5.6, 5.8, 2.6), (0, 0, 2.5), 26), ("mouth", (0.5, -3.7, 1.7), (0.25, 0, 1.5), 30)):
-        if not os.environ.get("ONLY") or name in os.environ["ONLY"]:
-            picture(name, [c * SMALL for c in eye], [c * SMALL for c in target], lens, (960, 720))
-else:
-    whole = join(parts, "Furnace", True, 0.0015)
-    ready = bake(whole, tuple(paints.values()), "Furnace", 4096, plain, 1 / SMALL)
-    print("TRIS Furnace", sum(len(f.vertices) - 2 for f in ready.data.polygons))
-    bpy.data.objects.remove(ready)
-    for image in list(bpy.data.images):
-        bpy.data.images.remove(image)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out(), "furnace.blend"), compress=True)
+machine("Furnace", parts, plain, paints.values(), (
+    ("front", (-2.6, -6.6, 1.8), (0.0, 0, 2.55), 26), ("side", (6.2, -4.6, 2.3), (0, 0, 2.5), 26),
+    ("back", (-5.6, 5.8, 2.6), (0, 0, 2.5), 26), ("mouth", (0.5, -3.7, 1.7), (0.25, 0, 1.5), 30)), ((1.0, 0.42, 0.12), 102, (0, -0.75, 1.35)))

@@ -18,7 +18,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Slate/SceneViewport.h"
 #include "UnrealClient.h"
+#include "Widgets/SViewport.h"
 
 AKraterDemo::AKraterDemo()
 {
@@ -27,7 +29,7 @@ AKraterDemo::AKraterDemo()
 
 void AKraterDemo::ShootAt(float Seconds, const TCHAR* Name)
 {
-	if (ShotTime < 0 && StepTime > Seconds)
+	if (ShotTime < Seconds && StepTime > Seconds)
 	{
 		ShotTime = StepTime;
 		FString Folder;
@@ -76,6 +78,25 @@ void AKraterDemo::Press(const TArray<FKey>& Keys, float From)
 	}
 }
 
+void AKraterDemo::Click(float X, float Y, float From, int32 Nth)
+{
+	if (Pressed != Nth || StepTime < From)
+	{
+		return;
+	}
+	Pressed++;
+	const TSharedPtr<SViewport> View = GetWorld()->GetGameViewport()->GetGameViewportWidget();
+	const FGeometry& Area = View->GetCachedGeometry();
+	const FVector2D Place = Area.LocalToAbsolute(Area.GetLocalSize() * FVector2D(X, Y));
+	const FPointerEvent Event(0, FSlateApplication::CursorPointerIndex, Place, Place, { EKeys::LeftMouseButton }, EKeys::LeftMouseButton, 0, FModifierKeysState());
+	FSlateApplication& Slate = FSlateApplication::Get();
+	const FWidgetPath Path = Slate.LocateWindowUnderMouse(Place, Slate.GetInteractiveTopLevelWindows());
+	UE_LOG(LogKrater, Display, TEXT("KraterDemo: click on %s"), Path.IsValid() ? *Path.GetLastWidget()->GetTypeAsString() : TEXT("nothing"));
+	Slate.ProcessMouseMoveEvent(FPointerEvent(0, FSlateApplication::CursorPointerIndex, Place, Place - FVector2D(4, 0), {}, EKeys::Invalid, 0, FModifierKeysState()));
+	Slate.ProcessMouseButtonDownEvent(nullptr, Event);
+	Slate.ProcessMouseButtonUpEvent(Event);
+}
+
 void AKraterDemo::MoveMouse(float X, float Y) const
 {
 	const FInputDeviceId Mouse = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
@@ -91,7 +112,11 @@ void AKraterDemo::Look(float Yaw, float Pitch) const
 
 void AKraterDemo::Walk(const FVector& To) const
 {
-	Digger->AddMovementInput((To - Digger->GetActorLocation()).GetSafeNormal2D());
+	const FVector Way = To - Digger->GetActorLocation();
+	if (Way.Size2D() > 30) // or it would run back and forth over the place
+	{
+		Digger->AddMovementInput(Way.GetSafeNormal2D());
+	}
 }
 
 void AKraterDemo::Next(const TCHAR* Measured)
@@ -188,6 +213,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		PlayHoist();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
+	{
+		PlayTaps();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTools")))
 	{
 		PlayTools();
@@ -232,7 +262,7 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	case 3: // to the furnace
 		Look(StepTime < 2 ? -136 : -90, 6);
 		ShootAt(1.4f, TEXT("furnace"));
-		if (StepTime > 2 && FVector::Dist2D(Digger->GetActorLocation(), FVector(0, -2390, 0)) > 30) { Walk(FVector(0, -2390, 0)); }
+		if (StepTime > 2) { Walk(FVector(0, -2390, 0)); }
 		if (StepTime > 4.5f) { Next(TEXT("at the furnace")); }
 		break;
 	case 4: // emptying the bag
@@ -243,20 +273,22 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		break;
 	case 5: // round the furnace to the workbench
 		Look(-76, 2);
-		if (StepTime > 1.6f || FVector::Dist2D(Digger->GetActorLocation(), FVector(450, -2450, 0)) > 30) { Walk(StepTime > 1.6f ? FVector(600, -2900, 0) : FVector(450, -2450, 0)); }
-		ShootAt(2.7f, TEXT("bench"));
-		if (StepTime > 3) { Next(TEXT("at the workbench")); }
+		Walk(StepTime > 1.6f ? FVector(600, -2900, 0) : FVector(450, -2450, 0));
+		ShootAt(1.2f, TEXT("bench_far")); ShootAt(2.9f, TEXT("bench"));
+		if (StepTime > 4) { Next(TEXT("at the workbench")); }
 		break;
 	case 6: // choosing with the keys alone
 		Hold(EKeys::E, StepTime < 0.2f);
-		ShootAt(1, TEXT("shop"));
+		ShootAt(0.3f, TEXT("leaning")); ShootAt(1.2f, TEXT("shop"));
 		Press({ EKeys::Enter, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Enter }, 1.6f);
 		if (StepTime > 4) { Next(TEXT("buy")); }
 		break;
 	case 7:
+		Click(0.5f, 0.45f, 0.2f, 0); // the second row
+		Click(0.02f, 0.5f, 1, 1); // beside the tablet, which must keep the keys
+		if (Pressed >= 2) { Press({ EKeys::E, EKeys::E, EKeys::E }, 1.3f); } // only the third is left
 		ShootAt(0.3f, TEXT("bought"));
-		Press({ EKeys::E }, 0.8f);
-		if (StepTime > 1.6f) { Next(Digger->GetShop() != EKraterShop::None ? TEXT("STILL AT THE BENCH") : TEXT("leave the bench")); }
+		if (StepTime > 3) { Next(Digger->GetShop() != EKraterShop::None ? TEXT("STILL AT THE BENCH") : TEXT("leave the bench")); }
 		break;
 	case 8: // walking over the hole must drop into it
 		Look(90, -40);
@@ -301,6 +333,38 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);
+	}
+}
+
+/** Goes to the workbench and back with E as a keyboard sends it: down, again and again while it is held, and up to whatever has the keys by then. */
+void AKraterDemo::PlayTaps()
+{
+	// How long E is held in each step, and whether the tablet must be in front of the eyes at the end of it
+	constexpr struct { float Held; bool bOpen; const TCHAR* Name; } Taps[] = {
+		{ 0, false, TEXT("before") }, { 0.08f, true, TEXT("first tap") }, { 0.08f, false, TEXT("tap to close") }, { 0.08f, true, TEXT("tap to open again") }, { 0.08f, false, TEXT("tap to close again") },
+		{ 0.7f, true, TEXT("slow press") }, { 0.08f, false, TEXT("tap to close once more") }, { 1.6f, false, TEXT("held, then let go") }, { 0.08f, true, TEXT("tap after that") } };
+	if (Step >= UE_ARRAY_COUNT(Taps))
+	{
+		FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (Step == 0 && StepTime < 4)
+	{
+		Put(FVector(600, -2900, 90));
+		Look(-90, 0);
+	}
+	const bool bDown = StepTime < Taps[Step].Held;
+	if (bDown || Pressed > 0)
+	{
+		const FKeyEvent Event(EKeys::E, FModifierKeysState(), 0u, Pressed > 0, 'E', 'E');
+		bDown ? FSlateApplication::Get().ProcessKeyDownEvent(Event) : FSlateApplication::Get().ProcessKeyUpEvent(Event);
+		Pressed = bDown;
+	}
+	if (StepTime > (Step == 0 ? 5.f : Taps[Step].Held + 1.2f))
+	{
+		const bool bOpen = Digger->GetShop() != EKraterShop::None;
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s, %s"), Taps[Step].Name, bOpen ? TEXT("open") : TEXT("closed"), bOpen == Taps[Step].bOpen ? TEXT("right") : TEXT("WRONG"));
+		Next(Taps[Step].Name);
 	}
 }
 

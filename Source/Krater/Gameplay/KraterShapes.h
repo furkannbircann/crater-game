@@ -39,6 +39,9 @@ public:
 	/** Adds one part to an actor that is already in the world. */
 	static UStaticMeshComponent* Add(USceneComponent* Parent, const FKraterShape& Shape);
 
+	/** Plain boxes to walk against in a model's place, so that nobody catches on its small parts. In metres; for an actor's constructor. */
+	static void AddWalls(AActor* Owner, TConstArrayView<FBox> Walls);
+
 	/** A lit material of one colour that can shine by itself. */
 	static UMaterialInterface* Paint(UObject* Owner, const FColor& Colour, float Glow, float Roughness);
 

@@ -3,13 +3,16 @@
 #include "KraterField.h"
 #include "KraterGameState.h"
 #include "KraterHoistWork.h"
+#include "KraterTablet.h"
 #include "KraterText.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -22,10 +25,10 @@ namespace
 	FSlateFontInfo Letters(int32 Size, bool bBold) { return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size); }
 }
 
-void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger)
+void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop Shop)
 {
 	Digger = InDigger;
-	const bool bMachines = Digger->GetShop() == EKraterShop::Machines;
+	const bool bMachines = Shop == EKraterShop::Machines;
 	TArray<FRow> OnSale;
 	if (bMachines)
 	{
@@ -44,53 +47,48 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger)
 	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
 	for (const FRow& Row : OnSale)
 	{
-		Rows->AddSlot().AutoHeight()[MakeRow(Row)];
+		Rows->AddSlot().AutoHeight().Padding(0, 0, 0, 14)[MakeRow(Row)];
 	}
 	ChildSlot
 	[
-		SNew(SBorder) // dims the view behind
-		.BorderImage(White())
-		.BorderBackgroundColor(FLinearColor(0, 0, 0, 0.45f))
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
+		SNew(SDPIScaler)
+		.DPIScale(AKraterTablet::Wide / 1280.f)
 		[
-			SNew(SBox)
-			.WidthOverride(1240)
+			SNew(SBorder)
+			.BorderImage(White())
+			.BorderBackgroundColor(Colour(TEXT("1b1218")))
+			.Padding(FMargin(0))
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					SNew(SBox).HeightOverride(7)[SNew(SImage).Image(White()).ColorAndOpacity(Colour(TEXT("ff8a2b")))]
+					SNew(SBorder)
+					.BorderImage(White())
+					.BorderBackgroundColor(Colour(TEXT("2f2029")))
+					.Padding(FMargin(36, 20, 36, 20))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+						[
+							SNew(STextBlock).Text(bMachines ? LOCTEXT("Seller", "Makine satıcısı") : LOCTEXT("Bench", "Tezgâh")).Font(Letters(32, true)).ColorAndOpacity(Colour(TEXT("fff1dc")))
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([this] { return FText::Format(LOCTEXT("Money", "{0} para"), FText::FromString(KraterText::Amount(Crew() ? Crew()->Money : 0))); })
+							.Font(Letters(28, true))
+							.ColorAndOpacity(Colour(TEXT("ffb43d")))
+						]
+					]
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					SNew(SBorder)
-					.BorderImage(White())
-					.BorderBackgroundColor(Colour(TEXT("251820")).CopyWithNewOpacity(0.97f))
-					.Padding(FMargin(36, 26, 36, 24))
-					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 20)
-						[
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-							[
-								SNew(STextBlock).Text(bMachines ? LOCTEXT("Seller", "Makine satıcısı") : LOCTEXT("Bench", "Tezgâh")).Font(Letters(28, true)).ColorAndOpacity(Colour(TEXT("fff1dc")))
-							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-							[
-								SNew(STextBlock)
-								.Text_Lambda([this] { return FText::Format(LOCTEXT("Money", "{0} para"), FText::FromString(KraterText::Amount(Crew() ? Crew()->Money : 0))); })
-								.Font(Letters(24, true))
-								.ColorAndOpacity(Colour(TEXT("ffb43d")))
-							]
-						]
-						+ SVerticalBox::Slot().AutoHeight()[Rows]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
-						[
-							SNew(STextBlock).Text(LOCTEXT("Keys", "Yukarı, aşağı ve Enter ya da tık: satın al    ·    E: kapat")).Font(Letters(14, false)).ColorAndOpacity(Colour(TEXT("cdb7a4")))
-						]
-					]
+					SNew(SBox).HeightOverride(6)[SNew(SImage).Image(White()).ColorAndOpacity(Colour(TEXT("ff8a2b")))]
+				]
+				+ SVerticalBox::Slot().FillHeight(1).Padding(28, 24, 28, 0)[Rows]
+				+ SVerticalBox::Slot().AutoHeight().Padding(36, 0, 36, 20)
+				[
+					SNew(STextBlock).Text(LOCTEXT("Keys", "Yukarı, aşağı ve Enter ya da tık: satın al    ·    E: kapat")).Font(Letters(16, false)).ColorAndOpacity(Colour(TEXT("cdb7a4")))
 				]
 			]
 		]
@@ -106,7 +104,7 @@ SKraterShop::FRow SKraterShop::UpgradeRow(int32 Kind, const FText& Name) const
 	Row.Now = [Have = Row.Have, Kind] { return Describe(Kind, Have()); };
 	Row.Next = [Have = Row.Have, Kind, Top = Row.Top] { return Have() < Top ? FText::Format(LOCTEXT("Next", "sonraki: {0}"), Describe(Kind, Have() + 1)) : FText::GetEmpty(); };
 	Row.Price = [Have = Row.Have, Kind] { return FKraterUpgrades::Price(Kind, Have(), *GetDefault<UKraterTuning>()); };
-	Row.Buy = [this, Kind] { Digger->Buy(Kind); };
+	Row.Buy = [this, Kind] { return Digger->Buy(Kind); };
 	return Row;
 }
 
@@ -132,7 +130,7 @@ SKraterShop::FRow SKraterShop::MachineRow(int32 Machine, const FText& Name, cons
 		return FText::Format(LOCTEXT("Stock", "bir tane daha al  ·  kurulu {0}, elinde {1}, en çok {2}"), Stock.Owned[Machine] - Stock.Held[Machine], Stock.Held[Machine], Top);
 	};
 	Row.Price = [this, Machine] { return Crew() ? Crew()->Stock.Price(Machine, *GetDefault<UKraterTuning>()) : TOptional<double>(); };
-	Row.Buy = [this, Machine] { Digger->BuyMachine(Machine); };
+	Row.Buy = [this, Machine] { return Digger->BuyMachine(Machine); };
 	return Row;
 }
 
@@ -141,24 +139,25 @@ TSharedRef<SWidget> SKraterShop::MakeRow(const FRow& Row)
 	TSharedRef<SHorizontalBox> Pips = SNew(SHorizontalBox);
 	for (int32 N = 1; N <= Row.Top; N++)
 	{
-		Pips->AddSlot().AutoWidth().Padding(0, 0, 4, 0)
+		Pips->AddSlot().AutoWidth().Padding(0, 0, 5, 0)
 		[
-			SNew(SBox).WidthOverride(14).HeightOverride(7)
+			SNew(SBox).WidthOverride(17).HeightOverride(9)
 			[
 				SNew(SImage).Image(White()).ColorAndOpacity_Lambda([Have = Row.Have, N] { return FSlateColor(Colour(N <= Have() ? TEXT("ff8a2b") : TEXT("5a4148"))); })
 			]
 		];
 	}
 
+	const TSharedRef<double> Bought = MakeShared<double>(-1); // when it was last bought, in Slate's seconds
 	TSharedRef<SButton> Button = SNew(SButton)
 		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
-		.ContentPadding(FMargin(0, 0, 0, 12))
+		.ContentPadding(FMargin(0))
 		.Visibility_Lambda([OnSale = Row.OnSale] { return OnSale() ? EVisibility::Visible : EVisibility::Collapsed; })
-		.OnClicked_Lambda([this, Buy = Row.Buy]
+		.OnClicked_Lambda([this, Buy = Row.Buy, Bought]
 		{
-			if (Digger.IsValid())
+			if (Digger.IsValid() && Buy())
 			{
-				Buy();
+				*Bought = FSlateApplication::Get().GetCurrentTime();
 			}
 			return FReply::Handled();
 		});
@@ -166,54 +165,71 @@ TSharedRef<SWidget> SKraterShop::MakeRow(const FRow& Row)
 	Button->SetContent(
 		SNew(SBorder)
 		.BorderImage(White())
-		.BorderBackgroundColor_Lambda([Self] { const TSharedPtr<SButton> On = Self.Pin(); return FSlateColor(Colour(On && (On->HasKeyboardFocus() || On->IsHovered()) ? TEXT("6a4443") : TEXT("3a2730"))); })
+		.BorderBackgroundColor_Lambda([Self, Bought]
+		{
+			const TSharedPtr<SButton> On = Self.Pin();
+			const FLinearColor Plain = Colour(On && (On->HasKeyboardFocus() || On->IsHovered()) ? TEXT("6a4443") : TEXT("3a2730"));
+			const float Glow = FMath::Clamp(1 - float(FSlateApplication::Get().GetCurrentTime() - *Bought) / 0.8f, 0.f, 1.f); // as long as the wrench is heard
+			return FSlateColor(FMath::Lerp(Plain, Colour(TEXT("ff8a2b")), Glow * 0.7f));
+		})
 		.Padding(FMargin(0))
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()
+			SNew(SBox).HeightOverride(136)
 			[
-				SNew(SBox).WidthOverride(7)
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()
 				[
-					SNew(SImage).Image(White()).ColorAndOpacity_Lambda([this, Price = Row.Price] { return FSlateColor(Colour(CanPay(Price()) ? TEXT("ff8a2b") : TEXT("5a4148"))); })
+					SNew(SBox).WidthOverride(8)
+					[
+						SNew(SImage).Image(White()).ColorAndOpacity_Lambda([this, Price = Row.Price] { return FSlateColor(Colour(CanPay(Price()) ? TEXT("ff8a2b") : TEXT("5a4148"))); })
+					]
 				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(22, 18, 20, 18)
-			[
-				SNew(SBox).WidthOverride(250)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(26, 0, 20, 0)
+				[
+					SNew(SBox).WidthOverride(290)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+						[
+							SNew(STextBlock).Text(Row.Name).Font(Letters(24, true)).ColorAndOpacity(Colour(TEXT("fff1dc")))
+						]
+						+ SVerticalBox::Slot().AutoHeight()[Pips]
+					]
+				]
+				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
 					[
-						SNew(STextBlock).Text(Row.Name).Font(Letters(19, true)).ColorAndOpacity(Colour(TEXT("fff1dc")))
+						SNew(STextBlock).Text_Lambda([Now = Row.Now] { return Now(); }).Font(Letters(17, false)).ColorAndOpacity(Colour(TEXT("cdb7a4"))).AutoWrapText(true)
 					]
-					+ SVerticalBox::Slot().AutoHeight()[Pips]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text_Lambda([Next = Row.Next] { return Next(); }).Font(Letters(17, true)).ColorAndOpacity(Colour(TEXT("fff1dc"))).AutoWrapText(true)
+					]
 				]
-			]
-			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(20, 0, 24, 0)
 				[
-					SNew(STextBlock).Text_Lambda([Now = Row.Now] { return Now(); }).Font(Letters(16, false)).ColorAndOpacity(Colour(TEXT("cdb7a4")))
+					SNew(SBorder)
+					.BorderImage(White())
+					.BorderBackgroundColor_Lambda([this, Price = Row.Price] { return FSlateColor(Colour(CanPay(Price()) ? TEXT("ff8a2b") : TEXT("4a353e"))); })
+					.HAlign(HAlign_Center)
+					.VAlign(VAlign_Center)
+					.Padding(FMargin(0))
+					[
+						SNew(SBox).WidthOverride(200).HeightOverride(66).HAlign(HAlign_Center).VAlign(VAlign_Center)
+						[
+							SNew(STextBlock)
+							.Text_Lambda([Price = Row.Price]
+							{
+								const TOptional<double> Cost = Price();
+								return Cost ? FText::Format(LOCTEXT("Price", "{0} para"), FText::FromString(KraterText::Amount(*Cost))) : LOCTEXT("Top", "en üst");
+							})
+							.Font(Letters(21, true))
+							.ColorAndOpacity_Lambda([this, Price = Row.Price] { return FSlateColor(Colour(CanPay(Price()) ? TEXT("1b1218") : TEXT("a08a80"))); })
+						]
+					]
 				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock)
-					.Text_Lambda([Next = Row.Next] { return Next(); })
-					.Font(Letters(16, true))
-					.ColorAndOpacity(Colour(TEXT("fff1dc")))
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(20, 0, 26, 0)
-			[
-				SNew(STextBlock)
-				.Text_Lambda([Price = Row.Price]
-				{
-					const TOptional<double> Cost = Price();
-					return Cost ? FText::Format(LOCTEXT("Price", "{0} para"), FText::FromString(KraterText::Amount(*Cost))) : LOCTEXT("Top", "en üst");
-				})
-				.Font(Letters(20, true))
-				.ColorAndOpacity_Lambda([this, Price = Row.Price] { return FSlateColor(Colour(CanPay(Price()) ? TEXT("ffb43d") : TEXT("a08a80"))); })
 			]
 		]);
 	if (!First)
@@ -252,6 +268,12 @@ FText SKraterShop::Describe(int32 Kind, int32 Level)
 	}
 }
 
+void SKraterShop::Open()
+{
+	bClosing = false;
+	CameAt = Digger.IsValid() ? Digger->GetWorld()->GetTimeSeconds() : 0;
+}
+
 FReply SKraterShop::OnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event)
 {
 	return FReply::Handled().SetUserFocus(First.ToSharedRef(), Event.GetCause());
@@ -266,7 +288,9 @@ FReply SKraterShop::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 
 FReply SKraterShop::OnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-	if (bClosing && Digger.IsValid())
+	// E that comes up here without having gone down here is the press that opened the shop
+	const bool bPeeked = Event.GetKey() == EKeys::E && Digger.IsValid() && Digger->GetWorld()->GetTimeSeconds() - CameAt >= GetDefault<UKraterTuning>()->PeekTime;
+	if ((bClosing || bPeeked) && Digger.IsValid())
 	{
 		Digger->LeaveShop();
 		return FReply::Handled();

@@ -245,40 +245,6 @@ def steel(name, fresh):
     return p
 
 
-def timber(name, painted):
-    """An ash shaft gone dark where the hands and the dirt have been. Painted, the wood shows only where it is rubbed off."""
-    p = Paint(name)
-    wear = p.wear()
-    rings = p.noise(3.6, (0.45, 17, 17), 5, 0.5, 0.7)
-    lines = p.n("ShaderNodeMath", operation="FRACT")
-    p.put(lines.inputs[0], p.math("MULTIPLY", rings, 7.0))
-    late = p.band(lines.outputs[0], 0.15, 0.95)
-    fibre, pores = p.noise(7, (1.1, 75, 75), 6, 0.75), p.noise(16, (0.9, 60, 60), 4, 0.7, 0.0, (4, 4, 1))
-    big, fine = p.noise(9, detail=8, shift=(1, 5, 3)), p.noise(130, detail=5)
-    colour = p.mix(late, (0.285, 0.150, 0.066), (0.155, 0.072, 0.029))
-    colour = p.mix(p.math("MULTIPLY", p.band(fibre, 0.42, 0.72), 0.45), colour, (0.37, 0.215, 0.105))
-    colour = p.mix(p.math("MULTIPLY", p.band(pores, 0.60, 0.70), 0.75), colour, (0.075, 0.032, 0.014))
-    grime = p.math("ADD", p.math("MULTIPLY", wear, 0.34), p.math("MULTIPLY", p.band(big, 0.40, 0.72), 0.55))
-    colour = p.mix(p.math("MULTIPLY", grime, 0.80, True), colour, (0.062, 0.030, 0.015))
-    rough = p.mix(wear, p.mix(fibre, 0.52, 0.74), p.mix(fibre, 0.30, 0.48))
-    bump = p.math("SUBTRACT", p.math("ADD", p.math("MULTIPLY", fibre, 0.32), p.math("MULTIPLY", late, 0.12)), p.math("MULTIPLY", p.band(pores, 0.58, 0.70), 0.42))
-    scar = p.band(p.noise(13, (0.5, 5, 5), 3, 0.5, 0.8, (7, 1, 1)), 0.665, 0.70)
-    colour, bump = p.mix(p.math("MULTIPLY", scar, 0.5), colour, (0.40, 0.25, 0.135)), p.math("SUBTRACT", bump, p.math("MULTIPLY", scar, 0.55))
-    if painted:
-        chip = p.math("ADD", p.math("MULTIPLY", wear, 0.30), p.math("ADD", p.math("MULTIPLY", p.math("SUBTRACT", big, 0.5), 1.0), p.math("MULTIPLY", p.math("SUBTRACT", p.noise(20, (0.6, 7, 7), 8, 0.75), 0.5), 1.1)))
-        coat = p.band(chip, 0.17, 0.13)
-        orange = p.mix(p.band(big, 0.3, 0.75), (0.80, 0.205, 0.022), (0.56, 0.125, 0.015))
-        colour, rough = p.mix(coat, colour, orange), p.mix(coat, rough, p.mix(fine, 0.34, 0.50))
-        bump = p.mix(coat, bump, p.math("ADD", 0.75, p.math("MULTIPLY", fibre, 0.08)))
-    corner = p.hollow(0.014)
-    soil = p.band(p.math("ADD", p.math("MULTIPLY", p.math("SUBTRACT", p.noise(34, detail=9, rough=0.7), 0.5), 1.5), p.math("MULTIPLY", corner, 1.3)), 0.40, 0.66)
-    soil = p.math("MAXIMUM", soil, p.math("MULTIPLY", p.band(p.noise(14, detail=8, shift=(3, 3, 3)), 0.42, 0.72), 0.34))
-    colour, rough = p.mix(soil, colour, tuple(c * 0.8 for c in SOIL)), p.mix(soil, rough, 0.95)
-    bump = p.math("ADD", bump, p.math("MULTIPLY", soil, p.math("MULTIPLY", fine, 0.7)))
-    p.end(colour, rough, 0.0, bump, 0.0008)
-    return p
-
-
 bpy.ops.wm.read_factory_settings(use_empty=True)
 light_up()
 SHOVELS = {"Shovel": (steel("Worn steel", False), timber("Ash", False)), "SteelShovel": (steel("New steel", True), timber("Painted ash", True))}

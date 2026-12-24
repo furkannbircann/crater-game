@@ -1,57 +1,45 @@
 #include "KraterBench.h"
 #include "KraterShapes.h"
+#include "KraterTablet.h"
 #include "KraterTuning.h"
-#include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "UObject/ConstructorHelpers.h"
 
 AKraterBench::AKraterBench()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
-	Light->SetupAttachment(RootComponent);
-	Light->SetRelativeLocation(FVector(0, 90, 270));
-	Light->SetIntensityUnits(ELightUnits::Candelas);
-	Light->SetIntensity(5.f);
-	Light->SetLightColor(FLinearColor(1.f, 0.8f, 0.52f));
-	Light->SetAttenuationRadius(700.f);
-	Light->SetCastShadows(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Model(TEXT("/Game/Krater/Machines/SM_Bench.SM_Bench"));
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(RootComponent);
+	Body->SetStaticMesh(Model.Object);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	UKraterShapes::AddWalls(this, {
+		FBox(FVector(-1.55, -0.68, 0), FVector(1.55, 0.68, 0.98)), // the table
+		FBox(FVector(-1.25, -0.55, 0.98), FVector(1.25, 0, 1.95)), // the drill, the bins and the grinder
+		FBox(FVector(-1.68, -0.76, 0), FVector(1.68, -0.55, 2.95)), // the board and the posts
+		FBox(FVector(-1.93, -0.9, 3.0), FVector(1.93, 1.42, 3.2)), // the roof
+	});
+
+	Lamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("Lamp"));
+	Lamp->SetupAttachment(RootComponent);
+	Lamp->SetRelativeLocationAndRotation(FVector(0, 45, 252), FRotator(-90, 0, 0));
+	Lamp->SetInnerConeAngle(45.f);
+	Lamp->SetOuterConeAngle(80.f); // as wide as its shade lets it
+	Lamp->SetIntensityUnits(ELightUnits::Candelas);
+	Lamp->SetIntensity(6.f);
+	Lamp->SetLightColor(FLinearColor(1.f, 0.8f, 0.52f));
+	Lamp->SetAttenuationRadius(700.f);
+	Lamp->SetCastShadows(false);
 }
 
 void AKraterBench::BeginPlay()
 {
 	Super::BeginPlay();
-	using S = FKraterShape;
-	const FColor Wood = FColor::FromHex("8a5535"), Dark = FColor::FromHex("4a3a44"), Board = FColor::FromHex("3b5f79"), Steel = FColor::FromHex("8d97a3"), Orange = FColor::FromHex("ff8a2b"), Cream = FColor::FromHex("f3d9b0"), Red = FColor::FromHex("b8402c"), Black = FColor::FromHex("2b2027");
-	TArray<S> Parts = {
-		{ S::Box, { 3, 1.3, 0.18 }, Wood, { 0, 0, 1.05 } },
-		{ S::Box, { 0.18, 0.18, 1 }, Dark, { -1.3, -0.5, 0.5 } },
-		{ S::Box, { 0.18, 0.18, 1 }, Dark, { 1.3, -0.5, 0.5 } },
-		{ S::Box, { 0.18, 0.18, 1 }, Dark, { -1.3, 0.5, 0.5 } },
-		{ S::Box, { 0.18, 0.18, 1 }, Dark, { 1.3, 0.5, 0.5 } },
-		// The board with a hammer, a wrench and a wheel on it
-		{ S::Box, { 3.2, 0.14, 1.5 }, Board, { 0, -0.62, 2.1 } },
-		{ S::Box, { 0.12, 0.1, 1 }, Steel, { -1, -0.5, 2.1 }, { -28, 0, 0 } },
-		{ S::Box, { 0.34, 0.1, 0.3 }, Orange, { -0.75, -0.5, 2.55 }, { -28, 0, 0 } },
-		{ S::Box, { 0.9, 0.1, 0.08 }, Steel, { 0.1, -0.5, 2.35 }, { 23, 0, 0 } },
-		{ S::Cylinder, { 0.4, 0.4, 0.1 }, Orange, { 0.95, -0.5, 2.2 }, { 0, 0, 90 } },
-		{ S::Cylinder, { 0.16, 0.16, 0.14 }, Dark, { 0.95, -0.49, 2.2 }, { 0, 0, 90 } },
-		// Work on the table
-		{ S::Box, { 0.7, 0.5, 0.1 }, Cream, { 0.3, 0.1, 1.18 }, { 0, 17, 0 } },
-		{ S::Box, { 0.4, 0.4, 0.4 }, Red, { -0.9, 0.1, 1.34 }, { 0, 23, 0 } },
-		// The roof
-		{ S::Box, { 0.14, 0.14, 3 }, Dark, { -1.6, -0.7, 1.5 } },
-		{ S::Box, { 0.14, 0.14, 3 }, Dark, { 1.6, -0.7, 1.5 } },
-		{ S::Box, { 3.7, 2.3, 0.12 }, Orange, { 0, 0.15, 3.15 }, { 0, 0, 9 } },
-	};
-	constexpr int32 Stripes = 8;
-	constexpr double Wide = 3.72 / Stripes;
-	for (int32 N = 0; N < Stripes; N++)
-	{
-		Parts.Add({ S::Box, { Wide, 0.12, 0.26 }, N % 2 ? Black : Orange, { (N + 0.5) * Wide - 1.86, 1.3, 2.94 } });
-	}
-	for (const S& Part : Parts)
-	{
-		UKraterShapes::Add(RootComponent, Part);
-	}
+	Body->SetMaterial(1, UKraterShapes::Paint(this, FColor::FromHex("ffd9a0"), 5, 0.5f)); // the second material of a model is for the game to colour
+	Tablet = GetWorld()->SpawnActor<AKraterTablet>(GetActorLocation() + FVector(-53, 12, 98), FRotator(0, -12, 0)); // beside the plan, turned to whoever stands in the middle
 }
 
 bool AKraterBench::IsInReach(const FVector& Place) const
