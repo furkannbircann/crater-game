@@ -18,7 +18,7 @@ from make_sounds import RATE, finish, loudness, seconds
 
 # How many versions to cut out of a take, and how long each may last in seconds
 ONCE = {
-    "Clank": (5, 0.8), "Land": (1, 1.2), "Pour": (3, 2.4), "Crystal": (1, 1.8), "Coin": (1, 1.4),
+    "Clank": (5, 0.8), "Land": (1, 1.2), "Pour": (3, 2.4), "Crystal": (1, 1.8), "Coin": (1, 1.4), "Sale": (1, 1.4),
     "No": (1, 0.8), "Click": (1, 0.25), "Dump": (1, 3.4), "Build": (1, 1.5),
 }
 LOOPS = ("Drill", "Grind", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Fire", "Deep")

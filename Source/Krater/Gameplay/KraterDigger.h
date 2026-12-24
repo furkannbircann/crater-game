@@ -20,6 +20,7 @@ class UKraterTool;
 class AKraterTablet;
 class UReverbEffect;
 class USpotLightComponent;
+enum class EKraterSound : uint8;
 struct FInputActionValue;
 
 /** The screens a player can stand at. */
@@ -98,8 +99,8 @@ private:
 	void SetRunning(bool bOn);
 	/** The volume keys: a step up or down is remembered, no step turns the sound off and on. */
 	void ChangeVolume(float Step);
-	/** Tells the player's ears whether something could be bought, and passes the answer on. */
-	bool Answer(bool bBought);
+	/** Tells the player's ears whether something could be bought, with this sound if so, and passes the answer on. */
+	bool Answer(bool bBought, EKraterSound Yes);
 	/** Runs the sounds of the tool, the jetpack, the boots and the place around. */
 	void Sound(float DeltaSeconds);
 

@@ -363,9 +363,9 @@ void AKraterDigger::ChangeVolume(float Step)
 	Say(bMuted ? FString(TEXT("Ses kapalı")) : FString::Printf(TEXT("Ses %%%d"), FMath::RoundToInt32(Volume * 100)), false);
 }
 
-bool AKraterDigger::Answer(bool bBought)
+bool AKraterDigger::Answer(bool bBought, EKraterSound Yes)
 {
-	Ears->Play(bBought ? EKraterSound::Buy : EKraterSound::No);
+	Ears->Play(bBought ? Yes : EKraterSound::No);
 	return bBought;
 }
 
@@ -562,12 +562,12 @@ bool AKraterDigger::IsUnderHoist() const
 bool AKraterDigger::Buy(int32 Kind)
 {
 	const EKraterShop Sells = Kind == EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
-	return Answer(Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>()));
+	return Answer(Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Buy);
 }
 
 bool AKraterDigger::BuyMachine(int32 Machine)
 {
-	if (!Answer(Shop == EKraterShop::Machines && Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>())))
+	if (!Answer(Shop == EKraterShop::Machines && Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Sale))
 	{
 		return false;
 	}
