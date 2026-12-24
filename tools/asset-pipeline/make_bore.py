@@ -23,27 +23,6 @@ def eight(r, cut):
     return [(r, -r + cut), (r, r - cut), (r - cut, r), (-r + cut, r), (-r, r - cut), (-r, -r + cut), (-r + cut, -r), (r - cut, -r)]
 
 
-def around(count, first=0.0):
-    for n in range(count):
-        a = first + n * 2 * math.pi / count
-        yield math.degrees(a), math.cos(a), math.sin(a)
-
-
-def tapered(part, start, to, profile, sides=12, wear=0.5):
-    """A round piece between two points, from shares of the way and radii."""
-    a, b = np.array(start, float), np.array(to, float)
-    _, long, up, round_ = way(a, b)
-    part.grid(moved(lathe([(x * long, r) for x, r in profile], sides, 0.002, light=True), a, (0, up, round_)), wear, ring=True)
-
-
-def holder(part, start, to, r):
-    tapered(part, start, to, [(-0.25, 0.0001), (-0.25, r), (0.42, r * 0.92), (0.50, r * 0.6), (0.50, 0.0001)], 12, 0.4)
-
-
-def tip(part, start, to, r):
-    tapered(part, start, to, [(0.45, 0.0001), (0.45, r * 0.56), (0.72, r * 0.50), (1.0, r * 0.10), (1.0, 0.0001)], 10, 1.0)
-
-
 # ---------------------------------------------------------------- the crown under it
 def crown_picks():
     for row, (count, r, z, out, down) in enumerate(((14, 0.80, 0.13, 0.13, -0.085), (9, 0.55, 0.05, 0.03, -0.10), (5, 0.28, 0.05, 0.02, -0.10))):

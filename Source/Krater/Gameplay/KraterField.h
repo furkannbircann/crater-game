@@ -47,6 +47,8 @@ struct FKraterBiteResult
 	double Volume = 0.0;
 	/** Its weight and worth, crystals included. */
 	FKraterLoad Load;
+	/** Only the crystals in that. */
+	FKraterLoad Gems;
 	/** The crystals that came loose, as places in the field's list. */
 	TArray<int32> Crystals;
 	/** The layer that was too hard for the tool, or INDEX_NONE. */

@@ -389,14 +389,13 @@ void AKraterBelt::Tick(float DeltaSeconds)
 		if (!Line.Ends.IsEmpty())
 		{
 			Now.Add(Line.GetReach());
-			for (AKraterHoist* Hoist : Crew.Hoists)
+			for (const FKraterRimHopper& Hopper : Crew.GetHoppers())
 			{
-				const double Along = Hoist->GetSpot().Along;
-				if (FKraterBelt::SideOf(Along) == Side && Crew.Belt.Serves(Along))
+				if (FKraterBelt::SideOf(Hopper.Along) == Side && Crew.Belt.Serves(Hopper.Along))
 				{
-					Now.Add(FKraterBelt::WayOf(Along));
-					Hoppers.Add({ Now.Last(), &Hoist->GetHopper() });
-					bLoaded |= Hoist->GetHopper().Kg > 0.01;
+					Now.Add(FKraterBelt::WayOf(Hopper.Along));
+					Hoppers.Add({ Now.Last(), Hopper.Load });
+					bLoaded |= Hopper.Load->Kg > 0.01;
 				}
 			}
 		}

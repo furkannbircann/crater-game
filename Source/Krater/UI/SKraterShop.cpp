@@ -4,6 +4,7 @@
 #include "KraterGameState.h"
 #include "KraterHoistWork.h"
 #include "KraterBoreWork.h"
+#include "KraterMoleWork.h"
 #include "KraterShakerWork.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
@@ -46,12 +47,13 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 	if (bMachines)
 	{
 		Things.Add(Machine(EKraterMachine::Hoist, EKraterUpgrade::Hoist, LOCTEXT("Hoist", "Kovalı vinç"), LOCTEXT("HoistDoes", "Yanında kazarken çantanı boşaltır, yükü yukarı çeker."), EKraterFigure::Hoist));
-		Things.Add(Machine(EKraterMachine::Belt, EKraterUpgrade::Belt, LOCTEXT("Belt", "Bant"), LOCTEXT("BeltDoes", "Üstündeki bütün vinçlerin yükünü fırına taşır. Bandın üstüne kurulan vince yeni bant gerekmez."), EKraterFigure::Belt));
+		Things.Add(Machine(EKraterMachine::Belt, EKraterUpgrade::Belt, LOCTEXT("Belt", "Bant"), LOCTEXT("BeltDoes", "Vinçlerin ve köstebeklerin yükünü fırına taşır. Bandın üstüne kurulan makineye yeni bant gerekmez."), EKraterFigure::Belt));
 		FOffer& More = Things.Last().Offers[0];
 		More.Price = [this, Price = More.Price] { return Crew() && Crew()->HasUseForBelt() ? Price() : TOptional<double>(); };
-		More.NoPrice = [this, Full = More.NoPrice, Have = More.Have, Top = More.Top] { return Have() >= Top ? Full() : Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] > 0 ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("HoistFirst", "önce vinç al"); };
+		More.NoPrice = [this, Full = More.NoPrice, Have = More.Have, Top = More.Top] { return Have() >= Top ? Full() : Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] + Crew()->Stock.Owned[EKraterMachine::Mole] > 0 ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("HoistFirst", "önce vinç al"); };
 		Things.Add(Machine(EKraterMachine::Shaker, EKraterUpgrade::Shaker, LOCTEXT("Shaker", "Sarsıcı"), LOCTEXT("ShakerDoes", "Ağırlığını düşürüp çevresindeki kayayı çatlatır. Gevşek zemin çok daha hızlı, bir kat daha sert kazılır."), EKraterFigure::Shaker));
 		Things.Add(Machine(EKraterMachine::Bore, EKraterUpgrade::Bore, LOCTEXT("Bore", "Otomatik matkap"), LOCTEXT("BoreDoes", "Kendi başına kuyu açar. Vincin kovası tepesine iner, sarsıcı tepesinde durur: ikisinin de altına kurulur."), EKraterFigure::Bore));
+		Things.Add(Machine(EKraterMachine::Mole, EKraterUpgrade::Mole, LOCTEXT("Mole", "Köstebek"), LOCTEXT("MoleDoes", "Gösterdiğin yere tünel kazar, oradaki kristalleri toplar, dolunca istasyonuna döner. Tünelinden sen de inebilirsin."), EKraterFigure::Mole));
 	}
 	else
 	{
@@ -451,6 +453,15 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
 			{ LOCTEXT("BoreBreaks", "Kırar"), FText::FromString(KraterLayerNames[Power.MaxLayer]) },
 			{ LOCTEXT("BoreHolds", "Tutar"), FText::Format(LOCTEXT("Kilos", "{0} kg"), Amount(Power.Cap)) },
 			{ LOCTEXT("BoreBites", "Vuruş"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Power.Time)) } };
+	}
+	case EKraterUpgrade::Mole:
+	{
+		const FKraterMolePower Power = FKraterMolePower::At(Level, Tune);
+		return {
+			{ LOCTEXT("MoleBreaks", "Kırar"), FText::FromString(KraterLayerNames[Power.MaxLayer]) },
+			{ LOCTEXT("MoleReaches", "Menzil"), FText::Format(LOCTEXT("Metres", "{0} m"), Decimal(Power.Reach)) },
+			{ LOCTEXT("MoleHolds", "Taşır"), FText::Format(LOCTEXT("Kilos", "{0} kg"), Amount(Power.Cap)) },
+			{ LOCTEXT("MoleDigs", "Kazma"), FText::Format(LOCTEXT("SlowSpeed", "{0} m/dk"), Decimal(Power.Dig * 60)) } };
 	}
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };

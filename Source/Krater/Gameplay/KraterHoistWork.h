@@ -18,6 +18,8 @@ namespace KraterRing
 	double Nearest(const FVector2D& Point);
 	/** The shorter way from one place to another, below zero when it runs backwards. */
 	double Between(double From, double To);
+	/** Why no machine can stand at a place, or null when one can. Others are the places of those that stand already. */
+	const TCHAR* Problem(double Along, const FVector& Player, TConstArrayView<double> Others);
 }
 
 /** Where a hoist stands and where its bucket comes down. In metres. */

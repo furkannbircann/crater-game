@@ -32,6 +32,28 @@ double KraterRing::Between(double From, double To)
 	return Way > Length / 2 ? Way - Length : Way;
 }
 
+const TCHAR* KraterRing::Problem(double Along, const FVector& Player, TConstArrayView<double> Others)
+{
+	const double T = FMath::Fmod(Along, Side);
+	if (Player.Z < -1.2)
+	{
+		return TEXT("Bu makine yüzeyden kurulur");
+	}
+	if (T < 4 || T > Side - 4)
+	{
+		return TEXT("Köşeye çok yakın");
+	}
+	if (FMath::Abs(Between(Along, Furnace)) < 8)
+	{
+		return TEXT("Fırına çok yakın");
+	}
+	if (Others.ContainsByPredicate([Along](double Other) { return FMath::Abs(Between(Along, Other)) < 5; }))
+	{
+		return TEXT("Başka bir makineye çok yakın");
+	}
+	return nullptr;
+}
+
 FKraterHoistSpot FKraterHoistSpot::Plan(const FVector2D& Aim, int32 Turn, const UKraterTuning& Tuning)
 {
 	FKraterHoistSpot Spot;
@@ -47,26 +69,13 @@ FKraterHoistSpot FKraterHoistSpot::Plan(const FVector2D& Aim, int32 Turn, const 
 
 const TCHAR* FKraterHoistSpot::Problem(const FVector& Player, TConstArrayView<double> Others) const
 {
-	const double T = FMath::Fmod(Along, KraterRing::Side);
-	if (Player.Z < -1.2)
+	if (const TCHAR* Ring = KraterRing::Problem(Along, Player, Others))
 	{
-		return TEXT("Vinç yüzeyden kurulur");
-	}
-	if (T < 4 || T > KraterRing::Side - 4)
-	{
-		return TEXT("Köşeye çok yakın");
-	}
-	if (FMath::Abs(KraterRing::Between(Along, KraterRing::Furnace)) < 8)
-	{
-		return TEXT("Fırına çok yakın");
+		return Ring;
 	}
 	if (Bucket.GetAbsMax() + 1 > FKraterField::Edge)
 	{
 		return TEXT("Kova kazı alanının dışına iner: R ile kolu çevir");
-	}
-	if (Others.ContainsByPredicate([this](double Other) { return FMath::Abs(KraterRing::Between(Along, Other)) < 5; }))
-	{
-		return TEXT("Başka bir vince çok yakın");
 	}
 	const FVector2D Here(Player);
 	if (FVector2D::Distance(Here, Stand) < 2.2 || FVector2D::Distance(Here, Hopper) < 1.6)

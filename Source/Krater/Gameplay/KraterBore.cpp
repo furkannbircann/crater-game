@@ -18,7 +18,7 @@ namespace
 	constexpr double Shortest = 0.92, Longest = 2, HeadMiddle = 0.2;
 	/** The arm dips no further, or it would run into the skirt. */
 	constexpr double MostDip = 43, LeastDip = -35;
-	constexpr int32 LampCount = 4;
+	constexpr int32 BoreLamps = 4;
 }
 
 AKraterBore::AKraterBore()
@@ -45,7 +45,7 @@ AKraterBore::AKraterBore()
 void AKraterBore::BeginPlay()
 {
 	Super::BeginPlay();
-	Wire(Body, LampCount);
+	Wire(Body, BoreLamps);
 }
 
 FKraterBorePower AKraterBore::GetPower() const

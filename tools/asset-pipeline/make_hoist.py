@@ -16,7 +16,6 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from krater_model import *
 
 FOOT, HEAD, PLATE = 0.30, 4.60, 4.70  # the legs run between the first two, the tower ends at the third
-BACK, RIM = 1.80, 1.95  # the hopper's middle and its rim
 CHORD, TOP, HALF = 5.30, 5.95, 0.34  # the boom's lower tubes, its upper one, and how far the lower ones are from the middle
 ROOT, SECTION = -0.90, 1.25  # where the boom's equal pieces start, and how long one is
 RAIL = 5.275  # what the trolley's wheels run on
@@ -94,13 +93,7 @@ def tower_orange(material):
                     rolled(part, ell(0.070), s + [0, a * off, 0], t + [0, a * off, 0], 0 if b < 0 else 180)
         bar(part, (a * 0.80, -0.88, 4.52), (a * 0.80, 0.88, 4.52), 0.10, 0.155, 0.010)
         bar(part, (-0.745, a * 0.80, 4.52), (0.745, a * 0.80, 4.52), 0.10, 0.155, 0.010)
-        # the hopper's legs
-        for y in (BACK - 0.52, BACK + 0.52):
-            rolled(part, eye(0.12, 0.12, 0.014, 0.012), (a * 0.98, y, 0.30), (a * 0.98, y, RIM - 0.10), 90)
-        rolled(part, ell(0.060), (a * 0.98, BACK - 0.48, 0.45), (a * 0.98, BACK + 0.48, 1.50), 0)
-        rolled(part, ell(0.060), (a * 0.955, BACK + 0.48, 0.45), (a * 0.955, BACK - 0.48, 1.50), 180)
-    band = [(RIM - 0.24, 0.985), (RIM - 0.24, 1.012), (RIM - 0.02, 1.012), (RIM + 0.012, 1.028), (RIM + 0.030, 1.005), (RIM + 0.016, 0.955), (RIM - 0.012, 0.955), (RIM - 0.012, 0.986), (RIM - 0.24, 0.985)]
-    part.grid(standing(band, (0, BACK, 0), 72, 0.006), ring=True)
+    hopper_orange(part)
     # the ladder's cage
     for z in (2.75, 3.35, 3.95, 4.50):
         x = -(0.98 - 0.26 * (z - FOOT) / (HEAD - FOOT)) - 0.17
@@ -138,28 +131,14 @@ def tower_iron(material):
     part.solid(plate(box(-0.90, 0.90, -0.90, 0.90, 0.06), 0.09, 0.010), (0, 0, PLATE - 0.050))
     # the ring that the top turns on
     part.grid(standing([(PLATE - 0.01, 0.52), (PLATE - 0.01, 0.78), (PLATE + 0.045, 0.78), (PLATE + 0.055, 0.70), (PLATE + 0.10, 0.70), (PLATE + 0.10, 0.52), (PLATE - 0.01, 0.52)], (0, 0, 0), 64, 0.005), ring=True)
-    # the hopper's ribs, neck and gate
-    for n in range(8):
-        a = math.radians(n * 45 + 22.5)
-        fin = plate([(0.262, 0.62), (0.985, RIM - 0.24), (1.010, RIM - 0.24), (1.010, RIM - 0.34), (0.330, 0.62)], 0.016, 0.002, 1)
-        part.solid(fin, (0, BACK, 0), (90, 0, math.degrees(a)))
-    for z, r in ((1.14, 0.632),):
-        part.grid(standing([(z - 0.035, r - 0.020), (z - 0.035, r + 0.060), (z + 0.035, r + 0.075), (z + 0.035, r + 0.020), (z - 0.035, r - 0.020)], (0, BACK, 0), 48, 0.004), ring=True)
-    part.solid(plate(box(-0.36, 0.36, -0.36, 0.36, 0.03), 0.030, 0.004), (0, BACK, 0.575))
-    part.solid(plate(box(-0.36, 0.36, -0.36, 0.36, 0.03), 0.030, 0.004), (0, BACK, 0.500))
-    for a in (-1, 1):
-        for y in (BACK - 0.52, BACK + 0.52):  # they hold the rim
-            part.solid(plate([(0, 0), (0.14, 0), (0.14, 0.13), (0, 0.13)], 0.030, 0.004, 1), (a * 0.985, y, RIM - 0.235), (90, 0, 180 if a > 0 else 0))
-            part.solid(block((0.17, 0.17, 0.020), 0.004), (a * 0.98, y, RIM - 0.095))
+    hopper_iron(part)
     chute_iron(part)
     return part.build()
 
 
 def tower_steel(material):
     part = Big("Steel", material)
-    cone = [(0.49, 0.20), (0.49, 0.262), (0.62, 0.262), (RIM - 0.24, 0.975), (RIM - 0.01, 0.990), (RIM - 0.01, 0.966), (RIM - 0.24, 0.950), (0.63, 0.236), (0.60, 0.20), (0.49, 0.20)]
-    part.grid(standing(cone, (0, BACK, 0), 72, 0.006), 0.4, ring=True)
-    part.solid(block((0.50, 0.95, 0.022), 0.003), (0, BACK + 0.20, 0.5375), wear=0.7)  # the gate that shuts it
+    hopper_steel(part)
     chute_steel(part)
     # the ladder
     rail = lambda z: -(0.98 - 0.26 * (z - FOOT) / (HEAD - FOOT)) - 0.17
@@ -180,8 +159,6 @@ def tower_steel(material):
             for dx in (-0.105, 0.105):
                 for dy in (-0.105, 0.105):
                     screwed(part, 0.014, (a * 0.98 + dx, b * 0.98 + dy, 0.323), UP)
-    # the rod that moves the gate
-    spoke(part, (0, BACK + 0.62, 0.5375), (0, BACK + 0.74, 0.5375), 0.018, 0.8)
     return part.build()
 
 
@@ -190,7 +167,7 @@ def tower_teal(material):
     # the engine house in the tower's foot, and what pushes the gate
     part.solid(plate(box(-0.66, 0.66, -0.64, 0.64, 0.05), 1.08, 0.018, 3), (0, 0, 0.86))
     part.solid(plate(box(-0.70, 0.70, -0.68, 0.68, 0.06), 0.06, 0.014, 2), (0, 0, 1.43))
-    part.grid(moved(lathe([(0, 0.0001), (0, 0.055), (0.30, 0.055), (0.30, 0.0001)], 24, 0.006), (0, BACK + 0.70, 0.5375), (0, 0, 90)), 0.2, ring=True)
+    hopper_teal(part)
     # the shaker under the chute
     part.grid(moved(lathe([(-0.17, 0.0001), (-0.17, 0.070), (-0.15, 0.082), (0.15, 0.082), (0.17, 0.070), (0.17, 0.0001)], 28, 0.004), moved(np.array([0, 1.35, -0.155]), LIP, (SLOPE, 0, 0))), 0.2, ring=True)
     return part.build()

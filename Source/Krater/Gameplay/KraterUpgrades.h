@@ -7,7 +7,7 @@ class UKraterTuning;
 /** What can be improved: the first four at the workbench, the machines at their seller. */
 namespace EKraterUpgrade
 {
-	enum Type : int32 { Tool, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Count };
+	enum Type : int32 { Tool, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Count };
 }
 
 inline constexpr int32 KraterToolCount = 10;
@@ -19,7 +19,7 @@ inline const TCHAR* const KraterToolNames[KraterToolCount] = { TEXT("Küçük k�
  */
 struct FKraterUpgrades
 {
-	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 	/** The last level there is of this kind. */
 	static int32 Top(int32 Kind, const UKraterTuning& Tuning);
@@ -27,7 +27,7 @@ struct FKraterUpgrades
 	/** Money for going up from this level, or nothing at the top. */
 	static TOptional<double> Price(int32 Kind, int32 From, const UKraterTuning& Tuning);
 
-	/** What a level gives: a bite's radius in metres, the bag's kilos, the jetpack's metres a second, how many times its worth a load is sold for, the kilos a hoist lifts, the kilos a belt takes each second, the metres a shaker breaks up around it, or the kilos an automatic drill holds. */
+	/** What a level gives: a bite's radius in metres, the bag's kilos, the jetpack's metres a second, how many times its worth a load is sold for, the kilos a hoist lifts, the kilos a belt takes each second, the metres a shaker breaks up around it, or the kilos an automatic drill or a mole holds. */
 	static double Give(int32 Kind, int32 At, const UKraterTuning& Tuning);
 
 	/** Hardest layer a tool breaks. */

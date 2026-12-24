@@ -7,6 +7,7 @@
 #include "KraterGround.h"
 #include "KraterBore.h"
 #include "KraterHoist.h"
+#include "KraterMole.h"
 #include "KraterShaker.h"
 #include "KraterTuning.h"
 #include "AudioDevice.h"
@@ -228,6 +229,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBore")))
 	{
 		PlayBore();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMole")))
+	{
+		PlayMole();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
@@ -613,7 +619,7 @@ void AKraterDemo::PlayBelt()
 		LookAt(FVector(2700, -900, 0));
 		ShootAt(1, TEXT("far-hoist"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.6f && StepTime < 1.8f);
-		if (StepTime > 2.2f) { Next(Crew->GetHoistsWithoutBelt() == 1 ? TEXT("a hoist without a belt") : TEXT("NOT BUILT")); Put(FVector(1500, -3250, 110)); }
+		if (StepTime > 2.2f) { Next(Crew->GetHoppersWithoutBelt() == 1 ? TEXT("a hoist without a belt") : TEXT("NOT BUILT")); Put(FVector(1500, -3250, 110)); }
 		break;
 	case 4:
 		LookAt(StepTime < 3 ? FVector(2300, -2600, 60) : FVector(2700, -800, 40));
@@ -623,7 +629,7 @@ void AKraterDemo::PlayBelt()
 		Hold(EKeys::LeftMouseButton, StepTime > 2 && StepTime < 2.2f);
 		ShootAt(2.8f, TEXT("laid"));
 		ShootAt(4, TEXT("end"));
-		if (StepTime > 4.4f) { Next(Crew->GetHoistsWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("belt laid") : TEXT("NO BELT")); Fill(0, 500, 220, 14); Put(FVector(2380, -1230, 110)); }
+		if (StepTime > 4.4f) { Next(Crew->GetHoppersWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("belt laid") : TEXT("NO BELT")); Fill(0, 500, 220, 14); Put(FVector(2380, -1230, 110)); }
 		break;
 	case 5: // the piles from the hopper to the fire
 		if (StepTime < 5) { LookAt(FVector(2700, -930, 60)); }
@@ -643,7 +649,7 @@ void AKraterDemo::PlayBelt()
 		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
 		ShootAt(1.2f, TEXT("second-hoist"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.8f && StepTime < 2);
-		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 2 && Crew->GetHoistsWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("a second hoist on the same belt") : TEXT("THE SECOND HOIST HAS NO BELT")); Fill(0, 100, 260, 6); Fill(1, 300, 0, 0); Put(FVector(1250, -3010, 110)); }
+		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 2 && Crew->GetHoppersWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("a second hoist on the same belt") : TEXT("THE SECOND HOIST HAS NO BELT")); Fill(0, 100, 260, 6); Fill(1, 300, 0, 0); Put(FVector(1250, -3010, 110)); }
 		break;
 	case 7:
 		LookAt(FVector(1560, -2700, 50));
@@ -657,7 +663,7 @@ void AKraterDemo::PlayBelt()
 		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
 		ShootAt(1.2f, TEXT("third-hoist"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.8f && StepTime < 2);
-		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 3 && Crew->GetHoistsWithoutBelt() == 1 && Crew->HasUseForBelt() ? TEXT("the third one needs a belt") : TEXT("THE THIRD ONE NEEDS NONE")); Put(FVector(-1200, -2890, 110)); }
+		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 3 && Crew->GetHoppersWithoutBelt() == 1 && Crew->HasUseForBelt() ? TEXT("the third one needs a belt") : TEXT("THE THIRD ONE NEEDS NONE")); Put(FVector(-1200, -2890, 110)); }
 		break;
 	case 9:
 		LookAt(FVector(-1200, -2700, 60));
@@ -912,6 +918,160 @@ void AKraterDemo::PlayBore()
 		if (StepTime < 0.2f) { Bore->GetLoad().Add({ 60, 20 }); Put(Floor(-2.6, -8.6) + FVector(0, 0, 110)); }
 		if (Crew->Hoists[0]->GetBucketPlace().Z < Bore->GetActorLocation().Z + 240) { ShootAt(StepTime - 0.01f, TEXT("bucket-on-deck")); }
 		if (StepTime > 14) { Next(Crew->Hoists[0]->GetHopper().Kg > 50 ? TEXT("the hoist empties it") : TEXT("NOTHING IN THE HOPPER")); }
+		break;
+	default:
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+void AKraterDemo::PlayMole()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterMole* Mole = Crew->Moles.IsEmpty() ? nullptr : Crew->Moles[0].Get();
+	AKraterGround* Ground = Digger->GetGround();
+	const FKraterMoleWork* Work = Mole ? &Mole->GetWork() : nullptr;
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Floor = [Ground](double X, double Y) { return FVector(X, Y, Ground->GetField().TopAt(X, Y)) * 100; };
+	const auto Inside = [Work](double Behind) { return (Work->At(Behind) + FVector(0, 0, 0.1 - FKraterMoleWork::Half)) * 100 + FVector(0, 0, 100); }; // on foot in its tunnel
+	switch (Step)
+	{
+	case 0:
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1: // its page, the lock, and one of them
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::E }, 1.6f);
+		ShootAt(2.55f, TEXT("listed"));
+		ShootAt(3.3f, TEXT("bought"));
+		if (StepTime > 4.4f) { Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Mole && Crew->Stock.Held[EKraterMachine::Mole] == 1 ? TEXT("a mole in hand") : TEXT("NO MOLE IN HAND")); Put(FVector(1250, -3120, 110)); }
+		break;
+	case 2:
+		LookAt(FVector(1500, -2700, 0));
+		ShootAt(1.4f, TEXT("preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2 && StepTime < 2.2f);
+		if (StepTime > 2.8f) { Next(Mole && Crew->Stock.Held[EKraterMachine::Mole] == 0 && Crew->GetHoppersWithoutBelt() == 1 ? TEXT("it stands") : TEXT("NOT BUILT")); }
+		break;
+	case 3: // from the pit, and at its hopper
+		if (StepTime < 1.8f) { Put(FVector(1130, -1780, 110)); LookAt(FVector(1500, -2480, 130)); }
+		else { Put(FVector(1500, -2900, 110)); LookAt(FVector(1500, -2700, 160)); }
+		ShootAt(1.4f, TEXT("station"));
+		ShootAt(3, TEXT("prompt"));
+		if (StepTime > 3.4f) { Next(Work->bIdle ? TEXT("it waits for a place") : TEXT("IT DOES NOT WAIT")); Put(FVector(600, -2280, 110)); }
+		break;
+	case 4: // where to: deeper by two notches of the wheel
+		LookAt(Floor(8, -12));
+		Hold(EKeys::F, StepTime > 0.3f && StepTime < 0.5f);
+		ShootAt(1.4f, TEXT("map"));
+		Hold(EKeys::MouseScrollDown, (StepTime > 1.8f && StepTime < 1.9f) || (StepTime > 2.1f && StepTime < 2.2f));
+		ShootAt(2.8f, TEXT("deeper"));
+		Hold(EKeys::LeftMouseButton, StepTime > 3.2f && StepTime < 3.4f);
+		if (StepTime > 3.8f)
+		{
+			Next(Work->Mark && !Digger->GetBuilder().IsBuilding() && FMath::Abs(Work->Mark->Z + GetDefault<UKraterTuning>()->MoleDepth + 2) < 0.6 ? TEXT("sent off") : TEXT("NOT SENT"));
+			Put(FVector(1010, -1830, 110));
+		}
+		break;
+	case 5: // out of the station and into the ground
+		LookAt(Work->At() * 100);
+		ShootAt(1.2f, TEXT("leaves")); ShootAt(6, TEXT("digs")); ShootAt(16, TEXT("goes-under"));
+		if (StepTime > 18) { Next(Work->State == FKraterMoleWork::Digs && Work->Load.Kg > 10 ? TEXT("it digs") : TEXT("IT DOES NOT DIG")); Put(Inside(6)); }
+		break;
+	case 6: // after it on foot
+		LookAt(Work->At(1) * 100);
+		ShootAt(1.4f, TEXT("in-the-tunnel"));
+		if (StepTime > 2 && StepTime < 6) { Walk(Work->At() * 100); }
+		ShootAt(5.8f, TEXT("behind-it"));
+		if (StepTime > 6.4f) { Next(FVector::Distance(Digger->GetActorLocation() / 100, Work->At(FKraterMoleWork::Tail)) > 0.7 ? TEXT("walked up to its tail") : TEXT("INSIDE THE MOLE")); }
+		break;
+	case 7: // it wants out while somebody stands behind it
+		LookAt(Work->At(1) * 100);
+		if (Pressed == 0 && Work->State != FKraterMoleWork::Back && StepTime < 90) { break; }
+		if (Pressed == 0) { Pressed = 1; Poured = StepTime; Put(Inside(5)); UE_LOG(LogKrater, Display, TEXT("KraterDemo: full with %.0f kg after %.0f s, %.1f m of tunnel"), Work->Load.Kg, StepTime, Work->Nodes.Last().Way); }
+		ShootAt(Poured + 3, TEXT("in-its-way"));
+		if (StepTime > Poured + 4) { Next(Work->bBlocked ? TEXT("it waits behind its digger") : TEXT("IT DOES NOT WAIT")); Put(FVector(1190, -1900, 110)); }
+		break;
+	case 8:
+		if (StepTime < 0.5f || Work->State == FKraterMoleWork::Back) { LookAt(Work->At() * 100); if (Pressed == 0 && Work->At().Z > -1.2) { Pressed = 1; ShootAt(StepTime - 0.01f, TEXT("comes-home")); } HopperWas = StepTime; break; }
+		Put(FVector(1680, -2960, 330)); // over the rim of the hopper
+		LookAt(FVector(1500, -2660, 200));
+		ShootAt(HopperWas + 1.5f, TEXT("pours"));
+		if (StepTime > HopperWas + 3.4f) { Next(Work->Hopper.Kg > 50 ? TEXT("its load is in the hopper") : TEXT("NOTHING IN THE HOPPER")); Put(FVector(1500, -2900, 110)); }
+		break;
+	case 9: // by hand
+		LookAt(FVector(1500, -2700, 160));
+		Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
+		if (StepTime > 1.4f) { Next(Digger->GetBag().Kg > 10 ? TEXT("some of it is in the bag") : TEXT("NOTHING IN THE BAG")); Crew->Stock.bOpen[EKraterMachine::Belt] = true; Crew->Stock.Owned[EKraterMachine::Belt] = Crew->Stock.Held[EKraterMachine::Belt] = 1; Put(FVector(1000, -3000, 110)); }
+		break;
+	case 10: // and on a belt
+		LookAt(FVector(1450, -2700, 60));
+		Hold(EKeys::Four, StepTime > 0.3f && StepTime < 0.5f);
+		Hold(EKeys::LeftMouseButton, StepTime > 1.4f && StepTime < 1.6f);
+		ShootAt(4.5f, TEXT("belt"));
+		if (StepTime > 9) { Next(Crew->GetHoppersWithoutBelt() == 0 && Work->Hopper.Kg < 30 ? TEXT("the belt takes it") : TEXT("THE BELT TAKES NOTHING")); }
+		break;
+	case 11: // on its back while it drives into the ground
+		if (Pressed == 0 && (Work->State != FKraterMoleWork::Goes || Work->At(2.1).Y < -22.4 || Work->At(2.1).Y > -21.4) && StepTime < 60) { StepTime = FMath::Min(StepTime, 50.f); LookAt(Work->At() * 100); break; }
+		if (Pressed == 0) { Pressed = 1; Poured = StepTime; Put(Work->At(2.1) * 100 + FVector(0, 0, 200)); }
+		LookAt(Work->At() * 100);
+		ShootAt(Poured + 0.4f, TEXT("on-its-back"));
+		if (StepTime > Poured + 5)
+		{
+			FCollisionQueryParams Others;
+			Others.AddIgnoredActor(Digger);
+			const bool bStuck = GetWorld()->OverlapBlockingTestByChannel(Digger->GetActorLocation(), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(28, 80), Others);
+			Next(bStuck ? TEXT("STUCK IN SOMETHING") : TEXT("wiped off its back"));
+		}
+		break;
+	case 12: // and out of the tunnel again
+		Look(-90, 0);
+		Walk(FVector(1500, -2000, 0));
+		Hold(EKeys::SpaceBar, FMath::Fmod(StepTime, 3.f) < 2.4f);
+		if (StepTime > 6 || Digger->GetActorLocation().Z > 150) { Hold(EKeys::SpaceBar, false); Next(Digger->GetActorLocation().Z > 150 ? TEXT("up in the air again") : TEXT("IT DOES NOT GET OUT")); }
+		break;
+	case 13: // a pit through its tunnel, dug while it is away
+	{
+		const int32 Middle = Work->Nodes.IndexOfByPredicate([](const FKraterMoleWork::FNode& Node) { return Node.Way > 7.5; });
+		const FVector Pit = Work->Nodes[Middle].Place;
+		if (Pressed == 0 && (FVector::Distance(Work->At(), Pit) < 6 || FVector::Distance(Work->At(FKraterMoleWork::Tail), Pit) < 6) && StepTime < 60) { StepTime = FMath::Min(StepTime, 50.f); LookAt(Work->At() * 100); break; }
+		if (Pressed == 0)
+		{
+			Pressed = 1;
+			Poured = StepTime;
+			for (double Z = 0; Z > Pit.Z - 2.2; Z -= 1.2) { Ground->Dig({ FVector(Pit.X, Pit.Y, Z), 3.f, EKraterLayer::Clay }); }
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: the pit is %.1f m deeper than the floor of the tunnel"), Pit.Z - FKraterMoleWork::Half - Ground->GetField().TopAt(Pit.X, Pit.Y));
+		}
+		Put(Floor(Pit.X - 3.7, Pit.Y + 0.5) + FVector(0, 0, 110));
+		LookAt(Pit * 100 - FVector(0, 0, 300));
+		if (Pressed == 1 && FVector::Dist2D(Work->At(1.2), Pit) < 0.5)
+		{
+			Pressed = 2;
+			Poured = StepTime;
+			ShootAt(StepTime - 0.01f, TEXT("across-a-pit"));
+		}
+		if ((Pressed == 2 && StepTime > Poured + 1) || StepTime > 160) { Next(Pressed == 2 ? TEXT("across the floor of a pit") : TEXT("IT NEVER CROSSED THE PIT")); }
+		break;
+	}
+	case 14: // the map with the tunnels there are, and a place that is too hard
+		Put(FVector(600, -2280, 110));
+		LookAt(Floor(8, -15));
+		Hold(EKeys::F, StepTime > 0.3f && StepTime < 0.5f);
+		ShootAt(1.4f, TEXT("tunnels"));
+		Hold(EKeys::MouseScrollDown, StepTime > 1.8f && StepTime < 5 && FMath::Fmod(StepTime, 0.2f) < 0.1f);
+		ShootAt(5.4f, TEXT("too-hard"));
+		Hold(EKeys::LeftMouseButton, StepTime > 5.8f && StepTime < 6);
+		if (StepTime > 6.4f) { Next(!Digger->GetBuilder().GetProblem().IsEmpty() && Digger->GetBuilder().GetGuided() ? TEXT("it cannot go there") : TEXT("SENT WHERE IT CANNOT GO")); }
+		break;
+	case 15:
+		Hold(EKeys::One, StepTime < 0.2f);
+		Put(FVector(1500, -2900, 110));
+		Hold(EKeys::X, StepTime > 0.8f && StepTime < 1);
+		if (StepTime > 1.6f) { Next(Crew->Moles.IsEmpty() && Crew->Stock.Held[EKraterMachine::Mole] == 1 && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("taken down with its belt") : TEXT("NOT TAKEN DOWN")); }
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);

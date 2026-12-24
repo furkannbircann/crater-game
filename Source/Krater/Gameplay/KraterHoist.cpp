@@ -33,16 +33,6 @@ namespace
 		Rope->SetRelativeScale3D(FVector(0.026, 0.026, FVector::Distance(From, To)));
 	}
 
-	/** Fills something round that is wider at the top, between two places of X for the radius and Y for the height, in metres. */
-	void Fill(UStaticMeshComponent* Heap, double Share, const FVector2D& Bottom, const FVector2D& Brim)
-	{
-		const FVector2D At = FMath::Lerp(Bottom, Brim, FMath::Min(1.0, Share));
-		Heap->SetVisibility(Share > 0);
-		Heap->SetRelativeScale3D(FVector(At.X, At.X, At.X * 1.1));
-		FVector Place = Heap->GetRelativeLocation();
-		Place.Z = At.Y * 100;
-		Heap->SetRelativeLocation(Place);
-	}
 }
 
 FKraterHoistModel FKraterHoistModel::Build(USceneComponent* Root, double L)
@@ -114,8 +104,8 @@ void FKraterHoistModel::Pose(double Out, double Height, double Tipped, double Bu
 		Span(Ropes[N], FVector(0, Out + Side, Height + HookSheave), FVector(0, Out + Side, TrolleySheave));
 	}
 	Span(Ropes[2], Winch + FVector(0, 0, 0.24), FVector(0, Out - 0.21, TrolleySheave + 0.1));
-	Fill(Heap, BucketFull, FVector2D(0.39, 0.07 - Trunnion), FVector2D(0.525, 0.74 - Trunnion));
-	Fill(Pile, FMath::Pow(HopperFull, 1.0 / 3), FVector2D(0.22, 0.63), FVector2D(0.93, 1.87)); // a cone fills like this
+	UKraterShapes::Fill(Heap, BucketFull, FVector2D(0.39, 0.07 - Trunnion), FVector2D(0.525, 0.74 - Trunnion));
+	UKraterShapes::Fill(Pile, FMath::Pow(HopperFull, 1.0 / 3), FVector2D(0.22, 0.63), FVector2D(0.93, 1.87)); // a cone fills like this
 }
 
 AKraterHoist::AKraterHoist()

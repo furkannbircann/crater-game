@@ -17,9 +17,9 @@ namespace
 	constexpr FTakes KraterSounds[] = {
 		{ TEXT("RealDig"), 6, 1.3f, 0.06f }, { TEXT("MadeClank"), 5, 1.f, 0.04f }, { TEXT("RealStep"), 8, 0.6f, 0.06f }, { TEXT("MadeLand"), 1, 0.75f, 0.05f },
 		{ TEXT("MadeCrystal"), 1, 1.1f, 0 }, { TEXT("MadeCoin"), 1, 2.1f, 0 }, { TEXT("RealWrench"), 4, 1.4f, 0.05f }, { TEXT("MadeSale"), 1, 1.5f, 0 }, { TEXT("MadeNo"), 1, 0.8f, 0 }, { TEXT("MadeClick"), 1, 0.7f, 0 },
-		{ TEXT("MadePour"), 3, 0.9f, 0.04f }, { TEXT("MadeDump"), 1, 2.2f, 0.04f }, { TEXT("RealShutter"), 1, 1.8f, 0 }, { TEXT("MadeBuild"), 1, 1.5f, 0 }, { TEXT("MadeStrike"), 1, 4.f, 0.05f }, { TEXT("RealFlare"), 1, 1.6f, 0.04f },
+		{ TEXT("MadePour"), 3, 0.9f, 0.04f }, { TEXT("MadeDump"), 1, 2.2f, 0.04f }, { TEXT("RealShutter"), 1, 1.8f, 0 }, { TEXT("MadeBuild"), 1, 1.5f, 0 }, { TEXT("MadeStrike"), 1, 4.f, 0.05f }, { TEXT("RealFlare"), 1, 1.6f, 0.04f }, { TEXT("MadeDepart"), 1, 1.3f, 0.02f },
 		{ TEXT("MadeDrill"), 1, 2.f }, { TEXT("MadeGrind"), 1, 2.2f }, { TEXT("MadeBore"), 1, 2.6f }, { TEXT("MadeLaser"), 1, 1.8f }, { TEXT("MadeIon"), 1, 2.6f }, { TEXT("MadeGravity"), 1, 2.6f }, { TEXT("MadeSingularity"), 1, 2.9f },
-		{ TEXT("MadeJet"), 1, 2.6f }, { TEXT("MadeWinch"), 1, 2.f }, { TEXT("MadeBelt"), 1, 1.4f }, { TEXT("MadeFire"), 1, 0.9f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("MadeDeep"), 1, 0.9f }, { TEXT("RealNight"), 1, 0.4f },
+		{ TEXT("MadeJet"), 1, 2.6f }, { TEXT("MadeWinch"), 1, 2.f }, { TEXT("MadeBelt"), 1, 1.4f }, { TEXT("RealMole"), 1, 2.4f }, { TEXT("MadeFire"), 1, 0.9f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("MadeDeep"), 1, 0.9f }, { TEXT("RealNight"), 1, 0.4f },
 	};
 	static_assert(UE_ARRAY_COUNT(KraterSounds) == int32(EKraterSound::Count));
 }
@@ -92,7 +92,7 @@ void UKraterSpeaker::Play(EKraterSound Sound, float Volume, float Pitch)
 	UGameplayStatics::SpawnSoundAttached(Find(Sound, LastTake), this, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Takes.Volume * Volume, Pitch * FMath::FRandRange(1 - Takes.Sway, 1 + Takes.Sway), 0, GetWay());
 }
 
-void UKraterSpeaker::Run(EKraterSound Sound, float Volume, float Pitch)
+void UKraterSpeaker::Run(EKraterSound Sound, float Volume, float Pitch, float Below)
 {
 	Running.SetNum(int32(EKraterSound::Count));
 	TObjectPtr<UAudioComponent>& Voice = Running[int32(Sound)];
@@ -115,6 +115,8 @@ void UKraterSpeaker::Run(EKraterSound Sound, float Volume, float Pitch)
 	}
 	Voice->SetVolumeMultiplier(KraterSounds[int32(Sound)].Volume * Volume);
 	Voice->SetPitchMultiplier(Pitch);
+	Voice->SetLowPassFilterEnabled(Below > 0);
+	Voice->SetLowPassFilterFrequency(Below > 0 ? Below : MAX_FILTER_FREQUENCY);
 	if (!Voice->IsPlaying())
 	{
 		Voice->Play(FMath::FRand() * Voice->Sound->GetDuration()); // two machines of a kind do not run in step

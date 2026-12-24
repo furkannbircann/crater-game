@@ -5,6 +5,7 @@
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterHoist.h"
+#include "KraterMole.h"
 #include "KraterShaker.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
@@ -96,22 +97,17 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 	struct FGoal { int32 Machine; const TCHAR* Build; const TCHAR* Buy; const TCHAR* Save; };
 	constexpr FGoal Rigs[] = {
 		{ EKraterMachine::Shaker, TEXT("4: sarsıcıyı eline al, çukurun dibine kur"), TEXT("Makine satıcısından sarsıcı al"), TEXT("Zemini gevşeten sarsıcı için {0} para topla") },
-		{ EKraterMachine::Bore, TEXT("4: otomatik matkabı eline al, gevşek zemine kur"), TEXT("Makine satıcısından otomatik matkap al"), TEXT("Kendi kazan otomatik matkap için {0} para topla") } };
+		{ EKraterMachine::Bore, TEXT("4: otomatik matkabı eline al, gevşek zemine kur"), TEXT("Makine satıcısından otomatik matkap al"), TEXT("Kendi kazan otomatik matkap için {0} para topla") },
+		{ EKraterMachine::Mole, TEXT("4: köstebeği eline al, istasyonunu çukurun kenarına kur"), TEXT("Makine satıcısından köstebek al"), TEXT("Tünel kazan köstebek için {0} para topla") } };
 	bOutReady = true;
 	if (Crew.Stock.Held[Hoist] > 0)
 	{
 		return TEXT("4: vinci eline al, çukurun kenarına kur");
 	}
-	if (Crew.Stock.Owned[Hoist] == 0)
-	{
-		const double Needed = (Crew.Stock.bOpen[Hoist] ? 0 : Crew.Stock.Price(Hoist, Tune).Get(0)) + FKraterStock::BuildPrice(Hoist, 0, Tune).Get(0);
-		bOutReady = Crew.Money >= Needed;
-		return bOutReady ? FString(TEXT("Makine satıcısından kovalı vinç al")) : FString::Printf(TEXT("Kovalı vinç için %s para topla"), *KraterText::Amount(Needed));
-	}
-	const bool bNoBelt = Crew.GetHoistsWithoutBelt() > 0;
+	const bool bNoBelt = Crew.GetHoppersWithoutBelt() > 0;
 	if (bNoBelt && Crew.Stock.Held[Belt] > 0)
 	{
-		return TEXT("4: bandı eline al, vinci fırına bağla");
+		return TEXT("4: bandı eline al, hazneyi fırına bağla");
 	}
 	for (const FGoal& Rig : Rigs)
 	{
@@ -120,13 +116,23 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 			return Rig.Build;
 		}
 	}
+	if (const TObjectPtr<AKraterMole>* Idle = Crew.Moles.FindByPredicate([](const AKraterMole* Mole) { return Mole->GetWork().bIdle; }))
+	{
+		return (*Idle)->GetWork().Mark ? TEXT("F: köstebeğin işi bitti, yeni yer göster") : TEXT("F: köstebeğe kazacağı yeri göster");
+	}
+	if (Crew.Stock.Owned[Hoist] == 0)
+	{
+		const double Needed = (Crew.Stock.bOpen[Hoist] ? 0 : Crew.Stock.Price(Hoist, Tune).Get(0)) + FKraterStock::BuildPrice(Hoist, 0, Tune).Get(0);
+		bOutReady = Crew.Money >= Needed;
+		return bOutReady ? FString(TEXT("Makine satıcısından kovalı vinç al")) : FString::Printf(TEXT("Kovalı vinç için %s para topla"), *KraterText::Amount(Needed));
+	}
 	const int32 Tool = Crew.Upgrades.Level[EKraterUpgrade::Tool];
 	const TOptional<double> Price = FKraterUpgrades::Price(EKraterUpgrade::Tool, Tool, Tune);
 	const auto Cost = [&](int32 Machine) { return FKraterStock::BuildPrice(Machine, Crew.Stock.Owned[Machine], Tune).Get(0) + (Crew.Stock.bOpen[Machine] ? 0 : Crew.Stock.Price(Machine, Tune).Get(0)); };
 	if (bNoBelt && Crew.Stock.Owned[Belt] < Tune.MachinePrice[Belt].Top && (!Price || Cost(Belt) <= *Price)) // whichever comes first
 	{
 		bOutReady = Crew.Money >= Cost(Belt);
-		return bOutReady ? FString(TEXT("Makine satıcısından bant al")) : FString::Printf(TEXT("Vince bant için %s para topla"), *KraterText::Amount(Cost(Belt)));
+		return bOutReady ? FString(TEXT("Makine satıcısından bant al")) : FString::Printf(TEXT("Fırına giden bant için %s para topla"), *KraterText::Amount(Cost(Belt)));
 	}
 	for (const FGoal& Rig : Rigs)
 	{
@@ -167,9 +173,9 @@ void AKraterHUD::DrawHUD()
 	Write(FString::Printf(TEXT("%.0f m  ·  %s  ·  %02d:%d0"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()], int32(Hour), int32(Hour * 6) % 6), 40 * Scale, 88 * Scale, Size(18), Mark, false);
 
 	bool bReady = false;
-	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak vince bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak") };
+	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç") };
 	const UKraterBuilder& Builder = Digger->GetBuilder();
-	const FString Next = !Builder.IsBuilding() ? Goal(Crew, bReady) : !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Places[Builder.GetInHand()];
+	const FString Next = !Builder.IsBuilding() ? Goal(Crew, bReady) : !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Places[Builder.GetInHand()];
 	if (!Next.IsEmpty())
 	{
 		Write(Next, 40 * Scale + Size(16), 134 * Scale, Size(16), bReady ? FLinearColor(1, 0.62f, 0.2f) : Mark, false, true);
@@ -191,7 +197,9 @@ void AKraterHUD::DrawHUD()
 	if (Builder.IsBuilding())
 	{
 		const FString& Problem = Builder.GetProblem();
-		Prompt = !Problem.IsEmpty() ? *Problem : Builder.GetInHand() == EKraterMachine::Hoist ? TEXT("Sol tık: kur    R: kolu çevir    Sağ tık: vazgeç") : TEXT("Sol tık: kur    Sağ tık: vazgeç");
+		Prompt = !Problem.IsEmpty() ? *Problem
+			: Builder.GetGuided() ? Crew.Moles.Num() > 1 ? TEXT("Sol tık: gönder    Tekerlek: derinlik    F: sonraki köstebek    Sağ tık: vazgeç") : TEXT("Sol tık: gönder    Tekerlek: derinlik    Sağ tık: vazgeç")
+			: Builder.GetInHand() == EKraterMachine::Hoist ? TEXT("Sol tık: kur    R: kolu çevir    Sağ tık: vazgeç") : TEXT("Sol tık: kur    Sağ tık: vazgeç");
 	}
 	else if (const AKraterFurnace* Furnace = Digger->GetFurnaceInReach())
 	{
@@ -209,6 +217,17 @@ void AKraterHUD::DrawHUD()
 	{
 		const double Kg = Hoist->GetHopper().Kg;
 		Prompt = (Kg > 1 ? FString::Printf(TEXT("E   Hazneden al: %s kg"), *KraterText::Amount(Kg)) : FString(TEXT("Hazne boş"))) + TEXT("    X   sök") + (Crew.Belt.Serves(Hoist->GetSpot().Along) ? TEXT("    Banda bağlı") : TEXT("    Bandı yok"));
+	}
+	else if (AKraterMole* Mole = Digger->GetMoleInReach())
+	{
+		const FKraterMoleWork& Work = Mole->GetWork();
+		const FString Now = Work.bBlocked ? TEXT("Köstebeğin yolu kapalı: çekil")
+			: Work.bIdle && !Work.Mark ? TEXT("Köstebek hedef bekliyor")
+			: Work.bIdle && Work.HardLayer != INDEX_NONE ? *FString::Printf(TEXT("%s çok sert: köstebeği yükselt"), KraterLayerNames[Work.HardLayer])
+			: Work.bIdle ? TEXT("Yakında kristal kalmadı")
+			: Work.State == FKraterMoleWork::Pours ? Work.Hopper.Kg > Mole->GetHopperCap() - 1 ? TEXT("Hazne dolu") : TEXT("Köstebek boşaltıyor")
+			: Work.State == FKraterMoleWork::Back ? TEXT("Köstebek dönüyor") : Work.State == FKraterMoleWork::Digs ? TEXT("Köstebek kazıyor") : TEXT("Köstebek yolda");
+		Prompt = FString::Printf(TEXT("%s    E   al: %s kg    F   yol göster    X   sök    %s"), *Now, *KraterText::Amount(Work.Hopper.Kg), Crew.Belt.Serves(Mole->GetSpot().Along) ? TEXT("Banda bağlı") : TEXT("Bandı yok"));
 	}
 	else if (AKraterBore* Bore = Digger->GetBoreInReach())
 	{

@@ -54,8 +54,11 @@ public:
 	/** Adds one part to an actor that is already in the world. */
 	static UStaticMeshComponent* Add(USceneComponent* Parent, const FKraterShape& Shape);
 
-	/** Plain boxes to walk against in a model's place, so that nobody catches on its small parts. In metres; for an actor's constructor. */
-	static void AddWalls(AActor* Owner, TConstArrayView<FBox> Walls);
+	/** Plain boxes to walk against in a model's place, so that nobody catches on its small parts. In metres; for an actor's constructor. They move with a part, or stand still. */
+	static void AddWalls(AActor* Owner, TConstArrayView<FBox> Walls, USceneComponent* Part = nullptr);
+
+	/** Fills something round that is wider at the top with a mound of ground, up to a share of it. The places are X for its radius and Y for its height, in metres. */
+	static void Fill(UStaticMeshComponent* Mound, double Share, const FVector2D& Bottom, const FVector2D& Brim);
 
 	/** A lit material of one colour that can shine by itself, and be seen through. */
 	static UMaterialInterface* Paint(UObject* Owner, const FColor& Colour, float Glow, float Roughness, float Opacity = 1);

@@ -340,10 +340,11 @@ void FKraterField::LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Re
 		{
 			Crystal.bDug = true;
 			Result.Crystals.Add(N);
-			Result.Load.Add({ CrystalKg[Crystal.Kind], CrystalValue[Crystal.Kind] * Worth(P.Z) });
-			Result.Load.Crystals[Crystal.Kind]++;
+			Result.Gems.Add({ CrystalKg[Crystal.Kind], CrystalValue[Crystal.Kind] * Worth(P.Z) });
+			Result.Gems.Crystals[Crystal.Kind]++;
 		}
 	}
+	Result.Load.Add(Result.Gems);
 }
 
 /** Clears what a cut leaves in and around its box, so nothing small is left to trip on. */

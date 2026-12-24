@@ -11,8 +11,8 @@ class USoundWave;
 /** Every sound of the game, from make_sounds.py, cut_sounds.py and cut_made.py in tools/asset-pipeline. The ones after Flare run on until they are stopped. */
 enum class EKraterSound : uint8
 {
-	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare,
-	Drill, Grind, Bore, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Fire, Wind, Deep, Night,
+	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare, Depart,
+	Drill, Grind, Bore, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Mole, Fire, Wind, Deep, Night,
 	Count
 };
 
@@ -40,8 +40,8 @@ public:
 	/** Plays a sound once. */
 	void Play(EKraterSound Sound, float Volume = 1, float Pitch = 1);
 
-	/** Keeps a sound running at this volume. Zero stops it. */
-	void Run(EKraterSound Sound, float Volume, float Pitch = 1);
+	/** Keeps a sound running at this volume. Zero stops it. Below, if it is given, is the highest pitch that comes through, in hertz: ground swallows what is above. */
+	void Run(EKraterSound Sound, float Volume, float Pitch = 1, float Below = 0);
 
 	/** One take of a sound, or null when there is no such take. */
 	static USoundWave* Find(EKraterSound Sound, int32 Take);

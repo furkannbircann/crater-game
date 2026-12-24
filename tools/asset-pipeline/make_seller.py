@@ -22,15 +22,6 @@ SECTION, GUIDE = 0.28, -1.06  # how tall a piece of the grille is, and where it 
 SIDE = (90, 0, 90)  # turns an outline of Y and Z to its place, drawn out along X
 
 
-def corrugated(long, tall, deep=0.036, thick=0.010):
-    """Folded sheet steel that runs along X and stands up along Z."""
-    fold = 0.28
-    n = round(long / fold)
-    line = [((k * fold + x) * long / (n * fold) - long / 2, d * deep) for k in range(n)
-            for x, d in ((0.010, 0), (0.090, 0), (0.108, 0.12), (0.132, 0.88), (0.150, 1), (0.230, 1), (0.248, 0.88), (0.272, 0.12))]
-    return plate(line + [(x, y + thick) for x, y in line[::-1]], tall, 0)
-
-
 def drum(part, x, y):
     side = [(0.0, 0.0001), (0.0, 0.275), (0.012, 0.292), (0.030, 0.285), (0.275, 0.285), (0.290, 0.297), (0.305, 0.285), (0.575, 0.285), (0.590, 0.297), (0.605, 0.285), (0.850, 0.285), (0.868, 0.292), (0.880, 0.280), (0.862, 0.270), (0.858, 0.0001)]
     part.grid(standing(side, (x, y, 0), 48, 0.004), ring=True)

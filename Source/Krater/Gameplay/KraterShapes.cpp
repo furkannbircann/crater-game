@@ -43,12 +43,22 @@ UStaticMeshComponent* UKraterShapes::Add(USceneComponent* Parent, const FKraterS
 	return Part;
 }
 
-void UKraterShapes::AddWalls(AActor* Owner, TConstArrayView<FBox> Walls)
+void UKraterShapes::Fill(UStaticMeshComponent* Mound, double Share, const FVector2D& Bottom, const FVector2D& Brim)
+{
+	const FVector2D At = FMath::Lerp(Bottom, Brim, FMath::Min(1.0, Share));
+	Mound->SetVisibility(Share > 0);
+	Mound->SetRelativeScale3D(FVector(At.X, At.X, At.X * 1.1));
+	FVector Place = Mound->GetRelativeLocation();
+	Place.Z = At.Y * 100;
+	Mound->SetRelativeLocation(Place);
+}
+
+void UKraterShapes::AddWalls(AActor* Owner, TConstArrayView<FBox> Walls, USceneComponent* Part)
 {
 	for (int32 N = 0; N < Walls.Num(); N++)
 	{
-		UBoxComponent* Wall = Owner->CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Wall%d"), N));
-		Wall->SetupAttachment(Owner->GetRootComponent());
+		UBoxComponent* Wall = Owner->CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("%sWall%d"), Part ? *Part->GetName() : TEXT(""), N));
+		Wall->SetupAttachment(Part ? Part : Owner->GetRootComponent());
 		Wall->SetRelativeLocation(Walls[N].GetCenter() * 100);
 		Wall->SetBoxExtent(Walls[N].GetExtent() * 100);
 		Wall->SetCollisionProfileName(TEXT("BlockAll"));

@@ -16,7 +16,7 @@ namespace
 {
 	// Where make_shaker.py put things: how far the weight rises on its rails, in metres, and the lamps up the side
 	constexpr double WeightRise = 1.05;
-	constexpr int32 LampCount = 4;
+	constexpr int32 ShakerLamps = 4;
 	/** Voxels of firm ground that are worth a strike. */
 	constexpr int32 LeastFirm = 40;
 }
@@ -34,7 +34,7 @@ AKraterShaker::AKraterShaker()
 void AKraterShaker::BeginPlay()
 {
 	Super::BeginPlay();
-	Wire(Frame, LampCount);
+	Wire(Frame, ShakerLamps);
 }
 
 void AKraterShaker::Preview(const FKraterStand& NewStand, bool bCanStand)

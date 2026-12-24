@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the fire, the smoke, the dug bits, the stars, the belt and the ground, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the fire, the smoke, the dug bits, the stars, the belt, the ground and the lines through it, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -310,3 +310,6 @@ float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));
 }
 return way;
 """)
+
+# A line that is seen through the ground: the tunnels of a mole, and the one it would dig.
+material("M_Through", unreal.BlendMode.BLEND_TRANSLUCENT, "return float4(Colour.rgb * (0.55 + 0.45 * f), Cover);", {"Colour": (0.1, 1.0, 0.6, 1)}, {"Long": 0.0, "Cover": 0.6}, disable_depth_test=True)

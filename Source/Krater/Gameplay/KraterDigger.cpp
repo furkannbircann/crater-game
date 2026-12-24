@@ -7,6 +7,7 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
+#include "KraterMole.h"
 #include "KraterLumps.h"
 #include "KraterShaker.h"
 #include "KraterSpeaker.h"
@@ -157,18 +158,13 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetRunning(false); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Started, [this](const FInputActionValue&)
 	{
-		if (!Builder->IsBuilding())
+		if (Builder->IsBuilding())
 		{
-			SetDigging(true);
-		}
-		else if (const int32 Machine = Builder->GetInHand(); Builder->Build())
-		{
-			Ears->Play(EKraterSound::Build);
-			Say(Machine == EKraterMachine::Belt ? TEXT("Bant kuruldu: üstündeki her vincin yükünü fırına taşır") : Machine == EKraterMachine::Shaker ? TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz") : Machine == EKraterMachine::Bore ? TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın") : Crew().Belt.Serves(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+			Build();
 		}
 		else
 		{
-			Say(Builder->GetProblem(), true);
+			SetDigging(true);
 		}
 	});
 	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Use(); });
@@ -186,9 +182,50 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
 	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
 	OnPress({ EKeys::X }, [this] { TakeDown(); });
+	OnPress({ EKeys::F }, [this]
+	{
+		if (Builder->Guide())
+		{
+			SetDigging(false);
+			Ears->Play(EKraterSound::Click);
+		}
+		else if (Crew().Stock.Owned[EKraterMachine::Mole] > 0)
+		{
+			Say(TEXT("Önce köstebeğin istasyonunu kur"), true);
+		}
+	});
+	OnPress({ EKeys::MouseScrollDown }, [this] { Builder->Deepen(1); });
+	OnPress({ EKeys::MouseScrollUp }, [this] { Builder->Deepen(-1); });
 	OnPress({ EKeys::M }, [this] { ChangeVolume(0); });
 	OnPress({ EKeys::PageUp }, [this] { ChangeVolume(0.1f); });
 	OnPress({ EKeys::PageDown }, [this] { ChangeVolume(-0.1f); });
+}
+
+void AKraterDigger::Build()
+{
+	const int32 Machine = Builder->GetInHand();
+	const bool bGuides = Builder->GetGuided() != nullptr;
+	if (!Builder->Build())
+	{
+		Say(Builder->GetProblem(), true);
+		return;
+	}
+	if (bGuides)
+	{
+		Ears->Play(EKraterSound::Click);
+		Say(TEXT("Köstebek yola çıktı"), false);
+		return;
+	}
+	Ears->Play(EKraterSound::Build);
+	const auto OnBelt = [this](double Along) { return Crew().Belt.Serves(Along); };
+	switch (Machine)
+	{
+	case EKraterMachine::Belt: Say(TEXT("Bant kuruldu: üstündeki her makinenin yükünü fırına taşır"), false); break;
+	case EKraterMachine::Shaker: Say(TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz"), false); break;
+	case EKraterMachine::Bore: Say(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
+	case EKraterMachine::Mole: Say(OnBelt(Crew().Moles.Last()->GetSpot().Along) ? TEXT("Köstebek bandın üstüne kuruldu. F: kazacağı yeri göster") : TEXT("Köstebek kuruldu. F: kazacağı yeri göster"), false); break;
+	default: Say(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+	}
 }
 
 void AKraterDigger::OnMove(const FInputActionValue& Value)
@@ -494,6 +531,10 @@ void AKraterDigger::Use()
 	{
 		TakeFrom(Hoist->GetHopper());
 	}
+	else if (AKraterMole* Mole = GetMoleInReach())
+	{
+		TakeFrom(Mole->GetHopper());
+	}
 	else if (AKraterBore* Bore = GetBoreInReach())
 	{
 		TakeFrom(Bore->GetLoad());
@@ -540,8 +581,10 @@ void AKraterDigger::LeaveShop()
 	Ears->Play(EKraterSound::Click);
 	if (BoughtMachine != INDEX_NONE)
 	{
-		// A belt goes to a hoist: the one that was bought with it has to stand first
-		Builder->Take(Crew().GetHoistsWithoutBelt() == 0 && Crew().Stock.Held[EKraterMachine::Hoist] > 0 ? int32(EKraterMachine::Hoist) : BoughtMachine);
+		// A belt goes to a hopper: the machine that was bought with it has to stand first
+		const bool bWaits = BoughtMachine == EKraterMachine::Belt && Crew().GetHoppersWithoutBelt() == 0;
+		const int32* Held = Crew().Stock.Held;
+		Builder->Take(bWaits && Held[EKraterMachine::Hoist] > 0 ? int32(EKraterMachine::Hoist) : bWaits && Held[EKraterMachine::Mole] > 0 ? int32(EKraterMachine::Mole) : BoughtMachine);
 	}
 	BoughtMachine = INDEX_NONE;
 }
@@ -553,7 +596,8 @@ void AKraterDigger::TakeDown()
 		return;
 	}
 	AKraterHoist* Hoist = GetHopperInReach();
-	if (!Hoist)
+	AKraterMole* Mole = GetMoleInReach();
+	if (!Hoist && !Mole)
 	{
 		AKraterRig* Rig = GetRigInReach();
 		if (AKraterBore* Bore = Cast<AKraterBore>(Rig))
@@ -574,22 +618,32 @@ void AKraterDigger::TakeDown()
 		}
 		return;
 	}
-	FKraterLoad Left = Hoist->TakeAll();
-	Crew().Hoists.Remove(Hoist);
-	Crew().Stock.Held[EKraterMachine::Hoist]++;
-	const int32 Side = FKraterBelt::SideOf(Hoist->GetSpot().Along);
-	TArray<double> Others;
-	for (const AKraterHoist* Other : Crew().Hoists)
+	const double Along = Hoist ? Hoist->GetSpot().Along : Mole->GetSpot().Along;
+	const FString Name = Hoist ? TEXT("Kovalı vinç") : TEXT("Köstebek");
+	FKraterLoad Left = Hoist ? Hoist->TakeAll() : Mole->TakeAll();
+	Crew().Stock.Held[Hoist ? EKraterMachine::Hoist : EKraterMachine::Mole]++;
+	if (Hoist)
 	{
-		if (FKraterBelt::SideOf(Other->GetSpot().Along) == Side)
+		Crew().Hoists.Remove(Hoist);
+		Hoist->Destroy();
+	}
+	else
+	{
+		Crew().Moles.Remove(Mole);
+		Mole->Destroy();
+	}
+	const int32 Side = FKraterBelt::SideOf(Along);
+	TArray<double> Others;
+	for (const FKraterRimHopper& Other : Crew().GetHoppers())
+	{
+		if (FKraterBelt::SideOf(Other.Along) == Side)
 		{
-			Others.Add(FKraterBelt::WayOf(Other->GetSpot().Along));
+			Others.Add(FKraterBelt::WayOf(Other.Along));
 		}
 	}
 	const int32 Belts = Crew().Belt.Lines[Side].TakeUp(Others, Left);
 	Crew().Stock.Held[EKraterMachine::Belt] += Belts;
-	Hoist->Destroy();
-	Clear(Left, Belts > 0 ? TEXT("Kovalı vinç ve boş kalan bandı söküldü: 4 ile yeniden kur") : TEXT("Kovalı vinç söküldü: 4 ile yeniden kur"));
+	Clear(Left, Name + (Belts > 0 ? TEXT(" ve boş kalan bandı söküldü: 4 ile yeniden kur") : TEXT(" söküldü: 4 ile yeniden kur")));
 }
 
 void AKraterDigger::Clear(const FKraterLoad& Left, const FString& Line)
@@ -610,6 +664,12 @@ AKraterVendor* AKraterDigger::GetVendorInReach() const
 AKraterHoist* AKraterDigger::GetHopperInReach() const
 {
 	const TObjectPtr<AKraterHoist>* Found = Crew().Hoists.FindByPredicate([this](const AKraterHoist* Hoist) { return Hoist->IsHopperInReach(GetActorLocation()); });
+	return Found ? Found->Get() : nullptr;
+}
+
+AKraterMole* AKraterDigger::GetMoleInReach() const
+{
+	const TObjectPtr<AKraterMole>* Found = Crew().Moles.FindByPredicate([this](const AKraterMole* Mole) { return Mole->IsInReach(GetActorLocation()); });
 	return Found ? Found->Get() : nullptr;
 }
 

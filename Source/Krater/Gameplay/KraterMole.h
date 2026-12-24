@@ -1,0 +1,113 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "KraterMoleWork.h"
+#include "KraterShapes.h"
+#include "KraterMole.generated.h"
+
+class AKraterGround;
+class UInstancedStaticMeshComponent;
+class UKraterSpeaker;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class UStaticMeshComponent;
+
+/**
+ * The mole and the station on the rim that it lives in. A player shows it a place under the ground; it digs a tunnel there, hunts the crystals around,
+ * and brings what it carries back to the station's hopper, which a belt can empty.
+ * Implements design/game-brief.md, Features: "Kademeli otomasyon".
+ */
+UCLASS()
+class AKraterMole : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AKraterMole();
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Puts the station on a spot, with the mole in it. */
+	void Start(const FKraterMoleSpot& NewSpot);
+	/** Shows where it would stand, in green or red, with posts around the place where its tunnel would begin. */
+	void Preview(const FKraterMoleSpot& NewSpot, bool bCanStand);
+
+	const FKraterMoleSpot& GetSpot() const { return Spot; }
+	const FKraterMoleWork& GetWork() const { return Work; }
+	FKraterMolePower GetPower() const;
+	FKraterLoad& GetHopper() { return Work.Hopper; }
+	/** Kilos the hopper takes. */
+	double GetHopperCap() const;
+	/** All that is in the mole and its hopper, for when they are taken down. */
+	FKraterLoad TakeAll();
+	/** Whether somebody here is at the station. */
+	bool IsInReach(const FVector& Place) const;
+
+	/** The tunnel it would dig to a place in the field's metres. */
+	FKraterMoleWay Plan(const FVector& Target) const;
+	/** Sends it down a planned way. */
+	void Send(const FKraterMoleWay& Way);
+	/** Draws its tunnels and a planned one through the ground, with a line up to the place on the surface that the player looks at. */
+	void ShowMap(const FKraterMoleWay& Way, const FVector& Above);
+	void HideMap();
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void Place(const FKraterMoleSpot& NewSpot);
+	/** Lays the mole along its way. */
+	void Pose(float DeltaSeconds);
+	/** Whether somebody stands where it is about to drive. */
+	bool IsBlocked() const;
+	/** How much of its sound the ground between it and the listener swallows, from 0 to 1. */
+	float Muffle() const;
+
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Station;
+	/** The front, which carries the cutter, and the rear, which hangs behind it. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Front;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Cutter;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Rear;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
+	/** The ground in the hopper. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Pile;
+	/** Lights the tunnel behind it. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPointLightComponent> TailLight;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterSpeaker> Speaker;
+
+	/** Lines through the ground: the tunnels there are, and the one that is planned. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UInstancedStaticMeshComponent> Tunnels;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UInstancedStaticMeshComponent> Planned;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> PlannedPaint;
+
+	/** How full it is, from the first lamp to light up to the last; then the headlights, the tail lights, and on the station the state, the floodlights and the beacon. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Lamps;
+	UPROPERTY(Transient)
+	FKraterSketch Sketch;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterGround> Ground;
+
+	FKraterMoleSpot Spot;
+	FKraterMoleWork Work;
+	/** How far its front, its joint and its tail have come down to the floor of a pit that was dug through its tunnel, in metres. */
+	double Sunk[3] = {};
+	/** How fast its cutter and its wheels turn, from 0 to 1. */
+	float Cutting = 0;
+	float Rolling = 0;
+	float Muffled = 0;
+	float UntilLook = 0;
+	float LumpTime = 0;
+	float UntilPour = 0;
+};

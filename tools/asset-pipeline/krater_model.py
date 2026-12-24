@@ -448,6 +448,80 @@ def gear(part, r, thick, teeth, place, turn=(0, 0, 0)):
     for n in range(teeth):
         part.solid((moved(moved(points, (0, 0, 0.95 * r)), (0, 0, 0), (n * 360 / teeth, 0, 0)), faces), place, turn, 0.3)
 
+# ---------------------------------------------------------------- what cuts the ground
+def around(count, first=0.0):
+    for n in range(count):
+        a = first + n * 2 * math.pi / count
+        yield math.degrees(a), math.cos(a), math.sin(a)
+
+
+def tapered(part, start, to, profile, sides=12, wear=0.5):
+    """A round piece between two points, from shares of the way and radii."""
+    a, b = np.array(start, float), np.array(to, float)
+    _, long, up, round_ = way(a, b)
+    part.grid(moved(lathe([(x * long, r) for x, r in profile], sides, 0.002, light=True), a, (0, up, round_)), wear, ring=True)
+
+
+def holder(part, start, to, r):
+    tapered(part, start, to, [(-0.25, 0.0001), (-0.25, r), (0.42, r * 0.92), (0.50, r * 0.6), (0.50, 0.0001)], 12, 0.4)
+
+
+def tip(part, start, to, r):
+    tapered(part, start, to, [(0.45, 0.0001), (0.45, r * 0.56), (0.72, r * 0.50), (1.0, r * 0.10), (1.0, 0.0001)], 10, 1.0)
+
+
+# ---------------------------------------------------------------- shared by the machines on the rim
+BACK, RIM = 1.80, 1.95  # where the middle of a hopper is behind its machine, and the height of its rim
+
+
+def corrugated(long, tall, deep=0.036, thick=0.010):
+    """Folded sheet steel that runs along X and stands up along Z."""
+    fold = 0.28
+    n = round(long / fold)
+    line = [((k * fold + x) * long / (n * fold) - long / 2, d * deep) for k in range(n)
+            for x, d in ((0.010, 0), (0.090, 0), (0.108, 0.12), (0.132, 0.88), (0.150, 1), (0.230, 1), (0.248, 0.88), (0.272, 0.12))]
+    return plate(line + [(x, y + thick) for x, y in line[::-1]], tall, 0)
+
+
+def hopper_orange(part):
+    """The hopper over the belt: its legs and the band round its rim."""
+    for a in (-1, 1):
+        for y in (BACK - 0.52, BACK + 0.52):
+            rolled(part, eye(0.12, 0.12, 0.014, 0.012), (a * 0.98, y, 0.30), (a * 0.98, y, RIM - 0.10), 90)
+        rolled(part, ell(0.060), (a * 0.98, BACK - 0.48, 0.45), (a * 0.98, BACK + 0.48, 1.50), 0)
+        rolled(part, ell(0.060), (a * 0.955, BACK + 0.48, 0.45), (a * 0.955, BACK - 0.48, 1.50), 180)
+    band = [(RIM - 0.24, 0.985), (RIM - 0.24, 1.012), (RIM - 0.02, 1.012), (RIM + 0.012, 1.028), (RIM + 0.030, 1.005), (RIM + 0.016, 0.955), (RIM - 0.012, 0.955), (RIM - 0.012, 0.986), (RIM - 0.24, 0.985)]
+    part.grid(standing(band, (0, BACK, 0), 72, 0.006), ring=True)
+
+
+def hopper_iron(part):
+    """Its ribs, neck and gate."""
+    for n in range(8):
+        a = math.radians(n * 45 + 22.5)
+        fin = plate([(0.262, 0.62), (0.985, RIM - 0.24), (1.010, RIM - 0.24), (1.010, RIM - 0.34), (0.330, 0.62)], 0.016, 0.002, 1)
+        part.solid(fin, (0, BACK, 0), (90, 0, math.degrees(a)))
+    for z, r in ((1.14, 0.632),):
+        part.grid(standing([(z - 0.035, r - 0.020), (z - 0.035, r + 0.060), (z + 0.035, r + 0.075), (z + 0.035, r + 0.020), (z - 0.035, r - 0.020)], (0, BACK, 0), 48, 0.004), ring=True)
+    part.solid(plate(box(-0.36, 0.36, -0.36, 0.36, 0.03), 0.030, 0.004), (0, BACK, 0.575))
+    part.solid(plate(box(-0.36, 0.36, -0.36, 0.36, 0.03), 0.030, 0.004), (0, BACK, 0.500))
+    for a in (-1, 1):
+        for y in (BACK - 0.52, BACK + 0.52):  # they hold the rim
+            part.solid(plate([(0, 0), (0.14, 0), (0.14, 0.13), (0, 0.13)], 0.030, 0.004, 1), (a * 0.985, y, RIM - 0.235), (90, 0, 180 if a > 0 else 0))
+            part.solid(block((0.17, 0.17, 0.020), 0.004), (a * 0.98, y, RIM - 0.095))
+
+
+def hopper_steel(part):
+    """The cone, the gate that shuts it, and the rod that moves that."""
+    cone = [(0.49, 0.20), (0.49, 0.262), (0.62, 0.262), (RIM - 0.24, 0.975), (RIM - 0.01, 0.990), (RIM - 0.01, 0.966), (RIM - 0.24, 0.950), (0.63, 0.236), (0.60, 0.20), (0.49, 0.20)]
+    part.grid(standing(cone, (0, BACK, 0), 72, 0.006), 0.4, ring=True)
+    part.solid(block((0.50, 0.95, 0.022), 0.003), (0, BACK + 0.20, 0.5375), wear=0.7)  # the gate that shuts it
+    spoke(part, (0, BACK + 0.62, 0.5375), (0, BACK + 0.74, 0.5375), 0.018, 0.8)
+
+
+def hopper_teal(part):
+    """What pushes the gate."""
+    part.grid(moved(lathe([(0, 0.0001), (0, 0.055), (0.30, 0.055), (0.30, 0.0001)], 24, 0.006), (0, BACK + 0.70, 0.5375), (0, 0, 90)), 0.2, ring=True)
+
 
 # ---------------------------------------------------------------- paint
 class Paint:

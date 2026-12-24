@@ -167,17 +167,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
 	float SaleStep = 0.2f;
 
-	/** Prices of the tool, the bag, the jetpack, the furnace, and the levels of the hoist, the belt, the shaker and the automatic drill. */
+	/** Prices of the tool, the bag, the jetpack, the furnace, and the levels of the hoist, the belt, the shaker, the automatic drill and the mole. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 } };
+	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
 	float BenchReach = 3.f;
 
-	/** Prices of the machines: the bucket hoist, the belt, the shaker and the automatic drill. */
+	/** Prices of the machines: the bucket hoist, the belt, the shaker, the automatic drill and the mole's station. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
-	TArray<FKraterMachinePrice> MachinePrice = { { 20.f, 30.f, 5.f, 6 }, { 150.f, 200.f, 2.f, 6 }, { 200.f, 300.f, 3.f, 4 }, { 600.f, 800.f, 2.8f, 8 } };
+	TArray<FKraterMachinePrice> MachinePrice = { { 20.f, 30.f, 5.f, 6 }, { 150.f, 200.f, 2.f, 6 }, { 200.f, 300.f, 3.f, 4 }, { 600.f, 800.f, 2.8f, 8 }, { 2500.f, 3500.f, 3.f, 4 } };
 
 	/** Kilos a hoist lifts at level 1, and how many times more with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
@@ -275,6 +275,49 @@ public:
 	/** Hardest layer it breaks at each level. Where a shaker has broken the ground up it breaks the next one too. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
 	TArray<int32> BoreMaxLayer = { 1, 1, 2, 2, 3, 3, 4, 5 };
+
+	/** Metres a second a mole gets on through firm ground and through its tunnels at level 1, and how many times faster with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.05))
+	float MoleDig = 0.25f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.5))
+	float MoleDrive = 3.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float MoleSpeedStep = 1.12f;
+
+	/** Kilos it carries at level 1, and how many times more with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float MoleCap = 110.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float MoleCapStep = 1.7f;
+
+	/** The share of the ground it takes along. It presses the rest into the tunnel's wall, which keeps it from earning more than the drills. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0, ClampMax = 1))
+	float MoleKeep = 0.35f;
+
+	/** The longest way from its station at level 1, and what each level adds, in metres. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float MoleReach = 40.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float MoleReachStep = 12.f;
+
+	/** How far around its mark it smells crystals at level 1, and what each level adds, in metres. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float MoleScent = 7.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	float MoleScentStep = 1.f;
+
+	/** Hardest layer it breaks at each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	TArray<int32> MoleMaxLayer = { 1, 2, 2, 3, 3, 4, 4, 5 };
+
+	/** How far under the ground that is looked at a mole's mark lies until the player turns the wheel, in metres. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0))
+	float MoleDepth = 6.f;
 
 	/** How near the seller's stand has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")

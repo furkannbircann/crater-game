@@ -11,6 +11,7 @@ class AKraterFurnace;
 class AKraterGameState;
 class AKraterGround;
 class AKraterHoist;
+class AKraterMole;
 class AKraterRig;
 class AKraterShaker;
 class AKraterVendor;
@@ -65,6 +66,8 @@ public:
 	AKraterShaker* GetShakerInReach() const;
 	AKraterBore* GetBoreInReach() const;
 	AKraterRig* GetRigInReach() const;
+	/** The mole whose station can be reached from here. */
+	AKraterMole* GetMoleInReach() const;
 	/** Whether a hoist's bucket collects from here. */
 	bool IsUnderHoist() const;
 	/** The bag, when a hoist may take from it. */
@@ -102,6 +105,8 @@ protected:
 
 private:
 	void Bite();
+	/** What the left button does with a machine in hand: builds it, or sends the mole. */
+	void Build();
 	/** Fills the bag out of a machine. */
 	void TakeFrom(FKraterLoad& Store);
 	/** Sells what is left in a machine that is taken down, and tells the player that it waits to be built again. */

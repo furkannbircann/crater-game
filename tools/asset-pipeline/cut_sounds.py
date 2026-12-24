@@ -16,13 +16,13 @@ from scipy.io import wavfile
 
 from make_sounds import RATE, finish, high_pass, loudness, low_pass, put, seconds
 
-SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964", "1498", "1341", "1880"
+SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS, TRACKS, PASSING = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964", "1498", "1341", "1880", "2149", "2151"
 tapes = {}
 
 
 def load(folder):
     warnings.filterwarnings("ignore", category=wavfile.WavFileWarning) # the files carry notes that are not sound
-    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS):
+    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS, TRACKS, PASSING):
         rate, x = wavfile.read(folder / f"{name}.wav")
         x = x.reshape(len(x), -1).mean(axis=1) / np.iinfo(x.dtype).max
         tapes[name] = signal.resample_poly(x, 160, 147) if rate == 44100 else x
@@ -115,6 +115,9 @@ def make():
     yield "Grind", low_pass(high_pass(endless(DRILL, 28, 6.5, 3), 250), 4500)
     yield "Winch", endless(WINCH, 24, 7, 1.4)
     yield "Flare", heavy(cut(FIRE, 0, 3, 1.6), 0.5, 300)  # petrol catching fire
+    # A digger on its tracks: driving away, under the same one from beside its tracks
+    tapes["mole"] = sum(gain * x / x.std() for gain, x in ((1, tapes[PASSING][seconds(63):seconds(75)]), (0.35, tapes[TRACKS][seconds(34):seconds(46)])))
+    yield "Mole", endless("mole", 0, 11)
     yield "Night", low_pass(high_pass(endless(CRICKETS, NIGHT, 24, 1, 2), 180), 5200)  # a meadow in the evening, its crickets moved farther away
 
 
@@ -125,7 +128,7 @@ def main(folder, out, *only):
     for name, x in make():
         if only and name not in only:
             continue
-        runs = name in ("Drill", "Grind", "Winch", "Night")
+        runs = name in ("Drill", "Grind", "Winch", "Mole", "Night")
         if not runs: # rounds off the tips, which would keep the rest of the sound quiet
             x = np.tanh(1.8 * x / np.abs(x).max())
         x = finish(name, x, runs)

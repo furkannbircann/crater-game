@@ -9,7 +9,7 @@ class AKraterDigger;
 /**
  * Plays a short dig by itself, takes pictures, writes what it measured to the log, then quits.
  * Development builds only: start the game with -KraterDemo -KraterShots=<folder>.
- * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker and -KraterBore play with that machine instead, and -KraterTools digs with every tool.
+ * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker, -KraterBore and -KraterMole play with that machine instead, and -KraterTools digs with every tool.
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
@@ -42,6 +42,7 @@ private:
 	void PlayBelt();
 	void PlayShaker();
 	void PlayBore();
+	void PlayMole();
 	void PlayTools();
 	void PlayTaps();
 	void PlayWork();
