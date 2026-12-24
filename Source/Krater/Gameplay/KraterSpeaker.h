@@ -8,7 +8,7 @@ class UAudioComponent;
 class USoundAttenuation;
 class USoundWave;
 
-/** Every sound of the game, made by tools/asset-pipeline/make_sounds.py. The ones after Build run on until they are stopped. */
+/** Every sound of the game, from make_sounds.py and cut_sounds.py in tools/asset-pipeline. The ones after Build run on until they are stopped. */
 enum class EKraterSound : uint8
 {
 	Dig, Clank, Step, Land, Crystal, Coin, Buy, No, Click, Pour, Dump, Build,

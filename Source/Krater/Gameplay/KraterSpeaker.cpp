@@ -7,7 +7,7 @@
 
 namespace
 {
-	/** The files are all equally loud, so these volumes are the whole mix. Sway is how far the pitch may differ from one time to the next. */
+	/** Real ones are cut from recordings, the others are made out of numbers. The files are all equally loud, so these volumes are the whole mix. Sway is how far the pitch may differ from one time to the next. */
 	struct FTakes
 	{
 		const TCHAR* Name;
@@ -15,11 +15,11 @@ namespace
 		float Volume, Sway;
 	};
 	constexpr FTakes List[] = {
-		{ TEXT("Dig"), 4, 1.3f, 0.07f }, { TEXT("Clank"), 2, 1.f, 0.04f }, { TEXT("Step"), 5, 0.6f, 0.08f }, { TEXT("Land"), 1, 1.1f, 0.05f },
-		{ TEXT("Crystal"), 1, 1.1f, 0 }, { TEXT("Coin"), 1, 1.2f, 0 }, { TEXT("Buy"), 1, 1.1f, 0 }, { TEXT("No"), 1, 0.8f, 0 }, { TEXT("Click"), 1, 0.7f, 0 },
-		{ TEXT("Pour"), 2, 1.2f, 0.04f }, { TEXT("Dump"), 1, 2.2f, 0.04f }, { TEXT("Build"), 1, 1.5f, 0 },
-		{ TEXT("Drill"), 1, 2.f }, { TEXT("Grind"), 1, 2.2f }, { TEXT("Laser"), 1, 1.8f }, { TEXT("Ion"), 1, 2.6f }, { TEXT("Gravity"), 1, 2.6f }, { TEXT("Singularity"), 1, 2.9f },
-		{ TEXT("Jet"), 1, 1.6f }, { TEXT("Winch"), 1, 2.f }, { TEXT("Fire"), 1, 1.2f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("Deep"), 1, 0.9f },
+		{ TEXT("RealDig"), 6, 1.3f, 0.06f }, { TEXT("RealClank"), 5, 1.f, 0.04f }, { TEXT("RealStep"), 8, 0.6f, 0.06f }, { TEXT("RealLand"), 1, 1.1f, 0.05f },
+		{ TEXT("Crystal"), 1, 1.1f, 0 }, { TEXT("RealCoin"), 1, 1.2f, 0 }, { TEXT("Buy"), 1, 1.1f, 0 }, { TEXT("No"), 1, 0.8f, 0 }, { TEXT("Click"), 1, 0.7f, 0 },
+		{ TEXT("RealPour"), 3, 1.2f, 0.04f }, { TEXT("RealDump"), 1, 2.2f, 0.04f }, { TEXT("Build"), 1, 1.5f, 0 },
+		{ TEXT("RealDrill"), 1, 2.f }, { TEXT("RealGrind"), 1, 2.2f }, { TEXT("Laser"), 1, 1.8f }, { TEXT("Ion"), 1, 2.6f }, { TEXT("Gravity"), 1, 2.6f }, { TEXT("Singularity"), 1, 2.9f },
+		{ TEXT("Jet"), 1, 1.6f }, { TEXT("RealWinch"), 1, 2.f }, { TEXT("Fire"), 1, 1.2f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("Deep"), 1, 0.9f },
 	};
 	static_assert(UE_ARRAY_COUNT(List) == int32(EKraterSound::Count));
 }

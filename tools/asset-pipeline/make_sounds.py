@@ -1,4 +1,4 @@
-"""Makes every sound of the game out of numbers: no recordings, so no licences.
+"""Makes sounds for the game out of numbers: no recordings, so no licences. cut_sounds.py has the recorded ones.
 
 python tools/asset-pipeline/make_sounds.py <out dir> [name ...]
 

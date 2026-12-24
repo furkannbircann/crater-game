@@ -1,4 +1,4 @@
-"""Brings the sounds of make_sounds.py into the game. Run by the editor:
+"""Brings the sounds of make_sounds.py and cut_sounds.py into the game. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/import_sounds.py <folder with the .wav files> <name of a loop> ..."
