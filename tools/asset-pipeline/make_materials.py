@@ -1,4 +1,4 @@
-"""Makes the materials of the beams and of the fire, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the fire, the smoke, the dug bits and the stars, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -15,15 +15,35 @@ float f = saturate(dot(normalize(N), v / max(length(v), 0.001)));
 """
 
 
-def material(name, blend, code, colours, numbers, moving=False):
+# Noise that is made up on the spot. Any gives a number to a place, Soft runs smoothly between such numbers, Cloud lays four sizes of it over each other.
+NOISE = """
+struct FNoise
+{
+	float Any(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+	float Soft(float2 p)
+	{
+		float2 i = floor(p), t = frac(p);
+		t = t * t * (3 - 2 * t);
+		return lerp(lerp(Any(i), Any(i + float2(1, 0)), t.x), lerp(Any(i + float2(0, 1)), Any(i + 1), t.x), t.y);
+	}
+	float Cloud(float2 p) { return Soft(p) * 0.5 + Soft(p * 2.03 + float2(7, 3)) * 0.27 + Soft(p * 4.1 + float2(1, 9)) * 0.15 + Soft(p * 8.3 + float2(5, 2)) * 0.08; }
+} Noise;
+"""
+
+
+def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, **settings):
+    """each: numbers that every instance has of its own. skin: a colour and a normal texture. lit: shaded by the lights of the place."""
     path = f"{PLACE}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):  # the game holds on to it from the start, so it cannot be emptied here
         unreal.log(f"KEPT {path}")
         return
     m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, PLACE, unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    if not lit:
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     m.set_editor_property("blend_mode", blend)
     m.set_editor_property("used_with_instanced_static_meshes", True)
+    for key, value in settings.items():
+        m.set_editor_property(key, value)
 
     nodes = {}
     nodes["N"] = edit.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -900, 0)
@@ -39,6 +59,28 @@ def material(name, blend, code, colours, numbers, moving=False):
     if moving:
         nodes["P"] = edit.create_material_expression(m, unreal.MaterialExpressionLocalPosition, -900, 300)
         nodes["T"] = edit.create_material_expression(m, unreal.MaterialExpressionTime, -900, 400)
+    for n, key in enumerate(each):  # only the corners of a mesh know which instance they are of
+        number = edit.create_material_expression(m, unreal.MaterialExpressionPerInstanceCustomData, -1500, 500 + n * 100)
+        number.set_editor_property("data_index", n)
+        nodes[key] = edit.create_material_expression(m, unreal.MaterialExpressionVertexInterpolator, -1200, 500 + n * 100)
+        assert edit.connect_material_expressions(number, "", nodes[key], ""), key
+    if each and blend != unreal.BlendMode.BLEND_OPAQUE:  # a flat piece that hangs in the air must not show where it cuts into something, nor in front of the eye
+        nodes["U"] = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 1300)
+        nodes["Free"] = edit.create_material_expression(m, unreal.MaterialExpressionDepthFade, -900, 1400)
+        nodes["Free"].set_editor_property("fade_distance_default", 40.0)
+        nodes["Far"] = edit.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -900, 1500)
+    if skin:
+        for n, (key, texture) in enumerate(zip(("Skin", "Bumps"), skin)):
+            sample = edit.create_material_expression(m, unreal.MaterialExpressionTextureSample, -900, 1300 + n * 300)
+            sample.set_editor_property("texture", unreal.load_asset(texture))
+            sample.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL if n else unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+            if n:
+                assert edit.connect_material_property(sample, "RGB", unreal.MaterialProperty.MP_NORMAL)
+            else:
+                nodes[key] = sample
+        rough = edit.create_material_expression(m, unreal.MaterialExpressionConstant, -150, 500)
+        rough.set_editor_property("r", 0.95)
+        assert edit.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     for n, (key, value) in enumerate(colours.items()):
         nodes[key] = edit.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 500 + n * 200)
         nodes[key].set_editor_property("parameter_name", key)
@@ -61,7 +103,7 @@ def material(name, blend, code, colours, numbers, moving=False):
     for channel, on in zip("rgba", (True, True, True, False)):
         light.set_editor_property(channel, on)
     edit.connect_material_expressions(shade, "", light, "")
-    assert edit.connect_material_property(light, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    assert edit.connect_material_property(light, "", unreal.MaterialProperty.MP_BASE_COLOR if lit else unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     if blend != unreal.BlendMode.BLEND_OPAQUE:
         cover = edit.create_material_expression(m, unreal.MaterialExpressionComponentMask, -150, 350)
         for channel, on in zip("rgba", (False, False, False, True)):
@@ -102,3 +144,56 @@ float heat = saturate((1 - u.y / max(tongue, 0.01)) * 1.1 + (n - 0.5) * 1.5 - 0.
 float3 light = lerp(Edge.rgb, Middle.rgb, smoothstep(0.15, 0.8, heat)) * (2.6 * heat * heat + 0.9 * smoothstep(0, 0.4, heat)) * Bright;
 return float4(light, saturate(heat * 0.35));
 """, {"Edge": (1, 0.10, 0.008, 1), "Middle": (1, 0.50, 0.10, 1)}, {"Long": 1.0, "Seed": 0.0, "Tall": 0.7, "Speed": 1.0, "Bright": 1.0}, True)
+# Smoke and dust: a torn puff on a flat piece that is turned to the eye. Old ones wear away from their rim.
+material("M_Puff", unreal.BlendMode.BLEND_TRANSLUCENT, NOISE + """
+float2 at = U * 2 - 1;
+float s = Seed * 37.7, r = length(at);
+float2 bend = float2(Noise.Cloud(U * 2.2 + float2(s, -s)), Noise.Cloud(U * 2.2 + float2(-s, s)));
+float n = saturate((Noise.Cloud(U * 2.6 + float2(s, s * 1.7) + bend * 1.9) - 0.5) * 2.6 + 0.5);
+float fine = saturate((Noise.Cloud(U * 6.5 + float2(-s, s) + bend * 2) - 0.5) * 2.4 + 0.5);
+float body = 1 - r * 1.12 + (n - 0.62) * 1.05 + (fine - 0.5) * 0.38;
+float cover = smoothstep(0.02 + 0.22 * Age, 0.62 + 0.34 * Age, body) * smoothstep(1, 0.62, r) * Cover * Free * saturate((Far - 25) / 90);
+return float4(float3(R, G, B) * (0.5 + 0.55 * n + 0.3 * fine), saturate(cover));
+""", {}, {"Long": 0.0}, lit=True, each=("R", "G", "B", "Cover", "Seed", "Age"),
+         translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+# A dug bit in the colour of its layer, with the grain of the modelled clod. Tint colours one that is not an instance.
+material("M_Grit", unreal.BlendMode.BLEND_OPAQUE, """
+return float4((Tint.rgb + float3(R, G, B)) * clamp(dot(Skin.rgb, float3(0.3, 0.6, 0.1)) / 0.156, 0.4, 1.9), 1);
+""", {"Tint": (0, 0, 0, 1)}, {"Long": 0.0}, lit=True, each=("R", "G", "B"),
+         skin=("/Game/Krater/Machines/T_SoilClod_Color", "/Game/Krater/Machines/T_SoilClod_Normal"))
+# The night sky on the inside of a ball round the world: three sizes of stars and a band of far ones. Each star keeps clear of the edge of its own square.
+material("M_Stars", unreal.BlendMode.BLEND_ADDITIVE, NOISE + """
+float3 d = normalize(P), a = abs(d);
+float2 q;
+float face;
+if (a.z >= a.x && a.z >= a.y) { q = d.xy / a.z; face = d.z < 0 ? 1 : 0; }
+else if (a.x >= a.y) { q = d.yz / a.x; face = d.x < 0 ? 3 : 2; }
+else { q = d.xz / a.y; face = d.y < 0 ? 5 : 4; }
+
+float b = dot(d, normalize(float3(0.42, 0.35, 0.84)));
+float n = Noise.Cloud(float2(d.x * 3.1 + d.z * 1.3 + 9, d.y * 3.1 - d.z * 1.9 + 4)), m = Noise.Cloud(float2(d.x * 7.3 + d.z * 3 + 2, d.y * 7.3 - d.z * 4 + 8));
+float across = b * 3.6 + (n - 0.5) * 0.9, dark = b * 9 + (n - 0.5) * 2;
+float band = exp(-across * across), lane = smoothstep(0.42, 0.62, m) * exp(-dark * dark);
+float3 light = band * (0.25 + 0.95 * n) * (1 - 0.75 * lane) * lerp(float3(0.10, 0.085, 0.17), float3(0.17, 0.12, 0.13), m) * Band;
+
+const float Many[3] = { 24, 62, 120 }, Share[3] = { 0.42, 0.40, 0.34 }, Weight[3] = { 1, 0.35, 0.16 };
+for (int k = 0; k < 3; k++)
+{
+	float2 g = (q * 0.5 + 0.5) * Many[k], c = floor(g);
+	float s = face * 17 + k * 11;
+	float4 luck = float4(Noise.Any(c + float2(s, 0)), Noise.Any(c + float2(0, s + 3)), Noise.Any(c + float2(s + 5, 9)), Noise.Any(c + float2(13, s * 2 + 1)));
+	if (frac(luck.z * 7.7) < Share[k] + band * 0.35)
+	{
+		float2 off = (g - c - 0.25 - 0.5 * luck.xy) / Many[k] * 2;
+		float big = pow(luck.w, k == 0 ? 7 : 4) * Weight[k], size = (0.0011 + 0.0016 * big) * Size;
+		float glow = exp(-dot(off, off) / (size * size)) * (0.25 + 3.2 * big) * (0.85 + 0.15 * sin(T * (1.5 + 3 * luck.x) + luck.y * 40));
+		if (k == 0) // the brightest have points
+		{
+			float2 thin = off / 0.0007;
+			glow += big * 0.5 * (exp(-abs(off.x) / 0.006 - thin.y * thin.y) + exp(-abs(off.y) / 0.006 - thin.x * thin.x));
+		}
+		light += glow * lerp(float3(1, 0.72, 0.5), float3(0.62, 0.78, 1), luck.z);
+	}
+}
+return float4(light * smoothstep(-0.01, 0.22, -V.z) * Show, 1);
+""", {}, {"Long": 0.0, "Show": 1.0, "Band": 0.6, "Size": 1.0}, True, two_sided=True, use_translucency_vertex_fog=False)

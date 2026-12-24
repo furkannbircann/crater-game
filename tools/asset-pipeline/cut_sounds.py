@@ -1,6 +1,6 @@
 """Cuts the sounds that were really recorded out of their recordings.
 
-python tools/asset-pipeline/cut_sounds.py <folder with the recordings> <out dir>
+python tools/asset-pipeline/cut_sounds.py <folder with the recordings> <out dir> [name ...]
 
 The recordings are by Joseph Sardin, BigSoundBank.com, all CC0 (https://bigsoundbank.com/licenses.html, read on 2026-12-24).
 Get each one from https://bigsoundbank.com/UPLOAD/bwf-en/<number>.wav; its page is https://bigsoundbank.com/search?q=<number>.
@@ -16,13 +16,13 @@ from scipy.io import wavfile
 
 from make_sounds import RATE, finish, high_pass, loudness, low_pass, put, seconds
 
-SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964", "1498"
+SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964", "1498", "1341", "1880"
 tapes = {}
 
 
 def load(folder):
     warnings.filterwarnings("ignore", category=wavfile.WavFileWarning) # the files carry notes that are not sound
-    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER):
+    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS):
         rate, x = wavfile.read(folder / f"{name}.wav")
         x = x.reshape(len(x), -1).mean(axis=1) / np.iinfo(x.dtype).max
         tapes[name] = signal.resample_poly(x, 160, 147) if rate == 44100 else x
@@ -80,6 +80,9 @@ def endless(tape, at, long, times=1.0, blend=0.6):
     return out
 
 
+NIGHT = 250  # the second where nothing calls out for a while
+
+
 def make():
     digs = (16.2, 19.95, 32.35, 35.8, 38.8, 42.2)
     for n, at in enumerate(digs, 1):
@@ -111,14 +114,18 @@ def make():
     yield "Drill", endless("machine", 0, 5.5)
     yield "Grind", low_pass(high_pass(endless(DRILL, 28, 6.5, 3), 250), 4500)
     yield "Winch", endless(WINCH, 24, 7, 1.4)
+    yield "Flare", heavy(cut(FIRE, 0, 3, 1.6), 0.5, 300)  # petrol catching fire
+    yield "Night", low_pass(high_pass(endless(CRICKETS, NIGHT, 24, 1, 2), 180), 5200)  # a meadow in the evening, its crickets moved farther away
 
 
-def main(folder, out):
+def main(folder, out, *only):
     load(Path(folder))
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for name, x in make():
-        runs = name in ("Drill", "Grind", "Winch")
+        if only and name not in only:
+            continue
+        runs = name in ("Drill", "Grind", "Winch", "Night")
         if not runs: # rounds off the tips, which would keep the rest of the sound quiet
             x = np.tanh(1.8 * x / np.abs(x).max())
         x = finish(name, x, runs)

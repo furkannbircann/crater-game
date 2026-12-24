@@ -1,4 +1,5 @@
 #include "KraterDigger.h"
+#include "KraterDust.h"
 #include "KraterBench.h"
 #include "KraterBuilder.h"
 #include "KraterFurnace.h"
@@ -287,8 +288,10 @@ void AKraterDigger::Tick(float DeltaSeconds)
 		CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
 	}
 	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool]);
-	Tool->Work(FMath::Square(Cooldown / StrokeTime), bCutting && Cooldown > 0, CutAt, DeltaSeconds);
+	Tool->Work({ 1 - Cooldown / StrokeTime, bCutting, bDigging, bBounced, Hardness, CutAt, CutColour }, DeltaSeconds);
 	Tool->AddRelativeLocation(FVector(0, 0, -70 * FMath::Square(Away)));
+	Camera->ClearAdditiveOffset();
+	Camera->AddAdditiveOffset(FTransform(Tool->GetNod()), 0);
 	Sound(DeltaSeconds);
 }
 
@@ -322,7 +325,9 @@ void AKraterDigger::Sound(float DeltaSeconds)
 	}
 
 	const FKraterAir Air = FKraterAir::At(GetDepth());
-	Ears->Run(EKraterSound::Wind, Air.Wind);
+	const float Light = Crew().GetDay().Light;
+	Ears->Run(EKraterSound::Wind, Air.Wind * FMath::Lerp(0.45f, 1.f, Light)); // the air is still at night
+	Ears->Run(EKraterSound::Night, Air.Wind * (1 - Light));
 	Ears->Run(EKraterSound::Deep, Air.Deep);
 	const float NewEcho = FMath::GridSnap(Air.Echo, 0.05f);
 	if (NewEcho != Echo)
@@ -394,8 +399,13 @@ void AKraterDigger::Bite()
 	bCutting = true;
 	CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
 	Hardness = FMath::Min(1.f, float(Ground->GetField().LayerAt(Hit)) / FMath::Max(1, Cut.MaxLayer));
+	CutColour = Ground->GetColour(Hit);
+	const FVector Out = Ground->GetSlope(Hit); // before the bite changes it
 	const FKraterBiteResult Result = Ground->Dig(Cut);
 	const bool bNothing = Result.Volume < 0.03 && Result.Crystals.IsEmpty();
+	bBounced = bNothing;
+	const float Amount = FMath::Min(1.0, Result.Volume * 5) * FMath::Clamp(StrokeTime / 0.4f, 0.35f, 1.f); // a fast tool throws out less with each bite
+	Ground->GetDust()->Spray.Burst(CutAt, (Out - Way * 0.5).GetSafeNormal(), CutColour, Amount);
 	if (UKraterTool::IsShovel(Level))
 	{
 		Ears->Play(bNothing && Result.BlockedLayer != INDEX_NONE ? EKraterSound::Clank : EKraterSound::Dig);

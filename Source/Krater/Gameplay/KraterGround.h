@@ -6,6 +6,7 @@
 #include "KraterGround.generated.h"
 
 class UMaterialInterface;
+class UKraterDust;
 class UKraterLumps;
 class UProceduralMeshComponent;
 class UStaticMesh;
@@ -35,6 +36,11 @@ public:
 
 	/** Throws clods through the air. */
 	UKraterLumps* GetLumps() const { return Lumps; }
+	/** Bits and dust that fly out of it. */
+	UKraterDust* GetDust() const { return Dust; }
+	/** The colour of the ground, and the way straight out of it, at a place in the field's metres. */
+	FLinearColor GetColour(const FVector& Place) const;
+	FVector GetSlope(const FVector& Place) const;
 	const FKraterField& GetField() const { return Field; }
 
 	/** What the last redraw after a bite cost: chunks, and milliseconds on the game thread. */
@@ -66,6 +72,8 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterLumps> Lumps;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterDust> Dust;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> CrystalMesh;
 	UPROPERTY(Transient)

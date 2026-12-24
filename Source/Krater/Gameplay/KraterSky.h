@@ -4,7 +4,11 @@
 #include "GameFramework/Actor.h"
 #include "KraterSky.generated.h"
 
-/** The light over the crater: a low warm sun, the air, haze, and the eye's exposure. */
+class UDirectionalLightComponent;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+
+/** The light over the crater: a warm sun that goes round, the air, haze, the stars, and the eye's exposure. There is no moon until the crew has sold one into the sky. */
 UCLASS()
 class AKraterSky : public AActor
 {
@@ -12,4 +16,20 @@ class AKraterSky : public AActor
 
 public:
 	AKraterSky();
+	virtual void Tick(float DeltaSeconds) override;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UDirectionalLightComponent> Sun;
+	/** What the stars give, so that the way back to camp can be found. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UDirectionalLightComponent> Starlight;
+	/** A ball round the whole world with the stars on its inside. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Stars;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> StarPaint;
 };

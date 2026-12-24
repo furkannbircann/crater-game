@@ -6,6 +6,8 @@
 #include "KraterTool.generated.h"
 
 class UKraterBeam;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -14,6 +16,35 @@ struct FKraterHum
 {
 	EKraterSound Sound = EKraterSound::Drill;
 	float Volume = 0, Pitch = 1, Grind = 0;
+};
+
+/** Where the hand holds a tool, in the camera's own directions and centimetres. */
+struct FKraterPose
+{
+	FVector Place = FVector::ZeroVector;
+	/** Pitch, yaw and roll in degrees. */
+	FVector Turn = FVector::ZeroVector;
+	/** Degrees the head goes along with it, up above zero. */
+	double Nod = 0;
+
+	/** The shovel between two bites. At 0 the blade goes in; then it pries, lifts, throws the ground aside and draws back, and at 1 it goes in again. On ground that is too hard it bounces off. */
+	static FKraterPose Swing(float Phase, bool bBounce);
+};
+
+/** What the tool is doing. */
+struct FKraterWork
+{
+	/** How much of the time from the last bite to the next has gone by, from 0 to 1. */
+	float Phase = 1;
+	/** Whether the last bite reached the ground, and whether another one follows. */
+	bool bCutting = false, bGoingOn = false;
+	/** Whether it took nothing away. */
+	bool bBounce = false;
+	/** How hard the ground is for the tool, from 0 to 1. */
+	float Strain = 0;
+	/** Where it cuts, and the colour of what it cuts. */
+	FVector Target = FVector::ZeroVector;
+	FLinearColor Soil = FLinearColor::Black;
 };
 
 /** The tool in the player's hand: a shovel, then a drill, then a cutter with a beam. It looks different at every level. */
@@ -28,8 +59,10 @@ public:
 	/** Puts another tool in the hand. Does nothing when it is there already. */
 	void Hold(int32 NewLevel);
 
-	/** Moves it with the work. Stroke falls from 1 to 0 with each bite; a beam reaches to Target while the tool cuts. */
-	void Work(float Stroke, bool bCutting, const FVector& Target, float DeltaSeconds);
+	/** Moves it with the work, and lets a beam reach to the ground. */
+	void Work(const FKraterWork& Now, float DeltaSeconds);
+	/** How the head moves with the work. */
+	const FRotator& GetNod() const { return Nod; }
 
 	/** How fast its motor or beam runs, from 0 to 1. */
 	float GetRun() const { return Run; }
@@ -54,6 +87,16 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> CutterRing;
 
+	/** The ground on the shovel. */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> ClodModel;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Grit;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Clod;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> ClodPaint;
+
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> Parts;
 	/** Turns while a drill or a cutter works. */
@@ -66,4 +109,9 @@ private:
 	/** How fast it runs, from 0 to 1. */
 	float Run = 0;
 	float Time = 0;
+	/** How far the shovel has left its place of rest for the work, from 0 to 1. */
+	float Busy = 0;
+	/** Where the clod left the blade, in the camera's space. */
+	FVector Thrown = FVector::ZeroVector;
+	FRotator Nod = FRotator::ZeroRotator;
 };

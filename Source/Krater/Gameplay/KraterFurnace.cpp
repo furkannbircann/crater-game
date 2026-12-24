@@ -1,4 +1,5 @@
 #include "KraterFurnace.h"
+#include "KraterDust.h"
 #include "KraterGameState.h"
 #include "KraterShapes.h"
 #include "KraterSpeaker.h"
@@ -10,13 +11,19 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+	constexpr int32 Sheets = 3, Licks = 2; // in the mouth, and out of it
+	const FVector Chimneys[] = { FVector(-90, -26, 590), FVector(100, -30, 520) };
+}
+
 AKraterFurnace::AKraterFurnace()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Model(TEXT("/Game/Krater/Machines/SM_Furnace.SM_Furnace"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sheet(TEXT("/Engine/BasicShapes/Plane.Plane"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Fire(TEXT("/Game/Krater/Effects/M_Fire.M_Fire"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FirePaint(TEXT("/Game/Krater/Effects/M_Fire.M_Fire"));
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(RootComponent);
 	Body->SetStaticMesh(Model.Object);
@@ -31,14 +38,16 @@ AKraterFurnace::AKraterFurnace()
 		FBox(FVector(0.6, -0.7, 3.5), FVector(1.4, 0.1, 5.4)),
 	});
 
-	for (int32 N = 0; N < 3; N++)
+	for (int32 N = 0; N < Sheets + Licks; N++)
 	{
 		UStaticMeshComponent* Flame = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Flame%d"), N));
 		Flame->SetupAttachment(RootComponent);
 		Flame->SetStaticMesh(Sheet.Object);
-		Flame->SetMaterial(0, Fire.Object);
-		Flame->SetRelativeLocationAndRotation(FVector(0, 35 + N * 25, 137), FRotationMatrix::MakeFromZY(FVector::YAxisVector, FVector::ZAxisVector).Rotator());
-		Flame->SetRelativeScale3D(FVector(1.45, 1.15, 1));
+		Flame->SetMaterial(0, FirePaint.Object);
+		const bool bOut = N >= Sheets;
+		const FVector Up = bOut ? FVector(0, 0.62 + 0.14 * (N - Sheets), 1).GetSafeNormal() : FVector::ZAxisVector;
+		Flame->SetRelativeLocationAndRotation(bOut ? FVector(0, 145 + 8 * (N - Sheets), 179 - 5 * (N - Sheets)) : FVector(0, 35 + N * 25, 137), FRotationMatrix::MakeFromYZ(Up, FVector::YAxisVector).Rotator());
+		Flame->SetRelativeScale3D(bOut ? FVector(1.5, 2.1, 1) : FVector(1.45, 1.15, 1));
 		Flame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Flame->SetCastShadow(false);
 		Flames.Add(Flame);
@@ -56,6 +65,8 @@ AKraterFurnace::AKraterFurnace()
 	};
 	Glow = Light(TEXT("Glow"), FVector(0, 210, 130), 1400);
 	Hearth = Light(TEXT("Hearth"), FVector(0, 70, 130), 180); // without shadows, so it must not reach through the walls
+	Smoke = CreateDefaultSubobject<UKraterDust>(TEXT("Smoke"));
+	Smoke->SetupAttachment(RootComponent);
 	Speaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Speaker"));
 	Speaker->SetupAttachment(RootComponent);
 	Speaker->SetRelativeLocation(FVector(0, 120, 130));
@@ -69,27 +80,42 @@ void AKraterFurnace::BeginPlay()
 	Body->SetMaterial(1, Embers); // the second material of a model is for the game to colour
 	for (UStaticMeshComponent* Flame : Flames)
 	{
-		UMaterialInstanceDynamic* Fire = Flame->CreateDynamicMaterialInstance(0);
-		Fire->SetScalarParameterValue(TEXT("Seed"), 1.3f + Fires.Num() * 4.1f);
-		Fires.Add(Fire);
+		UMaterialInstanceDynamic* Paint = Flame->CreateDynamicMaterialInstance(0);
+		Paint->SetScalarParameterValue(TEXT("Seed"), 1.3f + Fires.Num() * 4.1f);
+		Fires.Add(Paint);
 	}
 }
 
 void AKraterFurnace::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	Flare = FMath::Max(0.f, Flare - DeltaSeconds * 2);
-	const float Time = GetWorld()->GetTimeSeconds();
+	Fire.Step(DeltaSeconds);
+	const float Heat = Fire.Heat, Time = GetWorld()->GetTimeSeconds();
 	for (int32 N = 0; N < Fires.Num(); N++)
 	{
-		Fires[N]->SetScalarParameterValue(TEXT("Tall"), 0.68f + 0.07f * FMath::Sin(Time * (2 + N) + N * 2) + 0.35f * Flare);
-		Fires[N]->SetScalarParameterValue(TEXT("Bright"), 1 + 0.4f * Flare);
+		const float Dance = 0.07f * FMath::Sin(Time * (2 + N) + N * 2);
+		const bool bOut = N >= Sheets;
+		Fires[N]->SetScalarParameterValue(TEXT("Tall"), bOut ? (1.7f + 2 * Dance) * Heat : 0.68f + Dance + 0.6f * Heat);
+		Fires[N]->SetScalarParameterValue(TEXT("Bright"), bOut ? 1.6f * Heat : 1 + 0.7f * Heat);
+		Fires[N]->SetScalarParameterValue(TEXT("Speed"), bOut ? 1.35f : 1.f);
+		Flames[N]->SetVisibility(!bOut || Heat > 0.05f);
 	}
-	const float Flicker = FMath::Sin(Time * 11);
-	Embers->SetScalarParameterValue(TEXT("EmissiveStrength"), 1.3f + 0.2f * FMath::Sin(Time * 1.7f) + Flare);
-	Glow->SetIntensity(4 + 0.7f * Flicker + 8 * Flare);
-	Hearth->SetIntensity(1.2f + 0.2f * Flicker + 1.5f * Flare);
-	Speaker->Run(EKraterSound::Fire, 0.6f + 0.6f * Flare, 1 + 0.15f * Flare);
+	const float Flicker = FMath::Sin(Time * 11) + 0.6f * Heat * FMath::Sin(Time * 17.3f);
+	Embers->SetScalarParameterValue(TEXT("EmissiveStrength"), 1.3f + 0.2f * FMath::Sin(Time * 1.7f) + 1.6f * Heat);
+	Glow->SetIntensity(4 + 0.7f * Flicker + Heat * (16 + 2 * Flicker));
+	Hearth->SetIntensity(1.2f + 0.2f * Flicker + 2.5f * Heat);
+	Speaker->Run(EKraterSound::Fire, 0.6f + 0.9f * Heat, 1 + 0.12f * Heat);
+
+	SmokeTime -= DeltaSeconds;
+	if (Heat > 0.08f && SmokeTime <= 0)
+	{
+		SmokeTime = 0.1f;
+		for (const FVector& Top : Chimneys)
+		{
+			const FVector Way(FMath::FRandRange(35.f, 75.f), FMath::FRandRange(5.f, 35.f), FMath::FRandRange(190.f, 250.f) * (0.6f + 0.4f * Heat)); // a light wind takes it
+			Smoke->Spray.Add({ GetActorTransform().TransformPosition(Top + FMath::VRand() * 10), Way, FLinearColor(0.045f, 0.042f, 0.042f), 55, FMath::FRandRange(230.f, 330.f), 0.75f * Heat, FMath::FRandRange(3.8f, 5.2f) });
+		}
+	}
 }
 
 bool AKraterFurnace::IsInReach(const FVector& Place) const
@@ -105,6 +131,10 @@ double AKraterFurnace::GetPrice(const FKraterLoad& Load) const
 
 void AKraterFurnace::Burn(const FKraterLoad& Load)
 {
-	Flare = 1;
+	if (Fire.Heat < 0.2f)
+	{
+		Speaker->Play(EKraterSound::Flare);
+	}
+	Fire.Feed(Load.Kg);
 	GetWorld()->GetGameStateChecked<AKraterGameState>()->Money += GetPrice(Load);
 }

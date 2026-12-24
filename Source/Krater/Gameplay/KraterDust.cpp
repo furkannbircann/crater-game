@@ -1,0 +1,152 @@
+#include "KraterDust.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+void FKraterSpray::Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount)
+{
+	const int32 NewBits = FMath::RoundToInt32(5 + 21 * Amount), NewPuffs = FMath::RoundToInt32(2 + 4 * Amount);
+	const FLinearColor Dust = (FMath::Lerp(Colour, FLinearColor(0.9f, 0.55f, 0.33f), 0.35f) * 2.3f).GetClamped(); // light goes through it, so only a pale one is as bright as the ground
+	for (int32 N = 0; N < NewBits && Bits.Num() < MostBits; N++)
+	{
+		const FVector Side = FMath::VRand();
+		const float Luck = FMath::FRand();
+		Bits.Add({ Place + Away * 8 + Side * FMath::FRandRange(0.f, 14 + 22 * Amount), Away * FMath::FRandRange(110.f, 380.f) + Side * 140 + FVector(0, 0, FMath::FRandRange(60.f, 260.f)),
+			FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0), FRotator(FMath::FRandRange(-700.f, 700.f), FMath::FRandRange(-500.f, 500.f), 0),
+			Colour * FMath::FRandRange(0.3f, 1.1f), 2 + 7 * Luck * Luck * Luck, FMath::FRandRange(0.8f, 1.3f) }); // many small ones, a few big ones
+	}
+	for (int32 N = 0; N < NewPuffs; N++)
+	{
+		const FVector Side = FMath::VRand();
+		Add({ Place + Away * 10 + Side * 16, Away * FMath::FRandRange(50.f, 130.f) + Side * 45 + FVector(0, 0, 25), Dust, FMath::FRandRange(24.f, 40.f), FMath::FRandRange(80.f, 130.f), 0.35f + 0.25f * Amount, FMath::FRandRange(0.8f, 1.4f) });
+	}
+}
+
+void FKraterSpray::Add(const FPuff& Puff)
+{
+	if (Puffs.Num() < MostPuffs)
+	{
+		Puffs.Add_GetRef(Puff).Seed = FMath::FRand();
+	}
+}
+
+void FKraterSpray::Step(float DeltaSeconds, const TFunction<bool(const FVector&)>& IsSolid)
+{
+	for (FBit& Bit : Bits)
+	{
+		Bit.Left -= DeltaSeconds;
+		if (Bit.Speed.IsZero())
+		{
+			continue;
+		}
+		Bit.Speed.Z -= 1100 * DeltaSeconds;
+		const FVector Next = Bit.Place + Bit.Speed * DeltaSeconds;
+		if (Bit.Speed.Z < 0 && IsSolid && IsSolid(Next))
+		{
+			Bit.Speed = FVector::ZeroVector;
+			Bit.Left = FMath::Min(Bit.Left, 0.35f);
+			continue;
+		}
+		Bit.Place = Next;
+		Bit.Turn += Bit.Spin * DeltaSeconds;
+	}
+	for (FPuff& Puff : Puffs)
+	{
+		Puff.Age += DeltaSeconds;
+		Puff.Place += Puff.Speed * DeltaSeconds;
+		Puff.Speed *= FMath::Exp(-DeltaSeconds * 1.6f / Puff.Life); // the air holds it up, a short one sooner
+	}
+	Bits.RemoveAll([](const FBit& Bit) { return Bit.Left <= 0; });
+	Puffs.RemoveAll([](const FPuff& Puff) { return Puff.Age >= Puff.Life; });
+}
+
+UKraterDust::UKraterDust()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ClodModel(TEXT("/Game/Krater/Machines/SM_SoilClod.SM_SoilClod"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GritPaint(TEXT("/Game/Krater/Effects/M_Grit.M_Grit"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SmokePaint(TEXT("/Game/Krater/Effects/M_Puff.M_Puff"));
+	Clod = ClodModel.Object;
+	Sheet = Plane.Object;
+	Grit = GritPaint.Object;
+	Smoke = SmokePaint.Object;
+}
+
+void UKraterDust::BeginPlay()
+{
+	Super::BeginPlay();
+	Grit->EnsureIsComplete(); // or the editor would draw the first ones grey, while it still readies the shaders
+	Smoke->EnsureIsComplete();
+	BitPool = AddPool(Clod, Grit, FKraterSpray::MostBits, 3);
+	PuffPool = AddPool(Sheet, Smoke, FKraterSpray::MostPuffs, 6);
+}
+
+UInstancedStaticMeshComponent* UKraterDust::AddPool(UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Numbers)
+{
+	UInstancedStaticMeshComponent* Pool = NewObject<UInstancedStaticMeshComponent>(GetOwner());
+	Pool->SetupAttachment(this);
+	Pool->SetUsingAbsoluteLocation(true);
+	Pool->SetUsingAbsoluteRotation(true);
+	Pool->SetUsingAbsoluteScale(true);
+	Pool->SetStaticMesh(Mesh);
+	Pool->SetMaterial(0, Material);
+	Pool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Pool->SetCastShadow(false);
+	Pool->SetAffectDistanceFieldLighting(false);
+	Pool->SetVisibleInRayTracing(false);
+	Pool->SetNumCustomDataFloats(Numbers);
+	Pool->SetVisibility(false);
+	Pool->RegisterComponent();
+	TArray<FTransform> Places;
+	Places.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), Count);
+	Pool->AddInstances(Places, false);
+	return Pool;
+}
+
+void UKraterDust::TickComponent(float DeltaSeconds, ELevelTick Type, FActorComponentTickFunction* Function)
+{
+	Super::TickComponent(DeltaSeconds, Type, Function);
+	Spray.Step(DeltaSeconds, IsSolid);
+	TArray<FTransform> Places;
+	TArray<float> Numbers;
+	const auto Show = [&](UInstancedStaticMeshComponent* Pool, int32 Count)
+	{
+		const int32 Used = Places.Num();
+		if (Used > 0) // or it is hidden, and nothing has to be moved
+		{
+			Numbers.SetNumZeroed(Count * Pool->NumCustomDataFloats);
+			Places.SetNum(Count);
+			for (int32 N = Used; N < Count; N++)
+			{
+				Places[N] = FTransform(FQuat::Identity, Places[0].GetLocation(), FVector::ZeroVector);
+			}
+			Pool->SetCustomData(0, Count - 1, Numbers, false);
+			Pool->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+		}
+		Pool->SetVisibility(Used > 0);
+	};
+	for (const FKraterSpray::FBit& Bit : Spray.Bits)
+	{
+		Places.Emplace(Bit.Turn, Bit.Place, FVector(Bit.Size / 100 * FMath::Min(1.f, Bit.Left / 0.3f)));
+		Numbers.Append({ Bit.Colour.R, Bit.Colour.G, Bit.Colour.B });
+	}
+	Show(BitPool, FKraterSpray::MostBits);
+
+	Places.Reset();
+	Numbers.Reset();
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const FVector Eye = Player && Player->PlayerCameraManager ? Player->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	for (const FKraterSpray::FPuff& Puff : Spray.Puffs)
+	{
+		const float Age = Puff.Age / Puff.Life;
+		const FQuat Facing = FRotationMatrix::MakeFromZX(Eye - Puff.Place, FVector::UpVector).ToQuat() * FQuat(FVector::UpVector, (Puff.Seed * 6 + (Puff.Seed - 0.5f) * Puff.Age));
+		Places.Emplace(Facing, Puff.Place, FVector(FMath::Lerp(Puff.Size, Puff.Grown, FMath::Pow(Age, 0.7f)) / 100));
+		Numbers.Append({ Puff.Colour.R, Puff.Colour.G, Puff.Colour.B, Puff.Cover * FMath::Min(1.f, Puff.Age / 0.1f) * FMath::Pow(1 - Age, 1.3f), Puff.Seed, Age });
+	}
+	Show(PuffPool, FKraterSpray::MostPuffs);
+}

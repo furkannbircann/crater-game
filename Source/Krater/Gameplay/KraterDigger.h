@@ -156,6 +156,9 @@ private:
 	/** Whether the last bite went into the ground, and where. */
 	bool bCutting = false;
 	FVector CutAt = FVector::ZeroVector;
+	/** What it cut, and whether it was too hard. */
+	FLinearColor CutColour = FLinearColor::Black;
+	bool bBounced = false;
 	bool bJumping = false;
 	/** Seconds until the next bite, and the seconds that bite takes in all. */
 	float Cooldown = 0;

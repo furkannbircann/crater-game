@@ -1,4 +1,5 @@
 #include "KraterGround.h"
+#include "KraterDust.h"
 #include "KraterLumps.h"
 #include "KraterShapes.h"
 #include "KraterTuning.h"
@@ -15,6 +16,19 @@
 namespace
 {
 	constexpr double GrainMetres = 2; // the soil's grain repeats after this far
+
+	/** The colours of each layer and of the bands in it. */
+	struct FPaint { FLinearColor Base, Band; double Frequency, Sharpness; };
+	const FPaint Paints[] = {
+		{ { .47f, .085f, .042f }, { .62f, .155f, .068f }, 2.3, .35 }, // dust
+		{ { .66f, .33f, .055f }, { .86f, .50f, .13f }, 1.9, .2 },     // clay
+		{ { .10f, .20f, .32f }, { .19f, .33f, .46f }, 1.35, .1 },     // blue rock
+		{ { .135f, .045f, .23f }, { .27f, .09f, .40f }, 1.7, .08 },   // basalt
+		{ { .022f, .12f, .105f }, { .07f, .30f, .24f }, 1.2, .06 },   // meteor iron
+		{ { .17f, .012f, .075f }, { .52f, .05f, .22f }, 1.5, .05 },   // void glass
+		{ { .035f, .025f, .045f }, { .056f, .04f, .072f }, 2.3, .35 }, // bedrock
+		{ { .50f, .13f, .09f }, { .72f, .30f, .12f }, 1.1, .35 },     // the crater's walls
+	};
 
 	/** Makes a texture with every smaller size of it, or the far walls shimmer. */
 	UTexture2D* MakeTexture(TArray<FLinearColor> Texels, int32 Width, int32 Tall, bool bColour)
@@ -66,17 +80,6 @@ namespace
 	/** The strata: coloured bands by height, the brief's signature look, painted into a tall texture. */
 	UTexture2D* PaintLayers()
 	{
-		struct FPaint { FLinearColor Base, Band; double Frequency, Sharpness; };
-		static const FPaint Paints[] = {
-			{ { .47f, .085f, .042f }, { .62f, .155f, .068f }, 2.3, .35 }, // dust
-			{ { .66f, .33f, .055f }, { .86f, .50f, .13f }, 1.9, .2 },     // clay
-			{ { .10f, .20f, .32f }, { .19f, .33f, .46f }, 1.35, .1 },     // blue rock
-			{ { .135f, .045f, .23f }, { .27f, .09f, .40f }, 1.7, .08 },   // basalt
-			{ { .022f, .12f, .105f }, { .07f, .30f, .24f }, 1.2, .06 },   // meteor iron
-			{ { .17f, .012f, .075f }, { .52f, .05f, .22f }, 1.5, .05 },   // void glass
-			{ { .035f, .025f, .045f }, { .056f, .04f, .072f }, 2.3, .35 }, // bedrock
-			{ { .50f, .13f, .09f }, { .72f, .30f, .12f }, 1.1, .35 },     // the crater's walls
-		};
 		constexpr int32 Width = 64, Tall = 4096, Walls = 7;
 		const TArray<float>& Depths = GetDefault<UKraterTuning>()->LayerDepth;
 		FRandomStream Random(1);
@@ -156,6 +159,9 @@ AKraterGround::AKraterGround()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Lumps = CreateDefaultSubobject<UKraterLumps>(TEXT("Lumps"));
 	Lumps->SetupAttachment(RootComponent);
+	Dust = CreateDefaultSubobject<UKraterDust>(TEXT("Dust"));
+	Dust->SetupAttachment(RootComponent);
+	Dust->IsSolid = [this](const FVector& Place) { return Field.Sample(ToField(Place)) > 0; };
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque.MI_Default_Opaque"));
 	BaseMaterial = Lit.Object;
 }
@@ -232,6 +238,18 @@ void AKraterGround::ShowCrystals(const FBox& Space)
 bool AKraterGround::Aim(const FVector& From, const FVector& Direction, float ReachMetres, FVector& OutHit) const
 {
 	return Field.Ray(ToField(From), Direction, ReachMetres, OutHit);
+}
+
+FLinearColor AKraterGround::GetColour(const FVector& Place) const
+{
+	return Paints[Field.LayerAt(Place)].Base;
+}
+
+FVector AKraterGround::GetSlope(const FVector& Place) const
+{
+	constexpr double E = 0.3;
+	const auto At = [&](double X, double Y, double Z) { return Field.Sample(Place + FVector(X, Y, Z)); };
+	return FVector(At(-E, 0, 0) - At(E, 0, 0), At(0, -E, 0) - At(0, E, 0), At(0, 0, -E) - At(0, 0, E)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 }
 
 UProceduralMeshComponent* AKraterGround::AddMesh()

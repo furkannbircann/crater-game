@@ -131,7 +131,8 @@ void AKraterHUD::DrawHUD()
 	const double Money = Crew.Money;
 	ShownMoney = Money - ShownMoney < 0.5 ? Money : FMath::FInterpTo(ShownMoney, Money, RenderDelta, 8.f);
 	Write(KraterText::Amount(ShownMoney) + TEXT(" para"), 40 * Scale, 32 * Scale, Size(30), Mark, false);
-	Write(FString::Printf(TEXT("%.0f m  ·  %s"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()]), 40 * Scale, 88 * Scale, Size(18), Mark, false);
+	const float Hour = Crew.GetDay().Hour;
+	Write(FString::Printf(TEXT("%.0f m  ·  %s  ·  %02d:%d0"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()], int32(Hour), int32(Hour * 6) % 6), 40 * Scale, 88 * Scale, Size(18), Mark, false);
 
 	bool bReady = false;
 	const FString Next = Digger->GetBuilder().IsBuilding() ? TEXT("Vinç için çukurun kenarında yer seç") : Goal(Crew, bReady);

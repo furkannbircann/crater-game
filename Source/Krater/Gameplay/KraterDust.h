@@ -1,0 +1,75 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/SceneComponent.h"
+#include "KraterDust.generated.h"
+
+class UInstancedStaticMeshComponent;
+class UMaterialInterface;
+class UStaticMesh;
+
+/** Everything one place throws into the air: bits that fall, and puffs that drift and wear away. In world centimetres and seconds. */
+struct FKraterSpray
+{
+	static constexpr int32 MostBits = 170, MostPuffs = 128;
+
+	struct FBit
+	{
+		FVector Place, Speed;
+		FRotator Turn, Spin;
+		FLinearColor Colour;
+		/** How big it is, and how long until it has shrunk to nothing. */
+		float Size, Left;
+	};
+	struct FPuff
+	{
+		FVector Place, Speed;
+		FLinearColor Colour;
+		/** Its size at first and at last, and how much it hides at most. */
+		float Size, Grown, Cover;
+		float Life, Age = 0;
+		/** Makes it unlike the others. */
+		float Seed = 0;
+	};
+	TArray<FBit> Bits;
+	TArray<FPuff> Puffs;
+
+	/** What a bite throws out of the ground. Away is a unit vector out of it, Amount from 0 for a few chips to 1. */
+	void Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount);
+	/** Adds a puff, if there is room for one more. */
+	void Add(const FPuff& Puff);
+	/** Moves everything on. Bits that come down on something solid stop there and shrink away: nothing is left lying about. */
+	void Step(float DeltaSeconds, const TFunction<bool(const FVector&)>& IsSolid);
+};
+
+/** Draws a spray. Only for the eye: what is dug and carried is counted elsewhere. */
+UCLASS()
+class UKraterDust : public USceneComponent
+{
+	GENERATED_BODY()
+
+public:
+	UKraterDust();
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaSeconds, ELevelTick Type, FActorComponentTickFunction* Function) override;
+
+	FKraterSpray Spray;
+	/** What the bits land on, in world centimetres. Without it they fall through everything. */
+	TFunction<bool(const FVector&)> IsSolid;
+
+private:
+	UInstancedStaticMeshComponent* AddPool(UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Numbers);
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Clod;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Sheet;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Grit;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Smoke;
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> BitPool;
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> PuffPool;
+};

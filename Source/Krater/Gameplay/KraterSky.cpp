@@ -1,21 +1,50 @@
 #include "KraterSky.h"
+#include "KraterGameState.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 AKraterSky::AKraterSky()
 {
+	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
-	UDirectionalLightComponent* Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
-	Sun->SetupAttachment(RootComponent);
-	Sun->SetMobility(EComponentMobility::Movable);
-	Sun->SetRelativeRotation(FRotator(-32, 52, 0));
+	const auto Light = [this](const TCHAR* Name, int32 Index)
+	{
+		UDirectionalLightComponent* New = CreateDefaultSubobject<UDirectionalLightComponent>(Name);
+		New->SetupAttachment(RootComponent);
+		New->SetMobility(EComponentMobility::Movable);
+		New->SetAtmosphereSunLight(true);
+		New->SetAtmosphereSunLightIndex(Index);
+		New->SetForwardShadingPriority(1 - Index);
+		return New;
+	};
+	Sun = Light(TEXT("Sun"), 0);
 	Sun->SetIntensity(9.f);
-	Sun->SetLightColor(FLinearColor(1.f, 0.78f, 0.55f));
-	Sun->SetAtmosphereSunLight(true);
+	Starlight = Light(TEXT("Starlight"), 1);
+	Starlight->SetRelativeRotation(FRotator(-58, 20, 0));
+	Starlight->SetLightColor(FLinearColor(0.5f, 0.66f, 1.f));
+	Starlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black); // it comes from no one place
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Ball(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(TEXT("/Game/Krater/Effects/M_Stars.M_Stars"));
+	Stars = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Stars"));
+	Stars->SetupAttachment(RootComponent);
+	Stars->SetStaticMesh(Ball.Object);
+	Stars->SetMaterial(0, Paint.Object);
+	Stars->SetRelativeScale3D(FVector(4000)); // two kilometres to every side
+	Stars->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Stars->SetCastShadow(false);
+	Stars->SetAffectDistanceFieldLighting(false);
+	Stars->SetVisibleInRayTracing(false);
+	Stars->SetTranslucentSortPriority(-10); // smoke and fire are in front of it
 
 	USkyAtmosphereComponent* Air = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Air"));
 	Air->SetupAttachment(RootComponent);
@@ -40,4 +69,27 @@ AKraterSky::AKraterSky()
 	Eye->Settings.AutoExposureMaxBrightness = 4.f;
 	Eye->Settings.bOverride_AutoExposureSpeedUp = true;
 	Eye->Settings.AutoExposureSpeedUp = 4.f;
+}
+
+void AKraterSky::BeginPlay()
+{
+	Super::BeginPlay();
+	Stars->GetMaterial(0)->EnsureIsComplete(); // or the editor would draw a grey sky, while it still readies the shaders
+	StarPaint = Stars->CreateDynamicMaterialInstance(0);
+}
+
+void AKraterSky::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const FKraterDay Day = GetWorld()->GetGameStateChecked<AKraterGameState>()->GetDay();
+	Sun->SetVisibility(Day.Height > -9); // it lights the air for a while after it has set
+	Sun->SetRelativeRotation(FRotator(-Day.Height, Day.Heading, 0));
+	Sun->SetLightColor(FMath::Lerp(FLinearColor(0.8f, 0.9f, 0.9f), FLinearColor(1.f, 0.78f, 0.55f), FMath::SmoothStep(1.f, 14.f, Day.Height))); // the air reddens it by itself, too much when it stands low
+
+	const float Dark = 1 - FMath::SmoothStep(-9.f, -1.f, Day.Height);
+	Starlight->SetVisibility(Dark > 0);
+	Starlight->SetIntensity(0.7f * Dark);
+	Stars->SetVisibility(Dark > 0);
+	Stars->SetRelativeRotation(FQuat(FVector(0, -0.77, 0.64), FMath::DegreesToRadians(Day.Hour * 15))); // they turn round one that stands over the camp
+	StarPaint->SetScalarParameterValue(TEXT("Show"), Dark);
 }

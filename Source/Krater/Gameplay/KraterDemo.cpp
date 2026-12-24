@@ -218,6 +218,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		PlayTaps();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
+	{
+		PlayWork();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTools")))
 	{
 		PlayTools();
@@ -332,6 +337,71 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		if (StepTime > 4) { Next(TEXT("volume keys")); }
 		break;
 	default:
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+void AKraterDemo::Film(float From, int32 Count, const TCHAR* Name)
+{
+	if (StepTime > From && Pressed < Count)
+	{
+		ShotTime = -1;
+		ShootAt(StepTime - 0.001f, *FString::Printf(TEXT("%s%02d"), Name, Pressed++));
+	}
+}
+
+/** The strokes of three tools, a load burning in the furnace, and the crater round the clock. */
+void AKraterDemo::PlayWork()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	constexpr struct { int32 Level; const TCHAR* Name; } Tools[] = { { 1, TEXT("shovel") }, { 5, TEXT("drill") }, { 8, TEXT("beam") } };
+	constexpr struct { float Hour; const TCHAR* Name; } Hours[] = { { 6.8f, TEXT("dawn") }, { 13, TEXT("noon") }, { 18.6f, TEXT("evening") }, { 19.8f, TEXT("sunset") }, { 20.8f, TEXT("dusk") }, { 1, TEXT("night") } };
+	if (Step == 0)
+	{
+		Look(90, -38);
+		if (StepTime > 5) { Next(TEXT("start")); }
+	}
+	else if (Step <= 3)
+	{
+		const auto& Tool = Tools[Step - 1];
+		Crew->Upgrades.Level[EKraterUpgrade::Tool] = Tool.Level;
+		if (StepTime < 0.2f) { Put(FVector((Step - 2) * 500, -1500, 110)); }
+		Look(90, -38);
+		Hold(EKeys::LeftMouseButton, StepTime > 0.6f && StepTime < 2.4f);
+		Film(0.6f, 30, Tool.Name);
+		if (StepTime > 3.2f) { Next(Tool.Name); }
+	}
+	else if (Step == 4) // on the hardest thing it may meet: the dust shovel at the clay's end is not near, so the pit's bottom is brought up
+	{
+		Crew->Upgrades.Level[EKraterUpgrade::Tool] = 1;
+		if (StepTime < 0.2f) { Digger->GetGround()->Dig({ FVector(10, -10, -8), 9.5f, EKraterLayer::BlueRock }); Put(FVector(1000, -1000, -1500)); }
+		Look(90, -50);
+		Hold(EKeys::LeftMouseButton, StepTime > 1.6f && StepTime < 2.6f);
+		Film(1.6f, 16, TEXT("bounce"));
+		if (StepTime > 3) { Next(TEXT("bounce")); }
+	}
+	else if (Step == 5) // from far enough to see the chimneys
+	{
+		if (StepTime < 0.2f) { Put(FVector(0, -2390, 110)); }
+		if (StepTime > 2.2f) { Put(FVector(-420, -1850, 130)); }
+		Look(StepTime < 2.2f ? -90 : -66, StepTime < 2.2f ? 6 : 14);
+		ShootAt(0.4f, TEXT("coals"));
+		Hold(EKeys::E, StepTime > 0.5f && StepTime < 0.7f);
+		ShootAt(1.5f, TEXT("catching")); ShootAt(3.6f, TEXT("burning")); ShootAt(6, TEXT("smoking")); ShootAt(18, TEXT("burnt"));
+		if (StepTime > 18.5f) { Next(TEXT("furnace")); }
+	}
+	else if (Step < 6 + 2 * UE_ARRAY_COUNT(Hours)) // over the claim, and back at the camp
+	{
+		const auto& Now = Hours[(Step - 6) / 2];
+		const bool bCamp = Step % 2 == 1;
+		if (StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(Now.Hour, *GetDefault<UKraterTuning>()) - Crew->GetServerWorldTimeSeconds(); }
+		if (StepTime < 0.2f) { Put(bCamp ? FVector(650, -1700, 130) : FVector(0, -2300, 110)); }
+		Look(bCamp ? -92 : 90, bCamp ? 6 : 4);
+		ShootAt(2.2f, *(FString(Now.Name) + (bCamp ? TEXT("_camp") : TEXT("_pit"))));
+		if (StepTime > 2.8f) { Next(Now.Name); }
+	}
+	else
+	{
 		FPlatformMisc::RequestExit(false);
 	}
 }

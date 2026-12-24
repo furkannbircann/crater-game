@@ -273,6 +273,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float LookSpeed = 1.8f;
 
+	/** Minutes from dawn to dusk, and from dusk to dawn. */
+	UPROPERTY(Config, EditAnywhere, Category = "Day", meta = (ClampMin = 0.1))
+	float DayMinutes = 12.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Day", meta = (ClampMin = 0.1))
+	float NightMinutes = 5.f;
+
+	/** What the clock shows when a new game starts. The sun rises at 6 and sets at 20. */
+	UPROPERTY(Config, EditAnywhere, Category = "Day", meta = (ClampMin = 0, ClampMax = 24))
+	float StartHour = 9.f;
+
 	/** Brightness of the head lamp; the sun is 9. */
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float LampBrightness = 6.f;

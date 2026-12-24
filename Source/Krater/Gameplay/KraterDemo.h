@@ -41,6 +41,9 @@ private:
 	void PlayHoist();
 	void PlayTools();
 	void PlayTaps();
+	void PlayWork();
+	/** Takes a picture of every frame from a moment on. Only with -UseFixedTimeStep do they show even steps. */
+	void Film(float From, int32 Count, const TCHAR* Name);
 	void DigBigPit() const;
 	void Put(const FVector& Place) const;
 
