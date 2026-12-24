@@ -66,6 +66,8 @@ public:
 	FVector GetBucketPlace() const;
 	/** Whether the bucket collects from somebody here. */
 	bool Reaches(const FVector& Place) const;
+	/** Whether the bucket collects from a machine here once it is down. One right under it is reached at any depth. */
+	bool Covers(const FVector& Place) const;
 	/** Whether somebody here can take from the hopper. */
 	bool IsHopperInReach(const FVector& Place) const;
 	FKraterLoad& GetHopper() { return Work.Hopper; }
@@ -80,6 +82,8 @@ private:
 
 	FKraterHoistPower GetPower() const;
 	void Place(const FKraterHoistSpot& NewSpot);
+	/** How high the bucket comes to rest, in metres: on the ground, or on the deck of a drill under it. */
+	double GetFloor() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterSpeaker> Speaker;

@@ -1,6 +1,7 @@
 #include "KraterDigger.h"
 #include "KraterDust.h"
 #include "KraterBench.h"
+#include "KraterBore.h"
 #include "KraterBuilder.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
@@ -163,7 +164,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		else if (const int32 Machine = Builder->GetInHand(); Builder->Build())
 		{
 			Ears->Play(EKraterSound::Build);
-			Say(Machine == EKraterMachine::Belt ? TEXT("Bant kuruldu: üstündeki her vincin yükünü fırına taşır") : Machine == EKraterMachine::Shaker ? TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz") : Crew().Belt.Serves(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+			Say(Machine == EKraterMachine::Belt ? TEXT("Bant kuruldu: üstündeki her vincin yükünü fırına taşır") : Machine == EKraterMachine::Shaker ? TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz") : Machine == EKraterMachine::Bore ? TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın") : Crew().Belt.Serves(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 		}
 		else
 		{
@@ -491,19 +492,11 @@ void AKraterDigger::Use()
 	}
 	else if (AKraterHoist* Hoist = GetHopperInReach())
 	{
-		const double Room = GetBagCap() - Bag.Kg;
-		if (Room < 1)
-		{
-			Say(TEXT("Çanta dolu: fırına boşalt"), true);
-		}
-		else
-		{
-			if (Hoist->GetHopper().Kg > 0)
-			{
-				Ears->Play(EKraterSound::Pour);
-			}
-			Bag.Add(Hoist->GetHopper().Take(Room));
-		}
+		TakeFrom(Hoist->GetHopper());
+	}
+	else if (AKraterBore* Bore = GetBoreInReach())
+	{
+		TakeFrom(Bore->GetLoad());
 	}
 	if (Shop != EKraterShop::None)
 	{
@@ -515,6 +508,21 @@ void AKraterDigger::Use()
 			GetTablet(Shop)->LeanIn(Player);
 		}
 	}
+}
+
+void AKraterDigger::TakeFrom(FKraterLoad& Store)
+{
+	const double Room = GetBagCap() - Bag.Kg;
+	if (Room < 1)
+	{
+		Say(TEXT("Çanta dolu: fırına boşalt"), true);
+		return;
+	}
+	if (Store.Kg > 0)
+	{
+		Ears->Play(EKraterSound::Pour);
+	}
+	Bag.Add(Store.Take(Room));
 }
 
 AKraterTablet* AKraterDigger::GetTablet(EKraterShop At) const
@@ -545,16 +553,25 @@ void AKraterDigger::TakeDown()
 		return;
 	}
 	AKraterHoist* Hoist = GetHopperInReach();
-	if (AKraterShaker* Shaker = Hoist ? nullptr : GetShakerInReach())
-	{
-		Crew().Shakers.Remove(Shaker);
-		Crew().Stock.Held[EKraterMachine::Shaker]++;
-		Shaker->Destroy();
-		Ears->Play(EKraterSound::Build, 0.8f, 0.85f);
-		Say(TEXT("Sarsıcı söküldü: 4 ile yeniden kur"), false);
-	}
 	if (!Hoist)
 	{
+		AKraterRig* Rig = GetRigInReach();
+		if (AKraterBore* Bore = Cast<AKraterBore>(Rig))
+		{
+			Crew().Bores.Remove(Bore);
+			Crew().Stock.Held[EKraterMachine::Bore]++;
+			Clear(Bore->GetLoad(), TEXT("Otomatik matkap söküldü: 4 ile yeniden kur"));
+		}
+		else if (AKraterShaker* Shaker = Cast<AKraterShaker>(Rig))
+		{
+			Crew().Shakers.Remove(Shaker);
+			Crew().Stock.Held[EKraterMachine::Shaker]++;
+			Clear({}, TEXT("Sarsıcı söküldü: 4 ile yeniden kur"));
+		}
+		if (Rig)
+		{
+			Rig->Destroy();
+		}
 		return;
 	}
 	FKraterLoad Left = Hoist->TakeAll();
@@ -571,13 +588,18 @@ void AKraterDigger::TakeDown()
 	}
 	const int32 Belts = Crew().Belt.Lines[Side].TakeUp(Others, Left);
 	Crew().Stock.Held[EKraterMachine::Belt] += Belts;
+	Hoist->Destroy();
+	Clear(Left, Belts > 0 ? TEXT("Kovalı vinç ve boş kalan bandı söküldü: 4 ile yeniden kur") : TEXT("Kovalı vinç söküldü: 4 ile yeniden kur"));
+}
+
+void AKraterDigger::Clear(const FKraterLoad& Left, const FString& Line)
+{
 	if (Left.Kg > 0 && Furnace)
 	{
 		Furnace->Burn(Left);
 	}
-	Hoist->Destroy();
 	Ears->Play(EKraterSound::Build, 0.8f, 0.85f);
-	Say(Belts > 0 ? TEXT("Kovalı vinç ve boş kalan bandı söküldü: 4 ile yeniden kur") : TEXT("Kovalı vinç söküldü: 4 ile yeniden kur"), false);
+	Say(Line, false);
 }
 
 AKraterVendor* AKraterDigger::GetVendorInReach() const
@@ -595,6 +617,20 @@ AKraterShaker* AKraterDigger::GetShakerInReach() const
 {
 	const TObjectPtr<AKraterShaker>* Found = Crew().Shakers.FindByPredicate([this](const AKraterShaker* Shaker) { return Shaker->IsInReach(GetActorLocation()); });
 	return Found ? Found->Get() : nullptr;
+}
+
+AKraterBore* AKraterDigger::GetBoreInReach() const
+{
+	const TObjectPtr<AKraterBore>* Found = Crew().Bores.FindByPredicate([this](const AKraterBore* Bore) { return Bore->IsInReach(GetActorLocation()); });
+	return Found ? Found->Get() : nullptr;
+}
+
+AKraterRig* AKraterDigger::GetRigInReach() const
+{
+	AKraterShaker* Shaker = GetShakerInReach();
+	AKraterBore* Bore = GetBoreInReach();
+	const bool bShaker = Shaker && (!Bore || Shaker->GetCarrier() == Bore || GetSquaredDistanceTo(Shaker) < GetSquaredDistanceTo(Bore));
+	return bShaker ? static_cast<AKraterRig*>(Shaker) : Bore;
 }
 
 bool AKraterDigger::IsUnderHoist() const

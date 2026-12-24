@@ -5,6 +5,7 @@
 #include "KraterBuilder.generated.h"
 
 class AKraterBelt;
+class AKraterBore;
 class AKraterGround;
 class AKraterHoist;
 class AKraterShaker;

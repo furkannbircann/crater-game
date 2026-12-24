@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterShakerWork.h"
+#include "KraterSite.h"
 #include "KraterTestGround.h"
 #include "KraterUpgrades.h"
 
@@ -79,27 +80,28 @@ bool FKraterShakerStandTest::RunTest(const FString& Parameters)
 {
 	FKraterField Field = KraterTest::MakeGround();
 	const FVector Away(0, 20, 0), Top(3, -8, Field.TopAt(3, -8));
-	const FKraterShakerStand Flat = FKraterShakerStand::On(Field, Top);
-	TestNull(TEXT("it stands on flat ground"), Flat.Problem(Field, Away, {}, {}));
+	const FKraterBulk Bulk = FKraterShakerWork::Bulk();
+	const FKraterPlan Plan = FKraterSite().PlaceShaker(Field, Top, Away);
+	const FKraterStand Flat = Plan.Stand;
+	TestNull(TEXT("it stands on flat ground"), Plan.Problem);
 	TestTrue(TEXT("on it, not in it"), FMath::Abs(Flat.Foot.Z - Top.Z) < 0.25);
-	TestNotNull(TEXT("not on the one who builds it"), Flat.Problem(Field, Flat.Foot + FVector(0.5, 0, 0.9), {}, {}));
-	TestNotNull(TEXT("not on another"), Flat.Problem(Field, Away, { Flat.Foot + FVector(1.5, 0, 0) }, {}));
-	TestNotNull(TEXT("not under a bucket"), Flat.Problem(Field, Away, {}, { FVector2D(Flat.Foot) + FVector2D(1, 0) }));
-	TestNotNull(TEXT("not past the claim"), FKraterShakerStand::On(Field, FVector(FKraterField::Edge - 0.2, 0, 0)).Problem(Field, Away, {}, {}));
+	TestNotNull(TEXT("not on the one who builds it"), FKraterSite().PlaceShaker(Field, Top, Flat.Foot + FVector(0.5, 0, 0.9)).Problem);
+	TestNotNull(TEXT("not on another"), FKraterSite({ { Flat.Foot + FVector(1.5, 0, 0) } }).PlaceShaker(Field, Top, Away).Problem);
+	TestNotNull(TEXT("not under a bucket"), FKraterSite({ {}, {}, { FVector2D(Flat.Foot) + FVector2D(1, 0) } }).PlaceShaker(Field, Top, Away).Problem);
+	TestNotNull(TEXT("not past the claim"), FKraterSite().PlaceShaker(Field, FVector(FKraterField::Edge - 0.2, 0, 0), Away).Problem);
 
 	for (int32 N = 0; N < 25; N++) // a pit with steep sides, two metres deep
 	{
 		Field.Dig({ Top + FVector((N % 5 - 2) * 0.8, (N / 5 - 2) * 0.8, -1), 1.2f, EKraterLayer::Clay });
 	}
-	const FKraterShakerStand Low = FKraterShakerStand::On(Field, Flat.Foot);
+	const FKraterStand Low = FKraterStand::On(Field, Flat.Foot, Bulk);
 	AddInfo(FString::Printf(TEXT("it comes down from %.2f m to %.2f m"), Flat.Foot.Z, Low.Foot.Z));
 	TestTrue(TEXT("it comes down with the ground"), Low.Foot.Z < Flat.Foot.Z - 1);
-	const FKraterShakerStand Beside = FKraterShakerStand::On(Field, Low.Foot + FVector(2.8, 0, 0));
-	TestNotNull(TEXT("not into the side of the pit"), Beside.Problem(Field, Away, {}, {}));
-	FKraterShakerStand Again = Low;
+	TestNotNull(TEXT("not into the side of the pit"), FKraterSite().PlaceShaker(Field, Low.Foot + FVector(2.8, 0, 0), Away).Problem);
+	FKraterStand Again = Low;
 	for (int32 N = 0; N < 20; N++)
 	{
-		Again = FKraterShakerStand::On(Field, Again.Foot);
+		Again = FKraterStand::On(Field, Again.Foot, Bulk);
 	}
 	TestTrue(TEXT("it stays where it came to rest"), FVector::Distance(Again.Foot, Low.Foot) < 0.02);
 
@@ -108,9 +110,9 @@ bool FKraterShakerStandTest::RunTest(const FString& Parameters)
 	{
 		Cave.Dig({ FVector(3 + X, -8, -4), 1.2f, EKraterLayer::VoidGlass });
 	}
-	const FKraterShakerStand Inside = FKraterShakerStand::On(Cave, FVector(3, -8, -4));
-	TestTrue(TEXT("it finds the floor of a cave"), Inside.Foot.Z < -4);
-	TestNotNull(TEXT("and has no room there"), Inside.Problem(Cave, Away, {}, {}));
+	const FKraterPlan Inside = FKraterSite().PlaceShaker(Cave, FVector(3, -8, -4), Away);
+	TestTrue(TEXT("it finds the floor of a cave"), Inside.Stand.Foot.Z < -4);
+	TestNotNull(TEXT("and has no room there"), Inside.Problem);
 	return true;
 }
 

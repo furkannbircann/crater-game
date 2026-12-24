@@ -9,6 +9,7 @@
 #include "KraterUpgrades.h"
 #include "KraterGameState.generated.h"
 
+class AKraterBore;
 class AKraterHoist;
 class AKraterShaker;
 
@@ -43,6 +44,9 @@ public:
 	/** The shakers that stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterShaker>> Shakers;
+	/** The automatic drills that stand. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AKraterBore>> Bores;
 	/** The belts that are laid, and all that is on them. */
 	FKraterBelt Belt;
 };

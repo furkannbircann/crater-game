@@ -5,6 +5,7 @@
 #include "KraterField.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterBore.h"
 #include "KraterHoist.h"
 #include "KraterShaker.h"
 #include "KraterTuning.h"
@@ -222,6 +223,11 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterShaker")))
 	{
 		PlayShaker();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBore")))
+	{
+		PlayBore();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
@@ -770,6 +776,142 @@ void AKraterDemo::PlayShaker()
 		ShootAt(0.8f, TEXT("prompt"));
 		Hold(EKeys::X, StepTime > 1.2f && StepTime < 1.4f);
 		if (StepTime > 1.8f) { Next(!Shaker && Crew->Stock.Held[EKraterMachine::Shaker] == 1 ? TEXT("taken down") : TEXT("NOT TAKEN DOWN")); }
+		break;
+	default:
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
+/** A drill alone, with a shaker on its deck, and under a hoist's bucket. Play it with -ini:...StartMoney=5000 and a short ShakerWind. */
+void AKraterDemo::PlayBore()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterBore* Bore = Crew->Bores.IsEmpty() ? nullptr : Crew->Bores[0].Get();
+	const AKraterShaker* Shaker = Crew->Shakers.IsEmpty() ? nullptr : Crew->Shakers[0].Get();
+	AKraterGround* Ground = Digger->GetGround();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Floor = [Ground](double X, double Y) { return FVector(X, Y, Ground->GetField().TopAt(X, Y)) * 100; };
+	const auto Dug = [&](float From, float To, const TCHAR* Where) // the kilos it cuts between two moments, and how far it sinks
+	{
+		if (StepTime > From && Pressed == 0) { Pressed = 1; Bore->GetLoad() = FKraterLoad(); Poured = Bore->GetStand().Foot.Z; }
+		if (StepTime > To && Pressed == 1)
+		{
+			Pressed = 2;
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: %.1f kg a second in %s ground, %.2f m deeper in %.0f s"), Bore->GetLoad().Kg / (To - From), Where, Poured - Bore->GetStand().Foot.Z, To - From);
+		}
+	};
+	switch (Step)
+	{
+	case 0:
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1: // its page, the lock, and one of them
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::E }, 1.6f);
+		ShootAt(2.3f, TEXT("listed"));
+		ShootAt(3.05f, TEXT("bought"));
+		if (StepTime > 4.2f)
+		{
+			Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Bore && Crew->Stock.Held[EKraterMachine::Bore] == 1 ? TEXT("a drill in hand") : TEXT("NO DRILL IN HAND"));
+			for (double Y = -6; Y <= 6; Y += 1.5) // a wide shallow pit down to the clay
+			{
+				for (double X = -6; X <= 6; X += 1.5)
+				{
+					Ground->Dig({ FVector(X, Y, -0.4), 2.2f, EKraterLayer::Clay });
+				}
+			}
+			Put(Floor(0, -4.8) + FVector(0, 0, 110));
+		}
+		break;
+	case 2:
+		LookAt(Floor(0, 0));
+		ShootAt(1.4f, TEXT("preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2.2f && StepTime < 2.4f);
+		if (StepTime > 3) { Next(Bore && Crew->Stock.Held[EKraterMachine::Bore] == 0 ? TEXT("it stands") : TEXT("NOT BUILT")); }
+		break;
+	case 3: // by itself in firm ground
+		LookAt(Bore->GetActorLocation() + FVector(0, 0, 90));
+		Dug(2, 27, TEXT("firm"));
+		ShootAt(13.4f, TEXT("cuts")); ShootAt(17, TEXT("cuts-on")); ShootAt(26, TEXT("sinks"));
+		if (StepTime > 28) { Next(Bore->GetLoad().Kg > 15 ? TEXT("it digs by itself") : TEXT("IT DOES NOT DIG")); }
+		break;
+	case 4: // its load into the bag
+		if (StepTime < 0.2f) { Put(Bore->GetActorLocation() + FVector(-30, -160, 100)); }
+		LookAt(Bore->GetActorLocation() + FVector(0, 0, 150));
+		ShootAt(1, TEXT("prompt"));
+		Hold(EKeys::E, StepTime > 1.4f && StepTime < 1.6f);
+		if (StepTime > 2.2f) { Next(Digger->GetBag().Kg > 15 ? TEXT("its load is in the bag") : TEXT("NOTHING IN THE BAG")); Crew->Stock.bOpen[EKraterMachine::Shaker] = true; Crew->Stock.Owned[EKraterMachine::Shaker] = Crew->Stock.Held[EKraterMachine::Shaker] = 1; }
+		break;
+	case 5: // into it on foot, which must not lift or trap the digger
+		Walk(Bore->GetActorLocation());
+		if (Pressed == 0) { Pressed = 1; Bore->GetLoad().Add({ 200, 60 }); }
+		ShootAt(1.6f, TEXT("full"));
+		if (StepTime > 2.5f) { Next(FVector::Dist2D(Digger->GetActorLocation(), Bore->GetActorLocation()) > 90 ? TEXT("walked against it") : TEXT("INSIDE THE DRILL")); Put(Floor(0, -4.8) + FVector(0, 0, 110)); }
+		break;
+	case 6: // a shaker onto its deck
+		Hold(EKeys::Four, StepTime > 0.3f && StepTime < 0.5f);
+		LookAt(Bore->GetActorLocation() + FVector(0, 0, 160));
+		ShootAt(1.6f, TEXT("deck"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2.4f && StepTime < 2.6f);
+		if (StepTime > 3.2f) { Next(Shaker && Shaker->GetCarrier() == Bore ? TEXT("a shaker on its deck") : TEXT("NO SHAKER ON THE DECK")); }
+		break;
+	case 7: // after the strike it digs much more
+		LookAt(Bore->GetActorLocation() + FVector(0, 0, 200));
+		if (Pressed == 0 && StepTime < 60 && !Ground->GetField().IsLoose(Bore->GetStand().Foot - FVector(0, 0, 0.6))) { Bore->GetLoad() = FKraterLoad(); StepTime = FMath::Min(StepTime, 1.f); break; }
+		Dug(2, 22, TEXT("loose"));
+		ShootAt(3, TEXT("together")); ShootAt(20, TEXT("together-lower"));
+		if (StepTime > 23) { Next(Bore->GetLoad().Kg > 40 && Shaker->GetCarrier() == Bore ? TEXT("they dig together") : TEXT("NO FASTER")); }
+		break;
+	case 8: // the shaker first, then the drill
+		if (StepTime < 0.2f) { Put(Floor(-0.3, -1.8) + FVector(0, 0, 110)); }
+		Hold(EKeys::X, (StepTime > 0.6f && StepTime < 0.8f) || (StepTime > 1.6f && StepTime < 1.8f));
+		if (StepTime > 1.2f && StepTime < 1.4f && (Shaker || !Bore)) { Pressed = 1; }
+		if (StepTime > 2.4f)
+		{
+			Next(!Bore && Pressed == 0 && Crew->Stock.Held[EKraterMachine::Bore] == 1 ? TEXT("both taken down") : TEXT("NOT TAKEN DOWN"));
+			Put(Floor(-6, -5) + FVector(0, 0, 110));
+		}
+		break;
+	case 9: // the other way round: a shaker on the ground, and then a drill under it
+		LookAt(StepTime < 4 ? Floor(-6, -0.5) : (Shaker ? Shaker->GetActorLocation() : Floor(-6, -0.5)) + FVector(0, 0, 150));
+		Hold(EKeys::Four, (StepTime > 0.3f && StepTime < 0.5f) || (StepTime > 3 && StepTime < 3.2f));
+		Hold(EKeys::LeftMouseButton, (StepTime > 2 && StepTime < 2.2f) || (StepTime > 5.4f && StepTime < 5.6f));
+		ShootAt(4.6f, TEXT("under-shaker"));
+		if (StepTime > 6.4f)
+		{
+			Next(Bore && Shaker && Shaker->GetCarrier() == Bore ? TEXT("a drill under a shaker") : TEXT("NO DRILL UNDER THE SHAKER"));
+			for (AActor* Old : { static_cast<AActor*>(Crew->Shakers.IsEmpty() ? nullptr : Crew->Shakers[0].Get()), static_cast<AActor*>(Bore) })
+			{
+				if (Old) { Old->Destroy(); }
+			}
+			Crew->Shakers.Empty();
+			Crew->Bores.Empty();
+			Crew->Stock.Held[EKraterMachine::Bore] = 1;
+			AKraterHoist* Hoist = GetWorld()->SpawnActor<AKraterHoist>();
+			Hoist->Start(FKraterHoistSpot::Plan(FVector2D(0, -KraterRing::Half), 0, *GetDefault<UKraterTuning>()));
+			Crew->Hoists.Add(Hoist);
+			Crew->Stock.Held[EKraterMachine::Shaker] = 0;
+			Put(Floor(-1, -9) + FVector(0, 0, 110));
+		}
+		break;
+	case 10: // under the bucket of a hoist
+		Hold(EKeys::Four, StepTime > 0.3f && StepTime < 0.5f);
+		LookAt(Floor(0.9, -13.6));
+		ShootAt(1.6f, TEXT("under-hoist"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2.4f && StepTime < 2.6f);
+		if (StepTime > 3.2f) { Next(Bore && FVector2D::Distance(FVector2D(Bore->GetStand().Foot), Crew->Hoists[0]->GetSpot().Bucket) < 0.1 ? TEXT("right under the bucket") : TEXT("NOT UNDER THE BUCKET")); }
+		break;
+	case 11:
+		LookAt(Bore->GetActorLocation() + FVector(0, 0, 220));
+		if (StepTime < 0.2f) { Bore->GetLoad().Add({ 60, 20 }); Put(Floor(-2.6, -8.6) + FVector(0, 0, 110)); }
+		if (Crew->Hoists[0]->GetBucketPlace().Z < Bore->GetActorLocation().Z + 240) { ShootAt(StepTime - 0.01f, TEXT("bucket-on-deck")); }
+		if (StepTime > 14) { Next(Crew->Hoists[0]->GetHopper().Kg > 50 ? TEXT("the hoist empties it") : TEXT("NOTHING IN THE HOPPER")); }
 		break;
 	default:
 		FPlatformMisc::RequestExit(false);

@@ -1,8 +1,10 @@
 #include "KraterHoist.h"
+#include "KraterBore.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterLumps.h"
+#include "KraterSite.h"
 #include "KraterSpeaker.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -193,6 +195,23 @@ bool AKraterHoist::Reaches(const FVector& Place) const
 	return FVector::Dist2D(Place, FVector(Spot.Bucket, 0) * 100) < GetPower().Catch * 100 && FMath::Abs(Place.Z - Bucket.Z) < 900;
 }
 
+double AKraterHoist::GetFloor() const
+{
+	for (const AKraterBore* Bore : GetWorld()->GetGameStateChecked<AKraterGameState>()->Bores)
+	{
+		if (FKraterSite::IsOver(Bore->GetStand().Foot, Spot.Bucket))
+		{
+			return Bore->GetDeck().Foot.Z + 0.02;
+		}
+	}
+	return Ground->GetField().TopAt(Spot.Bucket.X, Spot.Bucket.Y) + 0.1;
+}
+
+bool AKraterHoist::Covers(const FVector& Place) const
+{
+	return FVector::Dist2D(Place, FVector(Spot.Bucket, 0) * 100) < GetPower().Catch * 100 && FMath::Abs(Place.Z - GetFloor() * 100) < 900;
+}
+
 bool AKraterHoist::IsHopperInReach(const FVector& Place) const
 {
 	return FVector::Dist2D(Place, FVector(Spot.Hopper, 0) * 100) < 240 && FMath::Abs(Place.Z) < 300;
@@ -211,19 +230,27 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FKraterHoistPower Power = GetPower();
-	TArray<AKraterDigger*> Near;
+	TArray<FVector> From;
 	TArray<FKraterLoad*> Bags;
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
 	{
 		FKraterLoad* Bag = It->GetBagForHoist();
 		if (Bag && Reaches(It->GetActorLocation()))
 		{
-			Near.Add(*It);
+			From.Add(It->GetActorLocation());
 			Bags.Add(Bag);
 		}
 	}
+	for (AKraterBore* Bore : GetWorld()->GetGameStateChecked<AKraterGameState>()->Bores)
+	{
+		if (Work.State == FKraterHoistWork::Fill && Bore->GetLoad().Kg > 0 && Covers(Bore->GetActorLocation()))
+		{
+			From.Add(Bore->GetHatch());
+			Bags.Add(&Bore->GetLoad());
+		}
+	}
 	const bool bLow = Work.State == FKraterHoistWork::Down || Work.State == FKraterHoistWork::Fill;
-	const double Floor = bLow ? Ground->GetField().TopAt(Spot.Bucket.X, Spot.Bucket.Y) + 0.1 : 0;
+	const double Floor = bLow ? GetFloor() : 0;
 	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f), Was = Work.Height + Work.RunIn * Tune.HoistBoom;
 	const FKraterHoistWork::FStep Step = Work.Run(Seconds, Floor, Power, Bags, Tune);
 	const double Turned = FMath::Abs(Work.Height + Work.RunIn * Tune.HoistBoom - Was) / (Power.Speed * Seconds);
@@ -238,7 +265,7 @@ void AKraterHoist::Tick(float DeltaSeconds)
 		LumpTime = 0.08f;
 		for (const int32 N : Step.Took)
 		{
-			Lumps->Throw(Near[N]->GetActorLocation(), Brim);
+			Lumps->Throw(From[N], Brim);
 		}
 	}
 	if (Step.bEmptied)

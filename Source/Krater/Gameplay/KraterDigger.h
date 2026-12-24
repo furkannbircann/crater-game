@@ -6,10 +6,12 @@
 #include "KraterDigger.generated.h"
 
 class AKraterBench;
+class AKraterBore;
 class AKraterFurnace;
 class AKraterGameState;
 class AKraterGround;
 class AKraterHoist;
+class AKraterRig;
 class AKraterShaker;
 class AKraterVendor;
 class UCameraComponent;
@@ -59,14 +61,16 @@ public:
 	AKraterVendor* GetVendorInReach() const;
 	/** The hoist whose hopper can be reached from here. */
 	AKraterHoist* GetHopperInReach() const;
-	/** The shaker that can be taken down from here. */
+	/** The shaker and the automatic drill that can be reached from here, and the one of them that would be taken down: the nearer one, or the one on top. */
 	AKraterShaker* GetShakerInReach() const;
+	AKraterBore* GetBoreInReach() const;
+	AKraterRig* GetRigInReach() const;
 	/** Whether a hoist's bucket collects from here. */
 	bool IsUnderHoist() const;
 	/** The bag, when a hoist may take from it. */
 	FKraterLoad* GetBagForHoist() { return Bag.Kg > 0.5 && Selling <= 0 ? &Bag : nullptr; }
 
-	/** The E key: empties the bag into the furnace, steps up to a shop or fills the bag from a hopper. Walking away stops the first two. */
+	/** The E key: empties the bag into the furnace, steps up to a shop or fills the bag from a hopper or an automatic drill. Walking away stops the first two. */
 	void Use();
 	/** Shakes the view for a moment, by a strength up to 1. */
 	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.f, Strength)); }
@@ -98,6 +102,10 @@ protected:
 
 private:
 	void Bite();
+	/** Fills the bag out of a machine. */
+	void TakeFrom(FKraterLoad& Store);
+	/** Sells what is left in a machine that is taken down, and tells the player that it waits to be built again. */
+	void Clear(const FKraterLoad& Left, const FString& Line);
 	void Say(const FString& Line, bool bBad);
 	/** The crew's money and levels. */
 	AKraterGameState& Crew() const;

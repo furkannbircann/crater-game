@@ -1,0 +1,67 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "KraterBoreWork.h"
+#include "KraterRig.h"
+#include "KraterBore.generated.h"
+
+class UStaticMeshComponent;
+
+/**
+ * The automatic drill: sinks a shaft by itself and keeps what it cuts in its hold, until a hoist or a player takes that out. A shaker can stand on its
+ * deck and break the ground up under it, or a hoist's bucket can come down onto it.
+ */
+UCLASS()
+class AKraterBore : public AKraterRig
+{
+	GENERATED_BODY()
+
+public:
+	AKraterBore();
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Shows where it would stand, in green or red, with posts around the shaft it would sink. */
+	void Preview(const FKraterStand& NewStand, bool bCanStand);
+
+	const FKraterBoreWork& GetWork() const { return Work; }
+	FKraterLoad& GetLoad() { return Work.Load; }
+	/** Kilos its hold takes. */
+	double GetCap() const { return GetPower().Cap; }
+	/** How something stands on top of it. */
+	FKraterStand GetDeck() const;
+	/** Where its load comes out, in the world. */
+	FVector GetHatch() const;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void Place(const FKraterStand& NewStand) override;
+
+private:
+	FKraterBorePower GetPower() const;
+	/** Moves the arm on to where it has to cut. */
+	void Pose(float DeltaSeconds);
+
+	/** What stands still, with the lamps; the ring the arm hangs in; and what cuts under it. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Turret;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Crown;
+	/** The arm: its boom, what slides out of that, and the head on the end. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Boom;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Arm;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Head;
+
+	FKraterBoreWork Work;
+	/** Degrees the arm is turned and dips, and how far it is slid out, in metres. */
+	double Turn = 0, Dip = 20, Out = 1;
+	/** How fast it all runs, from 0 to 1. */
+	float Going = 0;
+	/** How freely its motor turns: the crown takes more out of it than the arm. */
+	float Ease = 1;
+	float UntilDust = 0;
+};

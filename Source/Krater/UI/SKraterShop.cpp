@@ -3,6 +3,7 @@
 #include "KraterField.h"
 #include "KraterGameState.h"
 #include "KraterHoistWork.h"
+#include "KraterBoreWork.h"
 #include "KraterShakerWork.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
@@ -50,6 +51,7 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		More.Price = [this, Price = More.Price] { return Crew() && Crew()->HasUseForBelt() ? Price() : TOptional<double>(); };
 		More.NoPrice = [this, Full = More.NoPrice, Have = More.Have, Top = More.Top] { return Have() >= Top ? Full() : Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] > 0 ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("HoistFirst", "önce vinç al"); };
 		Things.Add(Machine(EKraterMachine::Shaker, EKraterUpgrade::Shaker, LOCTEXT("Shaker", "Sarsıcı"), LOCTEXT("ShakerDoes", "Ağırlığını düşürüp çevresindeki kayayı çatlatır. Gevşek zemin çok daha hızlı, bir kat daha sert kazılır."), EKraterFigure::Shaker));
+		Things.Add(Machine(EKraterMachine::Bore, EKraterUpgrade::Bore, LOCTEXT("Bore", "Otomatik matkap"), LOCTEXT("BoreDoes", "Kendi başına kuyu açar. Vincin kovası tepesine iner, sarsıcı tepesinde durur: ikisinin de altına kurulur."), EKraterFigure::Bore));
 	}
 	else
 	{
@@ -441,6 +443,14 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
 			{ LOCTEXT("ShakerBreaks", "Kırar"), FText::FromString(KraterLayerNames[Power.MaxLayer]) },
 			{ LOCTEXT("ShakerReaches", "Menzil"), FText::Format(LOCTEXT("Metres", "{0} m"), Decimal(Power.Radius)) },
 			{ LOCTEXT("ShakerWinds", "Kurulma"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Power.Wind)) } };
+	}
+	case EKraterUpgrade::Bore:
+	{
+		const FKraterBorePower Power = FKraterBorePower::At(Level, Tune);
+		return {
+			{ LOCTEXT("BoreBreaks", "Kırar"), FText::FromString(KraterLayerNames[Power.MaxLayer]) },
+			{ LOCTEXT("BoreHolds", "Tutar"), FText::Format(LOCTEXT("Kilos", "{0} kg"), Amount(Power.Cap)) },
+			{ LOCTEXT("BoreBites", "Vuruş"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Power.Time)) } };
 	}
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };
