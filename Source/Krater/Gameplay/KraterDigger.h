@@ -27,8 +27,8 @@ class USpotLightComponent;
 enum class EKraterSound : uint8;
 struct FInputActionValue;
 
-/** The screens a player can stand at. */
-enum class EKraterShop : uint8 { None, Bench, Machines };
+/** The screens a player can be at. The cheats have no place of their own: their screen opens wherever the player is. */
+enum class EKraterShop : uint8 { None, Bench, Machines, Cheats };
 
 /** The first-person player: digs with the tool in hand, carries the bag, and climbs out with the jetpack. */
 UCLASS()
@@ -79,9 +79,11 @@ public:
 	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.f, Strength)); }
 	/** Takes down the machine in reach. What is in it is sold. */
 	void TakeDown();
+	/** Lets the hands go of everything for a screen. */
+	void StepUp(EKraterShop To);
 	/** The shop the player stands at. Its screen shows while this is so. */
 	EKraterShop GetShop() const { return Shop; }
-	/** What a shop is run from. */
+	/** What a shop is run from, or null for the cheats. */
 	AKraterTablet* GetTablet(EKraterShop At) const;
 	/** Ends the shopping. A machine just bought goes into the hand. */
 	void LeaveShop();

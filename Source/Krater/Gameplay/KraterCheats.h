@@ -1,0 +1,56 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/CheatManager.h"
+#include "GameFramework/PlayerController.h"
+#include "KraterCheats.generated.h"
+
+class AKraterDigger;
+class AKraterKeeper;
+
+/** Listens for the word that opens the cheat screen among all the keys that are pressed. */
+struct FKraterWord
+{
+	/** Hears the next key, by the letter that the keyboard has on it. True when it ends the word. */
+	bool Hear(uint32 Letter);
+
+private:
+	int32 Heard = 0;
+};
+
+/**
+ * What the buttons of the cheat screen do, for trying the game out. The engine makes one only for a player who may cheat, and none in a shipping build.
+ * Implements design/game-brief.md, Features: "Hile ekranı".
+ */
+UCLASS()
+class UKraterCheats : public UCheatManager
+{
+	GENERATED_BODY()
+
+public:
+	/** Does one of EKraterCheat. The first one in a dig puts a copy of that dig aside. False when nothing was done, and the player has been told why. */
+	bool Use(int32 Cheat);
+
+	/** When the dig that GoBack brings back was left, or nothing when there is none. Asks the disk. */
+	TOptional<FDateTime> GetAside() const;
+
+private:
+	AKraterDigger* GetDigger() const;
+	AKraterKeeper* GetKeeper() const;
+	/** Puts the player into a small hollow in the ground of a layer, or in front of the furnace for the topmost one. */
+	void Jump(int32 Layer) const;
+	/** Lets every machine work on, as often as it takes to make them that much faster. */
+	void Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) const;
+
+	FDelegateHandle Rushing;
+};
+
+/** A player of the pit, with the cheats. */
+UCLASS()
+class AKraterPitController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	AKraterPitController();
+};

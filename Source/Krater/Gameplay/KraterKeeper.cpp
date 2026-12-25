@@ -9,6 +9,8 @@
 #include "KraterTuning.h"
 #include "Krater.h"
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -159,7 +161,7 @@ void AKraterKeeper::Resume()
 	}
 }
 
-TUniqueFunction<bool()> AKraterKeeper::Take()
+TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 {
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	Day = Crew.DayStart + Crew.GetServerWorldTimeSeconds();
@@ -179,7 +181,7 @@ TUniqueFunction<bool()> AKraterKeeper::Take()
 	{
 		Copies.Emplace(*Object);
 	}
-	return [File = File, Field = Ground->GetField(), Copies = MoveTemp(Copies)]
+	return [To, Field = Ground->GetField(), Copies = MoveTemp(Copies)]
 	{
 		FKraterSave New;
 		New.Ground = Field.Pack();
@@ -187,12 +189,16 @@ TUniqueFunction<bool()> AKraterKeeper::Take()
 		{
 			New.Records.Add(Copy.Write());
 		}
-		return New.Write(File);
+		return New.Write(To);
 	};
 }
 
 void AKraterKeeper::Keep()
 {
+	if (File.IsEmpty())
+	{
+		return;
+	}
 	if (Writing.IsValid())
 	{
 		if (!Writing.IsCompleted())
@@ -205,13 +211,60 @@ void AKraterKeeper::Keep()
 		}
 	}
 	const double Start = FPlatformTime::Seconds();
-	Writing = UE::Tasks::Launch(UE_SOURCE_LOCATION, Take());
+	Writing = UE::Tasks::Launch(UE_SOURCE_LOCATION, Take(File));
 	UE_LOG(LogKrater, Verbose, TEXT("Copied for the save in %.2f ms"), (FPlatformTime::Seconds() - Start) * 1000);
+}
+
+FString AKraterKeeper::GetClean() const
+{
+	return FPaths::ChangeExtension(File, TEXT("clean.sav"));
+}
+
+bool AKraterKeeper::PutAside()
+{
+	return File.IsEmpty() || GetAside() || Take(GetClean())();
+}
+
+TOptional<FDateTime> AKraterKeeper::GetAside() const
+{
+	const FString Clean = GetClean();
+	return !File.IsEmpty() && IFileManager::Get().FileExists(*Clean) ? FPlatformFileManager::Get().GetPlatformFile().GetTimeStampLocal(*Clean) : TOptional<FDateTime>();
+}
+
+bool AKraterKeeper::Leave(bool bForNew)
+{
+	if (File.IsEmpty())
+	{
+		return bForNew;
+	}
+	const bool bAside = GetAside().IsSet();
+	if (!bForNew && !bAside)
+	{
+		return false;
+	}
+	if (Writing.IsValid())
+	{
+		Writing.Wait();
+	}
+	IFileManager& Files = IFileManager::Get();
+	const FString Clean = GetClean(), Away = bForNew && !bAside ? Clean : FString::Printf(TEXT("%s.%s.left"), *File, *FDateTime::Now().ToString(TEXT("%Y.%m.%d-%H.%M.%S.%s")));
+	// The save before the last one goes too: it would be opened when there is no other
+	if (!Take(File)() || !Files.Delete(*FPaths::ChangeExtension(File, TEXT("before.sav"))) || !Files.Move(*Away, *File))
+	{
+		return false;
+	}
+	if (!bForNew && !Files.Move(*File, *Clean))
+	{
+		Files.Move(*File, *Away); // this dig goes on
+		return false;
+	}
+	File.Reset();
+	return true;
 }
 
 void AKraterKeeper::OnTearDown(UWorld* World)
 {
-	if (World != GetWorld())
+	if (World != GetWorld() || File.IsEmpty())
 	{
 		return;
 	}
@@ -219,6 +272,6 @@ void AKraterKeeper::OnTearDown(UWorld* World)
 	{
 		Writing.Wait();
 	}
-	const bool bKept = Take()();
+	const bool bKept = Take(File)();
 	UE_LOG(LogKrater, Display, TEXT("Save %s: %s"), *File, bKept ? TEXT("written") : TEXT("could not be written"));
 }

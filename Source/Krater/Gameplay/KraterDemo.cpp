@@ -1,6 +1,7 @@
 #include "KraterDemo.h"
 #include "Krater.h"
 #include "KraterBuilder.h"
+#include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterField.h"
 #include "KraterGameState.h"
@@ -76,7 +77,10 @@ void AKraterDemo::Press(const TArray<FKey>& Keys, float From)
 	const int32 Now = FMath::FloorToInt32((StepTime - From) / 0.25f);
 	for (; Pressed <= Now && Pressed < Keys.Num(); Pressed++)
 	{
-		const FKeyEvent Event(Keys[Pressed], FModifierKeysState(), 0u, false, 0, 0);
+		const uint32* Code = nullptr;
+		const uint32* Letter = nullptr;
+		FInputKeyManager::Get().GetCodesFromKey(Keys[Pressed], Code, Letter);
+		const FKeyEvent Event(Keys[Pressed], FModifierKeysState(), 0u, false, Letter ? *Letter : 0, Code ? *Code : 0);
 		FSlateApplication::Get().ProcessKeyDownEvent(Event);
 		FSlateApplication::Get().ProcessKeyUpEvent(Event);
 	}
@@ -271,6 +275,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
 	{
 		PlayTaps();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCheats")))
+	{
+		PlayCheats();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
@@ -493,6 +502,140 @@ void AKraterDemo::PlayTaps()
 		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s, %s"), Taps[Step].Name, bOpen ? TEXT("open") : TEXT("closed"), bOpen == Taps[Step].bOpen ? TEXT("right") : TEXT("WRONG"));
 		Next(Taps[Step].Name);
 	}
+}
+
+void AKraterDemo::PlayCheats()
+{
+#if UE_WITH_CHEAT_MANAGER
+	constexpr double Mark = 300; // the money by which the dig before the cheats is known
+	constexpr float Once = 0.5f; // where that column is across the view
+	const auto Row = [](int32 Nth) { return 0.293f + 0.0796f * Nth; };
+	const TArray<FKey> Word = { EKeys::H, EKeys::I, EKeys::L, EKeys::E };
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const TOptional<FDateTime> Aside = CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->GetAside();
+	const bool bOpen = Digger->GetShop() == EKraterShop::Cheats;
+	switch (Step)
+	{
+	case 0: // the tour begins again with every level: what it finds there says which one this is
+		Step = Crew.Money == Mark ? 7 : Aside ? 10 : 1;
+		break;
+	case 1: // before the workbench, which E would open
+		if (StepTime < 4)
+		{
+			Put(FVector(600, -2900, 90));
+			Look(-90, 0);
+			Crew.Money = Mark;
+		}
+		Press(Word, 5);
+		ShootAt(7, TEXT("first"));
+		if (StepTime > 8)
+		{
+			Check(TEXT("the word opens the cheats, not the workbench"), bOpen);
+			Next(TEXT("the word"));
+		}
+		break;
+	case 2: // all that stays on, with the keys, and the levels beside the last of them
+		Press({ EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Right, EKeys::Enter }, 0.5f);
+		ShootAt(4, TEXT("on"));
+		if (StepTime > 5)
+		{
+			Check(TEXT("all four are on"), !MakeArrayView(Crew.bCheat).Contains(false));
+			Check(TEXT("the levels are at the top"), Crew.Upgrades.Level[EKraterUpgrade::Tool] == FKraterUpgrades::Top(EKraterUpgrade::Tool, *GetDefault<UKraterTuning>()));
+			Check(TEXT("the dig before that is kept"), Aside.IsSet());
+			Next(TEXT("keys"));
+		}
+		break;
+	case 3: // presents, with the mouse
+		Click(Once, Row(0), 0.5f, 0);
+		Click(Once, Row(2), 1, 1);
+		Click(Once, Row(4), 1.5f, 2);
+		if (StepTime > 2.5f)
+		{
+			Check(TEXT("money"), Crew.Money == Mark + GetDefault<UKraterTuning>()->CheatMoney);
+			Check(TEXT("machines"), !MakeArrayView(Crew.Stock.Held).Contains(0));
+			Next(TEXT("mouse"));
+		}
+		break;
+	case 4: // one press on what asks, and away from it
+		Click(Once, Row(5), 0.5f, 0);
+		ShootAt(1.5f, TEXT("asks"));
+		Press({ EKeys::Invalid, EKeys::Up, EKeys::Down, EKeys::Enter }, 3); // it has to ask anew: or the level starts again
+		Click(0.02f, 0.5f, 4.5f, 4); // beside the panel
+		if (StepTime > 5.5f)
+		{
+			Check(TEXT("one press is not enough"), bOpen && Crew.Money > Mark);
+			Next(TEXT("asks first"));
+		}
+		break;
+	case 5: // into the blue rock, with the keys that the screen has taken back
+		Press({ EKeys::Right, EKeys::Up, EKeys::Up, EKeys::Up, EKeys::Enter }, 0.5f);
+		Look(StepTime < 4 ? -90 : -90 + 40 * (StepTime - 4), -20);
+		ShootAt(3, TEXT("jump"));
+		Hold(EKeys::LeftMouseButton, StepTime > 4 && StepTime < 7);
+		ShootAt(5.5f, TEXT("super tool"));
+		if (StepTime > 8)
+		{
+			Check(TEXT("in the blue rock, and the screen is gone"), Digger->GetLayer() == EKraterLayer::BlueRock && Digger->GetShop() == EKraterShop::None);
+			Check(TEXT("the super tool digs"), Digger->GetBag().Kg > 150);
+			Next(TEXT("jump and dig"));
+		}
+		break;
+	case 6: // back to the dig before all this
+		Press(Word, 0.5f);
+		Click(Once, Row(6), 2.5f, 4);
+		ShootAt(3.5f, TEXT("asks to go back"));
+		Click(Once, Row(6), 5, 5);
+		if (StepTime > 8)
+		{
+			Check(TEXT("the level started again"), false);
+			Step = Over;
+		}
+		break;
+	case 7: // that dig
+		Press(Word, 5);
+		ShootAt(7, TEXT("back"));
+		if (StepTime > 8)
+		{
+			Check(TEXT("no cheat is on"), !MakeArrayView(Crew.bCheat).Contains(true));
+			Check(TEXT("the first tool, an empty bag, no machines"), Crew.Upgrades.Level[EKraterUpgrade::Tool] == 1 && Digger->GetBag().Kg == 0 && Crew.Stock.Owned[EKraterMachine::Hoist] == 0);
+			Check(TEXT("in front of the workbench"), Digger->GetBenchInReach() != nullptr);
+			Check(TEXT("the word is heard here too"), bOpen);
+			Check(TEXT("this is the dig, not a copy"), !Aside);
+			Next(TEXT("the dig before"));
+		}
+		break;
+	case 8:
+		Press({ EKeys::E }, 0.5f);
+		if (StepTime > 1.5f)
+		{
+			Check(TEXT("E closes it"), Digger->GetShop() == EKraterShop::None);
+			Next(TEXT("closed"));
+		}
+		break;
+	case 9: // and a new one
+		Press(Word, 0.5f);
+		Click(Once, Row(5), 2, 4);
+		Click(Once, Row(5), 3, 5);
+		if (StepTime > 7)
+		{
+			Check(TEXT("the level started again"), false);
+			Step = Over;
+		}
+		break;
+	case 10:
+		ShootAt(5, TEXT("new"));
+		if (StepTime > 6)
+		{
+			Check(TEXT("a new dig"), Crew.Money == GetDefault<UKraterTuning>()->StartMoney && Digger->GetShop() == EKraterShop::None);
+			Next(TEXT("a new dig"));
+			Step = Over;
+		}
+		break;
+	default:
+		Step = Over;
+	}
+#endif
 }
 
 /** Digs with every tool in turn from the one in the hand, each on ground of its own. Needs a bag that does not fill. */

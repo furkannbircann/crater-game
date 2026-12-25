@@ -1,6 +1,7 @@
 #include "KraterPitGameMode.h"
 #include "KraterBelt.h"
 #include "KraterBench.h"
+#include "KraterCheats.h"
 #include "KraterDemo.h"
 #include "KraterDigger.h"
 #include "KraterFurnace.h"
@@ -19,6 +20,7 @@ AKraterPitGameMode::AKraterPitGameMode()
 {
 	DefaultPawnClass = AKraterDigger::StaticClass();
 	HUDClass = AKraterHUD::StaticClass();
+	PlayerControllerClass = AKraterPitController::StaticClass();
 	GameStateClass = AKraterGameState::StaticClass();
 }
 

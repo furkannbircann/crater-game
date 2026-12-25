@@ -14,6 +14,7 @@ class AKraterDigger;
  * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full.
  * -KraterKept with -KraterSave=<name> puts up that crowd and leaves. Started again with the same name it touches nothing, and shows what has come back.
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
+ * -KraterCheats with -KraterSave=<name> types the word for the cheats, uses their screen, leaves for the dig before them and for a new one, and says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
 UCLASS()
@@ -37,7 +38,7 @@ private:
 	void Quit() const;
 	/** Holds a key down or lets it go, the way the keyboard does. */
 	void Hold(const FKey& Key, bool bDown);
-	/** Presses keys on whatever screen has the focus, one every quarter of a second. */
+	/** Presses keys on whatever has the focus, one every quarter of a second. */
 	void Press(const TArray<FKey>& Keys, float From);
 	/** Clicks with the mouse as the Nth thing pressed in this step, at this share of the view across and down. */
 	void Click(float X, float Y, float From, int32 Nth);
@@ -61,6 +62,7 @@ private:
 	void AddToCrowd(int32 Nth) const;
 	void PlayTools();
 	void PlayTaps();
+	void PlayCheats();
 	void PlayWork();
 	/** Takes a picture of every frame from a moment on. Only with -UseFixedTimeStep do they show even steps. */
 	void Film(float From, int32 Count, const TCHAR* Name);

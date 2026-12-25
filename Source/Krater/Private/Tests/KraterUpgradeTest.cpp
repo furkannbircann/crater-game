@@ -94,6 +94,7 @@ bool FKraterTextTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("one zero kept"), KraterText::Amount(1012), FString(TEXT("1.012")));
 	TestEqual(TEXT("rounded down"), KraterText::Amount(12399), FString(TEXT("12,3 bin")));
 	TestEqual(TEXT("millions"), KraterText::Amount(4.56e6), FString(TEXT("4,5 mn")));
+	TestEqual(TEXT("no end"), KraterText::Amount(UE_BIG_NUMBER), FString(TEXT("∞")));
 	return true;
 }
 

@@ -28,8 +28,8 @@ public:
 	/** Puts the ground of a save back, before the game begins. False when that ground cannot be used. It is untouched then. */
 	bool Restore(const TArray<uint8>& Packed);
 
-	/** Cuts a bite and redraws the chunks it changed. The one way into the ground, for every player and machine. */
-	FKraterBiteResult Dig(const FKraterBite& Bite);
+	/** Cuts a bite and redraws the chunks it changed. The one way into the ground, for every player and machine. The new surface carries nobody for a frame or two, unless it has to at once. */
+	FKraterBiteResult Dig(const FKraterBite& Bite, bool bSolidAtOnce = false);
 
 	/** Breaks up the firm ground in a ball without taking any away, and redraws it. In the field's metres. */
 	void Loosen(const FVector& Center, double Radius, int32 MaxLayer);
@@ -61,7 +61,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	void Redraw();
+	void Redraw(bool bSolidAtOnce = false);
 	void BuildCrater();
 	/** Gives a mesh its surface, with the fine grain of the soil laid over it. */
 	void Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface) const;

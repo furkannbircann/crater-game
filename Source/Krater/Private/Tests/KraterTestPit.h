@@ -1,0 +1,127 @@
+#pragma once
+
+#include "KraterTestGround.h"
+#include "KraterBore.h"
+#include "KraterDigger.h"
+#include "KraterGameState.h"
+#include "KraterGround.h"
+#include "KraterHoist.h"
+#include "KraterMole.h"
+#include "KraterSave.h"
+#include "KraterShaker.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "Tests/AutomationCommon.h"
+
+namespace KraterTest
+{
+	/** While this lives, the games that are made keep their dig, in files of their own that it clears away. */
+	struct FTrial
+	{
+		const FString Line = FCommandLine::Get(), Folder = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+
+		FTrial()
+		{
+			Forget();
+			FCommandLine::Append(TEXT(" -KraterSave=KraterTest"));
+		}
+		~FTrial()
+		{
+			Forget();
+			FCommandLine::Set(*Line);
+		}
+		/** The path of one of the files: KraterTest and this. */
+		FString Name(const TCHAR* End) const { return Folder / TEXT("KraterTest") + End; }
+		/** The files that fit, by their names alone. */
+		TArray<FString> Find(const TCHAR* End) const
+		{
+			TArray<FString> Names;
+			IFileManager::Get().FindFiles(Names, *Name(End), true, false);
+			return Names;
+		}
+		void Forget() const
+		{
+			for (const FString& Old : Find(TEXT(".*")))
+			{
+				IFileManager::Get().Delete(*(Folder / Old));
+			}
+		}
+	};
+
+	/** The game itself, without a player until one joins. */
+	struct FPit : FTestWorldWrapper
+	{
+		FPit()
+		{
+			CreateTestWorld(EWorldType::Game);
+			BeginPlayInTestWorld();
+		}
+		AKraterGameState& Crew() const { return *GetTestWorld()->GetGameStateChecked<AKraterGameState>(); }
+		AKraterGround& Ground() const { return *CastChecked<AKraterGround>(UGameplayStatics::GetActorOfClass(GetTestWorld(), AKraterGround::StaticClass())); }
+		/** Lets a player in, who hangs in the air: the ground they stand on is made solid in real time, and a test runs faster than that. */
+		AKraterDigger& Join() const
+		{
+			AGameModeBase* Mode = GetTestWorld()->GetAuthGameMode();
+			APlayerController* Player = Mode->SpawnPlayerController(ROLE_SimulatedProxy, FString());
+			Mode->RestartPlayer(Player);
+			AKraterDigger* Digger = CastChecked<AKraterDigger>(Player->GetPawn());
+			Digger->GetCharacterMovement()->DisableMovement();
+			return *Digger;
+		}
+		template <typename T, typename P>
+		T* Build(TArray<TObjectPtr<T>>& Among, const P& Place)
+		{
+			Among.Add(GetTestWorld()->SpawnActor<T>());
+			Among.Last()->Start(Place);
+			return Among.Last();
+		}
+		/** Puts up one of an EKraterMachine and sets it to work, each where the others leave room for it. False when this does not know the machine. */
+		bool BuildOne(int32 Machine)
+		{
+			const FKraterField& Field = Ground().GetField();
+			const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>());
+			switch (Machine)
+			{
+			case EKraterMachine::Hoist: Build(Crew().Hoists, Spot); return true;
+			case EKraterMachine::Belt: Crew().Belt.Lines[FKraterBelts::SideOf(Spot.Along)].Lay(FKraterBelts::WayOf(Spot.Along)); return true;
+			case EKraterMachine::Shaker: Build(Crew().Shakers, FKraterStand::On(Field, FVector(-8, 0, 1), {})); return true;
+			case EKraterMachine::Bore: Build(Crew().Bores, FKraterStand::On(Field, FVector(Spot.Bucket, 1), {})); return true;
+			case EKraterMachine::Mole:
+			{
+				AKraterMole* Mole = Build(Crew().Moles, FKraterMoleSpot::Plan(FVector2D(27, 5)));
+				Mole->Send(Mole->Plan(FVector(12, 5, -7)));
+				return true;
+			}
+			default: return false;
+			}
+		}
+		void Run(double Seconds)
+		{
+			for (double Time = 0; Time < Seconds - 0.05; Time += 0.1)
+			{
+				TickTestWorld(0.1f);
+			}
+		}
+		/** What has to come back: the crew, and every machine. */
+		TArray<FKraterRecord> ReadAll() const
+		{
+			TArray<const UObject*> All = { &Crew() };
+			All.Append(Crew().Hoists);
+			All.Append(Crew().Shakers);
+			All.Append(Crew().Bores);
+			All.Append(Crew().Moles);
+			TArray<FKraterRecord> Records;
+			for (const UObject* Object : All)
+			{
+				Records.Add(FKraterCopy(*Object).Write());
+			}
+			return Records;
+		}
+	};
+}

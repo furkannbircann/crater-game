@@ -426,7 +426,8 @@ void AKraterDigger::Bite()
 	{
 		return;
 	}
-	Cooldown = StrokeTime = Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Level, Tune.ToolTime.Num()) - 1];
+	const bool bSuper = Crew().bCheat[EKraterCheat::Tool];
+	Cooldown = StrokeTime = bSuper ? Tune.CheatToolTime : Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Level, Tune.ToolTime.Num()) - 1];
 	const double Room = GetBagCap() - Bag.Kg;
 	if (Room <= 0.5)
 	{
@@ -434,9 +435,9 @@ void AKraterDigger::Bite()
 		return;
 	}
 	FKraterBite Cut;
-	Cut.Radius = Crew().Give(EKraterUpgrade::Tool);
+	Cut.Radius = bSuper ? Tune.CheatToolRadius : Crew().Give(EKraterUpgrade::Tool);
 	Cut.Center = Hit + Way * Cut.Radius * Tune.BiteSink;
-	Cut.MaxLayer = FKraterUpgrades::Breaks(Level, Tune);
+	Cut.MaxLayer = bSuper ? int32(EKraterLayer::VoidGlass) : FKraterUpgrades::Breaks(Level, Tune);
 	bCutting = true;
 	CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
 	Hardness = FMath::Min(1.f, float(Ground->GetField().LayerAt(Hit)) / FMath::Max(1, Cut.MaxLayer));
@@ -505,7 +506,7 @@ AKraterGameState& AKraterDigger::Crew() const
 
 double AKraterDigger::GetBagCap() const
 {
-	return Crew().Give(EKraterUpgrade::Bag);
+	return Crew().bCheat[EKraterCheat::Bag] ? UE_BIG_NUMBER : Crew().Give(EKraterUpgrade::Bag);
 }
 
 void AKraterDigger::Use()
@@ -521,11 +522,11 @@ void AKraterDigger::Use()
 	}
 	else if (GetBenchInReach())
 	{
-		Shop = EKraterShop::Bench;
+		StepUp(EKraterShop::Bench);
 	}
 	else if (GetVendorInReach())
 	{
-		Shop = EKraterShop::Machines;
+		StepUp(EKraterShop::Machines);
 	}
 	else if (AKraterHoist* Hoist = GetHopperInReach())
 	{
@@ -539,15 +540,18 @@ void AKraterDigger::Use()
 	{
 		TakeFrom(Bore->GetLoad());
 	}
-	if (Shop != EKraterShop::None)
+}
+
+void AKraterDigger::StepUp(EKraterShop To)
+{
+	Shop = To;
+	Ears->Play(EKraterSound::Click);
+	SetDigging(false);
+	Builder->PutAway();
+	APlayerController* Player = Cast<APlayerController>(GetController());
+	if (AKraterTablet* Tablet = GetTablet(Shop); Tablet && Player)
 	{
-		Ears->Play(EKraterSound::Click);
-		SetDigging(false);
-		Builder->PutAway();
-		if (APlayerController* Player = Cast<APlayerController>(GetController()))
-		{
-			GetTablet(Shop)->LeanIn(Player);
-		}
+		Tablet->LeanIn(Player);
 	}
 }
 
@@ -568,14 +572,15 @@ void AKraterDigger::TakeFrom(FKraterLoad& Store)
 
 AKraterTablet* AKraterDigger::GetTablet(EKraterShop At) const
 {
-	return At == EKraterShop::Machines ? Vendor->GetTablet() : Bench->GetTablet();
+	return At == EKraterShop::Machines ? Vendor->GetTablet() : At == EKraterShop::Bench ? Bench->GetTablet() : nullptr;
 }
 
 void AKraterDigger::LeaveShop()
 {
-	if (APlayerController* Player = Cast<APlayerController>(GetController()))
+	APlayerController* Player = Cast<APlayerController>(GetController());
+	if (AKraterTablet* Tablet = GetTablet(Shop); Tablet && Player)
 	{
-		GetTablet(Shop)->LeanOut(Player);
+		Tablet->LeanOut(Player);
 	}
 	Shop = EKraterShop::None;
 	Ears->Play(EKraterSound::Click);
@@ -701,13 +706,13 @@ bool AKraterDigger::IsUnderHoist() const
 bool AKraterDigger::Buy(int32 Kind)
 {
 	const EKraterShop Sells = Kind >= EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
-	return Answer(Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Buy);
+	return Answer(Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Buy);
 }
 
 bool AKraterDigger::BuyMachine(int32 Machine)
 {
 	const bool bUseful = Machine != EKraterMachine::Belt || Crew().HasUseForBelt();
-	if (!Answer(Shop == EKraterShop::Machines && bUseful && Crew().Stock.Buy(Machine, Crew().Money, *GetDefault<UKraterTuning>()), EKraterSound::Sale))
+	if (!Answer(Shop == EKraterShop::Machines && bUseful && Crew().Stock.Buy(Machine, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Sale))
 	{
 		return false;
 	}

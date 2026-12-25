@@ -23,6 +23,16 @@ public:
 	/** Opens the save and puts its ground back, before that is drawn. */
 	void Open(AKraterGround& NewGround);
 
+	/** Keeps a copy of the dig as it is now, unless there is one already. False when it could not be written. A game that is not kept needs none. */
+	bool PutAside();
+	/** When the dig in that copy was left, or nothing when there is none. Asks the disk. */
+	TOptional<FDateTime> GetAside() const;
+	/**
+	 * Leaves this dig for the one in the copy, or for a new one, which begins when the level starts again. A dig that has no copy yet becomes it.
+	 * One with a copy is put away under the time of day, and the game does not touch it again. False when nothing has changed.
+	 */
+	bool Leave(bool bForNew);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -35,8 +45,10 @@ private:
 	void Resume();
 	/** Saves in the background. */
 	void Keep();
-	/** Copies the dig as it is now, and gives what writes that copy to the disk. */
-	TUniqueFunction<bool()> Take();
+	/** Copies the dig as it is now, and gives what writes that copy into a file. */
+	TUniqueFunction<bool()> Take(const FString& To);
+	/** The file with the dig as it was before the first cheat. */
+	FString GetClean() const;
 	void OnTearDown(UWorld* World);
 	void Tell(const FString& Line) const;
 
@@ -51,6 +63,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
+	/** Empty when this game is not kept, or no longer. */
 	FString File;
 	/** What was opened, until everybody has it. */
 	FKraterSave Save;

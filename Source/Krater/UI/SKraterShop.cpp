@@ -26,18 +26,7 @@
 
 namespace
 {
-	FLinearColor Colour(const TCHAR* Hex) { return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
-	const FSlateBrush* White() { return FCoreStyle::Get().GetBrush("WhiteBrush"); }
-	FSlateFontInfo Letters(int32 Size, bool bBold) { return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size); }
-	FText Amount(double Number) { return FText::FromString(KraterText::Amount(Number)); }
 	FText Decimal(double Number) { return FText::FromString(KraterText::Decimal(Number)); }
-
-	/** How far something that changed at this time has faded in. It starts empty for a few frames, in which the anti-aliasing forgets the old letters: or they shine through the new ones. */
-	FLinearColor FadeIn(double Since) { return FLinearColor(1, 1, 1, FMath::Clamp(float(FSlateApplication::Get().GetCurrentTime() - Since - 0.04) / 0.12f, 0.f, 1.f)); }
-
-	// The open page and its line in the list are one sheet: they share this colour
-	const TCHAR* const Dark = TEXT("1b1218"), * const Sheet = TEXT("33232c"), * const Raised = TEXT("463039"), * const Held = TEXT("6a4443");
-	const TCHAR* const Bright = TEXT("fff1dc"), * const Dim = TEXT("cdb7a4"), * const Orange = TEXT("ff8a2b"), * const Off = TEXT("5a4148");
 }
 
 void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop Shop)
@@ -78,48 +67,17 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		SNew(SDPIScaler)
 		.DPIScale(AKraterTablet::Wide / 1280.f)
 		[
-			SNew(SBorder)
-			.BorderImage(White())
-			.BorderBackgroundColor(Colour(Dark))
-			.Padding(FMargin(0))
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(36, 18, 36, 18)
+			Frame(bMachines ? LOCTEXT("Seller", "Makine satıcısı") : LOCTEXT("Bench", "Tezgâh"),
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()
 				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-					[
-						SNew(STextBlock).Text(bMachines ? LOCTEXT("Seller", "Makine satıcısı") : LOCTEXT("Bench", "Tezgâh")).Font(Letters(30, true)).ColorAndOpacity(Colour(Bright))
-					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-					[
-						SNew(STextBlock)
-						.Text_Lambda([this] { return FText::Format(LOCTEXT("Money", "{0} para"), Amount(Crew() ? Crew()->Money : 0)); })
-						.Font(Letters(28, true))
-						.ColorAndOpacity_Lambda([this] { return FSlateColor(Colour(TEXT("ffb43d")) * FadeIn(BoughtAt)); })
-					]
+					SNew(SBox).WidthOverride(344)[List]
 				]
-				+ SVerticalBox::Slot().AutoHeight()
+				+ SHorizontalBox::Slot().FillWidth(1)
 				[
-					SNew(SBox).HeightOverride(6)[SNew(SImage).Image(White()).ColorAndOpacity(Colour(Orange))]
-				]
-				+ SVerticalBox::Slot().FillHeight(1)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						SNew(SBox).WidthOverride(344)[List]
-					]
-					+ SHorizontalBox::Slot().FillWidth(1)
-					[
-						SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Colour(Sheet)).ColorAndOpacity_Lambda([this] { return FadeIn(ChosenAt); }).Padding(FMargin(36, 32, 36, 0))[Pages]
-					]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(36, 12, 36, 16)
-				[
-					SNew(STextBlock).Text(LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: satın al    ·    E: kapat")).Font(Letters(16, false)).ColorAndOpacity(Colour(Dim))
-				]
-			]
+					SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Colour(Sheet)).ColorAndOpacity_Lambda([this] { return FadeIn(ChosenAt); }).Padding(FMargin(36, 32, 36, 0))[Pages]
+				],
+				SNew(STextBlock).Text(LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: satın al    ·    E: kapat")).Font(Letters(16, false)).ColorAndOpacity(Colour(Dim)))
 		]
 	];
 }
@@ -227,7 +185,7 @@ TSharedRef<SWidget> SKraterShop::MakeButton(int32 Index)
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(STextBlock).Text_Lambda(CopyTemp(Thing.State)).Font(Letters(15, false)).ColorAndOpacity_Lambda([this, Index] { return FSlateColor(Colour(Dim) * (Chosen == Index ? FadeIn(BoughtAt) : FLinearColor::White)); })
+						SNew(STextBlock).Text_Lambda(CopyTemp(Thing.State)).Font(Letters(15, false)).ColorAndOpacity_Lambda([this, Index] { return FSlateColor(Colour(Dim) * (Chosen == Index ? FadeIn(PaidAt) : FLinearColor::White)); })
 					]
 				]
 			]
@@ -301,7 +259,7 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 3, 0, 3)
 			[
-				SNew(STextBlock).Text_Lambda([Next = Fact.Next] { return Next().IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("Then", " › {0}"), Next()); }).Font(Letters(16, true)).ColorAndOpacity(Colour(TEXT("ffb43d")))
+				SNew(STextBlock).Text_Lambda([Next = Fact.Next] { return Next().IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("Then", " › {0}"), Next()); }).Font(Letters(16, true)).ColorAndOpacity(Colour(Gold))
 			]
 		];
 	}
@@ -315,7 +273,7 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 		{
 			if (Digger.IsValid() && Buy())
 			{
-				*Bought = BoughtAt = FSlateApplication::Get().GetCurrentTime();
+				*Bought = PaidAt = FSlateApplication::Get().GetCurrentTime();
 			}
 			return FReply::Handled();
 		});
@@ -323,13 +281,7 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 	Button->SetContent(
 		SNew(SBorder)
 		.BorderImage(White())
-		.BorderBackgroundColor_Lambda([Self, Bought]
-		{
-			const TSharedPtr<SButton> On = Self.Pin();
-			const FLinearColor Plain = Colour(On && (On->HasKeyboardFocus() || On->IsHovered()) ? Held : Raised);
-			const float Glow = FMath::Clamp(1 - float(FSlateApplication::Get().GetCurrentTime() - *Bought) / 0.8f, 0.f, 1.f); // as long as the wrench is heard
-			return FSlateColor(FMath::Lerp(Plain, Colour(Orange), Glow * 0.7f));
-		})
+		.BorderBackgroundColor_Lambda([Self, Bought] { return Lit(Self, *Bought); })
 		.ColorAndOpacity_Lambda([Bought] { return FadeIn(*Bought); })
 		.Padding(FMargin(26, 0, 26, 0))
 		[
@@ -408,14 +360,9 @@ FNavigationReply SKraterShop::OnNavigation(const FGeometry& Geometry, const FNav
 	return FNavigationReply::Explicit(Things[Chosen].Button);
 }
 
-const AKraterGameState* SKraterShop::Crew() const
-{
-	return Digger.IsValid() ? Digger->GetWorld()->GetGameState<AKraterGameState>() : nullptr;
-}
-
 bool SKraterShop::CanPay(const TOptional<double>& Price) const
 {
-	return Crew() && Price && Crew()->Money >= *Price;
+	return Crew() && Price && Crew()->Purse() >= *Price;
 }
 
 TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
@@ -468,34 +415,9 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
 	}
 }
 
-void SKraterShop::Open()
-{
-	bClosing = false;
-	CameAt = Digger.IsValid() ? Digger->GetWorld()->GetTimeSeconds() : 0;
-}
-
 FReply SKraterShop::OnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event)
 {
 	return FReply::Handled().SetUserFocus(Things[Chosen].Button.ToSharedRef(), Event.GetCause());
-}
-
-FReply SKraterShop::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
-{
-	const bool bCloses = Event.GetKey() == EKeys::E || Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::Gamepad_FaceButton_Right;
-	bClosing |= bCloses && !Event.IsRepeat();
-	return bCloses ? FReply::Handled() : SCompoundWidget::OnKeyDown(Geometry, Event);
-}
-
-FReply SKraterShop::OnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event)
-{
-	// E that comes up here without having gone down here is the press that opened the shop
-	const bool bPeeked = Event.GetKey() == EKeys::E && Digger.IsValid() && Digger->GetWorld()->GetTimeSeconds() - CameAt >= GetDefault<UKraterTuning>()->PeekTime;
-	if ((bClosing || bPeeked) && Digger.IsValid())
-	{
-		Digger->LeaveShop();
-		return FReply::Handled();
-	}
-	return SCompoundWidget::OnKeyUp(Geometry, Event);
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -1,17 +1,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Widgets/SCompoundWidget.h"
+#include "SKraterScreen.h"
 
-class AKraterDigger;
-class AKraterGameState;
 enum class EKraterShop : uint8;
 
 /**
  * What the tablet of the workbench or of the machine seller shows: a list of the things on sale, and beside it all that can be bought
  * for the chosen one. Reads the crew's levels as it is drawn and asks the player's character to buy; it changes nothing itself.
  */
-class SKraterShop : public SCompoundWidget
+class SKraterShop : public SKraterScreen
 {
 public:
 	SLATE_BEGIN_ARGS(SKraterShop) {}
@@ -19,13 +17,8 @@ public:
 
 	/** Shows what this shop has on sale. */
 	void Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop Shop);
-	/** Starts a new visit. The screen itself stays on its tablet between visits. */
-	void Open();
 
-	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event) override;
-	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
-	virtual FReply OnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event) override;
 	virtual FNavigationReply OnNavigation(const FGeometry& Geometry, const FNavigationEvent& Event) override;
 
 private:
@@ -74,17 +67,10 @@ private:
 	TSharedPtr<SWidget> FindCard(int32 Away) const;
 	/** What a level gives, by name. */
 	static TArray<TPair<FText, FText>> Describe(int32 Kind, int32 Level);
-	const AKraterGameState* Crew() const;
 	bool CanPay(const TOptional<double>& Price) const;
 
-	TWeakObjectPtr<AKraterDigger> Digger;
 	TArray<FThing> Things;
 	int32 Chosen = 0;
-	/** When a page was last opened and when something was last bought, in Slate's seconds. */
+	/** When a page was last opened, in Slate's seconds. */
 	double ChosenAt = -1;
-	double BoughtAt = -1;
-	/** A closing key went down on this screen. It closes as the key comes up, so the game does not see the same press. */
-	bool bClosing = false;
-	/** When the player came to it, in the world's seconds. */
-	double CameAt = 0;
 };

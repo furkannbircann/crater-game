@@ -1,6 +1,6 @@
 # Kayıt sistemi ve hile ekranı
 
-**Durum:** 25 Aralık 2026'da onaylandı ("en iyi yöntemi seç ve başla"). Dayanağı `design/game-brief.md`: "Otomatik kayıt" ve "Hile ekranı". Önce kayıt yapılır, sonra hile ekranı. Her birinin sonunda rapor verilir, commit ayrıca sorulur. Kayıt (1-5. adımlar) bitti ve denendi; hile ekranına (6. adım) başlanmadı.
+**Durum:** 25 Aralık 2026'da onaylandı ("en iyi yöntemi seç ve başla"). Dayanağı `design/game-brief.md`: "Otomatik kayıt" ve "Hile ekranı". Önce kayıt yapılır, sonra hile ekranı. Her birinin sonunda rapor verilir, commit ayrıca sorulur. Kayıt (1-5. adımlar) ve hile ekranı (6. adım) bitti ve denendi.
 
 ## Ne istiyoruz
 - Oyun kendi kendine kaydeder, açılınca kaldığı yerden sürer. Kapalıyken makineler çalışmaz.
@@ -43,6 +43,9 @@ Ekran bizim, işlevler Unreal'ın hile yöneticisinde (`UCheatManager`): yayın 
 | `FKraterSave` | Dosya: başlık, denetim, yer değiştirme, bir öncekine dönüş |
 | `AKraterKeeper` | Ne zaman ve neyin kaydedileceği; yalnızca oyunu kuranda vardır |
 | Makinelerde `Resume()` | Okunan alanlarla kaldığı yerden çalışır |
+| `UKraterCheats` | Hilelerin işlevleri; oyuncu denetleyicisi (`AKraterPitController`) onu motora tanıtır |
+| `SKraterCheats` | Hile ekranı. Dükkân ekranıyla ortak görünümü ve kapatma tuşları `SKraterScreen` içinde |
+| `FKraterWord` | Basılan tuşların harfleri arasında `hile` sözcüğünü duyar |
 
 **Zemin bloğu:** boyutlar, dokunulmamış yükseklikler, kristaller, fark, gevşek yerler. Yükseklikler ve kristaller blokta durduğu için zemin formülü, tohum ya da kristal oranı değişse de eski kazı aynı kalır. Bu ikisi yüzünden dokunulmamış zeminin bloğu 92 KB tutar; yukarıdaki 1,2 KB yalnızca farktır.
 
@@ -71,7 +74,14 @@ Oyunda `hile` yazınca açılır, `E` kapatır.
 | | Önceki kazıya dön | |
 
 - Aç / kapat hileleri kaydedilmez.
-- İlk hile ve "Baştan başla" kazının kopyasını saklar, "Önceki kazıya dön" onu geri getirir. Bu iki düğme ancak ikinci basışta çalışır.
+- İlk hile ve "Baştan başla" kazının kopyasını saklar (`Krater.clean.sav`), "Önceki kazıya dön" onu geri getirir. Bu iki düğme ancak ikinci basışta çalışır.
+- Kopya varsa üstüne yazılmaz: baştan başlanan kazıda yapılan hile de asıl kazıya dokunmaz. Geri dönünce kopya asıl kayıt olur, sonraki ilk hile yenisini alır.
+- Geri dönerken bırakılan kazı silinmez, tarihli bir adla kenara alınır (`Krater.sav.<tarih>.left`).
+- Kopya yazılamazsa hile yapılmaz ve oyuncuya söylenir.
+- Sınırsız parada ekibin kendi parası durur ve satışlarla artmaya devam eder; hile kapanınca o para görünür.
+- Hızlı makineler zamanı uzatmaz: makineler her karede 10 kez çalıştırılır. Uzun bir adım, makinelerin kendi 0,1 saniyelik sınırına takılırdı. Bu yüzden pahalıdır: en dolu kampta (22 makine, son seviye) kare ortanca 12 ms'den 27 ms'ye çıkar.
+- Işınlanma katmanın üst sınırının 3 m altında küçük bir oyuk açar. Orası daha önce kazılmışsa çevresinde zemini duran en yakın yeri seçer.
+- Sözcük tuşun harfinden duyulur, `I`, `ı`, `i` ve `İ` kabul edilir. Son harf olan `E` oyuna gitmez, yoksa oyuncunun önündeki tezgâh açılırdı.
 - Prototipteki yakıt, çatlak, mühür, ay, yıldız ve ekip hileleri kendi özellikleriyle gelir.
 - `Krater Baslat.bat` artık para sormaz.
 

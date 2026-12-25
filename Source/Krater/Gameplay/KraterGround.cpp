@@ -198,10 +198,10 @@ bool AKraterGround::Restore(const TArray<uint8>& Packed)
 	return Field.Unpack(Packed);
 }
 
-FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite)
+FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite, bool bSolidAtOnce)
 {
 	const FKraterBiteResult Result = Field.Dig(Bite);
-	Redraw();
+	Redraw(bSolidAtOnce);
 	for (const int32 N : Result.Crystals)
 	{
 		TObjectPtr<UStaticMeshComponent> Crystal;
@@ -317,7 +317,7 @@ void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh&
 	Mesh->CreateMeshSection(0, Laid.Vertices, Laid.Triangles, Laid.Normals, Laid.UVs, Grain, {}, {}, Looseness, Tangents, true);
 }
 
-void AKraterGround::Redraw()
+void AKraterGround::Redraw(bool bSolidAtOnce)
 {
 	const TArray<int32> Chunks = Field.TakeDirty();
 	if (Chunks.IsEmpty())
@@ -344,7 +344,7 @@ void AKraterGround::Redraw()
 		{
 			Mesh = AddMesh();
 		}
-		Mesh->bUseAsyncCooking = bReady;
+		Mesh->bUseAsyncCooking = bReady && !bSolidAtOnce;
 		Show(Mesh, Built[N]);
 	}
 	LastRedrawChunks = bReady ? Chunks.Num() : 0;

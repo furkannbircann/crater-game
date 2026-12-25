@@ -2,67 +2,15 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-#include "KraterTestGround.h"
-#include "KraterBore.h"
-#include "KraterGameState.h"
-#include "KraterGround.h"
-#include "KraterHoist.h"
-#include "KraterMole.h"
-#include "KraterSave.h"
-#include "KraterShaker.h"
-#include "Engine/World.h"
-#include "HAL/FileManager.h"
+#include "KraterTestPit.h"
 #include "HAL/PlatformFileManager.h"
-#include "Kismet/GameplayStatics.h"
-#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
-#include "Tests/AutomationCommon.h"
+
+using KraterTest::FPit;
 
 namespace
 {
-	/** The game itself, without a player. */
-	struct FPit : FTestWorldWrapper
-	{
-		FPit()
-		{
-			CreateTestWorld(EWorldType::Game);
-			BeginPlayInTestWorld();
-		}
-		AKraterGameState& Crew() const { return *GetTestWorld()->GetGameStateChecked<AKraterGameState>(); }
-		AKraterGround& Ground() const { return *CastChecked<AKraterGround>(UGameplayStatics::GetActorOfClass(GetTestWorld(), AKraterGround::StaticClass())); }
-		template <typename T, typename P>
-		T* Build(TArray<TObjectPtr<T>>& Among, const P& Place)
-		{
-			Among.Add(GetTestWorld()->SpawnActor<T>());
-			Among.Last()->Start(Place);
-			return Among.Last();
-		}
-		void Run(double Seconds)
-		{
-			for (double Time = 0; Time < Seconds; Time += 0.1)
-			{
-				TickTestWorld(0.1f);
-			}
-		}
-		/** What has to come back: the crew, and every machine. */
-		TArray<FKraterRecord> ReadAll() const
-		{
-			TArray<const UObject*> All = { &Crew() };
-			All.Append(Crew().Hoists);
-			All.Append(Crew().Shakers);
-			All.Append(Crew().Bores);
-			All.Append(Crew().Moles);
-			TArray<FKraterRecord> Records;
-			for (const UObject* Object : All)
-			{
-				Records.Add(FKraterCopy(*Object).Write());
-			}
-			return Records;
-		}
-	};
-
 	/** A pit with some crystals out of it, and ground that a shaker has broken up beside it. */
 	void DigSome(FKraterField& Field)
 	{
@@ -236,19 +184,7 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const TGuardValue<float> Rich(GetMutableDefault<UKraterTuning>()->StartMoney, 500.f);
-	const FString Line = FCommandLine::Get(), File = FPaths::ProjectSavedDir() / TEXT("SaveGames/KraterTest.sav"), Before = FPaths::ProjectSavedDir() / TEXT("SaveGames/KraterTest.before.sav");
-	const auto Forget = [&]
-	{
-		IFileManager::Get().Delete(*File);
-		IFileManager::Get().Delete(*Before);
-	};
-	Forget();
-	FCommandLine::Append(TEXT(" -KraterSave=KraterTest"));
-	ON_SCOPE_EXIT
-	{
-		Forget();
-		FCommandLine::Set(*Line);
-	};
+	const KraterTest::FTrial Trial;
 
 	TArray<FKraterRecord> Was;
 	TArray<uint8> Dug;
@@ -261,39 +197,24 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 		{
 			Crew.Upgrades.Level[Kind] = FMath::Min(Kind + 2, FKraterUpgrades::Top(Kind, Tune));
 		}
-		const FKraterField& Field = Pit.Ground().GetField();
-		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, Tune);
 		for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
 		{
 			Crew.Stock.bOpen[Machine] = Machine % 2;
 			Crew.Stock.Owned[Machine] = Machine + 2;
 			Crew.Stock.Held[Machine] = Machine;
-			switch (Machine)
-			{
-			case EKraterMachine::Hoist: Pit.Build(Crew.Hoists, Spot); break;
-			case EKraterMachine::Belt: Crew.Belt.Lines[FKraterBelts::SideOf(Spot.Along)].Lay(FKraterBelts::WayOf(Spot.Along)); break;
-			case EKraterMachine::Shaker: Pit.Build(Crew.Shakers, FKraterStand::On(Field, FVector(-8, 0, 1), {})); break;
-			case EKraterMachine::Bore: Pit.Build(Crew.Bores, FKraterStand::On(Field, FVector(Spot.Bucket, 1), {})); break;
-			case EKraterMachine::Mole:
-			{
-				AKraterMole* Mole = Pit.Build(Crew.Moles, FKraterMoleSpot::Plan(FVector2D(27, 5)));
-				Mole->Send(Mole->Plan(FVector(12, 5, -7)));
-				break;
-			}
-			default: AddError(TEXT("There is a machine that this test does not know: is it kept?"));
-			}
+			TestTrue(TEXT("a machine that this test does not know: is it kept?"), Pit.BuildOne(Machine));
 		}
 		Pit.Run(60);
-		TestTrue(TEXT("it saved itself on the way"), IFileManager::Get().FileExists(*File));
+		TestTrue(TEXT("it saved itself on the way"), Trial.Find(TEXT(".sav")).Num() == 1);
 		TestTrue(TEXT("the mole has dug"), Crew.Moles[0]->GetWork().Nodes.Num() > 10 && Crew.Moles[0]->GetWork().Load.Kg > 0);
 		TestTrue(TEXT("the drill has dug"), Crew.Bores[0]->GetStand().Foot.Z < -0.5);
-		TestTrue(TEXT("something is on the belt"), Crew.Belt.Lines[FKraterBelts::SideOf(Spot.Along)].Piles.Num() > 0);
+		TestTrue(TEXT("something is on the belt"), Crew.Belt.Lines[FKraterBelts::SideOf(Crew.Hoists[0]->GetSpot().Along)].Piles.Num() > 0);
 		Crew.Money = 0;
 		Was = Pit.ReadAll();
 		Dug = Pit.Ground().GetField().Pack();
 		Hour = Crew.GetDay().Hour;
 		Pit.EndPlayInTestWorld();
-		TestTrue(TEXT("the save before the last one is still there"), IFileManager::Get().FileExists(*Before));
+		TestTrue(TEXT("the save before the last one is still there"), Trial.Find(TEXT(".before.sav")).Num() == 1);
 		Pit.ForwardErrorMessages(this);
 	}
 

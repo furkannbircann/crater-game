@@ -1,5 +1,6 @@
 #include "KraterHUD.h"
 #include "KraterBore.h"
+#include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
@@ -9,9 +10,11 @@
 #include "KraterShaker.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
+#include "SKraterCheats.h"
 #include "SKraterShop.h"
 #include "KraterBuilder.h"
 #include "Fonts/FontMeasure.h"
+#include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -22,6 +25,34 @@
 #include "GameFramework/PlayerController.h"
 #include "Fonts/SlateFontInfo.h"
 #include "UObject/ConstructorHelpers.h"
+
+#if UE_WITH_CHEAT_MANAGER
+namespace
+{
+	/** Hears the word before the game gets its keys, and keeps its last letter from the game: E uses what the player stands at. */
+	class FKraterWordKeys : public IInputProcessor
+	{
+	public:
+		explicit FKraterWordKeys(AKraterDigger* InDigger) : Digger(InDigger) {}
+		virtual void Tick(const float DeltaTime, FSlateApplication& Slate, TSharedRef<ICursor> Cursor) override {}
+		virtual bool HandleKeyDownEvent(FSlateApplication& Slate, const FKeyEvent& Event) override
+		{
+			const UGameViewportClient* View = Digger.IsValid() ? Digger->GetWorld()->GetGameViewport() : nullptr;
+			const bool bPlaying = View && View->GetGameViewportWidget() && View->GetGameViewportWidget()->HasAnyUserFocus() && Digger->GetShop() == EKraterShop::None;
+			if (!bPlaying || Event.IsRepeat() || !Word.Hear(Event.GetCharacter()))
+			{
+				return false;
+			}
+			Digger->StepUp(EKraterShop::Cheats);
+			return true;
+		}
+
+	private:
+		TWeakObjectPtr<AKraterDigger> Digger;
+		FKraterWord Word;
+	};
+}
+#endif
 
 AKraterHUD::AKraterHUD()
 {
@@ -43,8 +74,23 @@ void AKraterHUD::Write(const FString& Text, float X, float Y, int32 Size, const 
 	Canvas->DrawItem(Item);
 }
 
-/** Gives the mouse and the keys to the shop the player stepped up to, and back to the game after it. */
-void AKraterHUD::ShowShops(AKraterDigger* Digger)
+/** Puts the cheats over the view, for a player who may cheat. */
+void AKraterHUD::AddCheats(AKraterDigger* Digger)
+{
+#if UE_WITH_CHEAT_MANAGER
+	UKraterCheats* Cheats = Cast<UKraterCheats>(PlayerOwner->CheatManager);
+	UGameViewportClient* View = GetWorld()->GetGameViewport();
+	if (Cheats && View)
+	{
+		View->AddViewportWidgetContent(Screens.Add(EKraterShop::Cheats, SNew(SKraterCheats, Digger, Cheats)).ToSharedRef());
+		Word = MakeShared<FKraterWordKeys>(Digger);
+		FSlateApplication::Get().RegisterInputPreProcessor(Word);
+	}
+#endif
+}
+
+/** Gives the mouse and the keys to the screen the player stepped up to, and back to the game after it. */
+void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 {
 	APlayerController* Player = GetOwningPlayerController();
 	if (!Player || !Digger)
@@ -57,11 +103,16 @@ void AKraterHUD::ShowShops(AKraterDigger* Digger)
 		{
 			Digger->GetTablet(Place)->Show(Screens.Add(Place, SNew(SKraterShop, Digger, Place)).ToSharedRef());
 		}
+		AddCheats(Digger);
 	}
 	if (Open != Digger->GetShop())
 	{
 		Open = Digger->GetShop();
 		Player->FlushPressedKeys(); // or a key held now would stay down for the game
+		if (const TSharedPtr<SKraterScreen>* Cheats = Screens.Find(EKraterShop::Cheats))
+		{
+			(*Cheats)->SetVisibility(Open == EKraterShop::Cheats ? EVisibility::Visible : EVisibility::Collapsed); // the shops stay on their tablets
+		}
 		if (Open != EKraterShop::None)
 		{
 			Screens[Open]->Open();
@@ -86,6 +137,14 @@ void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		Player->SetInputMode(FInputModeGameOnly());
 		Player->SetShowMouseCursor(false);
+	}
+	if (Word) // the view outlives the level
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(Word);
+		if (UGameViewportClient* View = GetWorld()->GetGameViewport())
+		{
+			View->RemoveViewportWidgetContent(Screens[EKraterShop::Cheats].ToSharedRef());
+		}
 	}
 	Super::EndPlay(Reason);
 }
@@ -123,7 +182,7 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 	if (Crew.Stock.Owned[Hoist] == 0)
 	{
 		const double Needed = (Crew.Stock.bOpen[Hoist] ? 0 : Crew.Stock.Price(Hoist, Tune).Get(0)) + FKraterStock::BuildPrice(Hoist, 0, Tune).Get(0);
-		bOutReady = Crew.Money >= Needed;
+		bOutReady = Crew.Purse() >= Needed;
 		return bOutReady ? FString(TEXT("Makine satıcısından kovalı vinç al")) : FString::Printf(TEXT("Kovalı vinç için %s para topla"), *KraterText::Amount(Needed));
 	}
 	const int32 Tool = Crew.Upgrades.Level[EKraterUpgrade::Tool];
@@ -131,18 +190,18 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 	const auto Cost = [&](int32 Machine) { return FKraterStock::BuildPrice(Machine, Crew.Stock.Owned[Machine], Tune).Get(0) + (Crew.Stock.bOpen[Machine] ? 0 : Crew.Stock.Price(Machine, Tune).Get(0)); };
 	if (bNoBelt && Crew.Stock.Owned[Belt] < Tune.MachinePrice[Belt].Top && (!Price || Cost(Belt) <= *Price)) // whichever comes first
 	{
-		bOutReady = Crew.Money >= Cost(Belt);
+		bOutReady = Crew.Purse() >= Cost(Belt);
 		return bOutReady ? FString(TEXT("Makine satıcısından bant al")) : FString::Printf(TEXT("Fırına giden bant için %s para topla"), *KraterText::Amount(Cost(Belt)));
 	}
 	for (const FGoal& Rig : Rigs)
 	{
 		if (Crew.Stock.Owned[Rig.Machine] == 0 && (!Price || Cost(Rig.Machine) <= *Price))
 		{
-			bOutReady = Crew.Money >= Cost(Rig.Machine);
+			bOutReady = Crew.Purse() >= Cost(Rig.Machine);
 			return bOutReady ? FString(Rig.Buy) : FString::Format(Rig.Save, { KraterText::Amount(Cost(Rig.Machine)) });
 		}
 	}
-	bOutReady = Price && Crew.Money >= *Price;
+	bOutReady = Price && Crew.Purse() >= *Price;
 	return !Price ? FString() : bOutReady ? FString::Printf(TEXT("Tezgâhtan %s al"), KraterToolNames[Tool]) : FString::Printf(TEXT("Sonraki alet: %s, %s para"), KraterToolNames[Tool], *KraterText::Amount(*Price));
 }
 
@@ -150,7 +209,7 @@ void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
-	ShowShops(Digger);
+	ShowScreens(Digger);
 	if (!Canvas || !Digger || Open != EKraterShop::None || PlayerOwner->PlayerCameraManager->BlendTimeToGo > 0)
 	{
 		return;
@@ -166,11 +225,10 @@ void AKraterHUD::DrawHUD()
 	const auto Size = [Scale](float Points) { return FMath::RoundToInt(Points * Scale); };
 	const FLinearColor Orange(1, 0.42f, 0.08f);
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
-	const double Money = Crew.Money;
-	ShownMoney = Money - ShownMoney < 0.5 ? Money : FMath::FInterpTo(ShownMoney, Money, RenderDelta, 8.f);
+	const double Money = Crew.Purse();
+	ShownMoney = Money >= UE_BIG_NUMBER || Money - ShownMoney < 0.5 ? Money : FMath::FInterpTo(ShownMoney, Money, RenderDelta, 8.f);
 	Write(KraterText::Amount(ShownMoney) + TEXT(" para"), 40 * Scale, 32 * Scale, Size(30), Mark, false);
-	const float Hour = Crew.GetDay().Hour;
-	Write(FString::Printf(TEXT("%.0f m  ·  %s  ·  %02d:%d0"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()], int32(Hour), int32(Hour * 6) % 6), 40 * Scale, 88 * Scale, Size(18), Mark, false);
+	Write(FString::Printf(TEXT("%.0f m  ·  %s  ·  %s"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()], *KraterText::Clock(Crew.GetDay().Hour)), 40 * Scale, 88 * Scale, Size(18), Mark, false);
 
 	bool bReady = false;
 	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç") };

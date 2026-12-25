@@ -396,6 +396,32 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Save", meta = (ClampMin = 1))
 	float SaveSeconds = 20.f;
 
+	/** For trying the game out: type hile while playing. Money that one press gives. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
+	float CheatMoney = 1000000.f;
+
+	/** How many times faster the machines run. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1, ClampMax = 40))
+	int32 CheatSpeed = 10;
+
+	/** Bite radius of the super tool, and the seconds it takes for a bite. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 0.5, ClampMax = 3))
+	float CheatToolRadius = 2.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 0.05, ClampMax = 0.5))
+	float CheatToolTime = 0.12f;
+
+	/** Hours the clock goes on at one press. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1, ClampMax = 23))
+	float CheatHours = 6.f;
+
+	/** How far under the top of its layer a jump ends, and the radius of the hollow it opens there. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1, ClampMax = 5))
+	float CheatDepth = 3.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1.5, ClampMax = 4))
+	float CheatHollow = 2.4f;
+
 	/** How loud the game is until the player changes it with Page Up and Page Down. */
 	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 1))
 	float Volume = 0.8f;

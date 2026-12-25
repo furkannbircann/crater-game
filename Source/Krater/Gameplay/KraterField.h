@@ -137,6 +137,9 @@ public:
 	/** Walks a line until it enters the ground. Direction must be a unit vector. */
 	bool Ray(const FVector& From, const FVector& Direction, double Reach, FVector& OutHit) const;
 
+	/** How high a layer begins over a place, wherever the ground there has gone. */
+	double LayerTop(int32 Layer, double X, double Y) const;
+
 	/** The layer at a point, wherever the ground there has gone. */
 	int32 LayerAt(const FVector& P) const;
 
@@ -181,7 +184,6 @@ private:
 	/** What the voxel at this place in the list holds while nobody has dug there. */
 	float Untouched(int32 At) const { return Heights[At % (NXY * NXY)] - (Bottom + At / (NXY * NXY) * Cell); }
 	void MarkAll();
-	double LayerTop(int32 Layer, double X, double Y) const;
 	/** How deep a voxel lies in ground this tool cannot cut, or past the claim's edge. Zero or less is free. */
 	double KeepAt(int32 I, int32 J, int32 K, int32 MaxLayer) const;
 	/** The lattice points no further than this from a place, as the first and the last of a box. */

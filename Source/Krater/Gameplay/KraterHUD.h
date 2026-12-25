@@ -6,7 +6,7 @@
 
 enum class EKraterShop : uint8;
 
-/** Money, depth, what to do next, the bag, what E does here, and the last thing the player was told. Puts the shops on their tablets. */
+/** Money, depth, what to do next, the bag, what E does here, and the last thing the player was told. Puts the shops on their tablets, and the cheats over the view. */
 UCLASS()
 class AKraterHUD : public AHUD
 {
@@ -25,11 +25,14 @@ private:
 	/** Counts up to the crew's money, so a sale can be watched. */
 	double ShownMoney = 0;
 
-	/** What is on the tablet of each shop. */
-	TMap<EKraterShop, TSharedPtr<class SKraterShop>> Screens;
-	/** The shop that the mouse and the keys belong to now. */
+	/** What is on the tablet of each shop, and the cheats when there are any. */
+	TMap<EKraterShop, TSharedPtr<class SKraterScreen>> Screens;
+	/** The screen that the mouse and the keys belong to now. */
 	EKraterShop Open{};
-	void ShowShops(class AKraterDigger* Digger);
+	/** Hears the word that opens the cheats. */
+	TSharedPtr<class IInputProcessor> Word;
+	void ShowScreens(class AKraterDigger* Digger);
+	void AddCheats(class AKraterDigger* Digger);
 	/** What to do next, and whether it can be done now. */
 	FString Goal(const class AKraterGameState& Crew, bool& bOutReady) const;
 
