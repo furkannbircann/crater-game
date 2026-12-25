@@ -8,7 +8,9 @@
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterMovement.h"
 #include "KraterLumps.h"
+#include "KraterRobot.h"
 #include "KraterShaker.h"
 #include "KraterSpeaker.h"
 #include "KraterTablet.h"
@@ -21,7 +23,6 @@
 #include "Components/SpotLightComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -31,7 +32,13 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Sound/ReverbEffect.h"
 
-AKraterDigger::AKraterDigger()
+namespace
+{
+	/** Seconds that the others see somebody dig on without word of another stroke. */
+	constexpr float Quiet = 0.25f;
+}
+
+AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Initializer.SetDefaultSubobjectClass<UKraterMovement>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -64,14 +71,11 @@ AKraterDigger::AKraterDigger()
 	Ears = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Ears"));
 	Ears->SetupAttachment(Camera);
 
-	UCharacterMovementComponent* Movement = GetCharacterMovement();
-	Movement->MaxWalkSpeed = Tune.Walk * 100;
-	Movement->JumpZVelocity = Tune.Jump * 100;
-	Movement->GravityScale = Tune.Gravity / 9.8f;
-	Movement->MaxStepHeight = Tune.StepUp * 100;
-	Movement->SetWalkableFloorAngle(Tune.WalkableAngle);
-	Movement->AirControl = 0.6f;
-	Movement->BrakingDecelerationWalking = 2400.f;
+	GetMesh()->SetRelativeLocation(FVector(0, 0, -88)); // the engine moves this one evenly for the others
+	Robot = CreateDefaultSubobject<UKraterRobot>(TEXT("Robot"));
+	Robot->SetupAttachment(GetMesh());
+	Robot->AddTickPrerequisiteActor(this);
+	Robot->AddTickPrerequisiteComponent(GetCharacterMovement());
 	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn; // a friend whose place is taken would wait for a body forever
 }
 
@@ -102,7 +106,7 @@ bool AKraterDigger::IsOnlyVisiting()
 	{
 		return false;
 	}
-	Say(TEXT("Arkadaşının çukurunda şimdilik yalnızca gezebilirsin"), true, 4);
+	Say(TEXT("Dükkânı ve makineleri şimdilik yalnızca oyunu kuran kullanır"), true, 4);
 	return true;
 }
 
@@ -178,12 +182,12 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		{
 			Build();
 		}
-		else if (!IsOnlyVisiting())
+		else
 		{
 			SetDigging(true);
 		}
 	});
-	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { if (!IsOnlyVisiting()) { Use(); } });
+	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Use(); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetDigging(false); });
 	const auto OnPress = [&](std::initializer_list<FKey> Pressed, TFunction<void()> Then)
 	{
@@ -268,23 +272,24 @@ void AKraterDigger::OnLook(const FInputActionValue& Value)
 	}
 }
 
+UKraterMovement& AKraterDigger::GetLegs() const
+{
+	return *CastChecked<UKraterMovement>(GetCharacterMovement());
+}
+
 void AKraterDigger::SetRunning(bool bOn)
 {
-	if (bOn && IsOnlyVisiting()) // the host's game would not know of it, and pull them back
-	{
-		return;
-	}
-	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	GetCharacterMovement()->MaxWalkSpeed = Tune.Walk * (bOn ? Tune.RunFactor : 1.f) * 100;
+	GetLegs().Set(EKraterDoing::Runs, bOn);
+}
+
+void AKraterDigger::SetDigging(bool bOn)
+{
+	GetLegs().Set(EKraterDoing::Digs, bOn);
 }
 
 void AKraterDigger::SetJumping(bool bOn)
 {
-	if (bOn && GetCharacterMovement()->IsFalling() && IsOnlyVisiting())
-	{
-		return;
-	}
-	bJumping = bOn && !IsNetMode(NM_Client); // a friend jumps, and has no jetpack yet
+	GetLegs().Set(EKraterDoing::Jets, bOn);
 	if (bOn)
 	{
 		Jump();
@@ -295,84 +300,154 @@ void AKraterDigger::SetJumping(bool bOn)
 	}
 }
 
+void AKraterDigger::Embody()
+{
+	const bool bFirst = Worn == INDEX_NONE;
+	Worn = Design;
+	Robot->Wear(Design);
+	if (!bFirst)
+	{
+		return;
+	}
+	Robot->Height = [this](const FVector& Place)
+	{
+		const FVector At = Ground->ToField(Place);
+		return Ground->GetActorLocation().Z + 100 * Ground->GetField().TopAt(At.X, At.Y, At.Z + 0.6);
+	};
+	Lamp->AttachToComponent(Robot, FAttachmentTransformRules::KeepRelativeTransform, KraterBoneNames[EKraterBone::Head]);
+	Lamp->SetRelativeLocation(UKraterRobot::Lens);
+	Lamp->SetCastShadows(true);
+	Tool->AttachToComponent(Robot->Holder, FAttachmentTransformRules::KeepRelativeTransform);
+	Ears->SetReach(2, 30);
+}
+
 void AKraterDigger::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	Sell(DeltaSeconds);
 	const bool bOwn = IsLocallyControlled();
-	Lamp->SetVisibility(bOwn);
-	if (!bOwn)
+	if (!Ground || (!bOwn && GetLocalRole() == ROLE_AutonomousProxy)) // the player's own body comes a moment before the player does
 	{
-		Tool->SetHiddenInGame(true, true); // shortcut: the others are not seen, until step 2 of docs/superpowers/specs/2026-12-25-coop-design.md
 		return;
 	}
-	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-
-	UCharacterMovementComponent* Movement = GetCharacterMovement();
-	const double Rise = Crew().Give(EKraterUpgrade::Jet) * 100;
-	if (bJumping && Movement->IsFalling() && Movement->Velocity.Z < Rise)
+	UKraterMovement& Legs = GetLegs();
+	Cooldown = FMath::Max(-1.f, Cooldown - DeltaSeconds);
+	if (bOwn)
 	{
-		Movement->Velocity.Z = FMath::Min(Rise, Movement->Velocity.Z + Tune.JetPush * 100 * DeltaSeconds);
+		Sight = GetControlRotation();
+		UseHands(DeltaSeconds);
+	}
+	else
+	{
+		if (Worn != Design)
+		{
+			Embody();
+		}
+		if (!HasAuthority())
+		{
+			Legs.Doing = Doing;
+		}
+		Sight = FMath::RInterpTo(Sight, GetController() ? GetControlRotation() : GetBaseAimRotation(), DeltaSeconds, 18);
+		Tool->SetHiddenInGame(Legs.Does(EKraterDoing::Away), true);
+	}
+	if (HasAuthority())
+	{
+		Doing = Legs.Doing;
 	}
 
+	bCutting = bCutting && Cooldown > -Quiet;
+	FVector Hit;
+	if (bCutting && Ground->Aim(Camera->GetComponentLocation(), Sight.Vector(), GetDefault<UKraterTuning>()->Reach, Hit)) // a beam follows the eye between two bites
+	{
+		CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
+	}
+	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool], !bOwn);
+	Tool->Work({ 1 - FMath::Max(0.f, Cooldown) / StrokeTime, bCutting, Legs.Does(EKraterDoing::Digs), bBounced, Hardness, CutAt, CutColour }, DeltaSeconds);
+	Sound(DeltaSeconds);
+	if (bOwn)
+	{
+		Tool->AddRelativeLocation(FVector(0, 0, -70 * FMath::Square(Away)));
+		Camera->ClearAdditiveOffset();
+		Shaken = FMath::Max(0.f, Shaken - DeltaSeconds * 2);
+		const float Swing = FMath::Square(Shaken) * 1.1f, Beat = GetWorld()->GetTimeSeconds();
+		Camera->AddAdditiveOffset(FTransform(Tool->GetNod() + FRotator(Swing * FMath::Sin(Beat * 71), Swing * 0.5f * FMath::Sin(Beat * 53), Swing * 0.7f * FMath::Sin(Beat * 61))), 0);
+		return;
+	}
+	Robot->Motion.Pitch = FRotator::NormalizeAxis(Sight.Pitch); // a controller counts from 0 to 360
+	Robot->Motion.Velocity = GetVelocity();
+	Robot->Motion.bFlies = Legs.IsFalling();
+	Robot->Motion.bHolds = !Legs.Does(EKraterDoing::Away);
+	Robot->Jet = JetRun;
+	if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		Robot->Eye = Eyes->GetCameraLocation();
+	}
+	for (int32 Hand = 0; Hand < 2; Hand++)
+	{
+		Robot->Handles[Hand] = Tool->GetHandle(Hand);
+	}
+}
+
+void AKraterDigger::UseHands(float DeltaSeconds)
+{
 	NoticeTime -= DeltaSeconds;
 	if (NoticeTime <= 0)
 	{
 		Notice.Reset();
-	}
-	if (Selling > 0)
-	{
-		AKraterFurnace* Open = GetFurnaceInReach();
-		if (Open && Bag.Kg > 0)
-		{
-			Open->Burn(Bag.Take(Selling * DeltaSeconds));
-			LumpTime -= DeltaSeconds;
-			if (LumpTime <= 0)
-			{
-				LumpTime = 0.06f;
-				Ground->GetLumps()->Throw(GetActorLocation() - FVector(0, 0, 30), Open->GetMouth());
-			}
-		}
-		else
-		{
-			Selling = 0;
-			if (Open)
-			{
-				Ears->Play(EKraterSound::Coin);
-			}
-		}
 	}
 	if ((Shop == EKraterShop::Bench && !GetBenchInReach()) || (Shop == EKraterShop::Machines && !GetVendorInReach()))
 	{
 		LeaveShop();
 	}
 	const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	Builder->Look(Camera->GetComponentLocation(), GetControlRotation().Vector(), Ground->ToField(Feet), *Ground);
+	Builder->Look(Camera->GetComponentLocation(), Sight.Vector(), Ground->ToField(Feet), *Ground);
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	const bool bLeaning = Shop != EKraterShop::None || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
-	Tool->SetHiddenInGame(Builder->IsBuilding() || Away >= 1, true);
-	Cooldown = FMath::Max(0.f, Cooldown - DeltaSeconds);
-	if (bDigging && Cooldown <= 0)
+	const bool bEmpty = Builder->IsBuilding() || Away >= 1;
+	GetLegs().Set(EKraterDoing::Away, bEmpty);
+	Tool->SetHiddenInGame(bEmpty, true);
+	const FVector Eye = Camera->GetComponentLocation(), Way = Sight.Vector();
+	if (GetLegs().Does(EKraterDoing::Digs) && Cooldown <= 0 && Bite(Eye, Way) && !HasAuthority())
 	{
-		Bite();
+		ServerBite(Eye, Way);
 	}
-	FVector Hit;
-	if (bCutting && Ground->Aim(Camera->GetComponentLocation(), GetControlRotation().Vector(), Tune.Reach, Hit)) // a beam follows the eye between two bites
+}
+
+void AKraterDigger::ServerSell_Implementation()
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	Selling = Bag.Kg > 0 && GetFurnaceInReach() ? FMath::Max<double>(Tune.SellSpeed, Bag.Kg / Tune.SellTime) : 0;
+}
+
+void AKraterDigger::Sell(float DeltaSeconds)
+{
+	AKraterFurnace* Open = Selling > 0 || bSold ? GetFurnaceInReach() : nullptr;
+	if (HasAuthority() && (!Open || Bag.Kg <= 0))
 	{
-		CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
+		Selling = 0;
 	}
-	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool]);
-	Tool->Work({ 1 - Cooldown / StrokeTime, bCutting, bDigging, bBounced, Hardness, CutAt, CutColour }, DeltaSeconds);
-	Tool->AddRelativeLocation(FVector(0, 0, -70 * FMath::Square(Away)));
-	Camera->ClearAdditiveOffset();
-	Shaken = FMath::Max(0.f, Shaken - DeltaSeconds * 2);
-	const float Swing = FMath::Square(Shaken) * 1.1f, Beat = GetWorld()->GetTimeSeconds();
-	Camera->AddAdditiveOffset(FTransform(Tool->GetNod() + FRotator(Swing * FMath::Sin(Beat * 71), Swing * 0.5f * FMath::Sin(Beat * 53), Swing * 0.7f * FMath::Sin(Beat * 61))), 0);
-	Sound(DeltaSeconds);
+	if (Selling > 0 && Open)
+	{
+		FKraterLoad Seen = Bag; // a friend's game only shows it, and is told what is left
+		Open->Burn((HasAuthority() ? Bag : Seen).Take(Selling * DeltaSeconds));
+		LumpTime -= DeltaSeconds;
+		if (LumpTime <= 0)
+		{
+			LumpTime = 0.06f;
+			Ground->GetLumps()->Throw(GetActorLocation() - FVector(0, 0, 30), Open->GetMouth());
+		}
+	}
+	if (bSold && Selling <= 0 && Open)
+	{
+		Ears->Play(EKraterSound::Coin);
+	}
+	bSold = Selling > 0;
 }
 
 void AKraterDigger::Sound(float DeltaSeconds)
 {
+	const UKraterMovement& Legs = GetLegs();
 	Strain = FMath::FInterpTo(Strain, Hardness, DeltaSeconds, 6.f);
 	const FKraterHum Hum = UKraterTool::Hum(Crew().Upgrades.Level[EKraterUpgrade::Tool], Tool->GetRun(), Strain);
 	for (const EKraterSound Kind : { EKraterSound::Drill, EKraterSound::Laser, EKraterSound::Ion, EKraterSound::Gravity, EKraterSound::Singularity })
@@ -381,18 +456,26 @@ void AKraterDigger::Sound(float DeltaSeconds)
 	}
 	Ears->Run(EKraterSound::Grind, Hum.Grind);
 
-	const UCharacterMovementComponent* Movement = GetCharacterMovement();
-	JetRun = FMath::FInterpTo(JetRun, bJumping && Movement->IsFalling() ? 1.f : 0.f, DeltaSeconds, 8.f);
+	JetRun = FMath::FInterpTo(JetRun, Legs.IsJetting() ? 1.f : 0.f, DeltaSeconds, 8.f);
 	Ears->Run(EKraterSound::Jet, JetRun, 1 + 0.3f * JetRun);
 
-	const float Speed = Movement->Velocity.Size2D() / 100;
-	if (Movement->IsMovingOnGround() && Speed > 1)
+	const float Speed = Legs.Velocity.Size2D() / 100, Tread = FMath::Clamp(Speed / 5.2f, 0.5f, 1.4f);
+	if (!IsLocallyControlled())
+	{
+		if (LastStamps != Robot->GetGait().Stamps)
+		{
+			LastStamps = Robot->GetGait().Stamps;
+			Ears->Play(EKraterSound::Step, Tread);
+		}
+		return;
+	}
+	if (Legs.IsMovingOnGround() && Speed > 1)
 	{
 		Stride += Speed * DeltaSeconds;
 		if (Stride > 1.1f + 0.19f * Speed) // longer steps when running
 		{
 			Stride = 0;
-			Ears->Play(EKraterSound::Step, FMath::Clamp(Speed / 5.2f, 0.5f, 1.4f));
+			Ears->Play(EKraterSound::Step, Tread);
 		}
 	}
 
@@ -412,7 +495,7 @@ void AKraterDigger::Sound(float DeltaSeconds)
 void AKraterDigger::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
-	const float Speed = -GetCharacterMovement()->Velocity.Z / 100;
+	const float Speed = -GetLegs().Velocity.Z / 100;
 	if (Speed > 3 && IsLocallyControlled()) // not every bump in the ground
 	{
 		Ears->Play(EKraterSound::Land, FMath::GetMappedRangeValueClamped(FVector2f(3, 14), FVector2f(0.35f, 1.2f), Speed));
@@ -446,43 +529,54 @@ bool AKraterDigger::Answer(bool bBought, EKraterSound Yes)
 	return bBought;
 }
 
-void AKraterDigger::Bite()
+float AKraterDigger::GetStrokeTime() const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	return Crew().bCheat[EKraterCheat::Tool] ? Tune.CheatToolTime : Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Crew().Upgrades.Level[EKraterUpgrade::Tool], Tune.ToolTime.Num()) - 1];
+}
+
+void AKraterDigger::ServerBite_Implementation(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	if (FVector::Dist(Eye, Camera->GetComponentLocation()) < Tune.FriendLeash * 100 && Tempo.Allow(GetWorld()->GetRealTimeSeconds(), GetStrokeTime(), Tune.BiteSlack))
+	{
+		Bite(Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector));
+	}
+}
+
+bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
-	const FVector Way = GetControlRotation().Vector();
 	FVector Hit;
 	bCutting = false;
-	if (!Ground || !Ground->Aim(Camera->GetComponentLocation(), Way, Tune.Reach, Hit))
+	if (!Ground || !Ground->Aim(Eye, Way, Tune.Reach, Hit))
 	{
-		return;
+		return false;
 	}
-	const bool bSuper = Crew().bCheat[EKraterCheat::Tool] != 0;
-	Cooldown = StrokeTime = bSuper ? Tune.CheatToolTime : Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Level, Tune.ToolTime.Num()) - 1];
+	Cooldown = StrokeTime = GetStrokeTime();
 	const double Room = GetBagCap() - Bag.Kg;
 	if (Room <= 0.5)
 	{
 		Say(TEXT("Çanta dolu: fırına boşalt"), true);
-		return;
+		return false;
 	}
+	const bool bSuper = Crew().bCheat[EKraterCheat::Tool] != 0;
 	FKraterBite Cut;
 	Cut.Radius = bSuper ? Tune.CheatToolRadius : Crew().Give(EKraterUpgrade::Tool);
 	Cut.Center = Hit + Way * Cut.Radius * Tune.BiteSink;
 	Cut.MaxLayer = bSuper ? int32(EKraterLayer::VoidGlass) : FKraterUpgrades::Breaks(Level, Tune);
-	bCutting = true;
-	CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
-	Hardness = FMath::Min(1.f, float(Ground->GetField().LayerAt(Hit)) / FMath::Max(1, Cut.MaxLayer));
-	CutColour = Ground->GetColour(Hit);
 	const FVector Out = Ground->GetSlope(Hit); // before the bite changes it
-	const FKraterBiteResult Result = Ground->Dig(Cut);
+	const FKraterBiteResult Result = HasAuthority() ? Ground->Dig(Cut) : Ground->GetField().Try(Cut);
 	const bool bNothing = Result.Volume < 0.03 && Result.Crystals.IsEmpty();
-	bBounced = bNothing;
-	const float Amount = FMath::Min(1.0, Result.Volume * 5) * FMath::Clamp(StrokeTime / 0.4f, 0.35f, 1.f); // a fast tool throws out less with each bite
-	Ground->GetDust()->Spray.Burst(CutAt, (Out - Way * 0.5).GetSafeNormal(), CutColour, Amount);
-	if (UKraterTool::IsShovel(Level))
+	const FKraterBlow New = { Ground->GetActorTransform().TransformPosition(Hit * 100), bNothing, bNothing && Result.BlockedLayer != INDEX_NONE, uint8(Blow.Count + 1) };
+	Show(New);
+	if (HasAuthority())
 	{
-		Ears->Play(bNothing && Result.BlockedLayer != INDEX_NONE ? EKraterSound::Clank : EKraterSound::Dig);
+		Blow = New;
 	}
+	const float Amount = FMath::Min(1.0, Result.Volume * 5) * FMath::Clamp(StrokeTime / 0.4f, 0.35f, 1.f); // a fast tool throws out less with each bite
+	Ground->GetDust()->Spray.Burst(CutAt, (Out - Way * 0.5).GetSafeNormal(), CutColour, HasAuthority() ? Amount : Amount / 2); // in a friend's game the other half comes when the ground opens
 	if (bNothing)
 	{
 		if (Result.BlockedLayer == EKraterLayer::Bedrock)
@@ -499,18 +593,51 @@ void AKraterDigger::Bite()
 			Say(TEXT("Kazı alanının dışı"), true);
 		}
 	}
-	Bag.Pack(Result.Load, !Result.Crystals.IsEmpty(), Room);
-	if (!Result.Crystals.IsEmpty())
+	if (HasAuthority())
 	{
-		const int32 Kind = Ground->GetField().GetCrystals()[Result.Crystals.Last()].Kind;
+		Bag.Pack(Result.Load, !Result.Crystals.IsEmpty(), Room);
+	}
+	if (!Result.Crystals.IsEmpty() && Result.Crystals.Last() != LastCrystal) // a friend's game finds it again until the host's has dug it out
+	{
+		LastCrystal = Result.Crystals.Last();
+		const int32 Kind = Ground->GetField().GetCrystals()[LastCrystal].Kind;
 		Say(KraterCrystalNames[Kind], false);
 		constexpr float Notes[] = { 0, 2, 4, 7, 9 }; // the dearer the higher
 		Ears->Play(EKraterSound::Crystal, 1, FMath::Pow(2.f, Notes[Kind] / 12));
+	}
+	return true;
+}
+
+void AKraterDigger::Show(const FKraterBlow& New)
+{
+	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
+	const int32 Layer = Ground->GetField().LayerAt(Ground->ToField(New.Place));
+	Cooldown = StrokeTime = GetStrokeTime();
+	bCutting = true;
+	bBounced = New.bBounced;
+	CutAt = New.Place;
+	CutColour = AKraterGround::GetPaint(Layer);
+	Hardness = FMath::Min(1.f, float(Layer) / FMath::Max(1, Crew().bCheat[EKraterCheat::Tool] ? int32(EKraterLayer::VoidGlass) : FKraterUpgrades::Breaks(Level, *GetDefault<UKraterTuning>())));
+	if (UKraterTool::IsShovel(Level))
+	{
+		Ears->Play(New.bClanks ? EKraterSound::Clank : EKraterSound::Dig);
+	}
+}
+
+void AKraterDigger::OnRep_Blow()
+{
+	if (GetLocalRole() == ROLE_SimulatedProxy && Worn != INDEX_NONE) // the player's own game has shown it already
+	{
+		Show(Blow);
 	}
 }
 
 void AKraterDigger::Say(const FString& Line, bool bBad, float Seconds)
 {
+	if (!IsLocallyControlled())
+	{
+		return; // the player's own game says it
+	}
 	if (bBad && Notice != Line)
 	{
 		Ears->Play(EKraterSound::No);
@@ -542,14 +669,17 @@ double AKraterDigger::GetBagCap() const
 
 void AKraterDigger::Use()
 {
-	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	if (GetFurnaceInReach())
 	{
 		if (Bag.Kg > 0 && Selling <= 0)
 		{
 			Ears->Play(EKraterSound::Pour);
 		}
-		Selling = Bag.Kg > 0 ? FMath::Max<double>(Tune.SellSpeed, Bag.Kg / Tune.SellTime) : 0;
+		ServerSell();
+	}
+	else if (IsOnlyVisiting())
+	{
+		return;
 	}
 	else if (GetBenchInReach())
 	{

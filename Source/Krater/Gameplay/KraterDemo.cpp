@@ -9,11 +9,13 @@
 #include "KraterBore.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterMovement.h"
 #include "KraterShaker.h"
 #include "KraterSite.h"
 #include "KraterTuning.h"
 #include "AudioDevice.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/NetConnection.h"
 #include "Engine/NetDriver.h"
@@ -307,6 +309,11 @@ void AKraterDemo::Play()
 		PlayWork();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterRobot")))
+	{
+		PlayRobot();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTools")))
 	{
 		PlayTools();
@@ -382,7 +389,7 @@ void AKraterDemo::Play()
 		if (StepTime > 3) { Next(Digger->GetShop() != EKraterShop::None ? TEXT("STILL AT THE BENCH") : TEXT("leave the bench")); }
 		break;
 	case 8: // walking over the hole must drop into it
-		Look(90, -40);
+		Look(90 + 20 * FMath::Sin(StepTime * 3), -65);
 		Walk(StepTime < 1.4f ? FVector(450, -2350, 0) : Shaft);
 		if (StepTime > 4) { Next(TEXT("walk into the hole")); }
 		break;
@@ -490,6 +497,85 @@ void AKraterDemo::PlayWork()
 	{
 		Step = Over;
 	}
+}
+
+/** A player without anybody at the keys does what players do, in front of a camera that goes along. */
+void AKraterDemo::PlayRobot()
+{
+	enum { Run = 1, Jump = 2, Dig = 4, Look = 8, Own = 16 };
+	const FVector Side(60, 420, 95), Ahead(330, 230, 120), Behind(-380, 160, 150), Near(250, 220, 135);
+	const struct { const TCHAR* Name; FVector2D Go; int32 Does; double Turns, Pitch; int32 Tool; FVector From; } Scenes[] = {
+		{ TEXT("walk"), { 1, 0 }, 0, 0, 0, 1, Side }, { TEXT("run"), { 1, 0 }, Run, 0, 0, 3, Side }, { TEXT("ahead"), { 1, 0 }, 0, 0, -10, 7, Ahead }, { TEXT("aside"), { 0, 1 }, 0, 0, 0, 3, Ahead },
+		{ TEXT("back"), { -1, 0 }, 0, 0, 0, 1, Side }, { TEXT("turn"), { 0, 0 }, 0, 100, 0, 3, Ahead }, { TEXT("jet"), { 0.6, 0 }, Jump, 0, 10, 3, Behind }, { TEXT("land"), { 0, 0 }, Jump, 0, 0, 3, Side },
+		{ TEXT("shovel"), { 0, 0 }, Dig, 0, -48, 1, Near }, { TEXT("drill"), { 0, 0 }, Dig, 0, -48, 4, Near }, { TEXT("beam"), { 0, 0 }, Dig, 0, -28, 8, Ahead },
+		{ TEXT("lamp"), { 0, 0 }, Look, 0, 0, 8, Side }, { TEXT("own"), { 0, 0 }, Own, 0, 0, 1, Side } };
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	if (Step == 0)
+	{
+		if (!Actor)
+		{
+			float Hour = 11;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour);
+			Crew->DayStart = FKraterDay::Until(Hour, *GetDefault<UKraterTuning>()) - Crew->GetServerWorldTimeSeconds();
+			Actor = GetWorld()->SpawnActor<AKraterDigger>(FVector(0, -1500, 110), FRotator::ZeroRotator);
+			Actor->GetLegs().bRunPhysicsWithNoController = true;
+			Actor->GetLegs().SetDefaultMovementMode();
+			Crew->Upgrades.Level[EKraterUpgrade::Bag] = FKraterUpgrades::Top(EKraterUpgrade::Bag, *GetDefault<UKraterTuning>());
+			int32 Design = 0;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterDesign="), Design);
+			Actor->SetDesign(Design);
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(50);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		if (StepTime > 5) { Next(TEXT("start")); }
+	}
+	else if (Step > UE_ARRAY_COUNT(Scenes))
+	{
+		Step = Over;
+		return;
+	}
+	const auto& Now = Scenes[FMath::Max(0, Step - 1)];
+	FString Only;
+	if (Step > 0 && FParse::Value(FCommandLine::Get(), TEXT("KraterScene="), Only) && !Only.Contains(Now.Name))
+	{
+		Next(Now.Name);
+		return;
+	}
+	if (Step > 0)
+	{
+		if (StepTime < 0.1f && Pressed == 0)
+		{
+			Crew->Upgrades.Level[EKraterUpgrade::Tool] = Now.Tool;
+			Actor->SetActorLocationAndRotation(FVector(700, Now.Does & Look ? -740 : -2100 + 170 * Step, 100), FRotator(0, 180, 0));
+			Actor->GetLegs().StopMovementImmediately();
+		}
+		const bool bLand = Now.Does == Jump && Now.Go.IsZero();
+		const float From = bLand ? 1.75f : Now.Does == Jump ? 0.3f : Now.Does == Dig ? 1.2f : 0.9f;
+		Actor->SetRunning((Now.Does & Run) != 0);
+		const bool bJump = (Now.Does & Jump) && StepTime > 0.3f && StepTime < 1;
+		if (bJump != Actor->GetLegs().Does(EKraterDoing::Jets)) { Actor->SetJumping(bJump); }
+		if (StepTime > 0.4f) { Actor->AddMovementInput(FVector(-Now.Go, 0)); }
+		const bool bDigs = (Now.Does & Dig) && StepTime > 1;
+		if (StepTime > 0.6f) { Actor->SetActorRotation(FRotator(0, 180 + Now.Turns * (StepTime - 0.6f) + (bDigs ? 14 * FMath::Sin(StepTime * 5) : 0), 0)); }
+		const bool bLooks = (Now.Does & Look) != 0; // a short look somewhere else, then still again, over and over
+		if (bLooks) { Actor->SetActorRotation(FRotator(0, 180 + 2 * (FMath::FloorToInt(StepTime / 0.5f) % 3), 0)); }
+		Actor->SetRemoteViewPitch(Now.Pitch - (bLooks ? FMath::FloorToInt(StepTime / 0.5f) % 2 : 0));
+		Actor->SetDigging(bDigs);
+		Hold(EKeys::W, (Now.Does & Own) != 0 && StepTime > 0.4f); // the player itself walks: heard, not seen
+		if (bDigs) { Actor->ServerBite(Actor->GetActorLocation() + FVector(0, 0, 72), FRotator(Now.Pitch, Actor->GetActorRotation().Yaw, 0).Vector()); }
+		const bool bLong = FParse::Param(FCommandLine::Get(), TEXT("KraterLong"));
+		Film(From, FParse::Param(FCommandLine::Get(), TEXT("KraterSound")) ? 0 : bLong ? 90 : 16, Now.Name); // a picture holds the game up, which would be heard
+		if (StepTime > From + (bLong ? 3.7f : 0.7f)) { Next(Now.Name); }
+	}
+	const FVector Body = Actor->GetActorLocation() - FVector(0, 0, 88);
+	float Far = 1, Round = 0, Up = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("KraterFar="), Far);
+	FParse::Value(FCommandLine::Get(), TEXT("KraterRound="), Round);
+	FParse::Value(FCommandLine::Get(), TEXT("KraterUp="), Up);
+	const FVector From = (Now.From * FVector(-1, -1, 1) * Far).RotateAngleAxis(Round, FVector::UpVector) + FVector(0, 0, Up); // it looks along -X there, with the sun behind the camera
+	Lens->SetActorLocationAndRotation(Body + From, (FVector(0, 0, 95) - From).Rotation());
 }
 
 /** Goes to the workbench and back with E as a keyboard sends it: down, again and again while it is held, and up to whatever has the keys by then. */
@@ -1352,8 +1438,11 @@ void AKraterDemo::PlayCoop()
 	const FKraterField& Field = Digger->GetGround()->GetField();
 	const auto At = [&Field](const FVector2D& Place, double Up) { return FVector(Place, Field.TopAt(Place.X, Place.Y) + Up) * 100; };
 	const FVector ShakerAt = At(NearDig, 1), DrillAt = At(FreeDrill, 1);
+	const AKraterDigger* Other = nullptr;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Other = *It != Digger ? *It : Other; }
+	const FVector Friend = Other ? Other->GetActorLocation() : FVector::ZeroVector, Beside = Friend + (Digger->GetActorLocation() - Friend).GetSafeNormal2D() * 330 + FVector(0, 0, 40); // with the player's own tool behind it
 	const struct { const TCHAR* Name; FVector Place, At; } Views[] = {
-		{ TEXT("rim"), FVector(-2350, -2350, 500), FVector(0, 0, -700) }, { TEXT("camp"), FVector(650, -1700, 200), FVector(615, -2700, 200) },
+		{ TEXT("robot"), Beside, Friend }, { TEXT("flight"), Beside, Friend }, { TEXT("rim"), FVector(-2350, -2350, 500), FVector(0, 0, -700) }, { TEXT("camp"), FVector(650, -1700, 200), FVector(615, -2700, 200) },
 		{ TEXT("shaker"), ShakerAt + FVector(450, -250, 170), ShakerAt }, { TEXT("drill"), DrillAt + FVector(110, -170, 750), DrillAt } };
 	if (Step == 0)
 	{
@@ -1375,14 +1464,19 @@ void AKraterDemo::PlayCoop()
 		if (Pressed == 0)
 		{
 			Pressed = 1;
-			GetWorld()->GetFirstPlayerController()->SetViewTarget(GetWorld()->SpawnActor<ACameraActor>(Views[View].Place, (Views[View].At - Views[View].Place).Rotation()));
-			if (View > 1) // it is dark down there
+			Lens = Lens ? Lens.Get() : GetWorld()->SpawnActor<ACameraActor>();
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+			if (View > 3) // it is dark down there
 			{
 				ULightComponent& Lamp = *GetWorld()->SpawnActor<APointLight>(Views[View].Place, FRotator::ZeroRotator)->GetLightComponent();
 				Lamp.SetMobility(EComponentMobility::Movable);
 				Lamp.SetIntensity(60000);
 			}
 		}
+		Lens->SetActorLocationAndRotation(Views[View].Place, (Views[View].At - Views[View].Place).Rotation());
+		Look(90 + 20 * FMath::Sin(StepTime * 3), -65);
+		Hold(EKeys::LeftMouseButton, View == 0);
+		Hold(EKeys::SpaceBar, View == 1 && StepTime > 1 && StepTime < 4.5f); // the clocks of the two games are not quite the same
 		ShootAt(3, Views[View].Name);
 	}
 	if (StepTime > Each)

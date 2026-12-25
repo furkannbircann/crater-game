@@ -56,8 +56,10 @@ class UKraterTool : public USceneComponent
 public:
 	UKraterTool();
 
-	/** Puts another tool in the hand. Does nothing when it is there already. */
-	void Hold(int32 NewLevel);
+	/** Puts another tool in the hand: the player's own, or one that is seen in the hands of somebody else. Does nothing when it is there already. */
+	void Hold(int32 NewLevel, bool bNewSeen = false);
+	/** Where the left or the right hand holds it, from what it hangs on: X out of the palm, and Y along the handle from the index finger to the little one. */
+	FTransform GetHandle(int32 Hand) const;
 
 	/** Moves it with the work, and lets a beam reach to the ground. */
 	void Work(const FKraterWork& Now, float DeltaSeconds);
@@ -106,6 +108,8 @@ private:
 	TObjectPtr<UKraterBeam> Beam;
 
 	int32 Level = 0;
+	/** Whether it is in the hands of somebody else. */
+	bool bSeen = false;
 	/** How fast it runs, from 0 to 1. */
 	float Run = 0;
 	float Time = 0;

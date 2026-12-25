@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "KraterDemo.generated.h"
 
+class ACameraActor;
 class AKraterDigger;
 
 /**
@@ -13,7 +14,8 @@ class AKraterDigger;
  * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker, -KraterBore and -KraterMole play with that machine instead, and -KraterTools digs with every tool.
  * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full.
  * -KraterKept with -KraterSave=<name> puts up that crowd and leaves. Started again with the same name it touches nothing, and shows what has come back.
- * -KraterCoop shows that crowd in two games at once: one is started with /Engine/Maps/Entry?listen, the other with the address 127.0.0.1 some seconds later.
+ * -KraterCoop shows that crowd, and to each player the robot of the other, in two games at once: one is started with /Engine/Maps/Entry?listen, the other with the address 127.0.0.1 some seconds later.
+ * -KraterRobot films a player as the others see it: walking, turning, flying, and digging with three tools. -KraterDesign=<number> puts on another design.
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterCheats with -KraterSave=<name> types the word for the cheats, uses their screen, leaves for the dig before them and for a new one, and says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
@@ -66,6 +68,7 @@ private:
 	void PlayTaps();
 	void PlayCheats();
 	void PlayWork();
+	void PlayRobot();
 	/** Takes a picture of every frame from a moment on. Only with -UseFixedTimeStep do they show even steps. */
 	void Film(float From, int32 Count, const TCHAR* Name);
 	void DigBigPit() const;
@@ -73,6 +76,11 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterDigger> Digger;
+	/** The one that is filmed, and what films it. */
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterDigger> Actor;
+	UPROPERTY(Transient)
+	TObjectPtr<ACameraActor> Lens;
 
 	FVector Shaft = FVector::ZeroVector;
 	FVector StepStart = FVector::ZeroVector;

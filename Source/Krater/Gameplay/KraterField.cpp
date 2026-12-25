@@ -359,10 +359,8 @@ void FKraterField::Lower(int32 I, int32 J, int32 K, float To, FCut& Cut)
 	Cut.Include(I, J, K);
 }
 
-FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
+void FKraterField::ForCut(const FKraterBite& Bite, int32& OutBlockedLayer, TFunctionRef<void(int32, int32, int32, float)> Visit) const
 {
-	FKraterBiteResult Result;
-	FCut Cut;
 	FIntVector Low, High;
 	Around(Bite.Center, Bite.Radius * LooseBite + Cell * 1.6, Low, High);
 	for (int32 K = Low.Z; K <= High.Z; K++)
@@ -385,17 +383,38 @@ FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
 				const float Now = Density[Index(I, J, K)];
 				if (Now > 0 && Ball < 0 && LayerTop(MaxLayer + 1, P.X, P.Y) > P.Z)
 				{
-					Result.BlockedLayer = FMath::Min<int32>(FMath::Max(Layer, MaxLayer + 1), EKraterLayer::Bedrock);
+					OutBlockedLayer = FMath::Min<int32>(FMath::Max(Layer, MaxLayer + 1), EKraterLayer::Bedrock);
 				}
 				const float Next = FMath::Max(Ball, KeepAt(I, J, K, Bite.MaxLayer));
 				if (Next < Now)
 				{
-					Lower(I, J, K, Next, Cut);
+					Visit(I, J, K, Next);
 				}
 			}
 		}
 	}
+}
 
+FKraterBiteResult FKraterField::Try(const FKraterBite& Bite) const
+{
+	FKraterBiteResult Result;
+	ForCut(Bite, Result.BlockedLayer, [&](int32 I, int32 J, int32 K, float To) { Result.Volume += FMath::Max(0.0, Fill(Density[Index(I, J, K)]) - Fill(To)) * Cell * Cell * Cell; });
+	for (int32 N = 0; N < Crystals.Num(); N++)
+	{
+		if (!Crystals[N].bDug && Reaches(Bite, Crystals[N]))
+		{
+			Result.Crystals.Add(N);
+		}
+	}
+	return Result;
+}
+
+FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
+{
+	FKraterBiteResult Result;
+	FCut Cut;
+	ForCut(Bite, Result.BlockedLayer, [&](int32 I, int32 J, int32 K, float To) { Lower(I, J, K, To, Cut); });
+	FIntVector Low, High;
 	if (Cut.High.X >= 0)
 	{
 		Around(Bite.Center, Bite.Radius + Cell * 1.6, Low, High);
@@ -407,6 +426,12 @@ FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
 	Result.Load = Cut.Load;
 	LoosenCrystals(Bite, Result);
 	return Result;
+}
+
+bool FKraterField::Reaches(const FKraterBite& Bite, const FKraterCrystal& Crystal) const
+{
+	const bool bEased = IsLoose(Crystal.Place);
+	return FVector::DistSquared(Crystal.Place, Bite.Center) < FMath::Square(Bite.Radius * (bEased ? LooseBite : 1) + 0.32) && LayerAt(Crystal.Place) <= Bite.MaxLayer + int32(bEased);
 }
 
 /** Takes out the crystals a bite reached, and those whose ground is gone, so none is left floating. */
@@ -421,9 +446,7 @@ void FKraterField::LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Re
 		{
 			continue;
 		}
-		const bool bEased = IsLoose(P);
-		const bool bReached = FVector::DistSquared(P, Bite.Center) < FMath::Square(Bite.Radius * (bEased ? LooseBite : 1) + 0.32) && LayerAt(P) <= Bite.MaxLayer + int32(bEased);
-		if (bReached || (Near.IsValid && Near.IsInside(P) && Sample(P) < -0.12))
+		if (Reaches(Bite, Crystal) || (Near.IsValid && Near.IsInside(P) && Sample(P) < -0.12))
 		{
 			Crystal.bDug = true;
 			Result.Crystals.Add(N);

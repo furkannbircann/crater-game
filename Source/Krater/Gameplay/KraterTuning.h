@@ -4,6 +4,8 @@
 #include "Engine/DeveloperSettings.h"
 #include "KraterTuning.generated.h"
 
+class USkeletalMesh;
+
 /** What one line of upgrades costs. */
 USTRUCT()
 struct FKraterPrice
@@ -403,6 +405,18 @@ public:
 	/** The share of a friend's connection that the ground may take while all of it is on its way. */
 	UPROPERTY(Config, EditAnywhere, Category = "Co-op", meta = (ClampMin = 0.05, ClampMax = 0.9))
 	float GroundShare = 0.5f;
+
+	/** Metres that a friend may be from where the host's game has them before it takes them back. Their game is always a moment behind, so they are never at the same place. */
+	UPROPERTY(Config, EditAnywhere, Category = "Co-op", meta = (ClampMin = 0.2, ClampMax = 10))
+	float FriendLeash = 2.f;
+
+	/** Seconds that a friend's bites may come early: a slow connection holds them up and then brings some at once. */
+	UPROPERTY(Config, EditAnywhere, Category = "Co-op", meta = (ClampMin = 0, ClampMax = 2))
+	float BiteSlack = 0.4f;
+
+	/** The models of the robots that players can be. All of them share the bones of the first one, which everybody starts with. */
+	UPROPERTY(Config, EditAnywhere, Category = "Co-op")
+	TArray<TSoftObjectPtr<USkeletalMesh>> RobotDesigns = { TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Krater/Robots/SKM_RobotMiner.SKM_RobotMiner"))) };
 
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))

@@ -226,6 +226,35 @@ bool FKraterGroundEdgeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundTryTest, "Krater.Ground.TryingABiteTellsWhatItWouldDoAndDoesNothing", KraterTest::Kind)
+bool FKraterGroundTryTest::RunTest(const FString& Parameters)
+{
+	// Arrange
+	FKraterField Field = KraterTest::MakeGround();
+	const FKraterCrystal& Crystal = Field.GetCrystals()[0];
+	int32 Found = 0;
+	for (const FVector& At : { FVector(5, 5, 0), FVector(5, 5, -0.6), FVector(5, 5, -3), FVector(5, 5, 20), Crystal.Place })
+	{
+		const FKraterBite Bite = { At, 0.8f, EKraterLayer::VoidGlass };
+
+		// Act
+		const uint64 Before = Field.Hash();
+		const FKraterBiteResult Tried = Field.Try(Bite);
+		const uint64 After = Field.Hash();
+		const FKraterBiteResult Done = Field.Dig(Bite);
+
+		// Assert
+		TestTrue(TEXT("trying leaves the ground as it is"), Before == After);
+		TestTrue(FString::Printf(TEXT("%.2f of %.2f m3, all but the loose pieces"), Tried.Volume, Done.Volume), Tried.Volume <= Done.Volume + 1e-9 && Tried.Volume >= Done.Volume * 0.6);
+		TestEqual(TEXT("the same layer in its way"), Tried.BlockedLayer, Done.BlockedLayer);
+		TestTrue(TEXT("the same crystals"), Tried.Crystals == Done.Crystals);
+		TestTrue(TEXT("trying it once more tells of nothing"), Field.Try(Bite).Crystals.IsEmpty());
+		Found += Done.Crystals.Num();
+	}
+	TestTrue(TEXT("a crystal was among it"), Found > 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundReplayTest, "Krater.Ground.SameBitesGiveTheSameGround", KraterTest::Kind)
 bool FKraterGroundReplayTest::RunTest(const FString& Parameters)
 {

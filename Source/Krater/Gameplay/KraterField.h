@@ -143,6 +143,8 @@ public:
 
 	/** Cuts one bite, clears the bumps and loose pieces it leaves, and marks the chunks it changed. */
 	FKraterBiteResult Dig(const FKraterBite& Bite);
+	/** About what a bite would do, without doing it: what a friend's game shows until the host's has done it. The weight and the worth are left out. */
+	FKraterBiteResult Try(const FKraterBite& Bite) const;
 
 	/** Breaks up the firm ground in a ball and leaves it where it is, but for layers harder than this one. Marks the chunks that look different now. */
 	void Loosen(const FVector& Center, double Radius, int32 MaxLayer);
@@ -219,6 +221,10 @@ private:
 	void Tidy(FIntVector Low, FIntVector High, int32 MaxLayer, FCut& Cut);
 	void PlaceCrystals(const UKraterTuning& Tuning);
 	void LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Result);
+	/** Visits every voxel that a bite lowers, with its new value, and finds the layer that was too hard for it. */
+	void ForCut(const FKraterBite& Bite, int32& OutBlockedLayer, TFunctionRef<void(int32, int32, int32, float)> Visit) const;
+	/** Whether a bite gets at a crystal by itself. */
+	bool Reaches(const FKraterBite& Bite, const FKraterCrystal& Crystal) const;
 	/** How many times its surface price something is worth at this height. */
 	double Worth(double Z) const { return 1 + FMath::Max(0.0, -Z) * DepthBonus; }
 	void MarkDirty(const FCut& Cut);

@@ -11,6 +11,8 @@ namespace
 {
 	const FVector RestPlace(36, 25, -28), RestTurn(20, -15, -6); // the shovel's
 	const FVector OnBlade(50, 0, 4);
+	const FVector InHands(19, 5, -8); // further ahead for a robot, which has to reach its other end too
+	constexpr double Arm = 0.4; // its strokes are shorter: they are drawn for hands that nobody sees
 	constexpr float Loaded = 0.09f, Throws = 0.62f; // when the clod is on the blade
 }
 
@@ -78,13 +80,14 @@ UKraterTool::UKraterTool()
 	Grit = SoilPaint.Object;
 }
 
-void UKraterTool::Hold(int32 NewLevel)
+void UKraterTool::Hold(int32 NewLevel, bool bNewSeen)
 {
-	if (NewLevel == Level)
+	if (NewLevel == Level && bNewSeen == bSeen)
 	{
 		return;
 	}
 	Level = NewLevel;
+	bSeen = bNewSeen;
 	for (USceneComponent* Part : Parts)
 	{
 		Part->DestroyComponent();
@@ -107,8 +110,8 @@ void UKraterTool::Hold(int32 NewLevel)
 		Part->SetupAttachment(Parent);
 		Part->SetStaticMesh(Model);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->SetCastShadow(false);
-		Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		Part->SetCastShadow(bSeen);
+		Part->SetFirstPersonPrimitiveType(bSeen ? EFirstPersonPrimitiveType::None : EFirstPersonPrimitiveType::FirstPerson);
 		Part->RegisterComponent();
 		Parts.Add(Part);
 		return Part;
@@ -148,6 +151,15 @@ void UKraterTool::Hold(int32 NewLevel)
 	Beam->Dress(Step);
 }
 
+FTransform UKraterTool::GetHandle(int32 Hand) const
+{
+	struct FHandle { FVector Place, Ahead, Along; };
+	static const FHandle Shovel[2] = { { FVector(4, 0, 0), FVector(0.25, 0.94, -0.22), FVector(-1, 0, 0) }, { FVector(-48.5, 0, 0), FVector(0.63, 0, -0.78), FVector(0, 1, 0) } }; // the shaft, and the bar at its end
+	static const FHandle Motor[2] = { { FVector(20.5, -14, 5.5), FVector(0.81, 0.25, 0.54), FVector(0, -0.94, 0.34) }, { FVector(-24.6, 0, -0.5), FVector(0.94, -0.29, -0.16), FVector(0, -0.25, -1) } }; // the bar on its side, and the loop at its back
+	const FHandle& Now = (IsShovel(Level) ? Shovel : Motor)[Hand];
+	return FTransform(FRotationMatrix::MakeFromXY(Now.Ahead, Now.Along).ToQuat(), Now.Place) * GetRelativeTransform();
+}
+
 FKraterHum UKraterTool::Hum(int32 Level, float Run, float Strain)
 {
 	if (IsShovel(Level))
@@ -165,7 +177,7 @@ FKraterHum UKraterTool::Hum(int32 Level, float Run, float Strain)
 void UKraterTool::Work(const FKraterWork& Now, float DeltaSeconds)
 {
 	Time += DeltaSeconds;
-	const bool bAtWork = Now.bCutting && Now.Phase < 1;
+	const bool bAtWork = Now.bCutting && (Now.Phase < 1 || (bSeen && Now.bGoingOn)); // word of the next stroke of somebody else may be a little late
 	if (Level < FirstDrill)
 	{
 		const bool bSwings = bAtWork && (Now.bGoingOn || Now.Phase < (Now.bBounce ? 0.4f : 0.72f)); // the last one ends with the throw
@@ -174,7 +186,7 @@ void UKraterTool::Work(const FKraterWork& Now, float DeltaSeconds)
 		const float Share = FMath::SmoothStep(0.f, 1.f, Busy);
 		const FVector Turn = FMath::Lerp(RestTurn, Pose.Turn, Share);
 		SetRelativeRotation(FRotator(Turn.X, Turn.Y, Turn.Z));
-		SetRelativeLocation(FMath::Lerp(RestPlace, Pose.Place, Share));
+		SetRelativeLocation(FMath::Lerp(RestPlace, Pose.Place, Share * (bSeen ? Arm : 1)) + (bSeen ? InHands : FVector::ZeroVector));
 		Nod = FRotator(Pose.Nod * Share, 0, 0);
 
 		const bool bFull = bAtWork && !Now.bBounce && Now.Phase > Loaded;

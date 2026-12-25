@@ -5,7 +5,8 @@ python tools/asset-pipeline/cut_made.py <folder with the takes> <out dir> [name 
 The takes were made by OpenAI's Sound plugin in Codex, from prompts written for this game; the chosen ones are in assets/audio/made,
 since the same prompt never gives the same sound twice. Strike has a recording of two falling steel bars laid over it (BigSoundBank 1776,
 CC0, 1.5 times as slow), for the ring of the steel that the take lacks, and Bore has an electric cement mixer (BigSoundBank 0947, CC0,
-without what is above 2600 Hz) laid over it, for the crunching stones. A game on Steam has to declare such sounds in its content survey.
+without what is above 2600 Hz) laid over it, for the crunching stones. Tread is the step of the player's robot.
+A game on Steam has to declare such sounds in its content survey.
 Writes S_Made<name>.wav files for import_sounds.py, as loud as the ones of make_sounds.py and cut_sounds.py.
 """
 import sys
@@ -21,7 +22,7 @@ from make_sounds import RATE, finish, loudness, seconds
 # How many versions to cut out of a take, and how long each may last in seconds
 ONCE = {
     "Clank": (5, 0.8), "Land": (1, 1.2), "Pour": (3, 2.4), "Crystal": (1, 1.8), "Coin": (1, 1.4), "Sale": (1, 1.4),
-    "No": (1, 0.8), "Click": (1, 0.25), "Dump": (1, 3.4), "Build": (1, 1.5), "Strike": (1, 2.5), "Depart": (1, 2.0),
+    "Tread": (8, 0.45), "No": (1, 0.8), "Click": (1, 0.25), "Dump": (1, 3.4), "Build": (1, 1.5), "Strike": (1, 2.5), "Depart": (1, 2.0),
 }
 LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "Fire", "Deep")
 

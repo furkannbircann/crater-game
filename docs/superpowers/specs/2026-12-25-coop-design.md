@@ -2,7 +2,7 @@
 
 **Durum:** Yol ve yapım sırası 25 Aralık 2026'da onaylandı ("onaylıyorum başla"). Dayanağı `design/game-brief.md`: "1-4 kişilik ekip" ve "Steam için ... gerçek co-op". Her adımın sonunda rapor verilir, commit ayrıca sorulur. Onay, karşılaştırmayı ve beş adımı kapsıyordu; **(karar)** diye işaretli yerler ilk kez bu notta yazıldı ve ilk adımın raporunda ayrıca söylenir.
 
-**1. adım yapıldı ve denendi (25 Aralık 2026).** Sonuçlar yapım sırasında yazılı.
+**1. ve 2. adım yapıldı ve denendi (25 Aralık 2026).** Sonuçlar yapım sırasında yazılı. 2. adımın planı, karakterin robot olması ve fırına satmanın 2. adıma alınması aynı gün onaylandı.
 
 ## Ne istiyoruz
 - 4 kişiye kadar, kendi sunucumuz olmadan: biri oyunu kurar, öbürleri katılır.
@@ -32,6 +32,14 @@ Komut her bilgisayarda aynı çukuru açmalı. Denendi: sinüsleri başka işlem
 - **Kayıttaki hâlini göndermek:** bir kez yeter, sonra her değişiklik için ikinci bir yol gerekir.
 - **Unreal'ın paylaşılan nesneleri:** **seçildi.** Yeni gelene o anki hâli motor kendisi gönderir, değişeni de.
 
+### Arkadaşın hareketi
+- **Motorun düzeltmesi:** oyunu kuran her adımı kendisi hesaplar, birkaç santim farkta arkadaşı geri çeker. Zemin iki oyunda aynı anda açılmadığı için ayağının altını kazan arkadaş her ısırıkta 10-12 cm sarsılır. Denendi: 100 ms gecikmede 4 saniyede 9 sarsıntı.
+- **Arkadaşın kendi yerini kabul etmek:** **seçildi.** Oyunu kuran, arkadaşın söylediği yeri 2 m'ye kadar kabul eder (`FriendLeash`), daha uzaksa geri çeker. Aynı denemede tek sarsıntı var, o da ilk ısırığın açtığı basamak. Bedeli: hile yapan bir arkadaş biraz hızlı gidebilir; arkadaşlar arasında oynanan oyunda sorun sayılmadı.
+
+### Robotun yürüyüşü
+- **Hazır insan animasyonları:** robotu insan gibi yürütür, her alet ve yön için ayrı animasyon ister.
+- **Kendi yürüyüş kodumuz:** **seçildi** (kullanıcı: "robot gibi yürümeli"). Ayaklar bastığı yerde kalır, engebeyi bulur, eller aletin sapında durur. Yeni bir tasarım yeni animasyon istemez.
+
 ### Motorun ağ sistemi
 - **Iris:** daha büyük dünyalar ve daha çok oyuncu için. 5.8 sürüm notları üretime hazır diyor, kurulu motorda eklentisi hâlâ beta işaretli.
 - **Varsayılan sistem:** **seçildi.** 4 kişiye yeter. Sonradan geçiş zor olmasın diye özel paketleme yazılmaz.
@@ -46,6 +54,9 @@ Komut her bilgisayarda aynı çukuru açmalı. Denendi: sinüsleri başka işlem
 | `FKraterField::Hash` | Zeminin özeti: vokseller, gevşek yerler, alınmış kristaller |
 | `AKraterMachine`, `TKraterEase` | Makinelerin ortak temeli: ne zaman paylaşılacağı, arkadaşın oyununda listeye girip çıkması. İkincisi saniyede 10 kez söylenen bir değeri sıçratmadan gösterir |
 | `AKraterGameState` | Para, yükseltmeler, eldeki makineler, gün: motor paylaşır |
+| `AKraterDigger` | Oyuncu: elleri, çantası, aleti. Arkadaşın elleri oyunu kurandan ister ve olacağı hemen gösterir |
+| `UKraterMovement` | Oyuncunun bacakları: koşma ve jetpack, her adımla birlikte oyunu kurana gider |
+| `UKraterRobot`, `FKraterGait` | Öbürlerinin gördüğü robot ve onun yürüyüşü |
 
 ### Zemin hattı
 1. Arkadaşın oyunu kampı kurar ve zemini ister. Dokunulmamış zemin bekleme ekranının arkasında kalır.
@@ -64,12 +75,27 @@ Motor 512'den çok onaylanmamış mesajda bağlantıyı kapatır ve büyük mesa
 - Kurulacak yeri gösteren hayalet makine paylaşılmaz.
 - Bandın uzunluğu paylaşılır. Üstündeki yük arkadaş hazır olunca bir kez gönderilir, sonra iki oyunda aynı kuralla akar **(karar)**. Arkadaşın bandı para kazandırmaz.
 
+### Oyuncular
+- **Kazma:** arkadaşın aleti, sesi, sarsıntısı ve tozunun yarısı hemen oynar; oyunu kurana yalnızca gözün yeri ve baktığı yön gider. Oyunu kuran ısırığı kendi zemininde yapar, çukur gecikme kadar sonra açılır, çanta oradan dolar.
+- **Denetim:** göz, bedenden 2 m'den uzaksa ısırık yapılmaz. Alet süresinden sık ısırık da yapılmaz; geciken bağlantı birkaçını birden getirebildiği için 0,4 saniyelik pay vardır (`BiteSlack`).
+- **Satma:** arkadaş fırına kendi çantasını boşaltır, para ekibin olur.
+- **Görünen:** öbürünün robotu, elindeki alet ve vuruşu, ışın, toz, ses, lamba, jet alevi. Oyuncu kendi bedenini görmez; onun için robot hiç kurulmaz.
+
+### Robot
+- Oyuncunun bedeni madenci robotudur: `tools/asset-pipeline/make_robot.py` çizer, `import_robot.py` oyuna alır.
+- Tasarımlar ayarlarda bir listedir (`RobotDesigns`); oyuncunun tasarımının numarası paylaşılır. Yeni tasarım aynı kemikleri taşıyan yeni bir modeldir, kod istemez. Bilinmeyen numara ilk tasarımı gösterir. Satın alma ekranı ileriki bir aşamadır.
+- Yürüyüş robotça: hareketi servolar yapar, hedefini biraz aşıp yerleşir. Dizler geniş açılır, ayak düz ve sert basar, kalça bakışın arkasından adım adım döner, baş dengede kalır.
+- Alet elindeyken göğüs bakışın 36° sağına döner ve alet omuz hizasında tutulur: sol kol göğse girmeden ancak böyle yetişir. Dik aşağı bakışta alet 38°den fazla eğilmez: sol el sapa daha aşağıda yetişemez.
+- Jet alevi her ağızda tek bir levhadır ve hep bakana döner: boyası tek yüzlü olduğu için duran bir levha bazı yönlerden görünmez. Yakıt yoktur, alev zıplama tuşu havada basılı kaldığı sürece yanar.
+- Lambanın ışığı camının önünden çıkar. Camın arkasında kalırsa robot dururken arada bir kendi gölgesine düşer ve söner.
+- Adım sesi (`MadeTread`) ayak yere değdiği an çalar: kuma yumuşak ve ağır bir basış, ardından kısa bir amortisör sesi. Oyuncu kendi adımlarını da böyle duyar. Sesin tamamını Astra üretti; oyunun kaydında, isimsiz altı kıyasın beşinde eski insan adımını ve parçalardan birleştirilen adımı geçti.
+
 ### Arkadaşın oyunu
 - Zemin gelene kadar koyu bir bekleme ekranı ve yüzde görür **(karar)**.
 - Kaydetmez, kaydı açmaz.
 - Oyuncu bastığı makineye ya da zemine bağlanmaz (`SetBase`): zemin parçalarının ağda adı yok, motor her adımda yer düzeltirdi.
 - Hileler yalnızca oyunu kuranda çalışır. "Baştan başla" ve "Önceki kazıya dön" 4. adıma kadar paylaşılan oyunda kapalıdır **(karar)**: motor paylaşılan oyunu aynı yolla yeniden başlatamıyor, kazı kaydedilmeden sürerdi.
-- 2. ve 3. adım bitene kadar arkadaş yürür ve bakar; kazamaz, uçamaz, satamaz, kuramaz. Denerse bunu söyleyen bir yazı görür **(karar)**.
+- 3. adım bitene kadar arkadaş dükkânları ve makineleri kullanamaz. Denerse bunu söyleyen bir yazı görür **(karar)**.
 
 **Kurallar**
 - Arkadaşın oyunu istekte bulunur, sonucu oyunu kuran hesaplar.
@@ -80,8 +106,10 @@ Motor 512'den çok onaylanmamış mesajda bağlantıyı kapatır ve büyük mesa
 ## Yapım sırası
 1. **Bağlanma ve sonradan katılma.** Kamp iki oyunda, zemin hattı, makineler, ekip, bekleme ekranı. *Test:* hat hangi boyda bölünürse bölünsün ve değişiklikler zemin yoldayken gelse de iki zemin aynı; kazılmış, her makineden biri kurulu çukura sonradan katılan arkadaşta zemin özeti, makineler, para ve bant aynı; hayalet makine gitmez. *Denetim:* bu bilgisayarda iki pencere, aynı yerden iki ekran görüntüsü; tek kişilik bütün testler.
    **Yapıldı:** 12 ağ testi ve öbür 59 test geçiyor; bilerek yapılan 11 yanlışın 10'u bir testi düşürdü, kalanı gereksiz çıkan bir satırdı. İki pencerede dolu kampla altı tur, biri kötü bağlantıda, ikisi kayıttan açılan kazıda: zemin özeti 146 kez karşılaştırıldı, hepsi aynı. Tek kişilik kalabalık sahnenin kare süresi artmadı (ortanca 11,0 ms, bir koşu). Görüntüler `production/qa/evidence/unreal-coop-*.png`. Tur: `-KraterDemo -KraterCoop` (`KraterDemo.h`).
-2. **Oyuncular.** Birbirini görme (beden, elindeki alet, lamba), koşma ve jetpack, birlikte kazma: arkadaş yalnızca nereden nereye baktığını gönderir, oyunu kuran sıklığı ve menzili denetler; alet, ses ve toz arkadaşta hemen oynar, çukur gecikme kadar sonra açılır. *Test:* iki oyuncu birlikte kazınca zeminler aynı; menzil dışı ve çok sık ısırık reddedilir. Karakter modeli bu adımın başında sorulur.
-3. **Ortak kamp.** Satma, dükkânlar, kurma ve sökme, yük aktarma, köstebeği gönderme arkadaştan istek olarak gider. *Test:* aynı anda iki kişi son parayla iki şey alamaz; bir makineyi iki kişi sökemez.
+2. **Oyuncular.** Birbirini görme (beden, elindeki alet, lamba), koşma ve jetpack, birlikte kazma: arkadaş yalnızca nereden nereye baktığını gönderir, oyunu kuran sıklığı ve menzili denetler; alet, ses ve toz arkadaşta hemen oynar, çukur gecikme kadar sonra açılır. *Test:* iki oyuncu birlikte kazınca zeminler aynı; menzil dışı ve çok sık ısırık reddedilir. Fırına satma da bu adımda.
+   **Yapıldı:** 19 co-op testi ve öbür 69 test geçiyor; bilerek yapılan 10 yanlışın hepsi bir testi düşürdü. İki pencerede dolu kampla üç tur, biri iki yönde 60 ms gecikme ve %2 kayıpla: herkes öbürünün robotunu kazarken ve uçarken gördü, zemin özeti 86 karşılaştırmanın hepsinde aynı. Robot, denenen içerik paketine giriyor; paketlenmiş oyun açılmadı. Bir robot, lambasıyla birlikte ekran kartına kare başına yaklaşık 0,3 ms ekliyor; tek kişilik kalabalık sahnenin kare süresi artmadı (ortanca 11,1 ms, bir koşu). Görüntüler `production/qa/evidence/robot-*.png` ve `unreal-coop-*.png`. Turlar: `-KraterDemo -KraterRobot`, `-KraterDemo -KraterCoop`.
+   **Kullanıcı denedikten sonra dört düzeltme (26 Aralık 2026):** jet alevi her yönden görünür, öbür oyuncunun lambası titremez, aleti tutan kollar gövdeye girmez, adım sesi robotik. Bunlarla 19 co-op testi ve öbür 72 test geçiyor; iki pencerede iki tur daha atıldı, zemin özeti 60 karşılaştırmanın hepsinde aynı.
+3. **Ortak kamp.** Dükkânlar, kurma ve sökme, yük aktarma, köstebeği gönderme arkadaştan istek olarak gider. *Test:* aynı anda iki kişi son parayla iki şey alamaz; bir makineyi iki kişi sökemez.
 4. **Kopma, geri gelme, kayıt.** Kopan arkadaşın çantası ve yeri, oyunu kuran çıkınca yazı, yeniden başlatan hileler, farklı sürümün katılamaması. *Test:* zemin yoldayken kopma, geri gelen arkadaş, kayıttan açılan oyuna katılma.
 5. **Steam.** Motorla gelen eklentilerle arkadaş listesi, davet ve bağlantı; oyunu açma ekranı. *Denetim:* ikinci bir hesap ve bilgisayar ister.
 
