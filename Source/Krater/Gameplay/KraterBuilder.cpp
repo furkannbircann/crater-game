@@ -136,8 +136,8 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 			return;
 		}
 		BeltTo = To->Along;
-		const int32 Half = FKraterBelt::SideOf(BeltTo);
-		Show<AKraterBelt>()->Preview(Half, Crew.Belt.Lines[Half].GetReach(), FKraterBelt::WayOf(BeltTo));
+		const int32 Half = FKraterBelts::SideOf(BeltTo);
+		Show<AKraterBelt>()->Preview(Half, Crew.Belt.Lines[Half].GetReach(), FKraterBelts::WayOf(BeltTo));
 		return;
 	}
 	FKraterSite Site;
@@ -216,7 +216,7 @@ bool UKraterBuilder::Build()
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	if (InHand == EKraterMachine::Belt)
 	{
-		Crew.Belt.Lines[FKraterBelt::SideOf(BeltTo)].Lay(FKraterBelt::WayOf(BeltTo));
+		Crew.Belt.Lines[FKraterBelts::SideOf(BeltTo)].Lay(FKraterBelts::WayOf(BeltTo));
 	}
 	else if (InHand == EKraterMachine::Shaker)
 	{

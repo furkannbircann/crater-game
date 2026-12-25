@@ -12,6 +12,7 @@ class AKraterDigger;
  * tools/perf/measure.py plays it to measure every frame: in the engine's CSV profile KraterStep is the step a frame counts for, or 0 when it does not count.
  * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker, -KraterBore and -KraterMole play with that machine instead, and -KraterTools digs with every tool.
  * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full.
+ * -KraterKept with -KraterSave=<name> puts up that crowd and leaves. Started again with the same name it touches nothing, and shows what has come back.
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
@@ -55,6 +56,7 @@ private:
 	void PlayBore();
 	void PlayMole();
 	void PlayCrowd();
+	void PlayKept();
 	/** Puts up the crowd piece by piece. */
 	void AddToCrowd(int32 Nth) const;
 	void PlayTools();

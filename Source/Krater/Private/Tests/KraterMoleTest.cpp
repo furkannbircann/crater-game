@@ -88,7 +88,7 @@ bool FKraterMoleTunnelTest::RunTest(const FString& Parameters)
 
 	// A digger, 1.8 m tall and 0.6 m wide, can walk through all of it
 	double Narrowest = MAX_dbl;
-	for (const FKraterMoleWork::FNode& Node : Mole.Work.Nodes)
+	for (const FKraterMoleNode& Node : Mole.Work.Nodes)
 	{
 		if (Node.Way < 6)
 		{

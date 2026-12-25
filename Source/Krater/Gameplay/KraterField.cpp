@@ -1,5 +1,8 @@
 #include "KraterField.h"
 #include "KraterTuning.h"
+#include "Compression/OodleDataCompressionUtil.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
 
 namespace
 {
@@ -17,6 +20,18 @@ namespace
 
 	/** What a cleared voxel is set to: safely outside the ground. */
 	constexpr float Cleared = -0.2f;
+
+	/** A field as it is kept. */
+	struct FPackedField
+	{
+		TArray<float> Heights;
+		/** The bits of each voxel that are not those of untouched ground. */
+		TArray<uint32> Changes;
+		TArray<uint8> Loose;
+		TArray<FKraterCrystal> Crystals;
+
+		friend FArchive& operator<<(FArchive& Ar, FPackedField& Field) { return Ar << Field.Heights << Field.Changes << Field.Loose << Field.Crystals; }
+	};
 }
 
 void FKraterField::Reset(const UKraterTuning& Tuning)
@@ -38,6 +53,7 @@ void FKraterField::Reset(const UKraterTuning& Tuning)
 	TidyWear = Tuning.TidyWear;
 	TidyPiece = Tuning.TidyPiece;
 
+	Heights.SetNumUninitialized(NXY * NXY);
 	Density.SetNumUninitialized(NXY * NXY * NZ);
 	Loose.Init(0, NXY * NXY * NZ);
 	for (int32 J = 0; J < NXY; J++)
@@ -46,20 +62,64 @@ void FKraterField::Reset(const UKraterTuning& Tuning)
 		{
 			const FVector P = PointAt(I, J, 0);
 			const double Flat = FMath::Clamp((Half - 1 - FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y))) / 4, 0.0, 1.0);
-			const double Height = Flat * (0.16 * FMath::Sin(P.X * 0.7 + 0.4) * FMath::Cos(P.Y * 0.55) + 0.08 * FMath::Sin(P.X * 1.9 + P.Y * 1.3));
-			for (int32 K = 0; K < NZ; K++)
-			{
-				Density[Index(I, J, K)] = Height - (Bottom + K * Cell);
-			}
+			Heights[Index(I, J, 0)] = Flat * (0.16 * FMath::Sin(P.X * 0.7 + 0.4) * FMath::Cos(P.Y * 0.55) + 0.08 * FMath::Sin(P.X * 1.9 + P.Y * 1.3));
 		}
 	}
+	for (int32 At = 0; At < Density.Num(); At++)
+	{
+		Density[At] = Untouched(At);
+	}
+	MarkAll();
+	PlaceCrystals(Tuning);
+}
 
-	Dirty.Reset();
+void FKraterField::MarkAll()
+{
 	for (int32 Chunk = 0; Chunk < NumChunks; Chunk++)
 	{
 		Dirty.Add(Chunk);
 	}
-	PlaceCrystals(Tuning);
+}
+
+TArray<uint8> FKraterField::Pack() const
+{
+	FPackedField Field = { Heights, {}, Loose, Crystals };
+	Field.Changes.SetNumUninitialized(Density.Num());
+	for (int32 At = 0; At < Density.Num(); At++)
+	{
+		Field.Changes[At] = FMath::AsUInt(Density[At]) ^ FMath::AsUInt(Untouched(At));
+	}
+	TArray<uint8> Bytes, Packed;
+	FMemoryWriter Out(Bytes);
+	Out << Field;
+	FOodleCompressedArray::CompressTArray(Packed, Bytes, FOodleDataCompression::ECompressor::Kraken, FOodleDataCompression::ECompressionLevel::Fast);
+	return Packed;
+}
+
+bool FKraterField::Unpack(const TArray<uint8>& Packed)
+{
+	TArray<uint8> Bytes;
+	if (!FOodleCompressedArray::DecompressToTArray(Bytes, Packed))
+	{
+		return false;
+	}
+	FPackedField Field;
+	FMemoryReader In(Bytes);
+	In << Field;
+	if (In.IsError() || Field.Heights.Num() != Heights.Num() || Field.Changes.Num() != Density.Num() || Field.Loose.Num() != Loose.Num()
+		|| Field.Crystals.ContainsByPredicate([](const FKraterCrystal& Crystal) { return Crystal.Kind >= EKraterCrystal::Count; }))
+	{
+		return false;
+	}
+	Heights = MoveTemp(Field.Heights);
+	Loose = MoveTemp(Field.Loose);
+	Crystals = MoveTemp(Field.Crystals);
+	for (int32 At = 0; At < Density.Num(); At++)
+	{
+		Density[At] = FMath::AsFloat(Field.Changes[At] ^ FMath::AsUInt(Untouched(At)));
+	}
+	MarkAll();
+	return true;
 }
 
 void FKraterField::PlaceCrystals(const UKraterTuning& Tuning)

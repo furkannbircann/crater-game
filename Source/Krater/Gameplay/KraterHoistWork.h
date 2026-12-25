@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KraterLoad.h"
+#include "KraterHoistWork.generated.h"
 
 class UKraterTuning;
 
@@ -23,14 +24,23 @@ namespace KraterRing
 }
 
 /** Where a hoist stands and where its bucket comes down. In metres. */
+USTRUCT()
 struct FKraterHoistSpot
 {
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame)
 	double Along = 0;
+	UPROPERTY(SaveGame)
 	FVector2D Stand = FVector2D::ZeroVector;
+	UPROPERTY(SaveGame)
 	FVector2D Hopper = FVector2D::ZeroVector;
+	UPROPERTY(SaveGame)
 	FVector2D Bucket = FVector2D::ZeroVector;
 	/** Degrees the hoist is turned, and its boom on top of that. */
+	UPROPERTY(SaveGame)
 	double Face = 0;
+	UPROPERTY(SaveGame)
 	double BoomTurn = 0;
 
 	/** The spot nearest to where the player aims. Turn is -1, 0 or 1: the boom to one side, straight in, or to the other. */
@@ -58,17 +68,26 @@ struct FKraterHoistPower
  *   In    it runs in along the boom -> Out   once it is over the hopper and the hopper has room
  *   Out   it runs out again         -> Down  at the end of the boom
  */
+USTRUCT()
 struct FKraterHoistWork
 {
+	GENERATED_BODY()
+
+	/** The save keeps the number: a new one goes to the end. */
 	enum EState { Down, Fill, Up, In, Out };
 	static constexpr double Top = 3.4;
 
-	EState State = Down;
+	UPROPERTY(SaveGame)
+	uint8 State = Down;
 	/** The bucket's height in metres, and how far it has run in, from 0 over the pit to 1 over the hopper. */
+	UPROPERTY(SaveGame)
 	double Height = Top;
+	UPROPERTY(SaveGame)
 	double RunIn = 0;
 	double Waited = 0;
+	UPROPERTY(SaveGame)
 	FKraterLoad Load;
+	UPROPERTY(SaveGame)
 	FKraterLoad Hopper;
 
 	struct FStep

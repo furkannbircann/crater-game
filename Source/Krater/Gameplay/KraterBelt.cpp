@@ -125,7 +125,7 @@ void AKraterBelt::Build(int32 Side, double From, double To, TConstArrayView<doub
 	FVector Out;
 	if (From <= 0)
 	{
-		const FVector Foot = FKraterBelt::At(Side, ClimbFrom, Out);
+		const FVector Foot = FKraterBelts::At(Side, ClimbFrom, Out);
 		UStaticMeshComponent* Climb = AddPiece(Model, ClimbPart, Foot, -Out, Side == 0); // the motor is on the pit's side of both
 		Model.Lamp = Cast<UMaterialInstanceDynamic>(UKraterShapes::Paint(Climb, FColor::FromHex("3dff7a"), 6, 0.5f));
 		Climb->SetMaterial(1, Model.Lamp);
@@ -137,23 +137,23 @@ void AKraterBelt::Build(int32 Side, double From, double To, TConstArrayView<doub
 		if (Way == Corner - 1)
 		{
 			// The piece bends to its left, so on one side it is laid towards the furnace and on the other away from it
-			const FVector Place = FKraterBelt::At(Side, Side ? Corner - 1 : Corner + 1, Out);
+			const FVector Place = FKraterBelts::At(Side, Side ? Corner - 1 : Corner + 1, Out);
 			AddPiece(Model, TurnPart, Place, Side ? Out : -Out);
 		}
 		if (Way < Corner - 1 || Way > Corner)
 		{
 			const bool bBack = Way & 1; // turned and mirrored in four ways, so that the same scratches are not seen in every metre
-			const FVector Place = FKraterBelt::At(Side, Way + (bBack ? 1 : 0), Out);
+			const FVector Place = FKraterBelts::At(Side, Way + (bBack ? 1 : 0), Out);
 			AddPiece(Model, RunPart, Place, bBack ? -Out : Out, (Way & 2) != 0);
 		}
 		// A hoist's own skids carry the belt over them
 		if (Way % 2 == 0 && Way != Corner && Way > ClimbFrom && !Hoists.ContainsByPredicate([Way](double Hoist) { return FMath::Abs(Hoist - Way) < 1.5; }))
 		{
-			const FVector Place = FKraterBelt::At(Side, Way, Out);
+			const FVector Place = FKraterBelts::At(Side, Way, Out);
 			AddPiece(Model, LegPart, Place, Out);
 		}
 	}
-	const FVector Tail = FKraterBelt::At(Side, To, Out);
+	const FVector Tail = FKraterBelts::At(Side, To, Out);
 	AddPiece(Model, EndPart, Tail, Out);
 
 	if (bPreview)
@@ -173,7 +173,7 @@ void AKraterBelt::Build(int32 Side, double From, double To, TConstArrayView<doub
 	// Low plain boxes to walk over: nobody has to jump, and nobody catches on a bolt
 	const auto AddWall = [&](double A, double B, double Top)
 	{
-		const FVector Start = FKraterBelt::At(Side, A, Out), Finish = FKraterBelt::At(Side, B, Out);
+		const FVector Start = FKraterBelts::At(Side, A, Out), Finish = FKraterBelts::At(Side, B, Out);
 		const FVector2D Along(Finish - Start);
 		UBoxComponent* Wall = NewObject<UBoxComponent>(this);
 		Wall->SetupAttachment(RootComponent);
@@ -195,7 +195,7 @@ void AKraterBelt::Build(int32 Side, double From, double To, TConstArrayView<doub
 	}
 	AddWall(Start, To + EndLength, FrameTop);
 	UBoxComponent* Motor = Model.Walls[0];
-	const FVector Drive = FKraterBelt::At(Side, 3.24, Out);
+	const FVector Drive = FKraterBelts::At(Side, 3.24, Out);
 	UBoxComponent* Wall = DuplicateObject(Motor, this);
 	Wall->SetupAttachment(RootComponent);
 	Wall->SetRelativeLocation(FVector(Drive.X, Drive.Y + 0.64, 0.32) * 100);
@@ -241,7 +241,7 @@ void AKraterBelt::DrawRubber(int32 Side, double From, double To)
 	const auto AddFlat = [&](double Way)
 	{
 		FVector Out;
-		const FVector Place = FKraterBelt::At(Side, Way, Out), Right = FVector::CrossProduct(FVector::UpVector, Out).GetSafeNormal();
+		const FVector Place = FKraterBelts::At(Side, Way, Out), Right = FVector::CrossProduct(FVector::UpVector, Out).GetSafeNormal();
 		AddRow(Place, Out, FVector::CrossProduct(Out, Right), Way, FMath::Clamp((To + EndRoller - Way) * 2, 0.0, 1.0));
 	};
 	const double Finish = To + EndRoller;
@@ -250,7 +250,7 @@ void AKraterBelt::DrawRubber(int32 Side, double From, double To)
 		AddFlat(Way);
 	}
 	FVector Out;
-	const FVector Middle = FKraterBelt::At(Side, Finish, Out) - FVector(0, 0, RollerRadius);
+	const FVector Middle = FKraterBelts::At(Side, Finish, Out) - FVector(0, 0, RollerRadius);
 	for (int32 N = 0; N <= 8; N++) // round the last roller, and a little way back underneath
 	{
 		const double Turn = N * UE_DOUBLE_PI / 8, Sin = FMath::Sin(Turn), Cos = FMath::Cos(Turn);
@@ -282,12 +282,12 @@ void AKraterBelt::DrawPiles(int32 Side, double Moved)
 	TArray<FTransform> Places, Before;
 	TArray<float> Colours;
 	int32 Shown = 0;
-	for (const FKraterBeltLine::FPile& Pile : Line.Piles)
+	for (const FKraterPile& Pile : Line.Piles)
 	{
 		FRandomStream Luck(int32(Pile.Slot * 7919 + Side)); // the same clods all the way
 		const double Full = FMath::Pow(FMath::Clamp(Pile.Load.Kg / Most, 0.02, 1.0), 1.0 / 3), Way = Line.GetWay(Pile);
 		FVector Out;
-		const FVector Was = FKraterBelt::At(Side, Way + Moved, Out), Place = FKraterBelt::At(Side, Way, Out), Right = FVector::CrossProduct(FVector::UpVector, Out);
+		const FVector Was = FKraterBelts::At(Side, Way + Moved, Out), Place = FKraterBelts::At(Side, Way, Out), Right = FVector::CrossProduct(FVector::UpVector, Out);
 		const auto Lay = [&](double Away, double High, double Size, double Flat)
 		{
 			double Sin, Cos;
@@ -391,9 +391,9 @@ void AKraterBelt::Tick(float DeltaSeconds)
 			Now.Add(Line.GetReach());
 			for (const FKraterRimHopper& Hopper : Crew.GetHoppers())
 			{
-				if (FKraterBelt::SideOf(Hopper.Along) == Side && Crew.Belt.Serves(Hopper.Along))
+				if (FKraterBelts::SideOf(Hopper.Along) == Side && Crew.Belt.Serves(Hopper.Along))
 				{
-					Now.Add(FKraterBelt::WayOf(Hopper.Along));
+					Now.Add(FKraterBelts::WayOf(Hopper.Along));
 					Hoppers.Add({ Now.Last(), Hopper.Load });
 					bLoaded |= Hopper.Load->Kg > 0.01;
 				}
@@ -432,8 +432,8 @@ void AKraterBelt::Tick(float DeltaSeconds)
 
 		// It is heard from the part of it that is nearest
 		const double Along = KraterRing::Nearest(FVector2D(Ears));
-		FVector Out, Near = FKraterBelt::At(Side, FKraterBelt::SideOf(Along) == Side ? FMath::Clamp(FKraterBelt::WayOf(Along), 3.0, Line.GetReach()) : 3.0, Out);
-		const FVector Far = FKraterBelt::At(Side, Line.GetReach(), Out);
+		FVector Out, Near = FKraterBelts::At(Side, FKraterBelts::SideOf(Along) == Side ? FMath::Clamp(FKraterBelts::WayOf(Along), 3.0, Line.GetReach()) : 3.0, Out);
+		const FVector Far = FKraterBelts::At(Side, Line.GetReach(), Out);
 		Near = FVector::DistSquared(Far, Ears) < FVector::DistSquared(Near, Ears) ? Far : Near;
 		Model.Speaker->SetRelativeLocation(Near * 100);
 		Model.Speaker->Run(EKraterSound::Belt, Model.Pace, (0.75f + 0.25f * Model.Pace) * FMath::Pow(Power.Speed / Tune.BeltSpeed, 0.25));

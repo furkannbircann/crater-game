@@ -56,6 +56,7 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Head;
 
+	UPROPERTY(SaveGame)
 	FKraterBoreWork Work;
 	/** Degrees the arm is turned and dips, and how far it is slid out, in metres. */
 	double Turn = 0, Dip = 20, Out = 1;

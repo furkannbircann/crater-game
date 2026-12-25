@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KraterField.h"
+#include "KraterMoleWork.generated.h"
 
 class UKraterTuning;
 
@@ -21,15 +22,24 @@ struct FKraterMolePower
 };
 
 /** Where a mole's station stands on the ring, in metres. */
+USTRUCT()
 struct FKraterMoleSpot
 {
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame)
 	double Along = 0;
+	UPROPERTY(SaveGame)
 	FVector2D Stand = FVector2D::ZeroVector;
+	UPROPERTY(SaveGame)
 	FVector2D Hopper = FVector2D::ZeroVector;
 	/** Where the middle of the mole's cutter is while it rests, and the way from there into the pit. */
+	UPROPERTY(SaveGame)
 	FVector Home = FVector::ZeroVector;
+	UPROPERTY(SaveGame)
 	FVector2D Inward = FVector2D::ZeroVector;
 	/** Degrees the station is turned. */
+	UPROPERTY(SaveGame)
 	double Face = 0;
 
 	/** The spot nearest to where the player aims. */
@@ -55,6 +65,22 @@ struct FKraterMoleWay
 	TArray<FVector> Places;
 };
 
+/** One step of a mole's tunnels. */
+USTRUCT()
+struct FKraterMoleNode
+{
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame)
+	FVector Place = FVector::ZeroVector;
+	/** The one before it on the way home. The station has none. */
+	UPROPERTY(SaveGame)
+	int32 Parent = INDEX_NONE;
+	/** Metres to the station. */
+	UPROPERTY(SaveGame)
+	double Way = 0;
+};
+
 /**
  * A mole's round, without its looks. Its tunnels are a tree that grows out of the station, so there is always one way home.
  *
@@ -66,34 +92,36 @@ struct FKraterMoleWay
  *
  * Implements design/game-brief.md, Features: "Kademeli otomasyon".
  */
+USTRUCT()
 struct FKraterMoleWork
 {
+	GENERATED_BODY()
+
+	/** The save keeps the number: a new one goes to the end. */
 	enum EState { Waits, Goes, Digs, Back, Pours };
 
 	/** Half the width of a tunnel, the length of a step, and how far the mole's tail is behind its cutter, in metres. */
 	static constexpr double Half = 1.3, Step = 0.5, Tail = 2.6;
 
-	struct FNode
-	{
-		FVector Place;
-		/** The one before it on the way home. The station has none. */
-		int32 Parent;
-		/** Metres to the station. */
-		double Way;
-	};
-
-	EState State = Waits;
+	UPROPERTY(SaveGame)
+	uint8 State = Waits;
+	UPROPERTY(SaveGame)
 	FKraterLoad Load;
 	/** What it has brought to the station. */
+	UPROPERTY(SaveGame)
 	FKraterLoad Hopper;
-	TArray<FNode> Nodes;
+	UPROPERTY(SaveGame)
+	TArray<FKraterMoleNode> Nodes;
 	/** Where the player sent it, once somebody has. */
+	UPROPERTY(SaveGame)
 	TOptional<FVector> Mark;
 	/** The layer that stopped it on the way to its mark, or INDEX_NONE. */
+	UPROPERTY(SaveGame)
 	int32 HardLayer = INDEX_NONE;
 	/** Whether somebody stands in its way. */
 	bool bBlocked = false;
 	/** Whether it has nothing to do until a player shows it another place. */
+	UPROPERTY(SaveGame)
 	bool bIdle = true;
 
 	/** Puts it into its station. */
@@ -135,14 +163,22 @@ private:
 	bool Seek(const FKraterField& Field, const FKraterMolePower& Power, TConstArrayView<FVector> Avoid);
 	void Follow(const FKraterMoleWay& Way);
 
+	UPROPERTY(SaveGame)
 	FVector2D Inward = FVector2D::ZeroVector;
 	/** It is at Here, or this many metres from there on the way to Next. */
-	int32 Here = 0, Next = INDEX_NONE;
+	UPROPERTY(SaveGame)
+	int32 Here = 0;
+	UPROPERTY(SaveGame)
+	int32 Next = INDEX_NONE;
+	UPROPERTY(SaveGame)
 	double Past = 0;
 	/** Where the tunnel goes on, and the steps of it, the last one first. */
+	UPROPERTY(SaveGame)
 	int32 Face = 0;
+	UPROPERTY(SaveGame)
 	TArray<FVector> Leg;
 	/** The crystal it digs to, or INDEX_NONE on the way to the mark. */
+	UPROPERTY(SaveGame)
 	int32 Sought = INDEX_NONE;
 	/** Crystals it could not get to, and what it could do then. */
 	TSet<int32> Skipped;

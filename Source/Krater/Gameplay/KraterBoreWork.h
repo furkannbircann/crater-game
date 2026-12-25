@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "KraterField.h"
 #include "KraterStand.h"
+#include "KraterBoreWork.generated.h"
 
 class UKraterTuning;
 
@@ -27,8 +28,11 @@ struct FKraterBorePower
  *
  * Implements design/game-brief.md, Features: "Kademeli otomasyon".
  */
+USTRUCT()
 struct FKraterBoreWork
 {
+	GENERATED_BODY()
+
 	enum EState { Cuts, Hard, Full, Bottom };
 
 	/** How far from its middle the arm cuts and the crown cuts, in metres, and the bites of each in one round. */
@@ -36,6 +40,7 @@ struct FKraterBoreWork
 	static constexpr int32 RingBites = 9, CoreBites = 4, RoundBites = RingBites + CoreBites;
 
 	EState State = Cuts;
+	UPROPERTY(SaveGame)
 	FKraterLoad Load;
 	/** The hardest layer that its last bites failed at, or INDEX_NONE. */
 	int32 HardLayer = INDEX_NONE;

@@ -1,15 +1,23 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KraterLoad.generated.h"
 
 /** What a bag, and later a bucket or a belt, holds. */
+USTRUCT()
 struct FKraterLoad
 {
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame)
 	double Kg = 0;
 	/** Money the furnace pays for it. */
+	UPROPERTY(SaveGame)
 	double Value = 0;
 	/** What can be seen in it: the kilos of each layer's ground, and how many crystals of each kind. */
+	UPROPERTY(SaveGame)
 	float Ground[6] = {};
+	UPROPERTY(SaveGame)
 	float Crystals[5] = {};
 
 	void Add(const FKraterLoad& Other)

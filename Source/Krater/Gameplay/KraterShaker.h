@@ -42,5 +42,6 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Weight;
 
+	UPROPERTY(SaveGame)
 	FKraterShakerWork Work;
 };

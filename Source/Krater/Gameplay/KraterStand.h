@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KraterStand.generated.h"
 
 class FKraterField;
 
@@ -14,15 +15,21 @@ struct FKraterBulk
 };
 
 /** How a machine rests on the ground. In metres and degrees. */
+USTRUCT()
 struct FKraterStand
 {
+	GENERATED_BODY()
+
 	/** The middle of its foot. */
+	UPROPERTY(SaveGame)
 	FVector Foot = FVector::ZeroVector;
 	/** How far it leans forward along X and to the side along Y. */
+	UPROPERTY(SaveGame)
 	FVector2D Lean = FVector2D::ZeroVector;
 	/** How much higher the ground is under one side of it than under the other. A wall in its way counts as steep. */
 	double Slope = 0;
 	/** Degrees its front is turned, in quarter turns. */
+	UPROPERTY(SaveGame)
 	double Face = 0;
 
 	/** Lets it down onto the ground below a place: it leans with the ground and nothing of the ground comes through its foot. */

@@ -100,7 +100,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Plumb;
 
+	UPROPERTY(SaveGame)
 	FKraterHoistSpot Spot;
+	UPROPERTY(SaveGame)
 	FKraterHoistWork Work;
 	float LumpTime = 0;
 	/** How fast the winch turns, as a share of its full speed. */

@@ -48,6 +48,7 @@ protected:
 	bool IsAboveSomebody() const;
 
 	FKraterBulk Bulk;
+	UPROPERTY(SaveGame)
 	FKraterStand Stand;
 	/** Whether it rests on the ground. */
 	bool bSettled = false;

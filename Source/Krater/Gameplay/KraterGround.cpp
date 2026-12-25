@@ -175,7 +175,10 @@ void AKraterGround::BeginPlay()
 	Painted->SetTextureParameterValue(TEXT("Grain"), PaintGrain());
 	GroundMaterial = Painted;
 
-	Field.Reset(*GetDefault<UKraterTuning>());
+	if (Field.GetDensity().IsEmpty())
+	{
+		Field.Reset(*GetDefault<UKraterTuning>());
+	}
 	Meshes.SetNum(FKraterField::NumChunks);
 	Redraw();
 	BuildCrater();
@@ -187,6 +190,12 @@ void AKraterGround::BeginPlay()
 	ShowCrystals(FBox(FVector(-FKraterField::Half), FVector(FKraterField::Half)));
 	bReady = true;
 	UE_LOG(LogKrater, Display, TEXT("Ground ready in %.0f ms"), (FPlatformTime::Seconds() - Start) * 1000);
+}
+
+bool AKraterGround::Restore(const TArray<uint8>& Packed)
+{
+	Field.Reset(*GetDefault<UKraterTuning>());
+	return Field.Unpack(Packed);
 }
 
 FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite)

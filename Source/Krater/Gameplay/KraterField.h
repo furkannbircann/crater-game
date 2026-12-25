@@ -11,7 +11,7 @@ namespace EKraterLayer
 	enum Type : int32 { Dust, Clay, BlueRock, Basalt, MeteorIron, VoidGlass, Bedrock, Count };
 }
 
-/** Crystals buried in the ground, cheapest first. */
+/** Crystals buried in the ground, cheapest first. The save keeps their numbers: a new one goes to the end. */
 namespace EKraterCrystal
 {
 	enum Type : int32 { Turquoise, Gold, StarGlass, Iridium, Nebula, Count };
@@ -28,6 +28,20 @@ struct FKraterCrystal
 	FVector Place = FVector::ZeroVector;
 	int32 Kind = EKraterCrystal::Turquoise;
 	bool bDug = false;
+
+	/** For the save, where a place needs no more digits than a float has. */
+	friend FArchive& operator<<(FArchive& Ar, FKraterCrystal& Crystal)
+	{
+		FVector3f Place(Crystal.Place);
+		uint8 Kind = Crystal.Kind;
+		Ar << Place << Kind << Crystal.bDug;
+		if (Ar.IsLoading())
+		{
+			Crystal.Place = FVector(Place);
+			Crystal.Kind = Kind;
+		}
+		return Ar;
+	}
 };
 
 /** One bite out of the ground. Everything a second player's game needs to cut the same hole. */
@@ -99,6 +113,14 @@ public:
 	/** Fills the field with untouched ground and marks every chunk to be drawn. */
 	void Reset(const UKraterTuning& Tuning);
 
+	/**
+	 * All of it in few bytes, as it goes into the save: only what differs from untouched ground takes any room. A friend who joins could be sent the same.
+	 * It takes some milliseconds: copy the field, which is much faster, and pack the copy in the background.
+	 */
+	TArray<uint8> Pack() const;
+	/** Puts back what Pack gave, to the last bit, and marks every chunk to be drawn. The tuning stays the one of the last Reset. False, and nothing has changed, when these bytes are no field of this size. */
+	bool Unpack(const TArray<uint8>& Packed);
+
 	/** Cuts one bite, clears the bumps and loose pieces it leaves, and marks the chunks it changed. */
 	FKraterBiteResult Dig(const FKraterBite& Bite);
 
@@ -156,6 +178,9 @@ private:
 		}
 	};
 
+	/** What the voxel at this place in the list holds while nobody has dug there. */
+	float Untouched(int32 At) const { return Heights[At % (NXY * NXY)] - (Bottom + At / (NXY * NXY) * Cell); }
+	void MarkAll();
 	double LayerTop(int32 Layer, double X, double Y) const;
 	/** How deep a voxel lies in ground this tool cannot cut, or past the claim's edge. Zero or less is free. */
 	double KeepAt(int32 I, int32 J, int32 K, int32 MaxLayer) const;
@@ -171,6 +196,8 @@ private:
 	double Worth(double Z) const { return 1 + FMath::Max(0.0, -Z) * DepthBonus; }
 	void MarkDirty(const FCut& Cut);
 
+	/** How high the untouched ground is over each place. */
+	TArray<float> Heights;
 	TArray<float> Density;
 	/** 1 where the ground is broken up. */
 	TArray<uint8> Loose;

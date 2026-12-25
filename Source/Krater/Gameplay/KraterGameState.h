@@ -49,8 +49,11 @@ public:
 
 	/** Seconds after dawn at which the game started. */
 	double DayStart = 0;
+	UPROPERTY(SaveGame)
 	double Money = 0;
+	UPROPERTY(SaveGame)
 	FKraterUpgrades Upgrades;
+	UPROPERTY(SaveGame)
 	FKraterStock Stock;
 	/** The hoists that stand. */
 	UPROPERTY(Transient)
@@ -65,5 +68,6 @@ public:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterMole>> Moles;
 	/** The belts that are laid, and all that is on them. */
-	FKraterBelt Belt;
+	UPROPERTY(SaveGame)
+	FKraterBelts Belt;
 };

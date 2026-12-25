@@ -477,7 +477,7 @@ void AKraterDigger::Bite()
 	}
 }
 
-void AKraterDigger::Say(const FString& Line, bool bBad)
+void AKraterDigger::Say(const FString& Line, bool bBad, float Seconds)
 {
 	if (bBad && Notice != Line)
 	{
@@ -485,7 +485,7 @@ void AKraterDigger::Say(const FString& Line, bool bBad)
 	}
 	Notice = Line;
 	bNoticeBad = bBad;
-	NoticeTime = 2;
+	NoticeTime = Seconds;
 }
 
 AKraterFurnace* AKraterDigger::GetFurnaceInReach() const
@@ -632,13 +632,13 @@ void AKraterDigger::TakeDown()
 		Crew().Moles.Remove(Mole);
 		Mole->Destroy();
 	}
-	const int32 Side = FKraterBelt::SideOf(Along);
+	const int32 Side = FKraterBelts::SideOf(Along);
 	TArray<double> Others;
 	for (const FKraterRimHopper& Other : Crew().GetHoppers())
 	{
-		if (FKraterBelt::SideOf(Other.Along) == Side)
+		if (FKraterBelts::SideOf(Other.Along) == Side)
 		{
-			Others.Add(FKraterBelt::WayOf(Other.Along));
+			Others.Add(FKraterBelts::WayOf(Other.Along));
 		}
 	}
 	const int32 Belts = Crew().Belt.Lines[Side].TakeUp(Others, Left);

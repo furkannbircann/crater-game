@@ -9,20 +9,20 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterBeltReachTest, "Krater.Belt.OneServesEveryHoistOverIt", KraterTest::Kind)
 bool FKraterBeltReachTest::RunTest(const FString& Parameters)
 {
-	FKraterBelt Belt;
+	FKraterBelts Belt;
 	const double Far = KraterRing::Furnace + 45, Near = KraterRing::Furnace + 15, Farther = KraterRing::Furnace + 60, Other = KraterRing::Furnace - 12;
 	TestFalse(TEXT("without a belt no hoist is served"), Belt.Serves(Far) || Belt.Serves(Near) || Belt.Serves(Other));
 
-	FKraterBeltLine& Line = Belt.Lines[FKraterBelt::SideOf(Far)];
-	Line.Lay(FKraterBelt::WayOf(Far));
+	FKraterBeltLine& Line = Belt.Lines[FKraterBelts::SideOf(Far)];
+	Line.Lay(FKraterBelts::WayOf(Far));
 	TestTrue(TEXT("the hoist it was laid to is served"), Belt.Serves(Far));
 	TestTrue(TEXT("and so is one built over it later, without a belt of its own"), Belt.Serves(Near));
 	TestFalse(TEXT("one beyond its end is not"), Belt.Serves(Farther));
 	TestFalse(TEXT("nor one on the other side of the furnace"), Belt.Serves(Other));
 
-	Belt.Lines[FKraterBelt::SideOf(Other)].Lay(FKraterBelt::WayOf(Other));
-	TestTrue(TEXT("that one has to get its own"), Belt.Serves(Other) && FKraterBelt::SideOf(Other) != FKraterBelt::SideOf(Far));
-	Line.Lay(FKraterBelt::WayOf(Farther));
+	Belt.Lines[FKraterBelts::SideOf(Other)].Lay(FKraterBelts::WayOf(Other));
+	TestTrue(TEXT("that one has to get its own"), Belt.Serves(Other) && FKraterBelts::SideOf(Other) != FKraterBelts::SideOf(Far));
+	Line.Lay(FKraterBelts::WayOf(Farther));
 	TestTrue(TEXT("a second length goes on from the end of the first"), Belt.Serves(Farther) && Line.Ends.Num() == 2);
 	return true;
 }
@@ -73,7 +73,7 @@ bool FKraterBeltLoadTest::RunTest(const FString& Parameters)
 				Got.Add(Line.Move(Power.Speed * Seconds, Power.Pile, { { 45, &Far }, { 15, &Near } }));
 				Time += Seconds;
 				double On = 0;
-				for (const FKraterBeltLine::FPile& Pile : Line.Piles)
+				for (const FKraterPile& Pile : Line.Piles)
 				{
 					On += Pile.Load.Kg;
 					if (Pile.Load.Kg > Power.Pile + 0.001 || Line.GetWay(Pile) > 45.001 || Line.GetWay(Pile) < FKraterBeltLine::Mouth)
@@ -103,10 +103,10 @@ bool FKraterBeltLineTest::RunTest(const FString& Parameters)
 {
 	for (int32 Side = 0; Side < 2; Side++)
 	{
-		FVector Out, WasOut, Was = FKraterBelt::At(Side, 2.5, WasOut);
+		FVector Out, WasOut, Was = FKraterBelts::At(Side, 2.5, WasOut);
 		for (double Way = 2.55; Way <= 108; Way += 0.05)
 		{
-			const FVector Place = FKraterBelt::At(Side, Way, Out), Step = Place - Was;
+			const FVector Place = FKraterBelts::At(Side, Way, Out), Step = Place - Was;
 			if (Step.Size() > 0.056 || Step.Size() < 0.035 || (Out | WasOut) < 0.99 || (Step.GetSafeNormal() | Out) < 0.99)
 			{
 				AddError(FString::Printf(TEXT("side %d, %.2f m: a step of %.3f m"), Side, Way, Step.Size()));
@@ -117,7 +117,7 @@ bool FKraterBeltLineTest::RunTest(const FString& Parameters)
 		}
 		FVector2D Inward;
 		const FVector2D Hopper = KraterRing::At(KraterRing::Furnace + (Side ? -40 : 40), Inward);
-		TestTrue(TEXT("it passes right under a hopper"), FVector2D::Distance(FVector2D(FKraterBelt::At(Side, 40, Out)), Hopper) < 0.001);
+		TestTrue(TEXT("it passes right under a hopper"), FVector2D::Distance(FVector2D(FKraterBelts::At(Side, 40, Out)), Hopper) < 0.001);
 	}
 	return true;
 }

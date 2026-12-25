@@ -263,6 +263,11 @@ void AKraterDemo::Play()
 		PlayCrowd();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterKept")))
+	{
+		PlayKept();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
 	{
 		PlayTaps();
@@ -1063,7 +1068,7 @@ void AKraterDemo::PlayMole()
 		break;
 	case 13: // a pit through its tunnel, dug while it is away
 	{
-		const int32 Middle = Work->Nodes.IndexOfByPredicate([](const FKraterMoleWork::FNode& Node) { return Node.Way > 7.5; });
+		const int32 Middle = Work->Nodes.IndexOfByPredicate([](const FKraterMoleNode& Node) { return Node.Way > 7.5; });
 		const FVector Pit = Work->Nodes[Middle].Place;
 		if (Pressed == 0 && (FVector::Distance(Work->At(), Pit) < 6 || FVector::Distance(Work->At(FKraterMoleWork::Tail), Pit) < 6) && StepTime < 60) { StepTime = FMath::Min(StepTime, 50.f); LookAt(Work->At() * 100); break; }
 		if (Pressed == 0)
@@ -1175,6 +1180,59 @@ void AKraterDemo::PlayCrowd()
 	}
 }
 
+/** Leaves a dig in the middle of its work, or shows how it goes on. */
+void AKraterDemo::PlayKept()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FKraterField& Field = Digger->GetGround()->GetField();
+	constexpr int32 Back = 10;
+	const auto Count = [&](const TCHAR* When)
+	{
+		FString Tunnels;
+		for (const AKraterMole* Mole : Crew->Moles) { Tunnels += FString::Printf(TEXT(" %d"), Mole->GetWork().Nodes.Num()); }
+		int32 Dug = 0;
+		for (const FKraterCrystal& Crystal : Field.GetCrystals()) { Dug += Crystal.bDug; }
+		const TArray<uint8> Ground = Field.Pack();
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | money %.0f, %.2f o'clock, at %s looking %s, bag %.1f kg, %d hoists, %d shakers, %d drills, %d moles with tunnels of%s steps, %d and %d piles on the belts, %d crystals dug, ground %d bytes %08x"),
+			When, Crew->Money, Crew->GetDay().Hour, *Digger->GetActorLocation().ToCompactString(), *Digger->GetControlRotation().ToCompactString(), Digger->GetBag().Kg,
+			Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(), *Tunnels, Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Dug, Ground.Num(), FCrc::MemCrc32(Ground.GetData(), Ground.Num()));
+	};
+	if (Step == 0 && !Pressed && !Crew->Hoists.IsEmpty())
+	{
+		Count(TEXT("back"));
+		Step = Back;
+	}
+	switch (Step)
+	{
+	case 0:
+		if (Pressed < CrowdParts && StepTime > 1 + Pressed * 0.17f) { AddToCrowd(Pressed++); }
+		if (StepTime > 6) { Next(TEXT("the crowd is up")); }
+		break;
+	case 1: // something into the bag, where no hoist takes it
+		if (StepTime < 0.1f) { Put(FVector(-250, -2150, 110)); }
+		Look(-90, -50);
+		Hold(EKeys::LeftMouseButton, StepTime > 1 && StepTime < 2);
+		if (StepTime > 3) { Next(TEXT("a bag")); }
+		break;
+	case 2: // then the player stands and looks a way that no new game begins with
+		Look(76.5f, -21.5f);
+		ShootAt(5, TEXT("kept-before"));
+		if (StepTime > 7)
+		{
+			Count(TEXT("leaves"));
+			Next(TEXT("left"));
+			Step = Over;
+		}
+		break;
+	case Back:
+		ShootAt(5, TEXT("kept-after"));
+		if (StepTime > 12) { Next(TEXT("it goes on")); }
+		break;
+	default:
+		Step = Over;
+	}
+}
+
 void AKraterDemo::AddToCrowd(int32 Nth) const
 {
 	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
@@ -1257,7 +1315,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		break;
 	}
 	case 13: // the belts, and enough in the moles' hoppers to keep them full to the end
-		for (const double Along : { 47, 88, 130, 209, 184, 155 }) { Crew->Belt.Lines[FKraterBelt::SideOf(Along)].Lay(FKraterBelt::WayOf(Along)); }
+		for (const double Along : { 47, 88, 130, 209, 184, 155 }) { Crew->Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along)); }
 		for (AKraterMole* Mole : Crew->Moles)
 		{
 			FKraterLoad Load = { 400000, 80000 };

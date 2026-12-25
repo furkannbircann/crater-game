@@ -25,6 +25,9 @@ class AKraterGround : public AActor
 public:
 	AKraterGround();
 
+	/** Puts the ground of a save back, before the game begins. False when that ground cannot be used. It is untouched then. */
+	bool Restore(const TArray<uint8>& Packed);
+
 	/** Cuts a bite and redraws the chunks it changed. The one way into the ground, for every player and machine. */
 	FKraterBiteResult Dig(const FKraterBite& Bite);
 

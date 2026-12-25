@@ -168,6 +168,14 @@ void AKraterMole::Start(const FKraterMoleSpot& NewSpot)
 	SetActorTickEnabled(true);
 }
 
+void AKraterMole::Resume()
+{
+	const FKraterMoleWork Kept = Work;
+	Start(Spot);
+	Work = Kept;
+	Pose(0);
+}
+
 void AKraterMole::Preview(const FKraterMoleSpot& NewSpot, bool bCanStand)
 {
 	Place(NewSpot);

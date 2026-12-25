@@ -92,6 +92,8 @@ public:
 	/** Lets the click of a finger on the tablet be heard. */
 	void Tap();
 	const UKraterBuilder& GetBuilder() const { return *Builder; }
+	/** Tells the player something, for this many seconds. */
+	void Say(const FString& Line, bool bBad, float Seconds = 2);
 	/** The last thing the player was told, or an empty line once it is old. */
 	const FString& GetNotice() const { return Notice; }
 	bool IsNoticeBad() const { return bNoticeBad; }
@@ -111,7 +113,6 @@ private:
 	void TakeFrom(FKraterLoad& Store);
 	/** Sells what is left in a machine that is taken down, and tells the player that it waits to be built again. */
 	void Clear(const FKraterLoad& Left, const FString& Line);
-	void Say(const FString& Line, bool bBad);
 	/** The crew's money and levels. */
 	AKraterGameState& Crew() const;
 	void OnMove(const FInputActionValue& Value);
@@ -162,6 +163,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> UseAction;
 
+	UPROPERTY(SaveGame)
 	FKraterLoad Bag;
 	/** Kilos a second going into the furnace, or zero. */
 	double Selling = 0;

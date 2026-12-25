@@ -29,6 +29,8 @@ public:
 
 	/** Puts the station on a spot, with the mole in it. */
 	void Start(const FKraterMoleSpot& NewSpot);
+	/** Goes on where a save has left it. */
+	void Resume();
 	/** Shows where it would stand, in green or red, with posts around the place where its tunnel would begin. */
 	void Preview(const FKraterMoleSpot& NewSpot, bool bCanStand);
 
@@ -99,7 +101,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
 
+	UPROPERTY(SaveGame)
 	FKraterMoleSpot Spot;
+	UPROPERTY(SaveGame)
 	FKraterMoleWork Work;
 	/** How far its front, its joint and its tail have come down to the floor of a pit that was dug through its tunnel, in metres. */
 	double Sunk[3] = {};

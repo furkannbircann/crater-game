@@ -161,7 +161,7 @@ bool FKraterMoleWork::Seek(const FKraterField& Field, const FKraterMolePower& Po
 			{
 				continue;
 			}
-			for (const FNode& Node : Nodes)
+			for (const FKraterMoleNode& Node : Nodes)
 			{
 				if (Node.Way < Ramp)
 				{

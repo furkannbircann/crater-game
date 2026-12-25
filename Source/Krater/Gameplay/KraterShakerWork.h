@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KraterStand.h"
+#include "KraterShakerWork.generated.h"
 
 class UKraterTuning;
 
@@ -20,8 +21,11 @@ struct FKraterShakerPower
  * A shaker's round, without its looks: it winds its weight up, waits at the top until there is firm ground to break, and lets it fall.
  * Implements design/game-brief.md, Features: "Kademeli otomasyon".
  */
+USTRUCT()
 struct FKraterShakerWork
 {
+	GENERATED_BODY()
+
 	/** Seconds the weight falls. */
 	static constexpr double Drop = 0.26;
 
@@ -29,6 +33,7 @@ struct FKraterShakerWork
 	static FKraterBulk Bulk() { return { 0.65, 2.6, 3.8, 0.21 }; }
 
 	/** Where the weight is, from 0 on the anvil to 1 at the top. */
+	UPROPERTY(SaveGame)
 	double Weight = 0;
 	bool bFalls = false;
 	/** Whether it is wound up and finds nothing to break. */

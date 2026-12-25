@@ -392,6 +392,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float LampBrightness = 6.f;
 
+	/** Seconds from one save to the next. */
+	UPROPERTY(Config, EditAnywhere, Category = "Save", meta = (ClampMin = 1))
+	float SaveSeconds = 20.f;
+
 	/** How loud the game is until the player changes it with Page Up and Page Down. */
 	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 1))
 	float Volume = 0.8f;

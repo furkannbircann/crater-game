@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KraterUpgrades.generated.h"
 
 class UKraterTuning;
 
@@ -17,8 +18,12 @@ inline const TCHAR* const KraterToolNames[KraterToolCount] = { TEXT("Küçük k�
  * The levels the crew has bought, what the next one costs and what each one gives.
  * Implements design/game-brief.md, Features: "Fiyatı her alımda artan yükseltmeler".
  */
+USTRUCT()
 struct FKraterUpgrades
 {
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame)
 	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 	/** The last level there is of this kind. */

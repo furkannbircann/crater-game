@@ -27,7 +27,7 @@ int32 FKraterBeltLine::TakeUp(TConstArrayView<double> Hoists, FKraterLoad& Left)
 	}
 	if (Count > 0)
 	{
-		Piles.RemoveAll([this, &Left](const FPile& Pile)
+		Piles.RemoveAll([this, &Left](const FKraterPile& Pile)
 		{
 			if (Serves(GetWay(Pile)))
 			{
@@ -49,7 +49,7 @@ FKraterLoad FKraterBeltLine::Move(double Metres, double MostKg, TConstArrayView<
 		// Every place on the rubber that came past below it
 		for (int64 Slot = FMath::FloorToInt64((Hopper.Way + Was) / Gap) + 1; Slot <= FMath::FloorToInt64((Hopper.Way + Run) / Gap) && Hopper.Load->Kg > 0.01; Slot++)
 		{
-			FPile* Pile = Piles.FindByPredicate([Slot](const FPile& Other) { return Other.Slot == Slot; });
+			FKraterPile* Pile = Piles.FindByPredicate([Slot](const FKraterPile& Other) { return Other.Slot == Slot; });
 			const double Room = MostKg - (Pile ? Pile->Load.Kg : 0);
 			if (Room > 0.01)
 			{
@@ -58,7 +58,7 @@ FKraterLoad FKraterBeltLine::Move(double Metres, double MostKg, TConstArrayView<
 		}
 	}
 	FKraterLoad Fallen;
-	Piles.RemoveAll([this, &Fallen](const FPile& Pile)
+	Piles.RemoveAll([this, &Fallen](const FKraterPile& Pile)
 	{
 		if (GetWay(Pile) > Mouth)
 		{
@@ -70,17 +70,17 @@ FKraterLoad FKraterBeltLine::Move(double Metres, double MostKg, TConstArrayView<
 	return Fallen;
 }
 
-int32 FKraterBelt::SideOf(double Along)
+int32 FKraterBelts::SideOf(double Along)
 {
 	return KraterRing::Between(KraterRing::Furnace, Along) < 0 ? 1 : 0;
 }
 
-double FKraterBelt::WayOf(double Along)
+double FKraterBelts::WayOf(double Along)
 {
 	return FMath::Abs(KraterRing::Between(KraterRing::Furnace, Along));
 }
 
-FVector FKraterBelt::At(int32 Side, double Way, FVector& OutOutward)
+FVector FKraterBelts::At(int32 Side, double Way, FVector& OutOutward)
 {
 	// Where make_belt.py has the rubber, and how it climbs into the furnace. Round the ring's corners it bends within a metre.
 	constexpr double Low = 0.375, Rise = 0.27;
