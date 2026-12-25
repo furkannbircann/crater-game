@@ -7,6 +7,14 @@ FKraterShakerPower FKraterShakerPower::At(int32 Level, const UKraterTuning& Tuni
 	return { Tuning.ShakerRadius + (Level - 1) * Tuning.ShakerRadiusStep, Tuning.ShakerWind * FMath::Pow(double(Tuning.ShakerWindStep), Level - 1), Layers.IsEmpty() ? 0 : Layers[FMath::Clamp(Level, 1, Layers.Num()) - 1] };
 }
 
+void FKraterShakerWork::Fall()
+{
+	Weight = 1;
+	Falling = 0;
+	bFalls = true;
+	Falls++;
+}
+
 bool FKraterShakerWork::Run(double Seconds, const FKraterShakerPower& Power, TFunctionRef<bool()> HasWork)
 {
 	if (bFalls)
@@ -21,9 +29,11 @@ bool FKraterShakerWork::Run(double Seconds, const FKraterShakerPower& Power, TFu
 	if (Weight >= 1 && UntilLook <= 0)
 	{
 		UntilLook = 0.5;
-		Falling = 0;
-		bFalls = HasWork();
-		bWaits = !bFalls;
+		bWaits = !HasWork();
+		if (!bWaits)
+		{
+			Fall();
+		}
 	}
 	return false;
 }

@@ -7,6 +7,7 @@
 
 class AKraterDigger;
 class AKraterKeeper;
+class UKraterWire;
 
 /** Listens for the word that opens the cheat screen among all the keys that are pressed. */
 struct FKraterWord
@@ -45,7 +46,7 @@ private:
 	FDelegateHandle Rushing;
 };
 
-/** A player of the pit, with the cheats. */
+/** A player of the pit, with the cheats and the line to the host's game. */
 UCLASS()
 class AKraterPitController : public APlayerController
 {
@@ -53,4 +54,11 @@ class AKraterPitController : public APlayerController
 
 public:
 	AKraterPitController();
+	/** A friend waits for the ground before there is a body to stand on it. */
+	virtual bool CanRestartPlayer() override;
+	const UKraterWire& GetWire() const { return *Wire; }
+
+private:
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterWire> Wire;
 };

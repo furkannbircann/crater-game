@@ -10,6 +10,7 @@
 #include "KraterShaker.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
+#include "KraterWire.h"
 #include "SKraterCheats.h"
 #include "SKraterShop.h"
 #include "KraterBuilder.h"
@@ -205,9 +206,28 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 	return !Price ? FString() : bOutReady ? FString::Printf(TEXT("Tezgâhtan %s al"), KraterToolNames[Tool]) : FString::Printf(TEXT("Sonraki alet: %s, %s para"), KraterToolNames[Tool], *KraterText::Amount(*Price));
 }
 
+bool AKraterHUD::ShowWaiting()
+{
+	const AKraterPitController* Player = Cast<AKraterPitController>(PlayerOwner);
+	if (!Canvas || !Player || !IsNetMode(NM_Client) || (Player->GetWire().IsReady() && Player->GetPawn()))
+	{
+		return false;
+	}
+	const float Scale = Canvas->ClipY / 1080, Wide = 420 * Scale, X = Canvas->ClipX / 2, Y = Canvas->ClipY / 2, Share = Player->GetWire().GetShare();
+	DrawRect(FLinearColor(0.012f, 0.007f, 0.009f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+	Write(FString::Printf(TEXT("Arkadaşının çukuru geliyor  %%%d"), FMath::FloorToInt32(Share * 100)), X, Y - 56 * Scale, FMath::RoundToInt32(24 * Scale), FLinearColor(1, 0.95f, 0.85f, 0.9f), true);
+	DrawRect(FLinearColor(1, 1, 1, 0.12f), X - Wide / 2, Y, Wide, 8 * Scale);
+	DrawRect(FLinearColor(1, 0.42f, 0.08f), X - Wide / 2, Y, Wide * Share, 8 * Scale);
+	return true;
+}
+
 void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
+	if (ShowWaiting())
+	{
+		return;
+	}
 	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
 	ShowScreens(Digger);
 	if (!Canvas || !Digger || Open != EKraterShop::None || PlayerOwner->PlayerCameraManager->BlendTimeToGo > 0)

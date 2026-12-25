@@ -9,6 +9,7 @@
 #include "KraterMole.h"
 #include "KraterShaker.h"
 #include "KraterTuning.h"
+#include "KraterWire.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -17,6 +18,12 @@
 AKraterPitController::AKraterPitController()
 {
 	CheatClass = UKraterCheats::StaticClass();
+	Wire = CreateDefaultSubobject<UKraterWire>(TEXT("Wire"));
+}
+
+bool AKraterPitController::CanRestartPlayer()
+{
+	return Super::CanRestartPlayer() && Wire->IsReady();
 }
 
 #if UE_WITH_CHEAT_MANAGER
@@ -61,6 +68,11 @@ bool UKraterCheats::Use(int32 Cheat)
 	}
 	if (Cheat == EKraterCheat::StartOver || Cheat == EKraterCheat::GoBack)
 	{
+		if (!GetWorld()->IsNetMode(NM_Standalone)) // the engine does not start a shared level again. shortcut: until friends come back to a new dig by themselves, step 4 of docs/superpowers/specs/2026-12-25-coop-design.md
+		{
+			Digger->Say(TEXT("Arkadaşlarınla oynarken başka kazıya geçilmez"), true, 4);
+			return false;
+		}
 		if (Cheat == EKraterCheat::GoBack && !Keeper->GetAside())
 		{
 			Digger->Say(TEXT("Geri dönülecek bir kazı yok"), true);

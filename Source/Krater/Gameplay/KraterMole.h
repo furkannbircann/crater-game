@@ -1,12 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "KraterMachine.h"
 #include "KraterMoleWork.h"
 #include "KraterShapes.h"
 #include "KraterMole.generated.h"
 
-class AKraterGround;
 class UInstancedStaticMeshComponent;
 class UKraterSpeaker;
 class UMaterialInstanceDynamic;
@@ -19,13 +18,15 @@ class UStaticMeshComponent;
  * Implements design/game-brief.md, Features: "Kademeli otomasyon".
  */
 UCLASS()
-class AKraterMole : public AActor
+class AKraterMole : public AKraterMachine
 {
 	GENERATED_BODY()
 
 public:
 	AKraterMole();
 	virtual void Tick(float DeltaSeconds) override;
+	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 
 	/** Puts the station on a spot, with the mole in it. */
 	void Start(const FKraterMoleSpot& NewSpot);
@@ -44,6 +45,8 @@ public:
 	FKraterLoad TakeAll();
 	/** Whether somebody here is at the station. */
 	bool IsInReach(const FVector& Place) const;
+	/** Where its front is, in the world. */
+	FVector GetFront() const;
 
 	/** The tunnel it would dig to a place in the field's metres. */
 	FKraterMoleWay Plan(const FVector& Target) const;
@@ -98,13 +101,16 @@ private:
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Lamps;
 	UPROPERTY(Transient)
 	FKraterSketch Sketch;
-	UPROPERTY(Transient)
-	TObjectPtr<AKraterGround> Ground;
 
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterMoleSpot Spot;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterMoleWork Work;
+	/** Where its front, its joint and its tail are along the tunnel, and in a friend's game how that is shown, with the metres it has driven. */
+	UPROPERTY(Transient, Replicated)
+	FVector Spine[3];
+	TKraterEase<FVector> ShownSpine[3];
+	TKraterEase<double> ShownDriven;
 	/** How far its front, its joint and its tail have come down to the floor of a pit that was dug through its tunnel, in metres. */
 	double Sunk[3] = {};
 	/** How fast its cutter and its wheels turn, from 0 to 1. */

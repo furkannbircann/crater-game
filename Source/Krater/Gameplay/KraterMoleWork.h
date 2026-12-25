@@ -110,15 +110,17 @@ struct FKraterMoleWork
 	/** What it has brought to the station. */
 	UPROPERTY(SaveGame)
 	FKraterLoad Hopper;
-	UPROPERTY(SaveGame)
+	// A friend's game knows nothing of the tunnels. shortcut: until friends send moles, step 3 of docs/superpowers/specs/2026-12-25-coop-design.md
+	UPROPERTY(SaveGame, NotReplicated)
 	TArray<FKraterMoleNode> Nodes;
 	/** Where the player sent it, once somebody has. */
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	TOptional<FVector> Mark;
 	/** The layer that stopped it on the way to its mark, or INDEX_NONE. */
 	UPROPERTY(SaveGame)
 	int32 HardLayer = INDEX_NONE;
 	/** Whether somebody stands in its way. */
+	UPROPERTY()
 	bool bBlocked = false;
 	/** Whether it has nothing to do until a player shows it another place. */
 	UPROPERTY(SaveGame)
@@ -144,6 +146,7 @@ struct FKraterMoleWork
 	/** Whether it drives tail first. */
 	bool IsBacking() const;
 	/** Metres it has driven, below zero for the way back. */
+	UPROPERTY()
 	double Driven = 0;
 
 	/** The lowest place for the middle of a tunnel in the open air: a mole does not fly. */
@@ -163,22 +166,22 @@ private:
 	bool Seek(const FKraterField& Field, const FKraterMolePower& Power, TConstArrayView<FVector> Avoid);
 	void Follow(const FKraterMoleWay& Way);
 
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	FVector2D Inward = FVector2D::ZeroVector;
 	/** It is at Here, or this many metres from there on the way to Next. */
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	int32 Here = 0;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	int32 Next = INDEX_NONE;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	double Past = 0;
 	/** Where the tunnel goes on, and the steps of it, the last one first. */
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	int32 Face = 0;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	TArray<FVector> Leg;
 	/** The crystal it digs to, or INDEX_NONE on the way to the mark. */
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	int32 Sought = INDEX_NONE;
 	/** Crystals it could not get to, and what it could do then. */
 	TSet<int32> Skipped;

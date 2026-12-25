@@ -9,7 +9,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -110,9 +109,6 @@ void FKraterHoistModel::Pose(double Out, double Height, double Tipped, double Bu
 
 AKraterHoist::AKraterHoist()
 {
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.bStartWithTickEnabled = false;
-	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> TowerModel(TEXT("/Game/Krater/Machines/SM_HoistTower.SM_HoistTower"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeadModel(TEXT("/Game/Krater/Machines/SM_HoistHead.SM_HoistHead"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> JibModel(TEXT("/Game/Krater/Machines/SM_HoistJib.SM_HoistJib"));
@@ -136,13 +132,21 @@ AKraterHoist::AKraterHoist()
 void AKraterHoist::BeginPlay()
 {
 	Super::BeginPlay();
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
 	Model = FKraterHoistModel::Build(RootComponent, GetDefault<UKraterTuning>()->HoistBoom);
+	if (IsTold())
+	{
+		Known = Work;
+		Shown.Show(FVector2D(Work.Height, Work.RunIn), 0);
+		Start(Spot);
+	}
 }
 
 void AKraterHoist::Place(const FKraterHoistSpot& NewSpot)
 {
-	Spot = NewSpot;
+	if (!IsTold())
+	{
+		Spot = NewSpot;
+	}
 	SetActorLocationAndRotation(FVector(Spot.Stand, 0) * 100, FRotator(0, Spot.Face, 0));
 	Model.Head->SetRelativeRotation(FRotator(0, Spot.BoomTurn, 0));
 }
@@ -150,7 +154,7 @@ void AKraterHoist::Place(const FKraterHoistSpot& NewSpot)
 void AKraterHoist::Start(const FKraterHoistSpot& NewSpot)
 {
 	Place(NewSpot);
-	SetActorTickEnabled(true);
+	Go();
 }
 
 void AKraterHoist::Preview(const FKraterHoistSpot& NewSpot, bool bCanStand)
@@ -240,10 +244,29 @@ void AKraterHoist::Tick(float DeltaSeconds)
 		}
 	}
 	const bool bLow = Work.State == FKraterHoistWork::Down || Work.State == FKraterHoistWork::Fill;
-	const double Floor = bLow ? GetFloor() : 0;
-	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f), Was = Work.Height + Work.RunIn * Tune.HoistBoom;
-	const FKraterHoistWork::FStep Step = Work.Run(Seconds, Floor, Power, Bags, Tune);
-	const double Turned = FMath::Abs(Work.Height + Work.RunIn * Tune.HoistBoom - Was) / (Power.Speed * Seconds);
+	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
+	FVector2D Was(Work.Height, Work.RunIn), Now;
+	FKraterHoistWork::FStep Step;
+	if (IsTold())
+	{
+		Was = Shown.Get();
+		Now = Shown.Show(FVector2D(Work.Height, Work.RunIn), Seconds);
+		for (int32 N = 0; N < Bags.Num() && Work.Load.Kg > Known.Load.Kg; N++)
+		{
+			if (Bags[N]->Kg > 0)
+			{
+				Step.Took.Add(N);
+			}
+		}
+		Step.bEmptied = Known.State == FKraterHoistWork::In && Work.State == FKraterHoistWork::Out;
+		Known = Work;
+	}
+	else
+	{
+		Step = Work.Run(Seconds, bLow ? GetFloor() : 0, Power, Bags, Tune);
+		Now = FVector2D(Work.Height, Work.RunIn);
+	}
+	const double Turned = FMath::Abs((Now - Was) | FVector2D(1, Tune.HoistBoom)) / (Power.Speed * Seconds);
 	Winding = FMath::FInterpTo(Winding, float(FMath::Min(1.0, Turned)), DeltaSeconds, 6.f);
 	Speaker->Run(EKraterSound::Winch, Winding, (0.7f + 0.3f * Winding) * FMath::Pow(Power.Speed / Tune.HoistSpeed, 0.3) * (1 - 0.12f * Work.Load.Kg / Power.Cap)); // a full bucket slows it
 
@@ -268,7 +291,7 @@ void AKraterHoist::Tick(float DeltaSeconds)
 			Lumps->Throw(Chute, GetActorTransform().TransformPosition((HopperMiddle + Side) * 100), N * 0.016f + UKraterLumps::Flight, 0);
 		}
 	}
-	const bool bPours = Work.RunIn > TipFrom && (Work.State == FKraterHoistWork::Out || Work.Hopper.Kg < Power.Cap * Tune.HopperTrips); // it waits upright over a full hopper
+	const bool bPours = Now.Y > TipFrom && (Work.State == FKraterHoistWork::Out || Work.Hopper.Kg < Power.Cap * Tune.HopperTrips); // it waits upright over a full hopper
 	Tipped = FMath::FInterpConstantTo(Tipped, bPours ? 1.f : 0.f, DeltaSeconds, Power.Speed);
-	Model.Pose(FMath::Lerp(double(Tune.HoistBoom), PourAt, FMath::Min(1.0, Work.RunIn / TipFrom)), Work.Height, Tipped, Work.Load.Kg / Power.Cap, Work.Hopper.Kg / (Power.Cap * Tune.HopperTrips));
+	Model.Pose(FMath::Lerp(double(Tune.HoistBoom), PourAt, FMath::Min(1.0, Now.Y / TipFrom)), Now.X, Tipped, Work.Load.Kg / Power.Cap, Work.Hopper.Kg / (Power.Cap * Tune.HopperTrips));
 }

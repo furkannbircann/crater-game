@@ -166,6 +166,15 @@ AKraterGround::AKraterGround()
 	BaseMaterial = Lit.Object;
 }
 
+void AKraterGround::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	if (Field.GetDensity().IsEmpty()) // or a save was put back already
+	{
+		Field.Reset(*GetDefault<UKraterTuning>());
+	}
+}
+
 void AKraterGround::BeginPlay()
 {
 	Super::BeginPlay();
@@ -175,10 +184,6 @@ void AKraterGround::BeginPlay()
 	Painted->SetTextureParameterValue(TEXT("Grain"), PaintGrain());
 	GroundMaterial = Painted;
 
-	if (Field.GetDensity().IsEmpty())
-	{
-		Field.Reset(*GetDefault<UKraterTuning>());
-	}
 	Meshes.SetNum(FKraterField::NumChunks);
 	Redraw();
 	BuildCrater();
@@ -192,16 +197,61 @@ void AKraterGround::BeginPlay()
 	UE_LOG(LogKrater, Display, TEXT("Ground ready in %.0f ms"), (FPlatformTime::Seconds() - Start) * 1000);
 }
 
-bool AKraterGround::Restore(const TArray<uint8>& Packed)
+bool AKraterGround::Restore(const TArray<uint8>& Packed, TConstArrayView<FKraterChange> Since)
 {
 	Field.Reset(*GetDefault<UKraterTuning>());
-	return Field.Unpack(Packed);
+	const bool bWhole = Field.Unpack(Packed);
+	for (int32 N = 0; bWhole && N < Since.Num(); N++)
+	{
+		Field.Follow(Since[N]);
+	}
+	if (bReady) // it is drawn already, as another ground
+	{
+		for (const TPair<int32, TObjectPtr<UStaticMeshComponent>>& Crystal : CrystalsShown)
+		{
+			Crystal.Value->DestroyComponent();
+		}
+		CrystalsShown.Reset();
+		Redraw(true);
+		ShowCrystals(FBox(FVector(-FKraterField::Half), FVector(FKraterField::Half)));
+	}
+	return bWhole;
 }
 
 FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite, bool bSolidAtOnce)
 {
 	const FKraterBiteResult Result = Field.Dig(Bite);
 	Redraw(bSolidAtOnce);
+	ShowCrystals(Result);
+	if (Result.Changed.IsValid || !Result.Crystals.IsEmpty())
+	{
+		OnChanged.Broadcast({ Bite });
+	}
+	return Result;
+}
+
+void AKraterGround::Follow(TConstArrayView<FKraterChange> Changes)
+{
+	TArray<FKraterBiteResult> Results;
+	for (const FKraterChange& Change : Changes)
+	{
+		const FVector& Place = Change.Where.Center;
+		const FVector Out = GetSlope(Place); // before the bite changes it
+		const FKraterBiteResult& Result = Results.Add_GetRef(Field.Follow(Change));
+		if (Result.Volume > 0.03)
+		{
+			Dust->Spray.Burst(GetActorTransform().TransformPosition(Place * 100), Out, GetColour(Place), 0.5 * FMath::Min(1.0, Result.Volume * 5));
+		}
+	}
+	Redraw();
+	for (const FKraterBiteResult& Result : Results)
+	{
+		ShowCrystals(Result);
+	}
+}
+
+void AKraterGround::ShowCrystals(const FKraterBiteResult& Result)
+{
 	for (const int32 N : Result.Crystals)
 	{
 		TObjectPtr<UStaticMeshComponent> Crystal;
@@ -214,13 +264,13 @@ FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite, bool bSolidAtOnce)
 	{
 		ShowCrystals(Result.Changed.ExpandBy(1));
 	}
-	return Result;
 }
 
-void AKraterGround::Loosen(const FVector& Center, double Radius, int32 MaxLayer)
+void AKraterGround::Loosen(const FKraterBite& Where)
 {
-	Field.Loosen(Center, Radius, MaxLayer);
+	Field.Follow({ Where, true });
 	Redraw();
+	OnChanged.Broadcast({ Where, true });
 }
 
 void AKraterGround::ShowCrystals(const FBox& Space)

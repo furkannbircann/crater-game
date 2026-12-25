@@ -19,6 +19,8 @@ class AKraterBore : public AKraterRig
 public:
 	AKraterBore();
 	virtual void Tick(float DeltaSeconds) override;
+	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 
 	/** Shows where it would stand, in green or red, with posts around the shaft it would sink. */
 	void Preview(const FKraterStand& NewStand, bool bCanStand);
@@ -56,7 +58,7 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Head;
 
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterBoreWork Work;
 	/** Degrees the arm is turned and dips, and how far it is slid out, in metres. */
 	double Turn = 0, Dip = 20, Out = 1;

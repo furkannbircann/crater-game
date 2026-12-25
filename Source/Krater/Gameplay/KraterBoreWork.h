@@ -39,17 +39,23 @@ struct FKraterBoreWork
 	static constexpr double Ring = 1.42, Core = 0.48;
 	static constexpr int32 RingBites = 9, CoreBites = 4, RoundBites = RingBites + CoreBites;
 
-	EState State = Cuts;
+	UPROPERTY()
+	uint8 State = Cuts;
 	UPROPERTY(SaveGame)
 	FKraterLoad Load;
 	/** The hardest layer that its last bites failed at, or INDEX_NONE. */
+	UPROPERTY()
 	int32 HardLayer = INDEX_NONE;
 	/** Where it cuts now, on the surface in the field's metres, and whether with its arm. */
+	UPROPERTY()
 	FVector Place = FVector::ZeroVector;
+	UPROPERTY()
 	bool bArm = true;
 	/** Degrees the arm is turned to, or has to turn to for its next bite. */
+	UPROPERTY()
 	double Turn = 0;
 	/** Whether there is anything to cut from where it stands. */
+	UPROPERTY()
 	bool bBusy = false;
 
 	/** The room it takes. */

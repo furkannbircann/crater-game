@@ -23,7 +23,7 @@ static_assert(EKraterCrystal::Turquoise == 0 && EKraterCrystal::Gold == 1 && EKr
 namespace
 {
 	/** What a save begins with. */
-	constexpr uint32 Sign = 0x5254524B; // KRTR
+	constexpr uint32 SaveSign = 0x5254524B; // KRTR
 	/** Goes up with everything new that is kept, so that an older game, which would lose it, leaves the file alone. */
 	constexpr int32 Newest = 1;
 
@@ -96,7 +96,7 @@ bool FKraterSave::Write(const FString& File)
 	Pass(In);
 	FOodleCompressedArray::CompressTArray(Squeezed, Body, FOodleDataCompression::ECompressor::Kraken, FOodleDataCompression::ECompressionLevel::Fast);
 	FMemoryWriter Out(Bytes);
-	uint32 Head = Sign, Check = FCrc::MemCrc32(Squeezed.GetData(), Squeezed.Num());
+	uint32 Head = SaveSign, Check = FCrc::MemCrc32(Squeezed.GetData(), Squeezed.Num());
 	int32 Version = Newest;
 	Out << Head << Version << Check;
 	Bytes.Append(Squeezed);
@@ -120,7 +120,7 @@ bool FKraterSave::Read(TArray<uint8> Bytes)
 	int32 Version = 0;
 	FMemoryReader Start(Bytes);
 	Start << Head << Version << Check;
-	if (Start.IsError() || Head != Sign || Version > Newest)
+	if (Start.IsError() || Head != SaveSign || Version > Newest)
 	{
 		return false;
 	}

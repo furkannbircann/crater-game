@@ -6,14 +6,10 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 AKraterRig::AKraterRig()
 {
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.bStartWithTickEnabled = false;
-	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Speaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Speaker"));
 	Speaker->SetupAttachment(RootComponent);
 	Speaker->SetRelativeLocation(FVector(0, 0, 80));
@@ -32,7 +28,10 @@ UStaticMeshComponent* AKraterRig::AddPart(const TCHAR* Name, UStaticMesh* Model,
 void AKraterRig::BeginPlay()
 {
 	Super::BeginPlay();
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	if (IsTold())
+	{
+		Start(Stand);
+	}
 }
 
 void AKraterRig::Wire(UStaticMeshComponent* Part, int32 Count)
@@ -57,14 +56,17 @@ void AKraterRig::Shine(double Share, bool bBlink)
 
 void AKraterRig::Place(const FKraterStand& NewStand)
 {
-	Stand = NewStand;
-	SetActorLocationAndRotation(Stand.Foot * 100, FRotator(Stand.Lean.X, 0, -Stand.Lean.Y));
+	if (!IsTold())
+	{
+		Stand = NewStand;
+	}
+	SetActorLocationAndRotation(NewStand.Foot * 100, FRotator(NewStand.Lean.X, 0, -NewStand.Lean.Y));
 }
 
 void AKraterRig::Start(const FKraterStand& NewStand)
 {
 	Place(NewStand);
-	SetActorTickEnabled(true);
+	Go();
 }
 
 bool AKraterRig::IsInReach(const FVector& Place) const
@@ -94,6 +96,14 @@ bool AKraterRig::IsAboveSomebody() const
 
 void AKraterRig::Settle(float DeltaSeconds, double Slow)
 {
+	if (IsTold())
+	{
+		FKraterStand Now = Stand;
+		Now.Foot = ShownFoot.Show(Stand.Foot, DeltaSeconds);
+		Now.Lean = ShownLean.Show(Stand.Lean, DeltaSeconds);
+		Place(Now);
+		return;
+	}
 	UntilSettle -= DeltaSeconds;
 	if (bSettled && UntilSettle > 0)
 	{

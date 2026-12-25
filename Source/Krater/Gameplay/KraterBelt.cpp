@@ -385,16 +385,19 @@ void AKraterBelt::Tick(float DeltaSeconds)
 		FKraterBeltModel& Model = Models[Side];
 		TArray<double> Now;
 		TArray<FKraterBeltLine::FHopper> Hoppers;
+		TArray<FKraterLoad> Told;
 		bool bLoaded = !Line.Piles.IsEmpty();
 		if (!Line.Ends.IsEmpty())
 		{
 			Now.Add(Line.GetReach());
-			for (const FKraterRimHopper& Hopper : Crew.GetHoppers())
+			const TArray<FKraterRimHopper> All = Crew.GetHoppers();
+			Told.Reserve(All.Num());
+			for (const FKraterRimHopper& Hopper : All)
 			{
 				if (FKraterBelts::SideOf(Hopper.Along) == Side && Crew.Belt.Serves(Hopper.Along))
 				{
 					Now.Add(FKraterBelts::WayOf(Hopper.Along));
-					Hoppers.Add({ Now.Last(), Hopper.Load });
+					Hoppers.Add({ Now.Last(), Crew.HasAuthority() ? Hopper.Load : &Told.Add_GetRef(*Hopper.Load) }); // a friend's game takes nothing out of the host's
 					bLoaded |= Hopper.Load->Kg > 0.01;
 				}
 			}
@@ -404,6 +407,10 @@ void AKraterBelt::Tick(float DeltaSeconds)
 		{
 			Build(Side, 0, Line.GetReach(), MakeArrayView(Now).RightChop(1));
 			Model.Built = Now;
+			if (!Crew.HasAuthority()) // the host's game may have taken a length up, with all that lay on it
+			{
+				Line.Piles.RemoveAll([&Line](const FKraterPile& Pile) { return !Line.Serves(Line.GetWay(Pile)); });
+			}
 		}
 		if (Now.IsEmpty())
 		{

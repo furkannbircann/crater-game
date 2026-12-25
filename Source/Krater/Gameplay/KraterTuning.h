@@ -396,6 +396,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Save", meta = (ClampMin = 1))
 	float SaveSeconds = 20.f;
 
+	/** Seconds between two checks that a friend's game has the same ground as the host's. */
+	UPROPERTY(Config, EditAnywhere, Category = "Co-op", meta = (ClampMin = 1))
+	float GroundCheckSeconds = 30.f;
+
+	/** The share of a friend's connection that the ground may take while all of it is on its way. */
+	UPROPERTY(Config, EditAnywhere, Category = "Co-op", meta = (ClampMin = 0.05, ClampMax = 0.9))
+	float GroundShare = 0.5f;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

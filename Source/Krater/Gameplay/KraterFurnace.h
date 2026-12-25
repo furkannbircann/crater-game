@@ -51,7 +51,7 @@ public:
 	/** What it pays for a load, at the level the crew has bought. */
 	double GetPrice(const FKraterLoad& Load) const;
 
-	/** Burns a load and puts its price in the crew's money. */
+	/** Burns a load and puts its price in the crew's money. In a friend's game it only burns: the host's pays. */
 	void Burn(const FKraterLoad& Load);
 
 protected:

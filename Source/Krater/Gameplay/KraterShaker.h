@@ -20,6 +20,8 @@ class AKraterShaker : public AKraterRig
 public:
 	AKraterShaker();
 	virtual void Tick(float DeltaSeconds) override;
+	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 	virtual FVector GetWorkPlace() const override;
 
 	/** Shows where it would stand, in green or red, with posts around the ground it would break up. */
@@ -42,6 +44,8 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Weight;
 
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterShakerWork Work;
+	/** What a friend's game shows: it winds up by itself, and falls when the host's does. */
+	FKraterShakerWork Shown;
 };

@@ -25,14 +25,18 @@ class AKraterGround : public AActor
 public:
 	AKraterGround();
 
-	/** Puts the ground of a save back, before the game begins. False when that ground cannot be used. It is untouched then. */
-	bool Restore(const TArray<uint8>& Packed);
+	/** Puts back the ground of a save, or that of the host's game with what was done to it since it was packed. False when that ground cannot be used. It is untouched then. */
+	bool Restore(const TArray<uint8>& Packed, TConstArrayView<FKraterChange> Since = {});
+	/** Does what was done in the host's game, and lets the dust of that fly. */
+	void Follow(TConstArrayView<FKraterChange> Changes);
+	/** Told of everything that Dig and Loosen do to the ground. */
+	TMulticastDelegate<void(const FKraterChange&)> OnChanged;
 
 	/** Cuts a bite and redraws the chunks it changed. The one way into the ground, for every player and machine. The new surface carries nobody for a frame or two, unless it has to at once. */
 	FKraterBiteResult Dig(const FKraterBite& Bite, bool bSolidAtOnce = false);
 
-	/** Breaks up the firm ground in a ball without taking any away, and redraws it. In the field's metres. */
-	void Loosen(const FVector& Center, double Radius, int32 MaxLayer);
+	/** Breaks up the firm ground in a ball without taking any away, and redraws it. */
+	void Loosen(const FKraterBite& Where);
 
 	/** Finds the ground along a line, in world centimetres. OutHit is in the field's metres. */
 	bool Aim(const FVector& From, const FVector& Direction, float ReachMetres, FVector& OutHit) const;
@@ -58,6 +62,7 @@ public:
 	double GetLastRedrawMs() const { return LastRedrawMs; }
 
 protected:
+	virtual void PostInitializeComponents() override;
 	virtual void BeginPlay() override;
 
 private:
@@ -68,6 +73,8 @@ private:
 	UProceduralMeshComponent* AddMesh();
 	/** Draws the crystals in a space that the digging has come close to. */
 	void ShowCrystals(const FBox& Space);
+	/** Takes away the crystals that a bite has dug, and draws those that it has come close to. */
+	void ShowCrystals(const FKraterBiteResult& Result);
 
 	/** The material the ground's textures go into. It draws cracks where the ground is loose. */
 	UPROPERTY()

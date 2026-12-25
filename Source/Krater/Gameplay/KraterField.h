@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KraterLoad.h"
+#include "KraterField.generated.h"
 
 class UKraterTuning;
 
@@ -45,13 +46,32 @@ struct FKraterCrystal
 };
 
 /** One bite out of the ground. Everything a second player's game needs to cut the same hole. */
+USTRUCT()
 struct FKraterBite
 {
+	GENERATED_BODY()
+
 	/** In metres, on the field's own axes. */
+	UPROPERTY()
 	FVector Center = FVector::ZeroVector;
+	UPROPERTY()
 	float Radius = 0.f;
 	/** Hardest layer the tool breaks. Where the ground is loose it breaks the next one too. */
+	UPROPERTY()
 	int32 MaxLayer = 0;
+};
+
+/** One thing that was done to the ground, as a friend's game is told of it. */
+USTRUCT()
+struct FKraterChange
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FKraterBite Where;
+	/** Whether the ground there was broken up, and not taken away. */
+	UPROPERTY()
+	bool bLoosens = false;
 };
 
 /** What a bite did. */
@@ -130,6 +150,11 @@ public:
 	int32 CountFirm(const FVector& Center, double Radius, int32 MaxLayer) const;
 	/** Whether the ground at a point is broken up. */
 	bool IsLoose(const FVector& P) const;
+
+	/** Does what was done to another field. */
+	FKraterBiteResult Follow(const FKraterChange& Change);
+	/** A number for all of this ground: two fields with the same one are the same to the last bit. */
+	uint64 Hash() const;
 
 	/** Metres to the surface, above zero inside the ground. */
 	double Sample(const FVector& P) const;

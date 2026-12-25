@@ -12,6 +12,7 @@
 #include "KraterSky.h"
 #include "KraterVendor.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -27,25 +28,46 @@ AKraterPitGameMode::AKraterPitGameMode()
 void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
-	UWorld* World = GetWorld();
-	AKraterGround* Ground = World->SpawnActor<AKraterGround>();
-	World->SpawnActor<AKraterSky>();
-	World->SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
-	World->SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
-	World->SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);
-	World->SpawnActor<AKraterBelt>();
-	// Inside the claim, so the first stroke already digs, looking over it
-	Start = World->SpawnActor<APlayerStart>(FVector(0, -2180, 100), FRotator(0, 90, 0));
-	World->SpawnActor<AKraterKeeper>()->Open(*Ground);
+	BuildCamp(*GetWorld());
+	// Inside the claim, so the first stroke already digs, looking over it. Friends come when that place may be gone: they start where nobody can dig
+	for (const FVector& Place : { FVector(0, -2180, 100), FVector(-150, -2390, 110), FVector(150, -2390, 110), FVector(300, -2390, 110) })
+	{
+		Starts.Add(GetWorld()->SpawnActor<APlayerStart>(Place, FRotator(0, 90, 0)));
+	}
+}
+
+void AKraterPitGameMode::BuildCamp(UWorld& World)
+{
+	AKraterGround* Ground = World.SpawnActor<AKraterGround>();
+	World.SpawnActor<AKraterSky>();
+	World.SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterBelt>();
+	if (World.GetNetMode() != NM_Client) // the dig belongs to the host
+	{
+		World.SpawnActor<AKraterKeeper>()->Open(*Ground);
+	}
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterDemo")))
 	{
-		World->SpawnActor<AKraterDemo>();
+		World.SpawnActor<AKraterDemo>();
 	}
 #endif
 }
 
 AActor* AKraterPitGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
-	return Start ? Start.Get() : Super::ChoosePlayerStart_Implementation(Player);
+	const APlayerController* Own = Cast<APlayerController>(Player);
+	if (Own && Own->IsLocalController())
+	{
+		return Starts[0];
+	}
+	LastStart = LastStart % (Starts.Num() - 1) + 1;
+	return Starts[LastStart];
+}
+
+bool AKraterPitGameMode::AllowCheats(APlayerController* Player)
+{
+	return Player && Player->IsLocalController();
 }

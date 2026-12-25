@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "KraterPitGameMode.generated.h"
 
-/** Builds the pit in an empty level: ground, sky, furnace, workbench, machine seller and a place to start. Then goes on with the dig that was kept, if there is one. */
+/** Builds the pit in an empty level: ground, sky, furnace, workbench, machine seller and the places to start. Then goes on with the dig that was kept, if there is one. */
 UCLASS()
 class AKraterPitGameMode : public AGameModeBase
 {
@@ -14,8 +14,15 @@ public:
 	AKraterPitGameMode();
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+	/** Only the player whose game this is may cheat. */
+	virtual bool AllowCheats(APlayerController* Player) override;
+
+	/** Builds all that stands in the pit from the start. A friend's game builds it too, so none of it has to be sent: docs/superpowers/specs/2026-12-25-coop-design.md. */
+	static void BuildCamp(UWorld& World);
 
 private:
+	/** The first one is for the player whose game this is, the others for friends in turn. */
 	UPROPERTY(Transient)
-	TObjectPtr<AActor> Start;
+	TArray<TObjectPtr<AActor>> Starts;
+	int32 LastStart = 0;
 };

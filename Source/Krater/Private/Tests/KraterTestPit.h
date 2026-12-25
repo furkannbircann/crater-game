@@ -54,6 +54,39 @@ namespace KraterTest
 		}
 	};
 
+	inline AKraterGameState& CrewOf(const UWorld& World) { return *World.GetGameStateChecked<AKraterGameState>(); }
+	inline AKraterGround& GroundOf(const UWorld& World) { return *CastChecked<AKraterGround>(UGameplayStatics::GetActorOfClass(&World, AKraterGround::StaticClass())); }
+
+	template <typename T, typename P>
+	T* Build(TArray<TObjectPtr<T>>& Among, UWorld& World, const P& Place)
+	{
+		Among.Add(World.SpawnActor<T>());
+		Among.Last()->Start(Place);
+		return Among.Last();
+	}
+
+	/** Puts up one of an EKraterMachine and sets it to work, each where the others leave room for it. False when this does not know the machine. */
+	inline bool BuildOne(UWorld& World, int32 Machine)
+	{
+		AKraterGameState& Crew = CrewOf(World);
+		const FKraterField& Field = GroundOf(World).GetField();
+		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>());
+		switch (Machine)
+		{
+		case EKraterMachine::Hoist: Build(Crew.Hoists, World, Spot); return true;
+		case EKraterMachine::Belt: Crew.Belt.Lines[FKraterBelts::SideOf(Spot.Along)].Lay(FKraterBelts::WayOf(Spot.Along)); return true;
+		case EKraterMachine::Shaker: Build(Crew.Shakers, World, FKraterStand::On(Field, FVector(-8, 0, 1), {})); return true;
+		case EKraterMachine::Bore: Build(Crew.Bores, World, FKraterStand::On(Field, FVector(Spot.Bucket, 1), {})); return true;
+		case EKraterMachine::Mole:
+		{
+			AKraterMole* Mole = Build(Crew.Moles, World, FKraterMoleSpot::Plan(FVector2D(27, 5)));
+			Mole->Send(Mole->Plan(FVector(12, 5, -7)));
+			return true;
+		}
+		default: return false;
+		}
+	}
+
 	/** The game itself, without a player until one joins. */
 	struct FPit : FTestWorldWrapper
 	{
@@ -62,8 +95,8 @@ namespace KraterTest
 			CreateTestWorld(EWorldType::Game);
 			BeginPlayInTestWorld();
 		}
-		AKraterGameState& Crew() const { return *GetTestWorld()->GetGameStateChecked<AKraterGameState>(); }
-		AKraterGround& Ground() const { return *CastChecked<AKraterGround>(UGameplayStatics::GetActorOfClass(GetTestWorld(), AKraterGround::StaticClass())); }
+		AKraterGameState& Crew() const { return CrewOf(*GetTestWorld()); }
+		AKraterGround& Ground() const { return GroundOf(*GetTestWorld()); }
 		/** Lets a player in, who hangs in the air: the ground they stand on is made solid in real time, and a test runs faster than that. */
 		AKraterDigger& Join() const
 		{
@@ -77,30 +110,9 @@ namespace KraterTest
 		template <typename T, typename P>
 		T* Build(TArray<TObjectPtr<T>>& Among, const P& Place)
 		{
-			Among.Add(GetTestWorld()->SpawnActor<T>());
-			Among.Last()->Start(Place);
-			return Among.Last();
+			return KraterTest::Build(Among, *GetTestWorld(), Place);
 		}
-		/** Puts up one of an EKraterMachine and sets it to work, each where the others leave room for it. False when this does not know the machine. */
-		bool BuildOne(int32 Machine)
-		{
-			const FKraterField& Field = Ground().GetField();
-			const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>());
-			switch (Machine)
-			{
-			case EKraterMachine::Hoist: Build(Crew().Hoists, Spot); return true;
-			case EKraterMachine::Belt: Crew().Belt.Lines[FKraterBelts::SideOf(Spot.Along)].Lay(FKraterBelts::WayOf(Spot.Along)); return true;
-			case EKraterMachine::Shaker: Build(Crew().Shakers, FKraterStand::On(Field, FVector(-8, 0, 1), {})); return true;
-			case EKraterMachine::Bore: Build(Crew().Bores, FKraterStand::On(Field, FVector(Spot.Bucket, 1), {})); return true;
-			case EKraterMachine::Mole:
-			{
-				AKraterMole* Mole = Build(Crew().Moles, FKraterMoleSpot::Plan(FVector2D(27, 5)));
-				Mole->Send(Mole->Plan(FVector(12, 5, -7)));
-				return true;
-			}
-			default: return false;
-			}
-		}
+		bool BuildOne(int32 Machine) { return KraterTest::BuildOne(*GetTestWorld(), Machine); }
 		void Run(double Seconds)
 		{
 			for (double Time = 0; Time < Seconds - 0.05; Time += 0.1)

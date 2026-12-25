@@ -41,6 +41,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void PawnClientRestart() override;
 	virtual void Landed(const FHitResult& Hit) override;
+	/** A player never belongs to what they stand on: it has no name that the other games know, so a place relative to it would mean nothing there. */
+	virtual void SetBase(FMovementBaseInterfaceData* NewBase, const FName BoneName = NAME_None, bool bNotifyActor = true) override;
+	using ACharacter::SetBase;
 
 	/** Starts or stops digging where the player looks. */
 	void SetDigging(bool bOn) { bDigging = bOn; }
@@ -108,6 +111,11 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 private:
+	/**
+	 * Tells a friend in the host's game that their hands cannot do this yet, and whether that is so.
+	 * shortcut: friends only walk and look, until steps 2 and 3 of docs/superpowers/specs/2026-12-25-coop-design.md
+	 */
+	bool IsOnlyVisiting();
 	void Bite();
 	/** What the left button does with a machine in hand: builds it, or sends the mole. */
 	void Build();

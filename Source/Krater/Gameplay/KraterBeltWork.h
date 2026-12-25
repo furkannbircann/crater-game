@@ -46,10 +46,10 @@ struct FKraterBeltLine
 	/** How far out each length reaches, the nearest first. */
 	UPROPERTY(SaveGame)
 	TArray<double> Ends;
-	/** Metres the rubber has run. */
-	UPROPERTY(SaveGame)
+	/** Metres the rubber has run. This and what lies on it is told once, when a friend comes: after that it goes by itself in every game. */
+	UPROPERTY(SaveGame, NotReplicated)
 	double Run = 0;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, NotReplicated)
 	TArray<FKraterPile> Piles;
 
 	double GetReach() const { return Ends.IsEmpty() ? 0 : Ends.Last(); }

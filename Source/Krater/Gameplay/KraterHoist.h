@@ -1,12 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
 #include "KraterHoistWork.h"
+#include "KraterMachine.h"
 #include "KraterShapes.h"
 #include "KraterHoist.generated.h"
 
-class AKraterGround;
 class UKraterSpeaker;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -49,13 +48,15 @@ struct FKraterHoistModel
  * Implements design/game-brief.md, Features: "Kademeli otomasyon: kovalı vinç".
  */
 UCLASS()
-class AKraterHoist : public AActor
+class AKraterHoist : public AKraterMachine
 {
 	GENERATED_BODY()
 
 public:
 	AKraterHoist();
 	virtual void Tick(float DeltaSeconds) override;
+	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 
 	/** Puts it on a spot and starts it. */
 	void Start(const FKraterHoistSpot& NewSpot);
@@ -92,18 +93,19 @@ private:
 	TArray<TObjectPtr<UStaticMesh>> Pieces;
 	UPROPERTY(Transient)
 	FKraterHoistModel Model;
-	UPROPERTY(Transient)
-	TObjectPtr<AKraterGround> Ground;
 	/** What a preview shows on top of the hoist: the ring it would collect from, and the line its bucket comes down along. */
 	UPROPERTY(Transient)
 	FKraterSketch Sketch;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Plumb;
 
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterHoistSpot Spot;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterHoistWork Work;
+	/** In a friend's game: what was told until the last frame, and the height of the bucket and how far it has run in, as they are shown. */
+	FKraterHoistWork Known;
+	TKraterEase<FVector2D> Shown;
 	float LumpTime = 0;
 	/** How fast the winch turns, as a share of its full speed. */
 	float Winding = 0;

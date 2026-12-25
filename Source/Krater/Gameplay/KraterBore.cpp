@@ -118,7 +118,7 @@ void AKraterBore::Tick(float DeltaSeconds)
 		Ground->GetDust()->Spray.Burst(Ground->GetActorTransform().TransformPosition(Here * 100), FVector::UpVector, Ground->GetColour(At - FVector(0, 0, 0.1)), Amount);
 	};
 	FKraterBite Bite;
-	if (Work.Run(Seconds, Field, Stand.Foot, Power, IsFree, Bite))
+	if (!IsTold() && Work.Run(Seconds, Field, Stand.Foot, Power, IsFree, Bite)) // in a friend's game the ground itself shows the dust of a bite
 	{
 		const FKraterBiteResult Result = Ground->Dig(Bite);
 		Work.Take(Result, Power);

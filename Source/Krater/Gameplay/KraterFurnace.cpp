@@ -136,5 +136,9 @@ void AKraterFurnace::Burn(const FKraterLoad& Load)
 		Speaker->Play(EKraterSound::Flare);
 	}
 	Fire.Feed(Load.Kg);
-	GetWorld()->GetGameStateChecked<AKraterGameState>()->Money += GetPrice(Load);
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	if (Crew.HasAuthority())
+	{
+		Crew.Money += GetPrice(Load);
+	}
 }

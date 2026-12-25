@@ -72,6 +72,7 @@ AKraterDigger::AKraterDigger()
 	Movement->SetWalkableFloorAngle(Tune.WalkableAngle);
 	Movement->AirControl = 0.6f;
 	Movement->BrakingDecelerationWalking = 2400.f;
+	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn; // a friend whose place is taken would wait for a body forever
 }
 
 void AKraterDigger::BeginPlay()
@@ -88,6 +89,21 @@ void AKraterDigger::BeginPlay()
 	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
 	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
 	Vendor = Cast<AKraterVendor>(UGameplayStatics::GetActorOfClass(this, AKraterVendor::StaticClass()));
+}
+
+void AKraterDigger::SetBase(FMovementBaseInterfaceData* NewBase, const FName BoneName, bool bNotifyActor)
+{
+	Super::SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr), NAME_None, bNotifyActor);
+}
+
+bool AKraterDigger::IsOnlyVisiting()
+{
+	if (!IsNetMode(NM_Client))
+	{
+		return false;
+	}
+	Say(TEXT("Arkadaşının çukurunda şimdilik yalnızca gezebilirsin"), true, 4);
+	return true;
 }
 
 void AKraterDigger::PawnClientRestart()
@@ -162,12 +178,12 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		{
 			Build();
 		}
-		else
+		else if (!IsOnlyVisiting())
 		{
 			SetDigging(true);
 		}
 	});
-	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Use(); });
+	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { if (!IsOnlyVisiting()) { Use(); } });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetDigging(false); });
 	const auto OnPress = [&](std::initializer_list<FKey> Pressed, TFunction<void()> Then)
 	{
@@ -178,12 +194,16 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		}
 		Input->BindActionValueLambda(New, ETriggerEvent::Started, [Then](const FInputActionValue&) { Then(); });
 	};
-	OnPress({ EKeys::Four }, [this] { Builder->Take(); });
+	OnPress({ EKeys::Four }, [this] { if (!IsOnlyVisiting()) { Builder->Take(); } });
 	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
 	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
-	OnPress({ EKeys::X }, [this] { TakeDown(); });
+	OnPress({ EKeys::X }, [this] { if (!IsOnlyVisiting()) { TakeDown(); } });
 	OnPress({ EKeys::F }, [this]
 	{
+		if (IsOnlyVisiting())
+		{
+			return;
+		}
 		if (Builder->Guide())
 		{
 			SetDigging(false);
@@ -250,13 +270,21 @@ void AKraterDigger::OnLook(const FInputActionValue& Value)
 
 void AKraterDigger::SetRunning(bool bOn)
 {
+	if (bOn && IsOnlyVisiting()) // the host's game would not know of it, and pull them back
+	{
+		return;
+	}
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	GetCharacterMovement()->MaxWalkSpeed = Tune.Walk * (bOn ? Tune.RunFactor : 1.f) * 100;
 }
 
 void AKraterDigger::SetJumping(bool bOn)
 {
-	bJumping = bOn;
+	if (bOn && GetCharacterMovement()->IsFalling() && IsOnlyVisiting())
+	{
+		return;
+	}
+	bJumping = bOn && !IsNetMode(NM_Client); // a friend jumps, and has no jetpack yet
 	if (bOn)
 	{
 		Jump();
@@ -270,6 +298,13 @@ void AKraterDigger::SetJumping(bool bOn)
 void AKraterDigger::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const bool bOwn = IsLocallyControlled();
+	Lamp->SetVisibility(bOwn);
+	if (!bOwn)
+	{
+		Tool->SetHiddenInGame(true, true); // shortcut: the others are not seen, until step 2 of docs/superpowers/specs/2026-12-25-coop-design.md
+		return;
+	}
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
@@ -338,10 +373,6 @@ void AKraterDigger::Tick(float DeltaSeconds)
 
 void AKraterDigger::Sound(float DeltaSeconds)
 {
-	if (!IsLocallyControlled())
-	{
-		return;
-	}
 	Strain = FMath::FInterpTo(Strain, Hardness, DeltaSeconds, 6.f);
 	const FKraterHum Hum = UKraterTool::Hum(Crew().Upgrades.Level[EKraterUpgrade::Tool], Tool->GetRun(), Strain);
 	for (const EKraterSound Kind : { EKraterSound::Drill, EKraterSound::Laser, EKraterSound::Ion, EKraterSound::Gravity, EKraterSound::Singularity })
@@ -382,7 +413,7 @@ void AKraterDigger::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
 	const float Speed = -GetCharacterMovement()->Velocity.Z / 100;
-	if (Speed > 3) // not every bump in the ground
+	if (Speed > 3 && IsLocallyControlled()) // not every bump in the ground
 	{
 		Ears->Play(EKraterSound::Land, FMath::GetMappedRangeValueClamped(FVector2f(3, 14), FVector2f(0.35f, 1.2f), Speed));
 	}
@@ -426,7 +457,7 @@ void AKraterDigger::Bite()
 	{
 		return;
 	}
-	const bool bSuper = Crew().bCheat[EKraterCheat::Tool];
+	const bool bSuper = Crew().bCheat[EKraterCheat::Tool] != 0;
 	Cooldown = StrokeTime = bSuper ? Tune.CheatToolTime : Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Level, Tune.ToolTime.Num()) - 1];
 	const double Room = GetBagCap() - Bag.Kg;
 	if (Room <= 0.5)

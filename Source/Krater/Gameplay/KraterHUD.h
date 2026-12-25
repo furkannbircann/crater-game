@@ -31,6 +31,8 @@ private:
 	EKraterShop Open{};
 	/** Hears the word that opens the cheats. */
 	TSharedPtr<class IInputProcessor> Word;
+	/** Covers the view of a friend whose ground is still on its way from the host's game. False when there is nothing to wait for. */
+	bool ShowWaiting();
 	void ShowScreens(class AKraterDigger* Digger);
 	void AddCheats(class AKraterDigger* Digger);
 	/** What to do next, and whether it can be done now. */

@@ -37,10 +37,16 @@ struct FKraterShakerWork
 	double Weight = 0;
 	bool bFalls = false;
 	/** Whether it is wound up and finds nothing to break. */
+	UPROPERTY()
 	bool bWaits = false;
+	/** Goes up every time it lets the weight fall, so that a friend's game sees each of them. */
+	UPROPERTY()
+	uint8 Falls = 0;
 
 	/** Goes on for a moment. HasWork is asked now and then while it is wound up. True in the moment it strikes. */
 	bool Run(double Seconds, const FKraterShakerPower& Power, TFunctionRef<bool()> HasWork);
+	/** Lets the weight fall from the top. */
+	void Fall();
 
 private:
 	double Falling = 0;

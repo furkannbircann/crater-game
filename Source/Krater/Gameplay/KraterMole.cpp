@@ -13,7 +13,6 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -33,9 +32,6 @@ namespace
 
 AKraterMole::AKraterMole()
 {
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.bStartWithTickEnabled = false;
-	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	const auto Add = [this](const FString& Name, UStaticMesh* Model, USceneComponent* Parent, const FVector& At = FVector::ZeroVector)
 	{
 		UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(*Name);
@@ -111,7 +107,6 @@ AKraterMole::AKraterMole()
 void AKraterMole::BeginPlay()
 {
 	Super::BeginPlay();
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
 	const auto Wire = [this](UStaticMeshComponent* Part, int32 Slot, const TCHAR* Colour)
 	{
 		UMaterialInstanceDynamic* Lamp = CastChecked<UMaterialInstanceDynamic>(UKraterShapes::Paint(this, FColor::FromHex(Colour), 0, 0.5f));
@@ -133,6 +128,11 @@ void AKraterMole::BeginPlay()
 	CastChecked<UMaterialInstanceDynamic>(Tunnels->GetMaterial(0))->SetVectorParameterValue(TEXT("Colour"), FLinearColor(0.08f, 0.45f, 1.f)); // blue is what no ground here is
 	PlannedPaint = UMaterialInstanceDynamic::Create(Planned->GetMaterial(0), this);
 	Planned->SetMaterial(0, PlannedPaint);
+	if (IsTold())
+	{
+		ShownDriven.Show(Work.Driven, 0);
+		Start(Spot);
+	}
 }
 
 FKraterMolePower AKraterMole::GetPower() const
@@ -155,9 +155,12 @@ FKraterLoad AKraterMole::TakeAll()
 
 void AKraterMole::Place(const FKraterMoleSpot& NewSpot)
 {
-	Spot = NewSpot;
+	if (!IsTold())
+	{
+		Spot = NewSpot;
+		Work.Start(Spot);
+	}
 	SetActorLocationAndRotation(FVector(Spot.Stand, 0) * 100, FRotator(0, Spot.Face, 0));
-	Work.Start(Spot);
 	Pose(0);
 	UKraterShapes::Fill(Pile, 0, FVector2D::ZeroVector, FVector2D::ZeroVector);
 }
@@ -165,7 +168,7 @@ void AKraterMole::Place(const FKraterMoleSpot& NewSpot)
 void AKraterMole::Start(const FKraterMoleSpot& NewSpot)
 {
 	Place(NewSpot);
-	SetActorTickEnabled(true);
+	Go();
 }
 
 void AKraterMole::Resume()
@@ -180,6 +183,11 @@ void AKraterMole::Preview(const FKraterMoleSpot& NewSpot, bool bCanStand)
 {
 	Place(NewSpot);
 	Sketch.Show(this, bCanStand, Ground->GetField(), FVector(FVector2D(Spot.Home) + Spot.Inward * 1.6, 0), 1.5);
+}
+
+FVector AKraterMole::GetFront() const
+{
+	return Front->GetComponentLocation();
 }
 
 bool AKraterMole::IsInReach(const FVector& Where) const
@@ -241,17 +249,23 @@ void AKraterMole::HideMap()
 void AKraterMole::Pose(float DeltaSeconds)
 {
 	// It drives along its tunnel, and over the floor where somebody has dug that away under it
-	FVector Spine[3] = { Work.At(), Work.At(JointAt), Work.At(TailAt) };
+	constexpr double Behind[3] = { 0, JointAt, TailAt };
+	FVector At[3];
 	for (int32 N = 0; N < 3; N++)
 	{
-		const double Floor = Ground->GetField().TopAt(Spine[N].X, Spine[N].Y, Spine[N].Z), Below = Spine[N].Z - Floor - FKraterMoleWork::Half;
+		if (!IsTold())
+		{
+			Spine[N] = Work.At(Behind[N]);
+		}
+		At[N] = IsTold() ? ShownSpine[N].Show(Spine[N], DeltaSeconds) : Spine[N];
+		const double Floor = Ground->GetField().TopAt(At[N].X, At[N].Y, At[N].Z), Below = At[N].Z - Floor - FKraterMoleWork::Half;
 		Sunk[N] = FMath::FInterpConstantTo(Sunk[N], Below > 0.4 ? Below + 0.2 : 0.0, DeltaSeconds, 5.0);
-		Spine[N].Z -= Sunk[N];
+		At[N].Z -= Sunk[N];
 	}
-	const FVector Ahead = (Spine[0] - Spine[1]).GetSafeNormal(), Joint = Spine[0] - Ahead * JointAt;
-	Front->SetWorldLocationAndRotation(Spine[0] * 100, FRotationMatrix::MakeFromXZ(Ahead, FVector::UpVector).Rotator());
-	Rear->SetWorldLocationAndRotation(Joint * 100, FRotationMatrix::MakeFromXZ(Joint - Spine[2], FVector::UpVector).Rotator());
-	const FQuat Spin(FVector::YAxisVector, FMath::Fmod(Work.Driven / WheelRadius, UE_DOUBLE_TWO_PI));
+	const FVector Ahead = (At[0] - At[1]).GetSafeNormal(), Joint = At[0] - Ahead * JointAt;
+	Front->SetWorldLocationAndRotation(At[0] * 100, FRotationMatrix::MakeFromXZ(Ahead, FVector::UpVector).Rotator());
+	Rear->SetWorldLocationAndRotation(Joint * 100, FRotationMatrix::MakeFromXZ(Joint - At[2], FVector::UpVector).Rotator());
+	const FQuat Spin(FVector::YAxisVector, FMath::Fmod((IsTold() ? ShownDriven.Get() : Work.Driven) / WheelRadius, UE_DOUBLE_TWO_PI));
 	for (int32 N = 0; N < Wheels.Num(); N++)
 	{
 		Wheels[N]->SetRelativeRotation(FQuat(FVector::XAxisVector, FMath::DegreesToRadians(N % 2 ? WheelLean : -WheelLean)) * Spin);
@@ -297,10 +311,13 @@ void AKraterMole::Tick(float DeltaSeconds)
 	const FKraterMolePower Power = GetPower();
 	const FKraterField& Field = Ground->GetField();
 	const TArray<FVector> Feet = GetWorld()->GetGameStateChecked<AKraterGameState>()->GetFeet();
-	const double Was = Work.Driven, HopperWas = Work.Hopper.Kg;
-	Work.bBlocked = IsBlocked();
+	const double Was = IsTold() ? ShownDriven.Get() : Work.Driven, HopperWas = Work.Hopper.Kg;
+	if (!IsTold())
+	{
+		Work.bBlocked = IsBlocked();
+	}
 	FKraterBite Bite;
-	if (Work.Run(Seconds, Field, Power, GetHopperCap() - Work.Hopper.Kg, Feet, Bite))
+	if (!IsTold() && Work.Run(Seconds, Field, Power, GetHopperCap() - Work.Hopper.Kg, Feet, Bite)) // in a friend's game the ground itself shows the dust of a bite
 	{
 		const FVector Way = Work.Heading();
 		const FLinearColor Colour = Ground->GetColour(Bite.Center);
@@ -312,9 +329,10 @@ void AKraterMole::Tick(float DeltaSeconds)
 			Ground->GetDust()->Spray.Burst(Ground->GetActorTransform().TransformPosition((Bite.Center + Side) * 100), -Way, Colour, 0.8f);
 		}
 	}
+	const double Driven = IsTold() ? ShownDriven.Show(Work.Driven, Seconds) : Work.Driven;
 	const bool bDigs = Work.State == FKraterMoleWork::Digs && !Work.bBlocked, bPours = Work.State == FKraterMoleWork::Pours;
 	Cutting = FMath::FInterpTo(Cutting, bDigs ? 1.f : 0.f, DeltaSeconds, 2.f);
-	Rolling = FMath::FInterpTo(Rolling, FMath::Abs(Work.Driven - Was) > 1e-6 ? bDigs ? 0.7f : 1.f : 0.f, DeltaSeconds, 4.f);
+	Rolling = FMath::FInterpTo(Rolling, FMath::Abs(Driven - Was) > 1e-6 ? bDigs ? 0.7f : 1.f : 0.f, DeltaSeconds, 4.f);
 	Pose(DeltaSeconds);
 
 	UntilLook -= DeltaSeconds;
@@ -332,7 +350,7 @@ void AKraterMole::Tick(float DeltaSeconds)
 	Speaker->Run(EKraterSound::Grind, Cutting > 0.02f ? 0.4f * Cutting * Clear : 0, 0.6f * FMath::Square(2 - Drift), Below);
 
 	// Out of its tail, up the elevator and down the spout
-	const bool bFlows = Work.Hopper.Kg > HopperWas;
+	const bool bFlows = IsTold() ? bPours && Work.Load.Kg > 0.01 && Work.Hopper.Kg < GetHopperCap() : Work.Hopper.Kg > HopperWas;
 	Speaker->Run(EKraterSound::Winch, bFlows ? 0.4f : 0, 1.15f);
 	UntilPour -= DeltaSeconds;
 	if (bFlows && UntilPour <= 0)
@@ -362,5 +380,5 @@ void AKraterMole::Tick(float DeltaSeconds)
 	Lamps[Status]->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor::FromSRGBColor(FColor::FromHex(bNeedsSomebody ? "ffa02e" : "3dff7a")));
 	Light(Status, bNeedsSomebody ? 6 * Blink : 5);
 	Light(Floodlights, 5);
-	Light(Beacon, !bRests && !bPours && Work.Nodes[0].Place.Equals(Work.At(), 9) ? 7 * Blink : 0); // it comes or goes
+	Light(Beacon, !bRests && !bPours && Spot.Home.Equals(Spine[0], 9) ? 7 * Blink : 0); // it comes or goes
 }

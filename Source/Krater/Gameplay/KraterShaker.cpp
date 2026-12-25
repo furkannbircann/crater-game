@@ -35,6 +35,7 @@ void AKraterShaker::BeginPlay()
 {
 	Super::BeginPlay();
 	Wire(Frame, ShakerLamps);
+	Shown = Work;
 }
 
 void AKraterShaker::Preview(const FKraterStand& NewStand, bool bCanStand)
@@ -69,7 +70,10 @@ FVector AKraterShaker::GetWorkPlace() const
 void AKraterShaker::Strike(const FKraterShakerPower& Power)
 {
 	const FVector Foot = GetWorkPlace();
-	Ground->Loosen(Foot, Power.Radius, Power.MaxLayer);
+	if (!IsTold())
+	{
+		Ground->Loosen({ Foot, float(Power.Radius), Power.MaxLayer });
+	}
 	Speaker->Play(EKraterSound::Strike);
 	const FKraterField& Field = Ground->GetField();
 	constexpr int32 Bursts = 12;
@@ -102,14 +106,20 @@ void AKraterShaker::Tick(float DeltaSeconds)
 	{
 		Settle(Seconds, 8);
 	}
-	const auto HasWork = [&] { return bSettled && Ground->GetField().CountFirm(GetWorkPlace(), Power.Radius, Power.MaxLayer) >= LeastFirm; };
-	const double Was = Work.Weight;
-	if (Work.Run(Seconds, Power, HasWork))
+	FKraterShakerWork& Now = IsTold() ? Shown : Work;
+	if (Now.Falls != Work.Falls)
+	{
+		Now.Fall();
+		Now.Falls = Work.Falls;
+	}
+	const auto HasWork = [&] { return !IsTold() && bSettled && Ground->GetField().CountFirm(GetWorkPlace(), float(Power.Radius), Power.MaxLayer) >= LeastFirm; };
+	const double Was = Now.Weight;
+	if (Now.Run(Seconds, Power, HasWork))
 	{
 		Strike(Power);
 	}
-	const bool bWinds = !Work.bFalls && Work.Weight > Was;
-	Speaker->Run(EKraterSound::Winch, bWinds ? 0.3f : 0, 0.55f + 0.25f * Work.Weight);
-	Weight->SetRelativeLocation(FVector(0, 0, Work.Weight * WeightRise * 100));
-	Shine(Work.Weight, Work.bWaits);
+	const bool bWinds = !Now.bFalls && Now.Weight > Was;
+	Speaker->Run(EKraterSound::Winch, bWinds ? 0.3f : 0, 0.55f + 0.25f * Now.Weight);
+	Weight->SetRelativeLocation(FVector(0, 0, Now.Weight * WeightRise * 100));
+	Shine(Now.Weight, Work.bWaits);
 }

@@ -27,6 +27,43 @@ namespace
 	}
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundHashTest, "Krater.Ground.ItsNumberTellsTwoDigsApart", KraterTest::Kind)
+bool FKraterGroundHashTest::RunTest(const FString& Parameters)
+{
+	// Arrange: the same dig twice, once as the changes that a friend's game is told
+	const TArray<FKraterBite> Bites = MakeBites(200, EKraterLayer::VoidGlass);
+	FKraterField Field = KraterTest::MakeGround(), Told = KraterTest::MakeGround(), Later = KraterTest::MakeGround();
+	const uint64 Untouched = Field.Hash();
+	for (int32 N = 0; N < Bites.Num(); N++)
+	{
+		const bool bLoosens = N % 5 == 4;
+		if (bLoosens)
+		{
+			Field.Loosen(Bites[N].Center, Bites[N].Radius, Bites[N].MaxLayer);
+		}
+		else
+		{
+			Field.Dig(Bites[N]);
+		}
+		Told.Follow({ Bites[N], bLoosens });
+	}
+
+	// Act
+	const double Start = FPlatformTime::Seconds();
+	const uint64 Number = Field.Hash();
+	AddInfo(FString::Printf(TEXT("it takes %.2f ms"), (FPlatformTime::Seconds() - Start) * 1000));
+
+	// Assert
+	TestTrue(TEXT("a dig has another number than none"), Number != Untouched);
+	TestTrue(TEXT("the same changes give the same number"), Told.Hash() == Number);
+	TestTrue(TEXT("and so does the packed ground"), Later.Unpack(Field.Pack()) && Later.Hash() == Number);
+	Told.Follow({ { FVector(6, 4, -1), 3, EKraterLayer::BlueRock }, true });
+	TestTrue(TEXT("ground that is only looser has another one"), Told.Hash() != Number);
+	Later.Dig({ FVector(-15, 12, 0), 0.6f, EKraterLayer::VoidGlass });
+	TestTrue(TEXT("one bite more gives another one"), Later.Hash() != Number);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundChunksTest, "Krater.Ground.OnlyChangedChunksAreRedrawn", KraterTest::Kind)
 bool FKraterGroundChunksTest::RunTest(const FString& Parameters)
 {

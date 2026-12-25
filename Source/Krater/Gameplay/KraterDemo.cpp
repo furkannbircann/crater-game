@@ -13,7 +13,13 @@
 #include "KraterSite.h"
 #include "KraterTuning.h"
 #include "AudioDevice.h"
+#include "Camera/CameraActor.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
+#include "Engine/PointLight.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -192,6 +198,11 @@ void AKraterDemo::Quit() const
 void AKraterDemo::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const bool bCoop = FParse::Param(FCommandLine::Get(), TEXT("KraterCoop"));
+	if (bCoop && GetNetMode() == NM_Standalone)
+	{
+		return; // the dig that a friend's game shows until it has found the host's
+	}
 	if (!Digger)
 	{
 		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
@@ -199,8 +210,12 @@ void AKraterDemo::Tick(float DeltaSeconds)
 		if (!Digger || !Digger->GetGround())
 		{
 			Digger = nullptr;
+			StepTime += DeltaSeconds;
+			if (bCoop) { ShootAt(2.5f, TEXT("waiting")); }
 			return;
 		}
+		StepTime = 0;
+		ShotTime = -1;
 		StepStart = Digger->GetActorLocation();
 		Digger->SetVolume(GetDefault<UKraterTuning>()->Volume, false); // not the one this player likes
 		Record(FString());
@@ -265,6 +280,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCrowd")))
 	{
 		PlayCrowd();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")))
+	{
+		PlayCoop();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterKept")))
@@ -540,7 +560,7 @@ void AKraterDemo::PlayCheats()
 		ShootAt(4, TEXT("on"));
 		if (StepTime > 5)
 		{
-			Check(TEXT("all four are on"), !MakeArrayView(Crew.bCheat).Contains(false));
+			Check(TEXT("all four are on"), !MakeArrayView(Crew.bCheat).Contains(0));
 			Check(TEXT("the levels are at the top"), Crew.Upgrades.Level[EKraterUpgrade::Tool] == FKraterUpgrades::Top(EKraterUpgrade::Tool, *GetDefault<UKraterTuning>()));
 			Check(TEXT("the dig before that is kept"), Aside.IsSet());
 			Next(TEXT("keys"));
@@ -597,7 +617,7 @@ void AKraterDemo::PlayCheats()
 		ShootAt(7, TEXT("back"));
 		if (StepTime > 8)
 		{
-			Check(TEXT("no cheat is on"), !MakeArrayView(Crew.bCheat).Contains(true));
+			Check(TEXT("no cheat is on"), !MakeArrayView(Crew.bCheat).Contains(1));
 			Check(TEXT("the first tool, an empty bag, no machines"), Crew.Upgrades.Level[EKraterUpgrade::Tool] == 1 && Digger->GetBag().Kg == 0 && Crew.Stock.Owned[EKraterMachine::Hoist] == 0);
 			Check(TEXT("in front of the workbench"), Digger->GetBenchInReach() != nullptr);
 			Check(TEXT("the word is heard here too"), bOpen);
@@ -1320,6 +1340,61 @@ void AKraterDemo::PlayCrowd()
 		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0
 			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
 		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
+	}
+}
+
+/** The host puts the crowd up and a friend joins while it works. Then both look at it from the same places at the same time. */
+void AKraterDemo::PlayCoop()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const bool bHost = Crew->HasAuthority();
+	constexpr double AllAreIn = 38, Each = 6; // on the crew's clock, which is the same in both
+	const FKraterField& Field = Digger->GetGround()->GetField();
+	const auto At = [&Field](const FVector2D& Place, double Up) { return FVector(Place, Field.TopAt(Place.X, Place.Y) + Up) * 100; };
+	const FVector ShakerAt = At(NearDig, 1), DrillAt = At(FreeDrill, 1);
+	const struct { const TCHAR* Name; FVector Place, At; } Views[] = {
+		{ TEXT("rim"), FVector(-2350, -2350, 500), FVector(0, 0, -700) }, { TEXT("camp"), FVector(650, -1700, 200), FVector(615, -2700, 200) },
+		{ TEXT("shaker"), ShakerAt + FVector(450, -250, 170), ShakerAt }, { TEXT("drill"), DrillAt + FVector(110, -170, 750), DrillAt } };
+	if (Step == 0)
+	{
+		if (bHost && StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(13, *GetDefault<UKraterTuning>()) - Crew->GetServerWorldTimeSeconds(); }
+		if (bHost && Pressed < CrowdParts && StepTime > 2 + Pressed * 0.17f) { AddToCrowd(Pressed++); }
+		if (!bHost)
+		{
+			Look(90, -50);
+			Hold(EKeys::LeftMouseButton, StepTime > 1 && StepTime < 2);
+			ShootAt(2, TEXT("visiting"));
+		}
+		if (Crew->GetServerWorldTimeSeconds() > AllAreIn) { Next(TEXT("all are in")); }
+		return;
+	}
+	const int32 View = Step - 1;
+	StepTime = Crew->GetServerWorldTimeSeconds() - AllAreIn - View * Each;
+	if (View < UE_ARRAY_COUNT(Views))
+	{
+		if (Pressed == 0)
+		{
+			Pressed = 1;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(GetWorld()->SpawnActor<ACameraActor>(Views[View].Place, (Views[View].At - Views[View].Place).Rotation()));
+			if (View > 1) // it is dark down there
+			{
+				ULightComponent& Lamp = *GetWorld()->SpawnActor<APointLight>(Views[View].Place, FRotator::ZeroRotator)->GetLightComponent();
+				Lamp.SetMobility(EComponentMobility::Movable);
+				Lamp.SetIntensity(60000);
+			}
+		}
+		ShootAt(3, Views[View].Name);
+	}
+	if (StepTime > Each)
+	{
+		int32 Bodies = 0;
+		for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Bodies++; }
+		const UNetDriver* Net = GetWorld()->GetNetDriver();
+		const UNetConnection* Line = !Net ? nullptr : bHost ? (Net->ClientConnections.IsEmpty() ? nullptr : ToRawPtr(Net->ClientConnections[0])) : ToRawPtr(Net->ServerConnection);
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %d players, %d hoists, %d shakers, %d drills, %d moles, %d and %d piles on the belts, ground %016llx, %d bytes a second"), Bodies, Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(),
+			Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Digger->GetGround()->GetField().Hash(), Line ? (bHost ? Line->OutBytesPerSecond : Line->InBytesPerSecond) : 0);
+		Next(View < UE_ARRAY_COUNT(Views) ? Views[View].Name : TEXT("alone again"));
+		if (View == UE_ARRAY_COUNT(Views) - (bHost ? 0 : 1)) { Step = Over; } // the friend leaves first
 	}
 }
 

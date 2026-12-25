@@ -1,6 +1,7 @@
 #include "KraterField.h"
 #include "KraterTuning.h"
 #include "Compression/OodleDataCompressionUtil.h"
+#include "Hash/xxhash.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
 
@@ -147,6 +148,10 @@ void FKraterField::PlaceCrystals(const UKraterTuning& Tuning)
 		}
 		Crystals.Add({ FVector(X, Y, Z), Kind });
 	}
+	for (FKraterCrystal& Crystal : Crystals)
+	{
+		Crystal.Place = FVector(FVector3f(Crystal.Place)); // as exact as in a save, and in the game of a friend
+	}
 }
 
 double FKraterField::LayerTop(int32 Layer, double X, double Y) const
@@ -224,6 +229,28 @@ void FKraterField::Loosen(const FVector& Center, double Radius, int32 MaxLayer)
 	{
 		MarkDirty(Seen);
 	}
+}
+
+FKraterBiteResult FKraterField::Follow(const FKraterChange& Change)
+{
+	if (!Change.bLoosens)
+	{
+		return Dig(Change.Where);
+	}
+	Loosen(Change.Where.Center, Change.Where.Radius, Change.Where.MaxLayer);
+	return {};
+}
+
+uint64 FKraterField::Hash() const
+{
+	FXxHash64Builder All;
+	All.Update(Density.GetData(), Density.NumBytes());
+	All.Update(Loose.GetData(), Loose.NumBytes());
+	for (const FKraterCrystal& Crystal : Crystals)
+	{
+		All.Update(&Crystal.bDug, sizeof(Crystal.bDug));
+	}
+	return All.Finalize().Hash;
 }
 
 bool FKraterField::IsLoose(const FVector& P) const

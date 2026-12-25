@@ -28,6 +28,11 @@ public class Krater : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "CQTest", "NetCore", "UnrealEd" }); // tests with a host and friends in one editor
+			SetupIrisSupport(Target); // which that tool's headers ask for
+		}
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Krater",

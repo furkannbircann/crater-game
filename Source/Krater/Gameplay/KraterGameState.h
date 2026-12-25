@@ -11,6 +11,7 @@
 
 class AKraterBore;
 class AKraterHoist;
+class AKraterMachine;
 class AKraterMole;
 class AKraterShaker;
 
@@ -36,7 +37,7 @@ namespace EKraterCheat
 	};
 }
 
-/** What the whole crew shares: the money, and the upgrades and machines bought with it. */
+/** What the whole crew shares: the money, and the upgrades and machines bought with it. The host's game changes it, and the engine tells the friends' games. */
 UCLASS()
 class AKraterGameState : public AGameStateBase
 {
@@ -44,6 +45,10 @@ class AKraterGameState : public AGameStateBase
 
 public:
 	virtual void PostInitializeComponents() override;
+	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
+	/** The first thing a friend's game hears of the host's: it builds the camp and begins. */
+	virtual void OnRep_ReplicatedHasBegunPlay() override;
 
 	/** What the crew's level of this kind gives. */
 	double Give(int32 Kind) const { return FKraterUpgrades::Give(Kind, Upgrades.Level[Kind], *GetDefault<UKraterTuning>()); }
@@ -63,16 +68,20 @@ public:
 	bool HasUseForBelt() const { return Stock.Held[EKraterMachine::Belt] < GetHoppersWithoutBelt() + Stock.Held[EKraterMachine::Hoist] + Stock.Held[EKraterMachine::Mole]; }
 	/** Where the machines in the pit stand, in the field's metres. */
 	TArray<FVector> GetFeet() const;
+	/** In a friend's game: puts a machine of the host's on its list below, or takes it off. */
+	void Enlist(AKraterMachine& Machine, bool bStands);
 
-	/** Which cheats are on. Not kept in the save. */
-	bool bCheat[EKraterCheat::Toggles] = {};
+	/** Which cheats are on, as 0 or 1: the engine shares no arrays of bool. Not kept in the save. */
+	UPROPERTY(Transient, Replicated)
+	uint8 bCheat[EKraterCheat::Toggles] = {};
 	/** Seconds after dawn at which the game started. */
+	UPROPERTY(Transient, Replicated)
 	double DayStart = 0;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	double Money = 0;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterUpgrades Upgrades;
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterStock Stock;
 	/** The hoists that stand. */
 	UPROPERTY(Transient)
@@ -87,7 +96,7 @@ public:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterMole>> Moles;
 	/** The belts that are laid, and all that is on them. */
-	UPROPERTY(SaveGame)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;
 
 private:
