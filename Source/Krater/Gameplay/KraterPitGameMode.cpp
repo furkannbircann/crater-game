@@ -25,6 +25,7 @@ AKraterPitGameMode::AKraterPitGameMode()
 	HUDClass = AKraterHUD::StaticClass();
 	PlayerControllerClass = AKraterPitController::StaticClass();
 	GameStateClass = AKraterGameState::StaticClass();
+	bUseSeamlessTravel = true; // the friends keep their lines: Steam lets nobody back in while a level changes, and does not open the same door twice
 }
 
 void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

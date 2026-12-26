@@ -49,6 +49,8 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 	/** The first thing a friend's game hears of the host's: it builds the camp and begins. */
 	virtual void OnRep_ReplicatedHasBegunPlay() override;
+	/** Lets the machines and bodies of this dig end with it when a friend's game goes on to the next one. */
+	virtual void SeamlessTravelTransitionCheckpoint(bool bToTransitionMap) override;
 
 	/** What the crew's level of this kind gives. */
 	double Give(int32 Kind) const { return FKraterUpgrades::Give(Kind, Upgrades.Level[Kind], *GetDefault<UKraterTuning>()); }

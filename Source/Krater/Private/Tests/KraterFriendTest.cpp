@@ -6,11 +6,15 @@
 #include "KraterCheats.h"
 #include "KraterGuest.h"
 #include "KraterKeeper.h"
+#include "KraterParty.h"
 #include "KraterPitGameMode.h"
 #include "KraterTuning.h"
 #include "Components/BoxComponent.h"
 #include "EngineUtils.h"
+#include "Engine/GameInstance.h"
 #include "Misc/NetworkVersion.h"
+#include "OnlineSubsystem.h"
+#include "OnlineSubsystemModule.h"
 
 using KraterTest::FPit;
 
@@ -240,6 +244,65 @@ bool FKraterFriendVersionTest::RunTest(const FString& Parameters)
 	Other->CrystalMix[EKraterLayer::Clay].Nebula += 0.01f;
 	TestNotEqual(TEXT("one inside of something"), Other->Sum(), Tune->Sum());
 	TestTrue(TEXT("the engine asks for it before two games meet"), FNetworkVersion::GetLocalNetworkVersionOverride.IsBound());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterFriendAccountTest, "Krater.Friend.TheLineOverSteamSaysWhoTheyAre", KraterTest::Kind)
+bool FKraterFriendAccountTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("over Steam"), UKraterParty::AccountOf(TEXT("76561190000000001")), TEXT("76561190000000001"));
+	for (const TCHAR* Other : { TEXT("127.0.0.1"), TEXT("192.168.100.200:777"), TEXT("::1"), TEXT("7656119000000000a"), TEXT("") })
+	{
+		TestTrue(FString::Printf(TEXT("nobody by '%s'"), Other), UKraterParty::AccountOf(Other).IsEmpty());
+	}
+	TestEqual(TEXT("nor any other number"), UKraterParty::AccountOf(TEXT("7777")), FString());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterFriendOffTest, "Krater.Friend.WithoutSteamItIsAskedForOnlyOnce", KraterTest::Kind)
+bool FKraterFriendOffTest::RunTest(const FString& Parameters)
+{
+	// Arrange: a service that cannot start, as Steam when it is not running
+	struct FNobody : IOnlineFactory
+	{
+		int32 Tries = 0;
+		virtual IOnlineSubsystemPtr CreateSubsystem(FName) override
+		{
+			Tries++;
+			return nullptr;
+		}
+	} Nobody;
+	const FName Name = TEXT("KRATERNOBODY");
+	FOnlineSubsystemModule& Services = FModuleManager::GetModuleChecked<FOnlineSubsystemModule>(TEXT("OnlineSubsystem"));
+	Services.RegisterPlatformService(Name, &Nobody);
+	UKraterParty* Party = NewObject<UKraterParty>(NewObject<UGameInstance>(GEngine));
+
+	// Act: the view asks in every frame
+	Party->Use(Name);
+	bool bHas = false;
+	for (int32 Frame = 0; Frame < 100; Frame++)
+	{
+		bHas |= Party->HasService();
+	}
+	Services.UnregisterPlatformService(Name);
+
+	// Assert
+	TestFalse(TEXT("there is no service"), bHas);
+	TestEqual(TEXT("the engine tried to start it once: each try costs a frame"), Nobody.Tries, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterFriendListTest, "Krater.Friend.WhoPlaysThisGameComesFirst", KraterTest::Kind)
+bool FKraterFriendListTest::RunTest(const FString& Parameters)
+{
+	TArray<FKraterPal> All = { { TEXT("Can") }, { TEXT("zeynep"), FString(), true }, { TEXT("ada") }, { TEXT("Ece"), FString(), true } };
+	UKraterParty::Arrange(All);
+	FString Names;
+	for (const FKraterPal& One : All)
+	{
+		Names += One.Name + TEXT(" ");
+	}
+	TestEqual(TEXT("each group by name"), Names, TEXT("Ece zeynep ada Can "));
 	return true;
 }
 

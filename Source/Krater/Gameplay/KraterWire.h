@@ -58,6 +58,7 @@ private:
 	/** Sends what waits to be sent, as far as the connection has room for it. */
 	void Send(float DeltaSeconds);
 
+	/** None once that dig has ended: the player goes on to the next one with this line, and has it until the new one is there. It is silent then. */
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
 	bool bReady = false;

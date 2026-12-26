@@ -209,6 +209,14 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 			Say(TEXT("Önce köstebeğin istasyonunu kur"), true);
 		}
 	});
+	OnPress({ EKeys::Tab }, [this]
+	{
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		if (Shop == EKraterShop::None && Player && !Player->IsInputKeyDown(EKeys::LeftShift)) // with Shift it is Steam's own
+		{
+			StepUp(EKraterShop::Friends);
+		}
+	});
 	OnPress({ EKeys::MouseScrollDown }, [this] { Builder->Deepen(1); });
 	OnPress({ EKeys::MouseScrollUp }, [this] { Builder->Deepen(-1); });
 	OnPress({ EKeys::M }, [this] { ChangeVolume(0); });

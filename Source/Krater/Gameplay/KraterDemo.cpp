@@ -9,6 +9,7 @@
 #include "KraterBore.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterParty.h"
 #include "KraterMovement.h"
 #include "KraterShaker.h"
 #include "KraterSite.h"
@@ -307,6 +308,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterTaps")))
 	{
 		PlayTaps();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterFriends")))
+	{
+		PlayFriends();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCheats")))
@@ -617,6 +623,94 @@ void AKraterDemo::PlayTaps()
 		const bool bOpen = Digger->GetShop() != EKraterShop::None;
 		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s, %s"), Taps[Step].Name, bOpen ? TEXT("open") : TEXT("closed"), bOpen == Taps[Step].bOpen ? TEXT("right") : TEXT("WRONG"));
 		Next(Taps[Step].Name);
+	}
+}
+
+/** The friends' screen with friends who are made up: no real name gets into a picture, and nobody is invited. With Steam the dig really opens there. */
+void AKraterDemo::PlayFriends()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	UKraterParty& Party = *GetGameInstance()->GetSubsystem<UKraterParty>();
+	const UNetDriver* Door = GetWorld()->GetNetDriver();
+	const bool bOpen = Digger->GetShop() == EKraterShop::Friends;
+	Look(90, -26);
+	switch (Step)
+	{
+	case 0:
+		if (Party.IsOpen()) // the level started again
+		{
+			Next(TEXT("another dig"));
+			Step = 8;
+			break;
+		}
+		if (Party.HasService() && !Party.GetFriends() && StepTime < 5) // with Steam its answer comes first, and only their number is told
+		{
+			if (Pressed++ == 0) { Party.AskFriends(); }
+			break;
+		}
+		Check(TEXT("alone there is no door to the network"), !Door);
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: Steam %d, friends online %d"), Party.HasService(), Party.GetFriends() ? Party.GetFriends()->Num() : -1);
+		if (!Party.HasService()) { Party.Use(TEXT("NULL")); }
+		Party.Pretend({ { TEXT("Can"), TEXT("3") }, { TEXT("Ada"), TEXT("1"), true }, { TEXT("Zeynep"), TEXT("4") }, { TEXT("Ece"), TEXT("2"), true } });
+		Next(TEXT("friends"));
+		break;
+	case 1:
+		ShootAt(5, TEXT("the way in"));
+		Press({ EKeys::Tab }, 6);
+		ShootAt(8, TEXT("closed"));
+		if (StepTime > 9) { Check(TEXT("Tab opens the screen"), bOpen); Next(TEXT("the screen")); }
+		break;
+	case 2: // the second one is invited
+		Press({ EKeys::Down, EKeys::Enter }, 0.5f);
+		ShootAt(4, TEXT("open"));
+		if (StepTime > 5)
+		{
+			Check(TEXT("the dig is open"), Party.IsOpen() && Door);
+			Check(TEXT("only she is invited"), Party.HasInvited((*Party.GetFriends())[1]) && !Party.HasInvited((*Party.GetFriends())[0]));
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: the door is a %s"), *GetNameSafe(Door ? Door->GetClass() : nullptr));
+			Next(TEXT("open"));
+		}
+		break;
+	case 3: // down to the last button
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter }, 0.5f);
+		ShootAt(4, TEXT("closed again"));
+		if (StepTime > 5) { Check(TEXT("the dig is closed"), !Party.IsOpen() && !Door && bOpen); Next(TEXT("closed")); }
+		break;
+	case 4: // the keys are back at the first one
+		Press({ EKeys::Enter }, 0.5f);
+		if (StepTime > 4) { Check(TEXT("it opens a second time"), Party.IsOpen() && Party.HasInvited((*Party.GetFriends())[0])); Next(TEXT("open again")); }
+		break;
+	case 5:
+		Press({ EKeys::Tab }, 0.5f);
+		ShootAt(2, TEXT("over the game"));
+		if (StepTime > 3) { Check(TEXT("Tab closes the screen"), !bOpen); Next(TEXT("the game")); }
+		break;
+	case 6: // with the screen open, as from the cheats
+		Press({ EKeys::Tab }, 0.5f);
+		if (StepTime > 2)
+		{
+			Check(TEXT("the screen is open"), bOpen);
+#if UE_WITH_CHEAT_MANAGER
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::StartOver);
+#endif
+			Next(TEXT("start over"));
+		}
+		break;
+	case 7:
+		if (StepTime > 10) { Check(TEXT("the level started again"), false); Step = Over; }
+		break;
+	case 8:
+		Press({ EKeys::Tab }, 5);
+		ShootAt(7, TEXT("another dig"));
+		if (StepTime > 8)
+		{
+			Check(TEXT("the next dig is open to friends too"), Party.IsOpen() && Door);
+			Check(TEXT("the keys belong to the game in it"), bOpen);
+			Step = Over;
+		}
+		break;
+	default:
+		Quit();
 	}
 }
 
@@ -1507,10 +1601,10 @@ void AKraterDemo::PlayCoop()
 void AKraterDemo::PlayReturn()
 {
 	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
-	const auto Tell = [this](const TCHAR* What)
+	const auto Tell = [this, Crew](const TCHAR* What)
 	{
 		const FVector At = Digger->GetActorLocation(), Way = Digger->GetControlRotation().Euler();
-		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | bag %.1f kg at %.0f %.0f %.0f, looking %.0f %.0f, ground %016llx, told '%s'"), What, Digger->GetBag().Kg, At.X, At.Y, At.Z, FRotator::NormalizeAxis(Way.Z), FRotator::NormalizeAxis(Way.Y), Digger->GetGround()->GetField().Hash(), *Digger->GetNotice());
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | %d machines, bag %.1f kg at %.0f %.0f %.0f, looking %.0f %.0f, ground %016llx, told '%s'"), What, Crew->Hoists.Num() + Crew->Shakers.Num() + Crew->Bores.Num() + Crew->Moles.Num(), Digger->GetBag().Kg, At.X, At.Y, At.Z, FRotator::NormalizeAxis(Way.Z), FRotator::NormalizeAxis(Way.Y), Digger->GetGround()->GetField().Hash(), *Digger->GetNotice());
 	};
 	const FString Clock = FDateTime::Now().ToString(TEXT("%H.%M.%S")); // for the pictures: the same thing is seen more than once
 	if (GetNetMode() == NM_Standalone) // the friend's own dig, before and after
@@ -1526,8 +1620,7 @@ void AKraterDemo::PlayReturn()
 		if (!FParse::Param(FCommandLine::Get(), TEXT("KraterCut")))
 		{
 			if (StepTime > 2 && Pressed == 0) { Pressed = 1; Tell(TEXT("friend is there")); }
-			if (Pressed == 1 && GEngine->PendingNetGameFromWorld(GetWorld())) { Pressed = 2; StepTime = 0; ShotTime = -1; }
-			ShootAt(3, *(Clock + (Pressed == 2 ? TEXT(" friend waits") : TEXT(" friend"))));
+			ShootAt(3, *(Clock + TEXT(" friend")));
 			return;
 		}
 		if (StepTime < 8) { Look(90, -50); Hold(EKeys::LeftMouseButton, StepTime > 1 && StepTime < 7); }
@@ -1547,7 +1640,7 @@ void AKraterDemo::PlayReturn()
 		return;
 	}
 #if UE_WITH_CHEAT_MANAGER // not in a shipping build
-	constexpr double Mark = 777; // what the crew has in the dig that is left and comes back
+	constexpr double Mark = 1e12; // the crew has at least this in the dig that is left and comes back: its belts go on earning
 	const AKraterDigger* Friend = nullptr;
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Friend = *It != Digger ? *It : Friend; }
 	UKraterCheats& Cheats = *CastChecked<UKraterCheats>(CastChecked<APlayerController>(Digger->GetController())->CheatManager);
@@ -1561,7 +1654,11 @@ void AKraterDemo::PlayReturn()
 		Tell(Friend ? TEXT("host sees the friend come") : TEXT("host sees the friend go"));
 	}
 	ShootAt(3, *(Clock + (Friend ? TEXT(" host, with the friend") : TEXT(" host, alone"))));
-	const bool bNew = Cheats.GetAside().IsSet(), bOld = Crew->Money == Mark;
+	const bool bNew = Cheats.GetAside().IsSet(), bOld = Crew->Money >= Mark;
+	if (!bNew && !bOld && Crew->Moles.IsEmpty() && StepTime > 1) // before the friend is there: they leave with machines at work, and come back to them
+	{
+		for (int32 Nth = 0; Nth < CrowdParts; Nth++) { AddToCrowd(Nth); }
+	}
 	if (Friend && StepTime > 6 && Step == 0 && (bNew || bOld || Pressed == 3))
 	{
 		Step = 1;

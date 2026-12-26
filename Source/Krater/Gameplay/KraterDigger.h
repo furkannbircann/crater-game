@@ -31,8 +31,8 @@ class USpotLightComponent;
 enum class EKraterSound : uint8;
 struct FInputActionValue;
 
-/** The screens a player can be at. The cheats have no place of their own: their screen opens wherever the player is. */
-enum class EKraterShop : uint8 { None, Bench, Machines, Cheats };
+/** The screens a player can be at. The cheats and the friends have no place of their own: their screens open wherever the player is. */
+enum class EKraterShop : uint8 { None, Bench, Machines, Cheats, Friends };
 
 /** A stroke of a tool into the ground, as the others are shown it. */
 USTRUCT()
@@ -169,7 +169,7 @@ public:
 	void StepUp(EKraterShop To);
 	/** The shop the player stands at. Its screen shows while this is so. */
 	EKraterShop GetShop() const { return Shop; }
-	/** What a shop is run from, or null for the cheats. */
+	/** What a shop is run from, or null for the cheats and the friends. */
 	AKraterTablet* GetTablet(EKraterShop At) const;
 	/** Ends the shopping. A machine just bought goes into the hand. */
 	void LeaveShop();

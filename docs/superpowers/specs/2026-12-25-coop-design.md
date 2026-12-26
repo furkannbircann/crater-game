@@ -2,7 +2,7 @@
 
 **Durum:** Yol ve yapım sırası 25 Aralık 2026'da onaylandı ("onaylıyorum başla"). Dayanağı `design/game-brief.md`: "1-4 kişilik ekip" ve "Steam için ... gerçek co-op". Her adımın sonunda rapor verilir, commit ayrıca sorulur. Onay, karşılaştırmayı ve beş adımı kapsıyordu; **(karar)** diye işaretli yerler ilk kez bu notta yazıldı ve ilk adımın raporunda ayrıca söylenir.
 
-**İlk dört adım yapıldı ve denendi (25-26 Aralık 2026).** Sonuçlar yapım sırasında yazılı. 2. adımın planı, karakterin robot olması ve fırına satmanın 2. adıma alınması 25 Aralık'ta, 3. ve 4. adımın planları 26 Aralık'ta onaylandı.
+**Beş adım yapıldı (25-26 Aralık 2026).** Sonuçlar ve denenemeyenler yapım sırasında yazılı. 2. adımın planı, karakterin robot olması ve fırına satmanın 2. adıma alınması 25 Aralık'ta, 3., 4. ve 5. adımın planları 26 Aralık'ta onaylandı.
 
 ## Ne istiyoruz
 - 4 kişiye kadar, kendi sunucumuz olmadan: biri oyunu kurar, öbürleri katılır.
@@ -48,8 +48,16 @@ Arkadaş köstebeği gönderirken yolu daha tıklamadan görür. Yol eski tünel
 - **Oyunu kuranın kaydında, arkadaşın kimliğiyle:** **seçildi.** Kazıyla aynı anda yazılır, bu yüzden biri öbüründen eski kalmaz.
 
 ### Paylaşılan oyunu yeniden başlatmak
-- **Herkesi bağlı tutarak seviye değiştirmek (seamless travel):** Epic'in önerisi. Oyuncu denetleyicisi yaşamaya devam ettiği için zemin hattının yeniden kurulması ayrıca yazılmalıydı.
-- **Bağlantıyı bırakıp yeniden kurmak (`ServerTravel`):** **seçildi.** Sonradan katılmanın yolu aynen çalışır. Forumlarda bazen arkadaşı düşürdüğü yazıyor; ayrı deneme projesinde üç, oyunun kendisinde iki yeniden başlatmanın hepsinde arkadaş geri geldi.
+- **Bağlantıyı bırakıp yeniden kurmak (`ServerTravel`):** 4. adımda seçilmişti ve adresle çalışıyordu. Steam bağlantısında bozuk (5. adımın denemesi): arkadaş kesin reddediliyor, oyunu kuran aynı kapıyı ikinci kez açamıyor ve kendi oyunundan da düşüyor.
+- **Herkesi bağlı tutarak seviye değiştirmek (seamless travel):** Epic'in önerisi. **5. adımda buna geçildi.** Steam'de de adresle de hat hiç kopmaz. Motor yeni kazıda oyuncu denetleyicisini yeniden kurar, zemin hattı da onunla baştan başlar. Bedeli: arkadaşın oyunu eski kazının makinelerini ve robotlarını ara seviyeye taşır, ama yerel olan zemini siler. Zeminsiz kalan robot ve hat iki oyunu da çökertti (Steam turunda görüldü). Çaresi: makineler ve bedenler seviyeyle birlikte biter (`AKraterGameState::SeamlessTravelTransitionCheckpoint`), zemini gitmiş hat susar (`UKraterWire`).
+
+### Steam'e bağlanma
+| Yol | Sonuç |
+|---|---|
+| **Online Subsystem Steam ve Steam Sockets eklentileri** | **Seçildi.** Motorla gelir. Bağlantı Valve'ın ağından geçer: modem ayarı istemez, arkadaşların adresi birbirine görünmez |
+| Online Services | Epic'in yeni sistemi, hâlâ Beta; Steam'e doğrudan bağlanan bir hazır parçası yok |
+| Steamworks'e doğrudan yazmak | Aynı işi kendimiz yazar ve her motor sürümünde bakardık |
+| Epic Online Services | İkinci bir hesap sistemi; başka mağazaya çıkarsak anlamlı olur |
 
 ### Robotun yürüyüşü
 - **Hazır insan animasyonları:** robotu insan gibi yürütür, her alet ve yön için ayrı animasyon ister.
@@ -72,6 +80,8 @@ Arkadaş köstebeği gönderirken yolu daha tıklamadan görür. Yol eski tünel
 | `AKraterDigger` | Oyuncu: elleri, çantası, aleti. Arkadaşın elleri oyunu kurandan ister ve olacağı hemen gösterir |
 | `AKraterKeeper` | Kayıt. Gelmiş her arkadaşın çantasını, yerini ve bakışını da saklar |
 | `UKraterGuest` | Bu oyunun oyuncusu başkasının oyununda kim, ve son paylaşılan oyun neden bitti. Seviyeler değişirken yaşar |
+| `UKraterParty` | Steam arkadaşları: kazıyı ilk davetle açar, kapatır, kabul edilen davete gider. Seviyeler değişirken yaşar |
+| `SKraterFriends` | Arkadaşlar ekranı (Tab). Yalnızca `UKraterParty`'den ister |
 | `UKraterMovement` | Oyuncunun bacakları: koşma ve jetpack, her adımla birlikte oyunu kurana gider |
 | `UKraterRobot`, `FKraterGait` | Öbürlerinin gördüğü robot ve onun yürüyüşü |
 
@@ -124,19 +134,29 @@ Motor 512'den çok onaylanmamış mesajda bağlantıyı kapatır ve büyük mesa
 
 ### Kopma ve geri gelme
 - **Eşya:** arkadaş ayrılınca ve her kayıtta çantası, yeri ve bakışı oyunu kuranın kaydına yazılır. Geri gelince oradan sürer. Yerinde artık bir makine varsa hemen yanına konur, hiç yer yoksa arkadaşların başladığı yere.
-- **Kimlik:** arkadaşın ayar dosyasında bir kez üretilen rastgele bir numara. Bilgisayar ya da kişi hakkında bir şey söylemez. Numarayı öğrenen biri o arkadaşın yerine geçebilir; 5. adımda yerini Steam hesabı alır.
+- **Kimlik:** Steam üzerinden gelen arkadaşın hesap numarası. Oyunu kuran onu bağlantının öbür ucundan okur; ucu Steam doğrular, arkadaşın oyununun ne söylediğine bakılmaz. Adresle gelen (yalnızca geliştirme sürümü) eskisi gibi ayar dosyasındaki rastgele numarayı söyler.
 - **Erken dönen:** eski bağlantı henüz düşmemişse oyunu kuran onu kapatır, eşya yeni bedene geçer. Aynı ayar dosyasıyla açılan ikinci bir arkadaş penceresi de bu yüzden birinciyi düşürür.
 - **Kesilen hat:** 15 saniye haber gelmezse iki oyun da bağlantıyı bırakır (`ConnectionTimeout`; motorunki 60). O sırada kopan arkadaş yerinde donuk durur ve dört kişilik yerini tutar.
 - **Yazı:** arkadaş kendi kazısına döner ve nedenini okur: "Oyunu kuran çıktı", "Bağlantı koptu", "Oyuna ulaşılamadı", "Oyun sürümleriniz farklı", "Oyun dolu" ya da "Oyuna girilemedi".
-- **"Baştan başla" ve "Önceki kazıya dön":** kazı kaydedilir, 4 saniye sonra öbürü açılır (`ServerTravelPause`, haber herkese ulaşsın diye). Arkadaşların oyunu bekleme ekranını gösterir ve kendiliğinden gelir. Yeni kazıda çantaları boştur; eski kazıya dönünce o günkü hâli gelir. Bekleme sırasında başka hile yapılamaz.
+- **"Baştan başla" ve "Önceki kazıya dön":** kazı kaydedilir ve öbürü hemen açılır; arkadaşlar bağlı kalarak birlikte geçer, yalnızca yeni zemini bekler. Yeni kazıda çantaları boştur; eski kazıya dönünce o günkü hâli gelir. Geçiş sırasında başka hile yapılamaz.
 - **Sürüm:** iki oyun ancak sürüm numarası (`ProjectVersion`) ve bütün ayar değerleri (`UKraterTuning::Sum`) aynıysa buluşur. **Her yayında `ProjectVersion` artırılır**, yoksa kodu değişmiş iki oyun birbirini aynı sanır.
 - Kopunca kendiliğinden yeniden bağlanma ve "arkadaşın ayrıldı" yazısı yok.
+
+### Steam
+- **Tek başına:** ağ kapısı yoktur. Steam kapalıyken de oyun açılır; ekran bunu söyler. Oyun, Steam'i her yeni kazıda bir kez arar.
+- **Arkadaşlar ekranı (Tab):** çevrimiçi Steam arkadaşları, önce bu oyunu oynayanlar; 5 saniyede bir yenilenir. İlk davet süren kazıyı yalnızca arkadaşlara, en çok 4 kişiye açar. "Kazıyı kapat" aynı ekranda; içeride biri varsa ikinci basış ister. Shift basılıyken Tab Steam'in kendi penceresinindir.
+- **Kapatınca** arkadaşlar kendi kazılarına döner, eşyaları oyunu kuranın kaydında kalır. Motor kapıyı kapatırken önce bedenleri sildiği için eşya ondan önce yazılır.
+- **Konuk** aynı ekranda kaç kişi olduklarını görür ve "Kendi kazına dön" ile ayrılır **(karar)**. Daveti yalnızca oyunu kuran gönderir **(karar)**.
+- **Davet kabul edilince** açık ekran kapanır, varsa eski ortak oyundan çıkılır, kendi kazısı kaydedilir ve oyun arkadaşınkine gider. Steam'in "Oyuna katıl" düğmesi aynı yoldan geçer.
+- **Yazılar:** "Davet gitti", "Davet gönderilemedi", "Davet açılamadı: oyun kapanmış ya da sürümleriniz farklı", "Kazın açılamadı: Steam bağlantına bak".
+- **Ayarlar** (`DefaultEngine.ini`): bağlantı Steam'le, Steam yoksa adresle (`-nosteam` ile de). Sesli konuşma kapalı, yoksa motor mikrofonu açardı.
+- **Numara:** denemeler Valve'ın örnek oyununun numarasıyla (480) yapılır; arkadaşlar "Spacewar" görür. Satılacak oyunun kendi numarası ister: `SteamDevAppId` ve `Krater.Target.cs` içinde `UE_PROJECT_STEAMSHIPPINGID`. O numara yokken yayın sürümü Steam'siz, tek başına çalışır. Numara 100 dolar ve ödemeden sonra en az 30 gün bekleme ister.
 
 **Kurallar**
 - Arkadaşın oyunu istekte bulunur, sonucu oyunu kuran hesaplar.
 - Oyunu kuran çıkarsa oyun herkes için biter; kazı onun kaydında kalır.
 - En çok 4 oyuncu (`MaxPlayers`).
-- Adresle katılmak yalnızca geliştirme sürümünde vardır, motor yayın sürümünde kapatıyor. Oradaki yol 5. adımda Steam'dir.
+- Adresle katılmak yalnızca geliştirme sürümünde vardır, motor yayın sürümünde kapatıyor. Oradaki yol Steam'dir.
 
 ## Yapım sırası
 1. **Bağlanma ve sonradan katılma.** Kamp iki oyunda, zemin hattı, makineler, ekip, bekleme ekranı. *Test:* hat hangi boyda bölünürse bölünsün ve değişiklikler zemin yoldayken gelse de iki zemin aynı; kazılmış, her makineden biri kurulu çukura sonradan katılan arkadaşta zemin özeti, makineler, para ve bant aynı; hayalet makine gitmez. *Denetim:* bu bilgisayarda iki pencere, aynı yerden iki ekran görüntüsü; tek kişilik bütün testler.
@@ -149,8 +169,11 @@ Motor 512'den çok onaylanmamış mesajda bağlantıyı kapatır ve büyük mesa
 4. **Kopma, geri gelme, kayıt.** Kopan arkadaşın çantası ve yeri, oyunu kuran çıkınca yazı, yeniden başlatan hileler, farklı sürümün katılamaması. *Test:* zemin yoldayken kopma, geri gelen arkadaş, kayıttan açılan oyuna katılma.
    **Yapıldı (26 Aralık 2026):** 37 co-op testi ve öbür 82 test geçiyor; bilerek yapılan 11 yanlışın hepsi bir testi düşürdü. Zemin yoldayken kopma testi yeni kod gerekmeden geçti. İki pencerede bir tur: hattı kesilen arkadaş 15 saniye sonra kendi kazısında nedenini okudu, yeniden açılınca 24,7 kg çantasıyla aynı yere döndü; "Baştan başla"da ve "Önceki kazıya dön"de hile basıldıktan yaklaşık 5 saniye sonra kendiliğinden geldi. Ayarı farklı arkadaş ve dolu oyuna gelen arkadaş iki ayrı denemede doğru yazıyı gördü. Görüntüler `production/qa/evidence/unreal-coop-16-*.png` … `unreal-coop-24-*.png`. Tur: `-KraterDemo -KraterCoop -KraterReturn` (`KraterDemo.h`).
 5. **Steam.** Motorla gelen eklentilerle arkadaş listesi, davet ve bağlantı; oyunu açma ekranı. *Denetim:* ikinci bir hesap ve bilgisayar ister.
+   **Yapıldı (26 Aralık 2026):** 40 co-op testi ve öbür 85 test geçiyor; bilerek yapılan 7 yanlışın hepsi bir testi düşürdü (biri, teste bir satır eklenince). Arkadaşlar ekranının turu üç durumda doğru: Steam açıkken (480 ile, gerçek ve yalnızca arkadaşlara açık bir lobi), `-nosteam` ile ve Steam kapalıyken. İki pencere, Steam bağlantısı üzerinden ama aynı bilgisayarda: 22 makineli kampta kopma, geri gelme, "Baştan başla" ve "Önceki kazıya dön"; zemin özeti 40 karşılaştırmanın hepsinde aynı. Dolu kampın kare süresi artmadı (ortanca 11,0 ms, bir koşu). Yayın derlemesi temiz.
+   Turlar iki kusur buldu, ikisinin de testi var: seviye değişirken iki oyunun çökmesi (yukarıda, "Paylaşılan oyunu yeniden başlatmak") ve Steam kapalıyken ekranın her karede Steam'i yeniden başlatmayı denemesi (dolu kamp saniyede 37 kareye düşüyordu; artık kazı başına bir kez).
+   **Denenemedi:** gerçek davet ve kabulü, iki ayrı hesap, kimliğin hesaptan okunması (yalnızca birim testi var), internetin hızı ve kopması, kapalı oyunun davetle açılması, paketlenmiş oyunun Steam'le çalışması. Görüntüler `production/qa/evidence/unreal-coop-25-*.png` … `unreal-coop-30-*.png`, adlar uydurma. Turlar: `-KraterDemo -KraterFriends`; iki pencere için kuranda `/Engine/Maps/Entry?listen?bIsLanMatch`, arkadaşta `127.0.0.1?bIsLanMatch`.
 
-İlk dört adım bu bilgisayarda iki pencereyle denenir. İnternet üzerinden hız ve kopma ancak 5. adımda görülür.
+İlk dört adım bu bilgisayarda iki pencereyle denenir. İnternet üzerinden hız ve kopma ancak ikinci bir hesapla görülür.
 
 ## Kapsam dışı
 Roller, kişi başı fiyat, bot ekip, ayrı sunucu, oyunu kuran çıkınca başkasına geçme, arkadaşın kendi bilgisayarında hile yapmasına karşı koruma (istekler yine de denetlenir), sesli konuşma, Mac.
@@ -166,4 +189,10 @@ Roller, kişi başı fiyat, bot ekip, ayrı sunucu, oyunu kuran çıkınca başk
 - Unreal'da seviye değiştirmenin iki yolu: https://dev.epicgames.com/documentation/en-us/unreal-engine/travelling-in-multiplayer-in-unreal-engine
 - `ServerTravel` ile düşen arkadaş: https://forums.unrealengine.com/t/server-travel-doesnt-work-when-i-packaged/511718
 - Steam bağlantısı: https://dev.epicgames.com/documentation/en-us/unreal-engine/using-steam-sockets-in-unreal-engine
+- Steam oturumları ve davet: https://dev.epicgames.com/documentation/en-us/unreal-engine/online-subsystem-steam-interface-in-unreal-engine
+- Online Services'ın Beta olması: https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-online-services-in-unreal-engine
+- Steam'de `ServerTravel` ile düşen arkadaş: https://forums.unrealengine.com/t/servertravel-with-steam-oss-causes-disconnect/1763480
+- Valve'ın ağı üzerinden bağlantı: https://partner.steamgames.com/doc/features/multiplayer/networking
+- Kendi oyun numarası, ücret ve bekleme: https://partner.steamgames.com/doc/gettingstarted/appfee
+- Tek bilgisayarda iki Steam hesabı (Valve belgelemiyor): https://tsfreddie.com/blog/test-steam-networking/
 - Motor kaynağı, 5.8.4: `NetConnection.h` onaylanmamış mesaj sınırı 512; `DataChannel.cpp` tek mesaj en çok 64 KB; `World.cpp` hızı iki tarafın ayarının küçüğü belirler; `PlayerController.cpp` `RestartLevel` yalnızca tek kişilik oyunda çalışır; `GameInstance.cpp` komut satırındaki adresi yayın sürümünde yok sayar

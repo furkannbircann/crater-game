@@ -6,7 +6,7 @@
 
 enum class EKraterShop : uint8;
 
-/** Money, depth, what to do next, the bag, what E does here, and the last thing the player was told. Puts the shops on their tablets, and the cheats over the view. */
+/** Money, depth, what to do next, the bag, what E does here, and the last thing the player was told. Puts the shops on their tablets, and the other screens over the view. */
 UCLASS()
 class AKraterHUD : public AHUD
 {
@@ -25,7 +25,7 @@ private:
 	/** Counts up to the crew's money, so a sale can be watched. */
 	double ShownMoney = 0;
 
-	/** What is on the tablet of each shop, and the cheats when there are any. */
+	/** What is on the tablet of each shop, the friends, and the cheats when there are any. */
 	TMap<EKraterShop, TSharedPtr<class SKraterScreen>> Screens;
 	/** The screen that the mouse and the keys belong to now. */
 	EKraterShop Open{};
@@ -34,6 +34,8 @@ private:
 	/** Covers the view of a friend whose ground is still on its way from the host's game. False when there is nothing to wait for. */
 	bool ShowWaiting();
 	void ShowScreens(class AKraterDigger* Digger);
+	/** Puts a screen over the view, where it shows while the player is at it. */
+	void Cover(EKraterShop Place, const TSharedRef<class SKraterScreen>& Screen);
 	void AddCheats(class AKraterDigger* Digger);
 	/** What to do next, and whether it can be done now. */
 	FString Goal(const class AKraterGameState& Crew, bool& bOutReady) const;

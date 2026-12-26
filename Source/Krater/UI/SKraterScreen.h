@@ -39,10 +39,10 @@ protected:
 	TWeakObjectPtr<AKraterDigger> Digger;
 	/** When money last came or went here, in Slate's seconds. */
 	double PaidAt = -1;
-
-private:
 	/** A closing key went down on this screen. It closes as the key comes up, so the game does not see the same press. */
 	bool bClosing = false;
+
+private:
 	/** When the player came to it, in the world's seconds. */
 	double CameAt = 0;
 };

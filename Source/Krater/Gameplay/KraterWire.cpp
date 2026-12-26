@@ -3,6 +3,7 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterGuest.h"
+#include "KraterParty.h"
 #include "KraterPitGameMode.h"
 #include "KraterTuning.h"
 #include "Krater.h"
@@ -48,6 +49,10 @@ bool UKraterWire::IsReady() const
 void UKraterWire::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComponentTickFunction* Function)
 {
 	Super::TickComponent(DeltaSeconds, Kind, Function);
+	if (!Ground)
+	{
+		return;
+	}
 	if (IsNetMode(NM_Client))
 	{
 		Follow();
@@ -128,6 +133,10 @@ void UKraterWire::Send(float DeltaSeconds)
 
 void UKraterWire::ServerReady_Implementation(FGuid Who)
 {
+	if (!Ground)
+	{
+		return;
+	}
 	AKraterPitController* Player = CastChecked<AKraterPitController>(GetOwner());
 	bReady = true;
 	CheckIn = GetDefault<UKraterTuning>()->GroundCheckSeconds;
@@ -138,12 +147,19 @@ void UKraterWire::ServerReady_Implementation(FGuid Who)
 	}
 	if (!Player->GetPawn())
 	{
-		GetWorld()->GetAuthGameMode<AKraterPitGameMode>()->Welcome(*Player, Who.IsValid() ? Who.ToString() : FString());
+		// Over Steam the line itself says whose it is. By address, which only we use, the friend says a number of their own
+		UNetConnection* Line = Player->GetNetConnection();
+		const FString Account = Line ? UKraterParty::AccountOf(Line->LowLevelGetRemoteAddress(false)) : FString();
+		GetWorld()->GetAuthGameMode<AKraterPitGameMode>()->Welcome(*Player, !Account.IsEmpty() ? Account : Who.IsValid() ? Who.ToString() : FString());
 	}
 }
 
 void UKraterWire::ClientBelt_Implementation(int32 Side, double Run, const TArray<FKraterPile>& Piles)
 {
+	if (!Ground)
+	{
+		return;
+	}
 	FKraterBeltLine& Line = GetWorld()->GetGameStateChecked<AKraterGameState>()->Belt.Lines[Side];
 	Line.Run = Run;
 	Line.Piles = Piles;
@@ -158,6 +174,10 @@ void UKraterWire::Ask()
 
 void UKraterWire::ClientPiece_Implementation(int32 InTotal, const TArray<uint8>& Piece)
 {
+	if (!Ground)
+	{
+		return;
+	}
 	if (Coming.IsEmpty())
 	{
 		Since.Reset();
@@ -210,6 +230,10 @@ void UKraterWire::Follow()
 
 void UKraterWire::ClientCheck_Implementation(uint64 Hash)
 {
+	if (!Ground)
+	{
+		return;
+	}
 	Follow();
 	const uint64 Own = Ground->GetField().Hash();
 	UE_LOG(LogKrater, Verbose, TEXT("The host's number is %016llx, and this ground has %016llx"), Hash, Own);

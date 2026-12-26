@@ -83,6 +83,8 @@ bool FKraterCoopTempoTest::RunTest(const FString& Parameters)
 #include "KraterCheats.h"
 #include "KraterFurnace.h"
 #include "KraterGuest.h"
+#include "KraterParty.h"
+#include "OnlineSubsystemUtils.h"
 #include "KraterKeeper.h"
 #include "KraterMovement.h"
 #include "KraterPitGameMode.h"
@@ -172,8 +174,15 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	TArray<double> Host;
 	FString Differs;
 
+	/** Holds a friend's game between two levels, as a slow computer would. */
+	FDelegateHandle Halfway;
+
+	/** Whether a level may follow another one without cutting the lines, which the editor does not let its games do by itself. */
+	static void LetThemTravel(bool bLet) { IConsoleManager::Get().FindConsoleVariable(TEXT("net.AllowPIESeamlessTravel"))->Set(bLet); }
+
 	BEFORE_EACH()
 	{
+		LetThemTravel(true);
 		CheckSeconds = GetDefault<UKraterTuning>()->GroundCheckSeconds; // not where it is declared: the first of these objects is made while the module loads
 		ShakerWind = GetDefault<UKraterTuning>()->ShakerWind;
 		GroundShare = GetDefault<UKraterTuning>()->GroundShare;
@@ -182,6 +191,8 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	AFTER_EACH()
 	{
+		LetThemTravel(false);
+		FWorldDelegates::OnSeamlessTravelTransition.Remove(Halfway);
 		GetMutableDefault<UKraterTuning>()->GroundCheckSeconds = CheckSeconds;
 		GetMutableDefault<UKraterTuning>()->ShakerWind = ShakerWind;
 		GetMutableDefault<UKraterTuning>()->GroundShare = GroundShare;
@@ -563,6 +574,9 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		});
 	}
 
+	/** How long each frame took in which Host got a number. */
+	TArray<double> Frames;
+
 	TEST_METHOD(AFriendWhoDigsUnderTheirFeetIsNotThrownAbout)
 	{
 		Network.ThenServer(TEXT("What the host sends comes late"), [](FGame& Game) { BeSlow(Game, 100); });
@@ -572,8 +586,8 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			AKraterDigger* Digger = Friend.Digger();
 			Digger->SetDigging(true);
-			const double Z = Digger->GetActorLocation().Z;
-			Host.Add(Z);
+			Host.Add(Digger->GetActorLocation().Z);
+			Frames.Add(Friend.World->GetDeltaSeconds());
 			return Wait(Friend, 4);
 		})
 		.ThenClient(TEXT("They went down evenly"), 0, [this](FGame& Friend)
@@ -582,7 +596,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			int32 Jolts = 0;
 			for (int32 N = 1; N < Host.Num(); N++)
 			{
-				Jolts += FMath::Abs(Host[N] - Host[N - 1]) > 8; // a fall this short goes 5 cm a frame
+				Jolts += FMath::Abs(Host[N] - Host[N - 1]) > FMath::Max(8.0, 500 * Frames[N]); // a fall this short is slower than 5 m a second
 			}
 			ASSERT_THAT(IsTrue(Host[0] - Host.Last() > 100, FString::Printf(TEXT("%.0f cm down"), Host[0] - Host.Last())));
 			ASSERT_THAT(IsTrue(Jolts <= 1, FString::Printf(TEXT("%d jolts"), Jolts))); // the first bite is no deeper than a stair, which the legs take at once
@@ -1124,11 +1138,81 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		});
 	}
 
+	/** The test's own level is in no file, so no game could go to it again. */
+	static void PlayInTheGamesLevel(const FGame& Game) { GEngine->GetWorldContextFromWorldChecked(Game.World).LastURL.Map = TEXT("/Engine/Maps/Entry"); }
+
+	TEST_METHOD(AFriendWhoIsSlowToLoadComesAlongToo)
+	{
+		GetMutableDefault<UKraterTuning>()->GroundCheckSeconds = 0.2f; // some are due while they are between the two digs
+		GiveFriend();
+		Network.ThenServer(TEXT("The host has one of each machine"), [this](FGame& Host)
+		{
+			PlayInTheGamesLevel(Host);
+			for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
+			{
+				ASSERT_THAT(IsTrue(KraterTest::BuildOne(*Host.World, Machine)));
+			}
+		})
+		.UntilClient(TEXT("The friend sees them"), 0, [](FGame& Friend) { return Friend.HasOneOfEach() && Friend.Digger(false); })
+		.ThenClient(TEXT("Their game is told to go, and gets halfway before the host's has gone"), 0, [this](FGame& Friend)
+		{
+			PlayInTheGamesLevel(Friend);
+			Halfway = FWorldDelegates::OnSeamlessTravelTransition.AddLambda([this](UWorld* World)
+			{
+				if (World == Left)
+				{
+					World->SetSeamlessTravelMidpointPause(true);
+				}
+			});
+			Left->SeamlessTravel(TEXT("/Engine/Maps/Entry"));
+		})
+		.UntilClient(TEXT("It has left the old one"), 0, [this](FGame& Friend)
+		{
+			Friend.World = Life->GetWorld();
+			return Friend.World != Left;
+		})
+		.ThenClient(TEXT("No machine and no robot came along, which would look for the ground that is gone"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(AreEqual(0, Friend.CountMachines()));
+			ASSERT_THAT(IsNull(Friend.Digger(false)));
+		})
+		.ThenServer(TEXT("The host starts over"), [this](FGame& Host)
+		{
+			ASSERT_THAT(IsTrue(CastChecked<UKraterCheats>(Host.World->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::StartOver)));
+			HostLife = Host.World->GetGameInstance();
+			HostLeft = Host.World;
+			Until = 0;
+		})
+		.UntilServer(TEXT("The host plays on in a new one"), [this](FGame& Host)
+		{
+			Host.World = HostLife->GetWorld();
+			return Host.World && Host.World != HostLeft && Host.World->HasBegunPlay() && Host.Digger() && Wait(Host, 1);
+		}, FTimespan::FromSeconds(30))
+		.ThenClient(TEXT("Then theirs has loaded too"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsTrue(Friend.World == Life->GetWorld() && Friend.World->IsInSeamlessTravel(), TEXT("it was on the way all this time")));
+			Friend.World->SetSeamlessTravelMidpointPause(false);
+		})
+		.UntilClient(TEXT("The friend is there too"), 0, [this](FGame& Friend) { return HasNewBody(Friend) && Friend.Digger(false); }, FTimespan::FromSeconds(30))
+		.ThenServer([this](FGame& Host) { Number = Host.Number(); })
+		.ThenClient(TEXT("On the same ground, and nothing stands on it"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(AreEqual(Number, Friend.Number()));
+			ASSERT_THAT(AreEqual(0, Friend.CountMachines()));
+		});
+	}
+
 	TEST_METHOD(TheFriendsComeAlongToANewDig)
 	{
 		GiveFriend();
-		Network.ThenServer(TEXT("The host starts over"), [this](FGame& Host)
+		Network.ThenClient(0, [this](FGame& Friend)
 		{
+			PlayInTheGamesLevel(Friend);
+			Joint = Friend.World->GetNetDriver()->ServerConnection;
+		})
+		.ThenServer(TEXT("The host starts over"), [this](FGame& Host)
+		{
+			PlayInTheGamesLevel(Host);
 			Host.Bite(0);
 			UKraterCheats& Cheats = *CastChecked<UKraterCheats>(Host.World->GetFirstPlayerController()->CheatManager);
 			ASSERT_THAT(IsTrue(Cheats.Use(EKraterCheat::StartOver)));
@@ -1147,8 +1231,76 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			ASSERT_THAT(AreEqual(Number, Friend.Number()));
 			ASSERT_THAT(IsTrue(Friend.Digger()->GetBag().Kg == 0));
+			ASSERT_THAT(IsTrue(Joint.IsValid() && Joint == Friend.World->GetNetDriver()->ServerConnection, TEXT("their line was never cut: over Steam nobody comes back from that")));
+		})
+		.ThenServer(TEXT("The host can go back to the old one"), [this](FGame& Host) { ASSERT_THAT(IsNotNull(Host.World->GetFirstPlayerController()->CheatManager.Get())); });
+	}
+	static UKraterParty& PartyOf(const UGameInstance* Game) { return *Game->GetSubsystem<UKraterParty>(); }
+
+	TEST_METHOD(AnInvitationOpensTheDigAndBringsTheFriend)
+	{
+		TestRunner->AddExpectedMessagePlain(TEXT("UEngine::BroadcastNetworkFailure"), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 0);
+		GiveFriend();
+		Network.ThenServer(TEXT("The host closes the dig"), [this](FGame& Host)
+		{
+			HostLife = Host.World->GetGameInstance();
+			ASSERT_THAT(IsTrue(PartyOf(HostLife).IsOpen()));
+			PartyOf(HostLife).Use(TEXT("NULL")); // the engine's own service, which has all but the friends
+			PartyOf(HostLife).Close();
+			ASSERT_THAT(IsFalse(PartyOf(HostLife).IsOpen()));
+			ASSERT_THAT(IsNull(Host.World->GetNetDriver(), TEXT("there is no door to the network")));
+			ASSERT_THAT(IsFalse(GEngine->GetWorldContextFromWorldChecked(Host.World).LastURL.HasOption(TEXT("Listen")), TEXT("nor will the next dig have one")));
+		});
+		UntilTheyAreAlone();
+		UntilTheyRead(TEXT("Oyunu kuran çıktı: kendi kazındasın"));
+		Network.ThenServer(TEXT("The host invites somebody"), [this](FGame& Host)
+		{
+			ASSERT_THAT(IsNull(Host.Digger(false), TEXT("the friend has gone")));
+			PartyOf(HostLife).Invite({ TEXT("Ada"), TEXT("76561190000000001"), true });
+		})
+		.UntilServer(TEXT("The dig is open to them"), [this](FGame& Host) { return PartyOf(HostLife).IsOpen() && Online::GetSessionInterface(Host.World, TEXT("NULL"))->GetNamedSession(NAME_GameSession); })
+		.ThenClient(TEXT("The friend's own dig is open too"), 0, [this](FGame& Friend)
+		{
+			PartyOf(Life).Use(TEXT("NULL"));
+			PartyOf(Life).Invite({ TEXT("Can"), TEXT("76561190000000002"), true });
+			ASSERT_THAT(IsTrue(PartyOf(Life).IsOpen()));
+		})
+		.ThenClient(TEXT("The friend accepts"), 0, [this](FGame& Friend)
+		{
+			Left = Life->GetWorld();
+			FOnlineSessionSearchResult Found;
+			Found.Session = *Online::GetSessionInterface(HostLife->GetWorld(), TEXT("NULL"))->GetNamedSession(NAME_GameSession);
+			Online::GetSessionInterface(Left, TEXT("NULL"))->TriggerOnSessionUserInviteAcceptedDelegates(true, 0, nullptr, Found);
+		})
+		.UntilClient(TEXT("The friend is there"), 0, [this](FGame& Friend) { return HasNewBody(Friend); });
+		ThenTheyGoOn();
+		Network.ThenClient(TEXT("The friend goes home"), 0, [this](FGame& Friend)
+		{
+			Left = Friend.World;
+			ASSERT_THAT(IsNotNull(Online::GetSessionInterface(Left, TEXT("NULL"))->GetNamedSession(NAME_GameSession)));
+			PartyOf(Life).GoHome();
+		});
+		UntilTheyAreAlone().ThenClient(TEXT("And can be invited again"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsNull(Online::GetSessionInterface(Friend.World, TEXT("NULL"))->GetNamedSession(NAME_GameSession)));
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetNotice().IsEmpty(), TEXT("they know that they went")));
 		});
 	}
+
+	TEST_METHOD(AnInvitationThatLeadsNowhereSaysSo)
+	{
+		ThenAllAreIn().ThenClient(TEXT("It cannot be opened"), 0, [this](FGame& Friend)
+		{
+			Follow(Friend);
+			PartyOf(Life).Use(TEXT("NULL"));
+			Online::GetSessionInterface(Left, TEXT("NULL"))->TriggerOnSessionUserInviteAcceptedDelegates(false, 0, nullptr, FOnlineSessionSearchResult());
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetNotice() == TEXT("Davet açılamadı: oyun kapanmış ya da sürümleriniz farklı")));
+			ASSERT_THAT(IsTrue(Life->GetWorld() == Left, TEXT("they stay where they are")));
+		});
+	}
+
+	/** The friend's line to the host. */
+	TWeakObjectPtr<UNetConnection> Joint;
 	UGameInstance* HostLife = nullptr;
 	UWorld* HostLeft = nullptr;
 

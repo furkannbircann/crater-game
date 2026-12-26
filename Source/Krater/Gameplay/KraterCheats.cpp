@@ -71,7 +71,7 @@ bool UKraterCheats::Use(int32 Cheat)
 {
 	AKraterDigger* Digger = GetDigger();
 	AKraterKeeper* Keeper = GetKeeper();
-	if (!Digger || !Keeper || !GetWorld()->NextURL.IsEmpty()) // or this dig is already left, and only waits for the next one
+	if (!Digger || !Keeper || GetWorld()->IsInSeamlessTravel()) // or this dig is already left, and only waits for the next one
 	{
 		return false;
 	}
@@ -92,9 +92,7 @@ bool UKraterCheats::Use(int32 Cheat)
 			GetPlayerController()->RestartLevel();
 			return true;
 		}
-		Digger->LeaveShop();
-		Digger->Say(TEXT("Öbür kazı açılıyor, arkadaşların da geliyor"), false, 8);
-		return GetWorld()->ServerTravel(TEXT("?Restart")); // friends ask for this game again until it is there
+		return GetWorld()->ServerTravel(TEXT("?Restart")); // the friends come along
 	}
 	if (!Keeper->PutAside())
 	{

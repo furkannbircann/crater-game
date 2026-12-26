@@ -20,7 +20,7 @@ public:
 
 	/**
 	 * The number by which a host's game knows this player again. It is made up once, says nothing about them, and stays in their own settings.
-	 * shortcut: whoever learns it can come as this player, until step 5 brings the Steam account.
+	 * Only for games that meet by address: over Steam the host takes the account at the other end of the line, whatever a game says.
 	 */
 	FGuid GetWho();
 	/** Remembers why a shared game has ended, for the player to read in their own dig. The first reason stays: the engine tells of others that follow from it. */

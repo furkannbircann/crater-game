@@ -4,6 +4,8 @@
 #include "KraterMole.h"
 #include "KraterPitGameMode.h"
 #include "KraterShaker.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 
 void AKraterGameState::PostInitializeComponents()
 {
@@ -22,6 +24,23 @@ void AKraterGameState::OnRep_ReplicatedHasBegunPlay()
 {
 	AKraterPitGameMode::BuildCamp(*GetWorld());
 	Super::OnRep_ReplicatedHasBegunPlay();
+}
+
+void AKraterGameState::SeamlessTravelTransitionCheckpoint(bool bToTransitionMap)
+{
+	Super::SeamlessTravelTransitionCheckpoint(bToTransitionMap);
+	if (HasAuthority())
+	{
+		return;
+	}
+	// The engine takes along all that belongs to the host's game, but not the ground it stands on. What belongs to this one ends here
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsA<AKraterMachine>() || It->IsA<APawn>())
+		{
+			It->SetRole(ROLE_Authority);
+		}
+	}
 }
 
 TArray<FKraterRimHopper> AKraterGameState::GetHoppers() const

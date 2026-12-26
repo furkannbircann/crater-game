@@ -7,11 +7,13 @@
 #include "KraterGameState.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterParty.h"
 #include "KraterShaker.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
 #include "KraterWire.h"
 #include "SKraterCheats.h"
+#include "SKraterFriends.h"
 #include "SKraterShop.h"
 #include "KraterBuilder.h"
 #include "Fonts/FontMeasure.h"
@@ -75,15 +77,23 @@ void AKraterHUD::Write(const FString& Text, float X, float Y, int32 Size, const 
 	Canvas->DrawItem(Item);
 }
 
-/** Puts the cheats over the view, for a player who may cheat. */
+void AKraterHUD::Cover(EKraterShop Place, const TSharedRef<SKraterScreen>& Screen)
+{
+	if (UGameViewportClient* View = GetWorld()->GetGameViewport())
+	{
+		View->AddViewportWidgetContent(Screen);
+		Screens.Add(Place, Screen);
+	}
+}
+
+/** For a player who may cheat. */
 void AKraterHUD::AddCheats(AKraterDigger* Digger)
 {
 #if UE_WITH_CHEAT_MANAGER
 	UKraterCheats* Cheats = Cast<UKraterCheats>(PlayerOwner->CheatManager);
-	UGameViewportClient* View = GetWorld()->GetGameViewport();
-	if (Cheats && View)
+	if (Cheats && GetWorld()->GetGameViewport())
 	{
-		View->AddViewportWidgetContent(Screens.Add(EKraterShop::Cheats, SNew(SKraterCheats, Digger, Cheats)).ToSharedRef());
+		Cover(EKraterShop::Cheats, SNew(SKraterCheats, Digger, Cheats));
 		Word = MakeShared<FKraterWordKeys>(Digger);
 		FSlateApplication::Get().RegisterInputPreProcessor(Word);
 	}
@@ -104,15 +114,19 @@ void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 		{
 			Digger->GetTablet(Place)->Show(Screens.Add(Place, SNew(SKraterShop, Digger, Place)).ToSharedRef());
 		}
+		Cover(EKraterShop::Friends, SNew(SKraterFriends, Digger, GetGameInstance()->GetSubsystem<UKraterParty>()));
 		AddCheats(Digger);
 	}
 	if (Open != Digger->GetShop())
 	{
 		Open = Digger->GetShop();
 		Player->FlushPressedKeys(); // or a key held now would stay down for the game
-		if (const TSharedPtr<SKraterScreen>* Cheats = Screens.Find(EKraterShop::Cheats))
+		for (const EKraterShop Place : { EKraterShop::Friends, EKraterShop::Cheats }) // the shops stay on their tablets
 		{
-			(*Cheats)->SetVisibility(Open == EKraterShop::Cheats ? EVisibility::Visible : EVisibility::Collapsed); // the shops stay on their tablets
+			if (const TSharedPtr<SKraterScreen> Screen = Screens.FindRef(Place))
+			{
+				Screen->SetVisibility(Open == Place ? EVisibility::Visible : EVisibility::Collapsed);
+			}
 		}
 		if (Open != EKraterShop::None)
 		{
@@ -134,17 +148,22 @@ void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 
 void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (APlayerController* Player = GetOwningPlayerController(); Player && Open != EKraterShop::None)
+	// When friends come along to another dig, the player has another controller by now
+	if (APlayerController* Player = GetGameInstance()->GetFirstLocalPlayerController(); Player && Open != EKraterShop::None)
 	{
 		Player->SetInputMode(FInputModeGameOnly());
 		Player->SetShowMouseCursor(false);
 	}
-	if (Word) // the view outlives the level
+	if (Word)
 	{
 		FSlateApplication::Get().UnregisterInputPreProcessor(Word);
-		if (UGameViewportClient* View = GetWorld()->GetGameViewport())
+	}
+	UGameViewportClient* View = GetWorld()->GetGameViewport();
+	for (const EKraterShop Place : { EKraterShop::Friends, EKraterShop::Cheats })
+	{
+		if (const TSharedPtr<SKraterScreen> Screen = Screens.FindRef(Place); Screen && View)
 		{
-			View->RemoveViewportWidgetContent(Screens[EKraterShop::Cheats].ToSharedRef());
+			View->RemoveViewportWidgetContent(Screen.ToSharedRef()); // the view outlives the level
 		}
 	}
 	Super::EndPlay(Reason);
@@ -209,8 +228,8 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 bool AKraterHUD::ShowWaiting()
 {
 	const AKraterPitController* Player = Cast<AKraterPitController>(PlayerOwner);
-	const bool bGoing = Player && GEngine->PendingNetGameFromWorld(GetWorld()); // to a dig that is not there yet: the host starts another one
-	if (!Canvas || !Player || !IsNetMode(NM_Client) || (!bGoing && Player->GetWire().IsReady() && Player->GetPawn()))
+	const bool bGoing = Player && GEngine->PendingNetGameFromWorld(GetWorld()); // from the own dig to the friend's, who has not answered yet
+	if (!Canvas || !Player || (!bGoing && (!IsNetMode(NM_Client) || (Player->GetWire().IsReady() && Player->GetPawn()))))
 	{
 		return false;
 	}
@@ -225,12 +244,12 @@ bool AKraterHUD::ShowWaiting()
 void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
+	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
+	ShowScreens(Digger);
 	if (ShowWaiting())
 	{
 		return;
 	}
-	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
-	ShowScreens(Digger);
 	if (!Canvas || !Digger || Open != EKraterShop::None || PlayerOwner->PlayerCameraManager->BlendTimeToGo > 0)
 	{
 		return;
@@ -250,6 +269,15 @@ void AKraterHUD::DrawHUD()
 	ShownMoney = Money >= UE_BIG_NUMBER || Money - ShownMoney < 0.5 ? Money : FMath::FInterpTo(ShownMoney, Money, RenderDelta, 8.f);
 	Write(KraterText::Amount(ShownMoney) + TEXT(" para"), 40 * Scale, 32 * Scale, Size(30), Mark, false);
 	Write(FString::Printf(TEXT("%.0f m  ·  %s  ·  %s"), Digger->GetDepth(), KraterLayerNames[Digger->GetLayer()], *KraterText::Clock(Crew.GetDay().Hour)), 40 * Scale, 88 * Scale, Size(18), Mark, false);
+
+	const UKraterParty& Party = *GetGameInstance()->GetSubsystem<UKraterParty>();
+	if (Party.HasService() || IsNetMode(NM_Client))
+	{
+		const int32 Players = Crew.PlayerArray.Num();
+		const FString Friends = Players > 1 ? FString::Printf(TEXT("Tab   Arkadaşlar: %d kişisiniz"), Players) : Party.IsOpen() ? TEXT("Tab   Arkadaşlar: kazın açık") : TEXT("Tab   Arkadaşlar");
+		const FVector2D Room = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Friends, FSlateFontInfo(Font, Size(16), TEXT("Bold")));
+		Write(Friends, Canvas->ClipX - 40 * Scale - Room.X, 36 * Scale, Size(16), Mark, false);
+	}
 
 	bool bReady = false;
 	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç") };
