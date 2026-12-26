@@ -7,8 +7,8 @@
 namespace
 {
 	/** The engine keeps four bits of a move for the game. */
-	constexpr int32 FirstBit = 4;
-	static_assert(1 << FirstBit == FSavedMove_Character::FLAG_Custom_0);
+	constexpr int32 FirstOwnFlag = 4;
+	static_assert(1 << FirstOwnFlag == FSavedMove_Character::FLAG_Custom_0);
 
 	/** A move with what the player was doing in it. */
 	class FKraterMove : public FSavedMove_Character
@@ -26,7 +26,7 @@ namespace
 			FSavedMove_Character::SetMoveFor(Player, DeltaSeconds, NewAccel, Data);
 			Doing = CastChecked<UKraterMovement>(Player->GetCharacterMovement())->Doing;
 		}
-		virtual uint8 GetCompressedFlags() const override { return FSavedMove_Character::GetCompressedFlags() | Doing << FirstBit; }
+		virtual uint8 GetCompressedFlags() const override { return FSavedMove_Character::GetCompressedFlags() | Doing << FirstOwnFlag; }
 	};
 
 	class FKraterMoves : public FNetworkPredictionData_Client_Character
@@ -68,7 +68,7 @@ void UKraterMovement::PhysFalling(float DeltaSeconds, int32 Iterations)
 void UKraterMovement::UpdateFromCompressedFlags(uint8 Flags)
 {
 	Super::UpdateFromCompressedFlags(Flags);
-	Doing = Flags >> FirstBit;
+	Doing = Flags >> FirstOwnFlag;
 }
 
 FNetworkPredictionData_Client* UKraterMovement::GetPredictionData_Client() const

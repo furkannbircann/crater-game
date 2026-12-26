@@ -12,6 +12,8 @@
 #include "KraterSky.h"
 #include "KraterVendor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Misc/CommandLine.h"
@@ -65,6 +67,33 @@ AActor* AKraterPitGameMode::ChoosePlayerStart_Implementation(AController* Player
 	}
 	LastStart = LastStart % (Starts.Num() - 1) + 1;
 	return Starts[LastStart];
+}
+
+void AKraterPitGameMode::Welcome(AKraterPitController& Friend, const FString& Who)
+{
+	AKraterKeeper& Keeper = *AKraterKeeper::In(*this);
+	for (TActorIterator<AKraterPitController> It(GetWorld()); It; ++It)
+	{
+		if (!Who.IsEmpty() && *It != &Friend && It->Who == Who)
+		{
+			Keeper.Remember(**It);
+			GameSession->KickPlayer(*It, FText::GetEmpty());
+		}
+	}
+	Friend.Who = Who;
+	RestartPlayer(&Friend);
+	AKraterDigger* Digger = Friend.GetPawn<AKraterDigger>();
+	const FKraterFriend* Had = Keeper.Recall(Who);
+	if (!Digger || !Had)
+	{
+		return;
+	}
+	Digger->SetBag(Had->Bag);
+	if (Digger->TeleportTo(Had->Place, FRotator(0, Had->View.Yaw, 0))) // or they stay at the start: something stands there now
+	{
+		Friend.SetControlRotation(Had->View);
+		Friend.ClientSetRotation(Had->View);
+	}
 }
 
 bool AKraterPitGameMode::AllowCheats(APlayerController* Player)

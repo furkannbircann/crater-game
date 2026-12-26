@@ -201,7 +201,7 @@ void AKraterDemo::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const bool bCoop = FParse::Param(FCommandLine::Get(), TEXT("KraterCoop"));
-	if (bCoop && GetNetMode() == NM_Standalone)
+	if (bCoop && GetNetMode() == NM_Standalone && !FParse::Param(FCommandLine::Get(), TEXT("KraterReturn")))
 	{
 		return; // the dig that a friend's game shows until it has found the host's
 	}
@@ -287,6 +287,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCamp")))
 	{
 		PlayCamp();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterReturn")))
+	{
+		PlayReturn();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")))
@@ -1498,6 +1503,78 @@ void AKraterDemo::PlayCoop()
 }
 
 /** A friend shops in the host's dig, builds, sends a mole and takes a hoist down again. The host looks on, and once is a moment faster at the bench. */
+/** Every level that comes begins this anew, so it goes by what it finds there. */
+void AKraterDemo::PlayReturn()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const auto Tell = [this](const TCHAR* What)
+	{
+		const FVector At = Digger->GetActorLocation(), Way = Digger->GetControlRotation().Euler();
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | bag %.1f kg at %.0f %.0f %.0f, looking %.0f %.0f, ground %016llx, told '%s'"), What, Digger->GetBag().Kg, At.X, At.Y, At.Z, FRotator::NormalizeAxis(Way.Z), FRotator::NormalizeAxis(Way.Y), Digger->GetGround()->GetField().Hash(), *Digger->GetNotice());
+	};
+	const FString Clock = FDateTime::Now().ToString(TEXT("%H.%M.%S")); // for the pictures: the same thing is seen more than once
+	if (GetNetMode() == NM_Standalone) // the friend's own dig, before and after
+	{
+		if (Digger->GetNotice().IsEmpty() && Pressed == 0) { return; }
+		if (Pressed == 0) { Pressed = 1; StepTime = 0; Tell(TEXT("own dig")); }
+		ShootAt(2, *(Clock + TEXT(" own dig")));
+		if (StepTime > 4) { Quit(); }
+		return;
+	}
+	if (GetNetMode() == NM_Client)
+	{
+		if (!FParse::Param(FCommandLine::Get(), TEXT("KraterCut")))
+		{
+			if (StepTime > 2 && Pressed == 0) { Pressed = 1; Tell(TEXT("friend is there")); }
+			if (Pressed == 1 && GEngine->PendingNetGameFromWorld(GetWorld())) { Pressed = 2; StepTime = 0; ShotTime = -1; }
+			ShootAt(3, *(Clock + (Pressed == 2 ? TEXT(" friend waits") : TEXT(" friend"))));
+			return;
+		}
+		if (StepTime < 8) { Look(90, -50); Hold(EKeys::LeftMouseButton, StepTime > 1 && StepTime < 7); }
+		else if (StepTime < 12) { Look(0, -12); Walk(FVector(700, -2300, 0)); }
+		else { Look(125, -12); }
+		ShootAt(13, *(Clock + TEXT(" friend before")));
+		if (StepTime > 15 && Pressed == 0)
+		{
+			Pressed = 1;
+			Tell(TEXT("friend's line is cut"));
+#if DO_ENABLE_NET_TEST // not in a shipping build
+			FPacketSimulationSettings Cut;
+			Cut.PktLoss = Cut.PktIncomingLoss = 100;
+			GetWorld()->GetNetDriver()->SetPacketSimulationSettings(Cut);
+#endif
+		}
+		return;
+	}
+#if UE_WITH_CHEAT_MANAGER // not in a shipping build
+	constexpr double Mark = 777; // what the crew has in the dig that is left and comes back
+	const AKraterDigger* Friend = nullptr;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Friend = *It != Digger ? *It : Friend; }
+	UKraterCheats& Cheats = *CastChecked<UKraterCheats>(CastChecked<APlayerController>(Digger->GetController())->CheatManager);
+	const FVector To = Friend ? Friend->GetActorLocation() - Digger->GetActorLocation() : FVector(1, 1, 0);
+	Look(To.Rotation().Yaw, To.Rotation().Pitch);
+	if (!!Friend != (Pressed % 2 == 1)) // comes and goes
+	{
+		Pressed++;
+		StepTime = 0;
+		ShotTime = -1;
+		Tell(Friend ? TEXT("host sees the friend come") : TEXT("host sees the friend go"));
+	}
+	ShootAt(3, *(Clock + (Friend ? TEXT(" host, with the friend") : TEXT(" host, alone"))));
+	const bool bNew = Cheats.GetAside().IsSet(), bOld = Crew->Money == Mark;
+	if (Friend && StepTime > 6 && Step == 0 && (bNew || bOld || Pressed == 3))
+	{
+		Step = 1;
+		if (bOld) { Quit(); return; }
+		Crew->Money = bNew ? Crew->Money : Mark;
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: host leaves for %s: %d"), bNew ? TEXT("the dig before") : TEXT("a new dig"), Cheats.Use(bNew ? EKraterCheat::GoBack : EKraterCheat::StartOver));
+		ShotTime = -1;
+		StepTime = 0;
+	}
+	if (Step == 1) { ShootAt(1, *(Clock + TEXT(" host leaves"))); }
+#endif
+}
+
 void AKraterDemo::PlayCamp()
 {
 	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();

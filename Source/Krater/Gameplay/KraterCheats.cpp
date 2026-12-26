@@ -26,6 +26,15 @@ bool AKraterPitController::CanRestartPlayer()
 	return Super::CanRestartPlayer() && Wire->IsReady();
 }
 
+void AKraterPitController::PawnLeavingGame()
+{
+	if (AKraterKeeper* Keeper = AKraterKeeper::In(*this))
+	{
+		Keeper->Remember(*this);
+	}
+	Super::PawnLeavingGame();
+}
+
 #if UE_WITH_CHEAT_MANAGER
 
 bool FKraterWord::Hear(uint32 Letter)
@@ -49,7 +58,7 @@ AKraterDigger* UKraterCheats::GetDigger() const
 
 AKraterKeeper* UKraterCheats::GetKeeper() const
 {
-	return Cast<AKraterKeeper>(UGameplayStatics::GetActorOfClass(this, AKraterKeeper::StaticClass()));
+	return AKraterKeeper::In(*this);
 }
 
 TOptional<FDateTime> UKraterCheats::GetAside() const
@@ -62,17 +71,12 @@ bool UKraterCheats::Use(int32 Cheat)
 {
 	AKraterDigger* Digger = GetDigger();
 	AKraterKeeper* Keeper = GetKeeper();
-	if (!Digger || !Keeper)
+	if (!Digger || !Keeper || !GetWorld()->NextURL.IsEmpty()) // or this dig is already left, and only waits for the next one
 	{
 		return false;
 	}
 	if (Cheat == EKraterCheat::StartOver || Cheat == EKraterCheat::GoBack)
 	{
-		if (!GetWorld()->IsNetMode(NM_Standalone)) // the engine does not start a shared level again. shortcut: until friends come back to a new dig by themselves, step 4 of docs/superpowers/specs/2026-12-25-coop-design.md
-		{
-			Digger->Say(TEXT("Arkadaşlarınla oynarken başka kazıya geçilmez"), true, 4);
-			return false;
-		}
 		if (Cheat == EKraterCheat::GoBack && !Keeper->GetAside())
 		{
 			Digger->Say(TEXT("Geri dönülecek bir kazı yok"), true);
@@ -83,8 +87,14 @@ bool UKraterCheats::Use(int32 Cheat)
 			Digger->Say(TEXT("Bu kazı kaydedilemedi: kaybolmasın diye sürüyor"), true, 8);
 			return false;
 		}
-		GetPlayerController()->RestartLevel();
-		return true;
+		if (GetWorld()->IsNetMode(NM_Standalone))
+		{
+			GetPlayerController()->RestartLevel();
+			return true;
+		}
+		Digger->LeaveShop();
+		Digger->Say(TEXT("Öbür kazı açılıyor, arkadaşların da geliyor"), false, 8);
+		return GetWorld()->ServerTravel(TEXT("?Restart")); // friends ask for this game again until it is there
 	}
 	if (!Keeper->PutAside())
 	{

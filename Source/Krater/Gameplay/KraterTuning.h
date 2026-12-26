@@ -449,4 +449,7 @@ public:
 	float Volume = 0.8f;
 
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
+
+	/** A number for all of these values. Two games in which it differs would not dig the same pit: docs/superpowers/specs/2026-12-25-coop-design.md. */
+	uint32 Sum() const;
 };

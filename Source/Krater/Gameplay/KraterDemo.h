@@ -16,6 +16,8 @@ class AKraterDigger;
  * -KraterKept with -KraterSave=<name> puts up that crowd and leaves. Started again with the same name it touches nothing, and shows what has come back.
  * -KraterCoop shows that crowd, and to each player the robot of the other, in two games at once: one is started with /Engine/Maps/Entry?listen, the other with the address 127.0.0.1 some seconds later.
  * -KraterCoop with -KraterCamp lets the friend shop, build, send a mole and take a hoist down in the host's dig, with -ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000.
+ * -KraterCoop with -KraterReturn: the friend digs, and with -KraterCut their line breaks. Started again without it they come back, and go along to a new dig and to the old one, until the host leaves.
+ * The host needs a -KraterSave=<name> that is not there yet, and both need a -GameUserSettingsINI=<file>, the friend the same one both times: it says who they are.
  * -KraterRobot films a player as the others see it: walking, turning, flying, and digging with three tools. -KraterDesign=<number> puts on another design.
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterCheats with -KraterSave=<name> types the word for the cheats, uses their screen, leaves for the dig before them and for a new one, and says what went wrong.
@@ -64,6 +66,7 @@ private:
 	void PlayKept();
 	void PlayCoop();
 	void PlayCamp();
+	void PlayReturn();
 	/** Puts up the crowd piece by piece. */
 	void AddToCrowd(int32 Nth) const;
 	void PlayTools();

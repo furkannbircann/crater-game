@@ -36,9 +36,9 @@ private:
 	/** The friend's game wants all of the ground. */
 	UFUNCTION(Server, Reliable)
 	void ServerAsk();
-	/** The friend's game has it, and is solid enough to walk on. */
+	/** The friend's game has it, and is solid enough to walk on. Who is UKraterGuest::GetWho. */
 	UFUNCTION(Server, Reliable)
-	void ServerReady();
+	void ServerReady(FGuid Who);
 	/** The next bytes of the packed ground, and how many there are in all. */
 	UFUNCTION(Client, Reliable)
 	void ClientPiece(int32 InTotal, const TArray<uint8>& Piece);

@@ -56,7 +56,12 @@ public:
 	AKraterPitController();
 	/** A friend waits for the ground before there is a body to stand on it. */
 	virtual bool CanRestartPlayer() override;
+	/** A friend goes, or their line broke: the keeper remembers what they had. */
+	virtual void PawnLeavingGame() override;
 	const UKraterWire& GetWire() const { return *Wire; }
+
+	/** Who a friend is, in the host's game: it knows them again by this. Empty for the player whose game it is. */
+	FString Who;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")

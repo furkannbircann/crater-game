@@ -25,7 +25,7 @@ namespace
 	/** What a save begins with. */
 	constexpr uint32 SaveSign = 0x5254524B; // KRTR
 	/** Goes up with everything new that is kept, so that an older game, which would lose it, leaves the file alone. */
-	constexpr int32 Newest = 1;
+	constexpr int32 Newest = 2;
 
 	/** A field's name with its kind: what was once a number is not read into a list. */
 	FString NameOf(const FProperty& Field)

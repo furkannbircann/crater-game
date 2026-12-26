@@ -2,16 +2,33 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "KraterLoad.h"
 #include "KraterSave.h"
 #include "Tasks/Task.h"
 #include "KraterKeeper.generated.h"
 
 class AKraterDigger;
 class AKraterGround;
+class AKraterPitController;
+
+/** What a friend had when they were here last. */
+USTRUCT()
+struct FKraterFriend
+{
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame)
+	FKraterLoad Bag;
+	UPROPERTY(SaveGame)
+	FVector Place = FVector::ZeroVector;
+	UPROPERTY(SaveGame)
+	FRotator View = FRotator::ZeroRotator;
+};
 
 /**
  * Keeps the dig: opens the save when the game starts, and saves every few seconds and when the game ends. Only the game that hosts has one.
  * A new machine marks what is to be kept with SaveGame, and gets a line in Take and one in Resume.
+ * It also remembers every friend who was here, for docs/superpowers/specs/2026-12-25-coop-design.md, "Kopma ve geri gelme".
  * Implements design/game-brief.md, Features: "Otomatik kayıt; çekirdekten sonra da oynanır".
  */
 UCLASS()
@@ -20,6 +37,9 @@ class AKraterKeeper : public AActor
 	GENERATED_BODY()
 
 public:
+	/** The one of the game that this belongs to, or null in a friend's game. */
+	static AKraterKeeper* In(const UObject& Context);
+
 	/** Opens the save and puts its ground back, before that is drawn. */
 	void Open(AKraterGround& NewGround);
 
@@ -32,6 +52,11 @@ public:
 	 * One with a copy is put away under the time of day, and the game does not touch it again. False when nothing has changed.
 	 */
 	bool Leave(bool bForNew);
+
+	/** Remembers what a friend carries and where they are, until they come back. Not for the player whose game this is, nor for somebody without a body. */
+	void Remember(const AKraterPitController& Friend);
+	/** What is remembered of a friend, or null when they were never here. */
+	const FKraterFriend* Recall(const FString& Who) const { return Friends.Find(Who); }
 
 protected:
 	virtual void BeginPlay() override;
@@ -60,6 +85,9 @@ private:
 	TOptional<FVector> Place;
 	UPROPERTY(SaveGame)
 	FRotator View = FRotator::ZeroRotator;
+	/** Everybody else who was ever here, by AKraterPitController::Who. */
+	UPROPERTY(SaveGame)
+	TMap<FString, FKraterFriend> Friends;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;

@@ -133,6 +133,8 @@ public:
 	float GetDepth() const;
 	int32 GetLayer() const;
 	const FKraterLoad& GetBag() const { return Bag; }
+	/** Gives back what was in it. Only for the host's game. */
+	void SetBag(const FKraterLoad& Load) { Bag = Load; }
 	/** The furnace, when the bag can be emptied into it from here. */
 	AKraterFurnace* GetFurnaceInReach() const;
 	/** Kilos the bag holds. */

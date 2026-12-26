@@ -1,14 +1,18 @@
 #include "KraterKeeper.h"
 #include "KraterBore.h"
+#include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterGuest.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
 #include "KraterShaker.h"
 #include "KraterTuning.h"
 #include "Krater.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -17,6 +21,20 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "TimerManager.h"
+
+AKraterKeeper* AKraterKeeper::In(const UObject& Context)
+{
+	return Cast<AKraterKeeper>(UGameplayStatics::GetActorOfClass(&Context, StaticClass()));
+}
+
+void AKraterKeeper::Remember(const AKraterPitController& Friend)
+{
+	const AKraterDigger* Digger = Friend.GetPawn<AKraterDigger>();
+	if (Digger && !Friend.Who.IsEmpty())
+	{
+		Friends.Add(Friend.Who, { Digger->GetBag(), Digger->GetActorLocation(), Friend.GetControlRotation() });
+	}
+}
 
 FString AKraterKeeper::ChooseFile()
 {
@@ -58,6 +76,10 @@ void AKraterKeeper::BeginPlay()
 {
 	Super::BeginPlay();
 	Resume();
+	if (const FString Left = GetGameInstance()->GetSubsystem<UKraterGuest>()->TakeNews(); !Left.IsEmpty()) // back from the game of somebody else
+	{
+		News = News.IsEmpty() ? Left : Left + TEXT(". ") + News;
+	}
 	if (!News.IsEmpty())
 	{
 		GetWorldTimerManager().SetTimerForNextTick([this] { Tell(News); }); // the player begins after this
@@ -171,6 +193,10 @@ TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 		Place = Digger->GetActorLocation();
 		View = Digger->GetControlRotation();
 		All.Add(Digger);
+	}
+	for (TActorIterator<AKraterPitController> Friend(GetWorld()); Friend; ++Friend)
+	{
+		Remember(**Friend);
 	}
 	All.Append(Crew.Hoists);
 	All.Append(Crew.Shakers);

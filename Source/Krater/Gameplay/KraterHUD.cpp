@@ -209,11 +209,12 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 bool AKraterHUD::ShowWaiting()
 {
 	const AKraterPitController* Player = Cast<AKraterPitController>(PlayerOwner);
-	if (!Canvas || !Player || !IsNetMode(NM_Client) || (Player->GetWire().IsReady() && Player->GetPawn()))
+	const bool bGoing = Player && GEngine->PendingNetGameFromWorld(GetWorld()); // to a dig that is not there yet: the host starts another one
+	if (!Canvas || !Player || !IsNetMode(NM_Client) || (!bGoing && Player->GetWire().IsReady() && Player->GetPawn()))
 	{
 		return false;
 	}
-	const float Scale = Canvas->ClipY / 1080, Wide = 420 * Scale, X = Canvas->ClipX / 2, Y = Canvas->ClipY / 2, Share = Player->GetWire().GetShare();
+	const float Scale = Canvas->ClipY / 1080, Wide = 420 * Scale, X = Canvas->ClipX / 2, Y = Canvas->ClipY / 2, Share = bGoing ? 0.f : Player->GetWire().GetShare();
 	DrawRect(FLinearColor(0.012f, 0.007f, 0.009f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 	Write(FString::Printf(TEXT("Arkadaşının çukuru geliyor  %%%d"), FMath::FloorToInt32(Share * 100)), X, Y - 56 * Scale, FMath::RoundToInt32(24 * Scale), FLinearColor(1, 0.95f, 0.85f, 0.9f), true);
 	DrawRect(FLinearColor(1, 1, 1, 0.12f), X - Wide / 2, Y, Wide, 8 * Scale);

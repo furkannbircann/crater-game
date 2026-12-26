@@ -1,13 +1,15 @@
 #include "KraterWire.h"
+#include "KraterCheats.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterGuest.h"
+#include "KraterPitGameMode.h"
 #include "KraterTuning.h"
 #include "Krater.h"
 #include "Engine/ActorChannel.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetConnection.h"
 #include "Engine/World.h"
-#include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -124,9 +126,9 @@ void UKraterWire::Send(float DeltaSeconds)
 	}
 }
 
-void UKraterWire::ServerReady_Implementation()
+void UKraterWire::ServerReady_Implementation(FGuid Who)
 {
-	APlayerController* Player = CastChecked<APlayerController>(GetOwner());
+	AKraterPitController* Player = CastChecked<AKraterPitController>(GetOwner());
 	bReady = true;
 	CheckIn = GetDefault<UKraterTuning>()->GroundCheckSeconds;
 	const FKraterBelts& Belt = GetWorld()->GetGameStateChecked<AKraterGameState>()->Belt;
@@ -136,7 +138,7 @@ void UKraterWire::ServerReady_Implementation()
 	}
 	if (!Player->GetPawn())
 	{
-		GetWorld()->GetAuthGameMode()->RestartPlayer(Player);
+		GetWorld()->GetAuthGameMode<AKraterPitGameMode>()->Welcome(*Player, Who.IsValid() ? Who.ToString() : FString());
 	}
 }
 
@@ -173,14 +175,16 @@ void UKraterWire::ClientPiece_Implementation(int32 InTotal, const TArray<uint8>&
 	Since.Empty();
 	Told.Reset(); // all of it is in there
 	bAsked = false;
+	UKraterGuest& Guest = *GetWorld()->GetGameInstance()->GetSubsystem<UKraterGuest>();
 	if (!bWhole)
 	{
 		UE_LOG(LogKrater, Error, TEXT("The host's ground cannot be used: is that game another version?"));
+		Guest.Leave(UKraterGuest::Explain(ENetworkFailure::OutdatedClient, true, FString()));
 		GetWorld()->GetGameInstance()->ReturnToMainMenu();
 		return;
 	}
 	bReady = true;
-	ServerReady();
+	ServerReady(Guest.GetWho());
 }
 
 void UKraterWire::ClientChange_Implementation(const TArray<FKraterChange>& Changes)
