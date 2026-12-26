@@ -9,6 +9,7 @@
 #include "KraterGearShop.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
+#include "KraterHUD.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterMovement.h"
@@ -216,7 +217,15 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	OnPress({ EKeys::T }, [this] { SwitchLamp(); });
 	OnPress({ EKeys::F }, [this]
 	{
-		if (Builder->Guide())
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		if (Player && (Player->IsInputKeyDown(EKeys::LeftControl) || Player->IsInputKeyDown(EKeys::RightControl)))
+		{
+			if (AKraterHUD* Screen = Player->GetHUD<AKraterHUD>())
+			{
+				Screen->SwitchPace();
+			}
+		}
+		else if (Builder->Guide())
 		{
 			SetDigging(false);
 			Ears->Play(EKraterSound::Click);

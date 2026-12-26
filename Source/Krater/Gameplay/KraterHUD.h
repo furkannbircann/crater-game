@@ -17,10 +17,19 @@ public:
 	virtual void DrawHUD() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
+	/** Shows how fast the game runs, or stops showing it. */
+	void SwitchPace() { bPace = !bPace; }
+
 private:
 	/** Has the Turkish letters. */
 	UPROPERTY()
 	TObjectPtr<UFont> Font;
+
+	/** Whether the pace is shown. Milliseconds a frame of the game, the drawing and the graphics card, evened out, and the longest frame of the last second. */
+	bool bPace = false;
+	float Paces[3] = {}, Longest = 0;
+	double LongestAt = 0;
+	void ShowPace();
 
 	/** Counts up to the crew's money, so a sale can be watched. */
 	double ShownMoney = 0;

@@ -34,6 +34,11 @@
 #include "GameFramework/PlayerController.h"
 #include "Fonts/SlateFontInfo.h"
 #include "UObject/ConstructorHelpers.h"
+#include "DynamicRHI.h"
+#include "HAL/PlatformMemory.h"
+#include "GameFramework/PlayerState.h"
+#include "RenderTimer.h"
+#include "UnrealEngine.h"
 
 #if UE_WITH_CHEAT_MANAGER
 namespace
@@ -338,12 +343,49 @@ bool AKraterHUD::ShowWaiting()
 	return true;
 }
 
+void AKraterHUD::ShowPace()
+{
+	extern ENGINE_API float GAverageFPS, GAverageMS;
+	const uint32 Cycles[] = { GGameThreadTime, GRenderThreadTime, RHIGetGPUFrameCycles() };
+	for (int32 N = 0; N < 3; N++)
+	{
+		Paces[N] = FMath::Lerp(Paces[N], FPlatformTime::ToMilliseconds(Cycles[N]), 0.1f); // as the engine evens out the whole frame
+	}
+	const float Frame = FApp::GetDeltaTime() * 1000;
+	const double Now = FPlatformTime::Seconds();
+	if (Frame >= Longest || Now - LongestAt > 1)
+	{
+		Longest = Frame;
+		LongestAt = Now;
+	}
+	const auto Long = [](float Milliseconds) { return FString::Printf(TEXT("%.1f ms"), Milliseconds).Replace(TEXT("."), TEXT(",")); };
+	TArray<TPair<const TCHAR*, FString>> Lines = { { TEXT("FPS"), FString::FromInt(FMath::RoundToInt32(GAverageFPS)) }, { TEXT("Kare"), Long(GAverageMS) }, { TEXT("En uzun kare"), Long(Longest) },
+		{ TEXT("Oyun"), Long(Paces[0]) }, { TEXT("Çizim"), Long(Paces[1]) }, { TEXT("Ekran kartı"), Long(Paces[2]) },
+		{ TEXT("Bellek"), FString::Printf(TEXT("%.1f GB"), FPlatformMemory::GetStats().UsedPhysical / double(1 << 30)).Replace(TEXT("."), TEXT(",")) } };
+	if (IsNetMode(NM_Client) && PlayerOwner->PlayerState)
+	{
+		Lines.Add({ TEXT("Gecikme"), FString::Printf(TEXT("%.0f ms"), PlayerOwner->PlayerState->GetPingInMilliseconds()) });
+	}
+	const float Scale = Canvas->ClipY / 1080, Wide = 250 * Scale, Tall = 26 * Scale, Left = Canvas->ClipX - 40 * Scale - Wide, Top = 78 * Scale, Edge = 12 * Scale;
+	DrawRect(FLinearColor(0.02f, 0.01f, 0.015f, 0.72f), Left - Edge, Top - Edge, Wide + Edge * 2, Tall * Lines.Num() + Edge * 2);
+	for (int32 N = 0; N < Lines.Num(); N++)
+	{
+		Write(Lines[N].Key, Left, Top + Tall * N, FMath::RoundToInt(16 * Scale), FLinearColor(1, 0.95f, 0.85f, 0.7f), false);
+		Write(Lines[N].Value, Left + 150 * Scale, Top + Tall * N, FMath::RoundToInt(16 * Scale), FLinearColor(1, 0.95f, 0.85f, 0.95f), false);
+	}
+}
+
 void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	AKraterDigger* Digger = Cast<AKraterDigger>(GetOwningPawn());
 	ShowScreens(Digger);
-	if (ShowWaiting())
+	const bool bWaits = ShowWaiting();
+	if (bPace && Canvas)
+	{
+		ShowPace();
+	}
+	if (bWaits)
 	{
 		return;
 	}

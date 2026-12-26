@@ -155,8 +155,9 @@ FTransform UKraterTool::GetHandle(int32 Hand) const
 {
 	struct FHandle { FVector Place, Ahead, Along; };
 	static const FHandle Shovel[2] = { { FVector(4, 0, 0), FVector(0.25, 0.94, -0.22), FVector(-1, 0, 0) }, { FVector(-48.5, 0, 0), FVector(0.63, 0, -0.78), FVector(0, 1, 0) } }; // the shaft, and the bar at its end
-	static const FHandle Motor[2] = { { FVector(20.5, -14, 5.5), FVector(0.81, 0.25, 0.54), FVector(0, -0.94, 0.34) }, { FVector(-24.6, 0, -0.5), FVector(0.94, -0.29, -0.16), FVector(0, -0.25, -1) } }; // the bar on its side, and the loop at its back
-	const FHandle& Now = (IsShovel(Level) ? Shovel : Motor)[Hand];
+	static const FHandle Drill[2] = { { FVector(20.5, -14, 5.5), FVector(0.81, 0.25, 0.54), FVector(0, -0.94, 0.34) }, { FVector(-24.6, 0, -0.5), FVector(0.94, -0.29, -0.16), FVector(0, -0.25, -1) } }; // the bar on its side, and the loop at its back
+	static const FHandle Cutter[2] = { { FVector(14.3, 0, -10.8), FVector(0.49, 0.87, 0.1), FVector(0.21, 0, -0.98) }, Drill[1] }; // the bar under it
+	const FHandle& Now = (IsShovel(Level) ? Shovel : Level < FirstBeam ? Drill : Cutter)[Hand];
 	return FTransform(FRotationMatrix::MakeFromXY(Now.Ahead, Now.Along).ToQuat(), Now.Place) * GetRelativeTransform();
 }
 

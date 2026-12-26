@@ -261,9 +261,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestSkyTest, "Krater.Nest.ADroneComesDow
 bool FKraterNestSkyTest::RunTest(const FString& Parameters)
 {
 	FKraterField Field = KraterTest::MakeGround();
-	const auto Bore = [&](const FVector& Middle, float Radius, double Down)
+	const auto Bore = [&](const FVector& Middle, float Radius, double Deep)
 	{
-		for (double Z = 0; Z > -Down; Z -= 0.4)
+		for (double Z = 0; Z > -Deep; Z -= 0.4)
 		{
 			Field.Dig({ Middle + FVector(0, 0, Z), Radius, EKraterLayer::VoidGlass });
 		}

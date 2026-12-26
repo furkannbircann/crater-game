@@ -2162,7 +2162,10 @@ void AKraterDemo::PlayMole()
 	case 5: // out of the station and into the ground
 		LookAt(Work->At() * 100);
 		ShootAt(1.2f, TEXT("leaves")); ShootAt(6, TEXT("digs")); ShootAt(16, TEXT("goes-under"));
-		if (StepTime > 18) { Next(Work->State == FKraterMoleWork::Digs && Work->Load.Kg > 10 ? TEXT("it digs") : TEXT("IT DOES NOT DIG")); Put(Inside(6)); }
+		Hold(EKeys::LeftControl, StepTime > 7 && StepTime < 12); // with Control F is not the mole's: it shows how fast the game runs, and hides it
+		Hold(EKeys::F, (StepTime > 8 && StepTime < 8.2f) || (StepTime > 11 && StepTime < 11.2f));
+		ShootAt(10.5f, TEXT("pace"));
+		if (StepTime > 18) { Next(Work->State == FKraterMoleWork::Digs && Work->Load.Kg > 10 && !Digger->GetBuilder().IsBuilding() ? TEXT("it digs") : TEXT("IT DOES NOT DIG")); Put(Inside(6)); }
 		break;
 	case 6: // after it on foot
 		LookAt(Work->At(1) * 100);

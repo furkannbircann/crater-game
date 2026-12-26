@@ -292,7 +292,7 @@ def hold(pose, side, place, turn):
 
 
 def with_tool(pose, place, turn, back=(-0.246, 0, -0.005), front=(0.205, 0.140, 0.055)):
-    """Both hands on the handles of a drill or a cutter: the loop at its back, and the bar that stands off its left side."""
+    """Both hands on the handles of a drill: the loop at its back, and the bar that stands off its left side."""
     pose = dict(pose)
     for side, spot, across, ahead in (("_r", back, (0, 0.25, -1), (1, 0, -0.25)), ("_l", front, (0, 0.94, 0.34), (1, 0, -0.25))):
         wrist = REST["hand" + side][0]

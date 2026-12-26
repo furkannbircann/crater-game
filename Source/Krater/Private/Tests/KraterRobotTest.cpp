@@ -9,7 +9,9 @@
 #include "KraterTuning.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Rendering/SkeletalMeshRenderData.h"
+#include "StaticMeshResources.h"
 #include "Tests/AutomationCommon.h"
 
 namespace
@@ -388,6 +390,49 @@ bool FKraterRobotHandsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterToolHandlesTest, "Krater.Robot.EachHandIsRoundAHandleOfItsTool", KraterTest::Kind)
+bool FKraterToolHandlesTest::RunTest(const FString& Parameters)
+{
+	FTestWorldWrapper World;
+	World.CreateTestWorld(EWorldType::Game);
+	AActor* Owner = World.GetTestWorld()->SpawnActor<AActor>();
+	UKraterTool* Tool = NewObject<UKraterTool>(Owner);
+	Tool->RegisterComponent();
+	for (int32 Level = 1; Level < UKraterTool::FirstBeam + 4; Level++)
+	{
+		Tool->Hold(Level, true);
+		TArray<FVector> Points;
+		TInlineComponentArray<UStaticMeshComponent*> Parts(Owner);
+		for (const UStaticMeshComponent* Part : Parts)
+		{
+			const FPositionVertexBuffer& Model = Part->GetStaticMesh()->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			for (uint32 N = 0; N < Model.GetNumVertices() && Part->IsVisible(); N++)
+			{
+				Points.Add(Part->GetComponentTransform().TransformPosition(FVector(Model.VertexPosition(N))));
+			}
+		}
+		for (int32 Hand = 0; Hand < 2; Hand++)
+		{
+			const FTransform Handle = Tool->GetHandle(Hand);
+			for (const double Along : { -3.0, 0.0, 3.0 }) // under the index finger, the middle and the little one
+			{
+				// Points of the model on two opposite sides, no further than a hand closes
+				const FVector Middle = Handle.TransformPosition(FVector(0, Along, 0));
+				int32 Ahead = 0, Behind = 0;
+				for (const FVector& Point : Points)
+				{
+					const FVector Local = Handle.InverseTransformVectorNoScale(Point - Middle);
+					const bool bNear = FMath::Abs(Local.Y) < 1 && FVector2D(Local.X, Local.Z).Size() < 3;
+					Ahead += bNear && Local.X > 0;
+					Behind += bNear && Local.X < 0;
+				}
+				TestTrue(FString::Printf(TEXT("tool %d, hand %d, %.0f along: there is a handle in it"), Level, Hand, Along), Ahead > 0 && Behind > 0);
+			}
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterRobotArmsTest, "Krater.Robot.ItsArmsReachEveryToolRoundItsBody", KraterTest::Kind)
 bool FKraterRobotArmsTest::RunTest(const FString& Parameters)
 {
@@ -413,7 +458,7 @@ bool FKraterRobotArmsTest::RunTest(const FString& Parameters)
 			{
 				// Act: it stands, walks, and works in the last second
 				Robot.Now.Pitch = Pitch;
-				double Least = 1000, Off = 0;
+				double Least = 1000, Off = 0, Bent[2] = {};
 				constexpr float Frame = 0.05f;
 				for (int32 N = 0; N < 80; N++)
 				{
@@ -431,6 +476,7 @@ bool FKraterRobotArmsTest::RunTest(const FString& Parameters)
 					{
 						const auto At = [&](int32 Bone) { return Robot.Shape.Bone[Bone + Hand].GetLocation(); };
 						Off = FMath::Max(Off, FVector::Dist(At(EKraterBone::Grip), Robot.Now.Handles[Hand].GetLocation()));
+						Bent[Hand] = FMath::Max(Bent[Hand], FMath::RadiansToDegrees(FMath::Acos((At(EKraterBone::Hand) - At(EKraterBone::Forearm)).GetSafeNormal() | Robot.Shape.Bone[EKraterBone::Grip + Hand].GetUnitAxis(EAxis::X))));
 						for (int32 Tenth = 0; Tenth <= 10; Tenth++)
 						{
 							Least = FMath::Min(Least, Trunk.Clear(Robot.Shape, FMath::Lerp(At(EKraterBone::Forearm), At(EKraterBone::Hand), Tenth / 10.0)));
@@ -441,7 +487,7 @@ bool FKraterRobotArmsTest::RunTest(const FString& Parameters)
 
 				// Assert: an arm is about 12 centimetres thick
 				const FString Looking = FString::Printf(TEXT("design %d with tool %d, looking at %.0f: "), Design, Level, Pitch);
-				AddInfo(FString::Printf(TEXT("%sthe middle of its arms is %.1f cm clear, its hands are %.1f cm off"), *Looking, Least, Off));
+				AddInfo(FString::Printf(TEXT("%sthe middle of its arms is %.1f cm clear, its hands are %.1f cm off, its wrists are bent %.0f and %.0f degrees"), *Looking, Least, Off, Bent[0], Bent[1]));
 				TestTrue(Looking + TEXT("its arms are outside of its body"), Least > 3);
 				TestTrue(Looking + TEXT("its hands are on the handles"), Off < 2.5);
 			}
