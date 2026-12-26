@@ -30,6 +30,9 @@ namespace
 		{ { .50f, .13f, .09f }, { .72f, .30f, .12f }, 1.1, .35 },     // the crater's walls
 	};
 
+	/** One for each EKraterCrystal. */
+	const TCHAR* const CrystalColours[EKraterCrystal::Count] = { TEXT("0fcdb9"), TEXT("ffbe1f"), TEXT("ff9fe0"), TEXT("dfe9ff"), TEXT("8dff6b") };
+
 	/** Makes a texture with every smaller size of it, or the far walls shimmer. */
 	UTexture2D* MakeTexture(TArray<FLinearColor> Texels, int32 Width, int32 Tall, bool bColour)
 	{
@@ -188,7 +191,7 @@ void AKraterGround::BeginPlay()
 	Redraw();
 	BuildCrater();
 	CrystalMesh = UKraterShapes::MakeCrystal(this);
-	for (const TCHAR* Colour : { TEXT("0fcdb9"), TEXT("ffbe1f"), TEXT("ff9fe0"), TEXT("dfe9ff"), TEXT("8dff6b") })
+	for (const TCHAR* Colour : CrystalColours)
 	{
 		CrystalPaints.Add(UKraterShapes::Paint(this, FColor::FromHex(Colour), 0.45f, 0.2f));
 	}
@@ -273,6 +276,18 @@ void AKraterGround::Loosen(const FKraterBite& Where)
 	OnChanged.Broadcast({ Where, true });
 }
 
+FLinearColor AKraterGround::GetCrystalColour(int32 Kind)
+{
+	return FLinearColor::FromSRGBColor(FColor::FromHex(CrystalColours[Kind]));
+}
+
+FTransform AKraterGround::GetCrystalPose(int32 Crystal) const
+{
+	FRandomStream Random(Crystal);
+	const float Pitch = Random.FRandRange(-25.f, 25.f), Yaw = Random.FRandRange(0.f, 360.f), Roll = Random.FRandRange(-25.f, 25.f);
+	return FTransform(FRotator(Pitch, Yaw, Roll), Field.GetCrystals()[Crystal].Place * 100, FVector(Random.FRandRange(0.85f, 1.45f)));
+}
+
 void AKraterGround::ShowCrystals(const FBox& Space)
 {
 	const TArray<FKraterCrystal>& Crystals = Field.GetCrystals();
@@ -283,14 +298,12 @@ void AKraterGround::ShowCrystals(const FBox& Space)
 		{
 			continue;
 		}
-		FRandomStream Random(N);
 		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(this);
 		Mesh->SetupAttachment(RootComponent);
 		Mesh->SetStaticMesh(CrystalMesh);
 		Mesh->SetMaterial(0, CrystalPaints[Crystal.Kind]);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Mesh->SetRelativeLocationAndRotation(Crystal.Place * 100, FRotator(Random.FRandRange(-25.f, 25.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(-25.f, 25.f)));
-		Mesh->SetRelativeScale3D(FVector(Random.FRandRange(0.85f, 1.45f)));
+		Mesh->SetRelativeTransform(GetCrystalPose(N));
 		Mesh->RegisterComponent();
 		CrystalsShown.Add(N, Mesh);
 	}
@@ -309,13 +322,6 @@ FLinearColor AKraterGround::GetColour(const FVector& Place) const
 FLinearColor AKraterGround::GetPaint(int32 Layer)
 {
 	return Paints[Layer].Base;
-}
-
-FVector AKraterGround::GetSlope(const FVector& Place) const
-{
-	constexpr double E = 0.3;
-	const auto At = [&](double X, double Y, double Z) { return Field.Sample(Place + FVector(X, Y, Z)); };
-	return FVector(At(-E, 0, 0) - At(E, 0, 0), At(0, -E, 0) - At(0, E, 0), At(0, 0, -E) - At(0, 0, E)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 }
 
 UProceduralMeshComponent* AKraterGround::AddMesh()

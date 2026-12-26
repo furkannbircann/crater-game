@@ -11,6 +11,7 @@ class AKraterBench;
 class AKraterBore;
 class AKraterFurnace;
 class AKraterGameState;
+class AKraterGearShop;
 class AKraterGround;
 class AKraterHoist;
 class AKraterMachine;
@@ -24,6 +25,7 @@ class UInputMappingContext;
 class UKraterBuilder;
 class UKraterMovement;
 class UKraterRobot;
+class UKraterScanner;
 class UKraterSpeaker;
 class UKraterTool;
 class AKraterTablet;
@@ -33,7 +35,7 @@ enum class EKraterSound : uint8;
 struct FInputActionValue;
 
 /** The screens a player can be at. The cheats and the friends have no place of their own: their screens open wherever the player is. */
-enum class EKraterShop : uint8 { None, Bench, Machines, Cheats, Friends };
+enum class EKraterShop : uint8 { None, Bench, Machines, Gear, Cheats, Friends };
 
 /** A stroke of a tool into the ground, as the others are shown it. */
 USTRUCT()
@@ -111,6 +113,15 @@ public:
 	/** The next step of an EKraterMachine, its lock or one more. Steps is how many they saw paid for. */
 	UFUNCTION(Server, Reliable)
 	void ServerBuyMachine(int32 Machine, int32 Steps);
+	/** One more of an EKraterGear. Owned is how many they saw the crew have. */
+	UFUNCTION(Server, Reliable)
+	void ServerBuyGear(int32 Gear, int32 Owned);
+	/** A lamp to be hung where they look. */
+	UFUNCTION(Server, Reliable)
+	void ServerHang(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
+	/** The lamp that hangs at this place, in the field's metres, to be taken off. */
+	UFUNCTION(Server, Reliable)
+	void ServerTakeLamp(FVector_NetQuantize100 Place);
 	/** One of an EKraterMachine to be built where they look, with its boom swung to this side. */
 	UFUNCTION(Server, Reliable)
 	void ServerBuild(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
@@ -152,6 +163,10 @@ public:
 
 	/** The seller, when it can be traded with from here. */
 	AKraterVendor* GetVendorInReach() const;
+	/** The gear shop, when it can be traded with from here. */
+	AKraterGearShop* GetGearShopInReach() const;
+	/** The hanging lamp that is looked at from near enough to be taken off, by its place in the crew's list, or INDEX_NONE. */
+	int32 GetLampInSight() const;
 	/** The hoist whose hopper can be reached from here. */
 	AKraterHoist* GetHopperInReach() const;
 	/** The shaker and the automatic drill that can be reached from here, and the one of them that would be taken down: the nearer one, or the one on top. */
@@ -169,9 +184,14 @@ public:
 	void Use();
 	/** Shakes the view for a moment, by a strength up to 1. */
 	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.f, Strength)); }
-	/** Takes down the machine in reach. What is in it is sold. */
+	/** Takes off the lamp that is looked at, or takes down the machine in reach. What is in that is sold. */
 	void TakeDown();
-	/** What the left button does with a machine in hand: builds it, or sends the mole. */
+	/** Takes one of an EKraterGear into the hand, or says that there is none. */
+	void TakeGear(int32 Gear);
+	/** Looks through the ground for ore, if the scanner is ready. */
+	void Scan();
+	const UKraterScanner& GetScanner() const { return *Scanner; }
+	/** What the left button does with something in hand: builds the machine, hangs the lamp, or sends the mole. */
 	void Build();
 	/** Lets the hands go of everything for a screen. */
 	void StepUp(EKraterShop To);
@@ -185,6 +205,8 @@ public:
 	bool Buy(int32 Kind);
 	/** Asks for the lock of an EKraterMachine to be opened, or for one more of it. False when it is plain that it cannot be had. */
 	bool BuyMachine(int32 Machine);
+	/** Asks for one more of an EKraterGear. False when it is plain that it cannot be had. */
+	bool BuyGear(int32 Gear);
 	/** Lets the click of a finger on the tablet be heard. */
 	void Tap();
 	const UKraterBuilder& GetBuilder() const { return *Builder; }
@@ -267,6 +289,8 @@ private:
 	TObjectPtr<UKraterRobot> Robot;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterBuilder> Builder;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterScanner> Scanner;
 	/** What sounds in the player's own ears, or from the robot for everybody else. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterSpeaker> Ears;
@@ -281,6 +305,8 @@ private:
 	TObjectPtr<AKraterBench> Bench;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterVendor> Vendor;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterGearShop> GearShop;
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> Keys;
 	UPROPERTY(Transient)

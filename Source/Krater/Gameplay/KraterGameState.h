@@ -4,6 +4,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "KraterBeltWork.h"
 #include "KraterDay.h"
+#include "KraterGear.h"
 #include "KraterStock.h"
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
@@ -85,6 +86,9 @@ public:
 	FKraterUpgrades Upgrades;
 	UPROPERTY(SaveGame, Replicated)
 	FKraterStock Stock;
+	/** The lamps that hang are in it too. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterGear Gear;
 	/** The hoists that stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterHoist>> Hoists;

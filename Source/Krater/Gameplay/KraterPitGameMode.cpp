@@ -6,9 +6,11 @@
 #include "KraterDigger.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "KraterGearShop.h"
 #include "KraterGround.h"
 #include "KraterHUD.h"
 #include "KraterKeeper.h"
+#include "KraterLamps.h"
 #include "KraterSky.h"
 #include "KraterVendor.h"
 #include "Engine/World.h"
@@ -46,7 +48,9 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterGearShop>(FVector(-640, -3060, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterBelt>();
+	World.SpawnActor<AKraterLamps>();
 	if (World.GetNetMode() != NM_Client) // the dig belongs to the host
 	{
 		World.SpawnActor<AKraterKeeper>()->Open(*Ground);

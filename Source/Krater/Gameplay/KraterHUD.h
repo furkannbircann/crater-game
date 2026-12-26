@@ -31,6 +31,8 @@ private:
 	EKraterShop Open{};
 	/** Hears the word that opens the cheats. */
 	TSharedPtr<class IInputProcessor> Word;
+	/** Shows what the number keys take: the tool, the scanner, the lamps and the machines that wait. In the middle at the bottom, but not before a place across the view. Says where it ends. */
+	float ShowBelt(const class AKraterDigger& Digger, const class AKraterGameState& Crew, float From, float Scale);
 	/** Covers the view of a friend whose ground is still on its way from the host's game. False when there is nothing to wait for. */
 	bool ShowWaiting();
 	void ShowScreens(class AKraterDigger* Digger);

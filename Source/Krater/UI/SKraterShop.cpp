@@ -5,10 +5,10 @@
 #include "KraterHoistWork.h"
 #include "KraterBoreWork.h"
 #include "KraterMoleWork.h"
+#include "KraterScan.h"
 #include "KraterShakerWork.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
-#include "KraterTool.h"
 #include "SKraterFigure.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
@@ -32,8 +32,12 @@ namespace
 void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop Shop)
 {
 	Digger = InDigger;
-	const bool bMachines = Shop == EKraterShop::Machines;
-	if (bMachines)
+	const FText Title = Shop == EKraterShop::Machines ? LOCTEXT("Seller", "Makine satıcısı") : Shop == EKraterShop::Gear ? LOCTEXT("GearShop", "Gereç dükkânı") : LOCTEXT("Bench", "Tezgâh");
+	if (Shop == EKraterShop::Gear)
+	{
+		Things.Add(Gear(EKraterGear::Lamp, LOCTEXT("Lamp", "Fener"), LOCTEXT("LampDoes", "Duvara, zemine ya da tavana takılır ve orada yanar. Sökünce ya da altındaki zemin kazılınca stoğa döner. 3 ile eline al."), EKraterFigure::Lamp));
+	}
+	else if (Shop == EKraterShop::Machines)
 	{
 		Things.Add(Machine(EKraterMachine::Hoist, EKraterUpgrade::Hoist, LOCTEXT("Hoist", "Kovalı vinç"), LOCTEXT("HoistDoes", "Yanında kazarken çantanı boşaltır, yükü yukarı çeker."), EKraterFigure::Hoist));
 		Things.Add(Machine(EKraterMachine::Belt, EKraterUpgrade::Belt, LOCTEXT("Belt", "Bant"), LOCTEXT("BeltDoes", "Vinçlerin ve köstebeklerin yükünü fırına taşır. Bandın üstüne kurulan makineye yeni bant gerekmez."), EKraterFigure::Belt));
@@ -46,14 +50,11 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 	}
 	else
 	{
-		Things.Add(Upgrade(EKraterUpgrade::Tool, LOCTEXT("Tool", "Kazma aleti"), LOCTEXT("ToolDoes", "Daha sert katmanları kırar, daha geniş kazar."), [this]
-		{
-			const int32 Level = Crew() ? Crew()->Upgrades.Level[EKraterUpgrade::Tool] : 1;
-			return int32(UKraterTool::IsShovel(Level) ? EKraterFigure::Shovel : Level < UKraterTool::FirstBeam ? EKraterFigure::Drill : EKraterFigure::Cutter);
-		}));
+		Things.Add(Upgrade(EKraterUpgrade::Tool, LOCTEXT("Tool", "Kazma aleti"), LOCTEXT("ToolDoes", "Daha sert katmanları kırar, daha geniş kazar."), [this] { return SKraterFigure::OfTool(Crew() ? Crew()->Upgrades.Level[EKraterUpgrade::Tool] : 1); }));
 		Things.Add(Upgrade(EKraterUpgrade::Bag, LOCTEXT("Bag", "Çanta"), LOCTEXT("BagDoes", "Yukarı çıkmadan daha çok toprak ve kristal taşırsın."), [] { return int32(EKraterFigure::Bag); }));
 		Things.Add(Upgrade(EKraterUpgrade::Jet, LOCTEXT("Jet", "Jetpack"), LOCTEXT("JetDoes", "Çukurdan daha hızlı çıkarsın."), [] { return int32(EKraterFigure::Jet); }));
 		Things.Add(Upgrade(EKraterUpgrade::Tank, LOCTEXT("Tank", "Yakıt tankı"), LOCTEXT("TankDoes", "Çukurda daha uzun kalırsın. Yakıt derinde ve jetpackle daha hızlı biter, yukarıda kendiliğinden dolar."), [] { return int32(EKraterFigure::Tank); }));
+		Things.Add(Upgrade(EKraterUpgrade::Scanner, LOCTEXT("Scanner", "Cevher tarayıcı"), LOCTEXT("ScannerDoes", "Çevrendeki cevheri zeminin içinden gösterir. 2 ya da Q ile tara."), [] { return int32(EKraterFigure::Scanner); }));
 		Things.Add(Upgrade(EKraterUpgrade::Furnace, LOCTEXT("Furnace", "Fırın"), LOCTEXT("FurnaceDoes", "İçine attığın her yük daha pahalıya satılır."), [] { return int32(EKraterFigure::Furnace); }));
 	}
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
@@ -68,7 +69,7 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		SNew(SDPIScaler)
 		.DPIScale(AKraterTablet::Wide / 1280.f)
 		[
-			Frame(bMachines ? LOCTEXT("Seller", "Makine satıcısı") : LOCTEXT("Bench", "Tezgâh"),
+			Frame(Title,
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
@@ -134,6 +135,27 @@ SKraterShop::FThing SKraterShop::Machine(int32 Machine, int32 Kind, const FText&
 	Thing.Offers = { More, LevelOffer(Kind) };
 	Thing.Offers[1].OnSale = IsOpen;
 	Thing.State = [IsOpen, Have = More.Have, Level = Thing.Offers[1].Have] { return IsOpen() ? FText::Format(LOCTEXT("Owned", "{0} adet, seviye {1}"), Have(), Level()) : LOCTEXT("Locked", "kilitli"); };
+	return Thing;
+}
+
+SKraterShop::FThing SKraterShop::Gear(int32 Gear, const FText& Name, const FText& Does, int32 Figure) const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FOffer More;
+	More.Name = [] { return LOCTEXT("More", "Satın al"); };
+	More.Top = Tune.GearPrice.IsValidIndex(Gear) ? Tune.GearPrice[Gear].Top : 1;
+	More.Have = [this, Gear] { return Crew() ? Crew()->Gear.GetOwned(Gear) : 0; };
+	const auto Count = [this](TFunction<int32(const FKraterGear&)> Of) { return [this, Of] { return Crew() ? FText::AsNumber(Of(Crew()->Gear)) : FText::GetEmpty(); }; };
+	More.Facts.Add({ LOCTEXT("Hanging", "Takılı"), Count([Gear](const FKraterGear& Of) { return Of.GetOwned(Gear) - Of.Held[Gear]; }) });
+	More.Facts.Add({ LOCTEXT("InHand", "Elinde"), Count([Gear](const FKraterGear& Of) { return Of.Held[Gear]; }) });
+	More.Facts.Add({ LOCTEXT("Most", "En çok"), Count([Top = More.Top](const FKraterGear&) { return Top; }) });
+	More.Price = [this, Gear] { return Crew() ? Crew()->Gear.Price(Gear, *GetDefault<UKraterTuning>()) : TOptional<double>(); };
+	More.NoPrice = [] { return LOCTEXT("AllBought", "hepsi alındı"); };
+	More.Buy = [this, Gear] { return Digger->BuyGear(Gear); };
+
+	FThing Thing{ Name, Does, [Figure] { return Figure; } };
+	Thing.Offers.Add(More);
+	Thing.State = [Have = More.Have] { return FText::Format(LOCTEXT("Pieces", "{0} adet"), Have()); };
 	return Thing;
 }
 
@@ -232,10 +254,15 @@ TSharedRef<SWidget> SKraterShop::MakePage(FThing& Thing)
 
 TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 {
-	TSharedRef<SHorizontalBox> Pips = SNew(SHorizontalBox);
+	TSharedRef<SVerticalBox> Pips = SNew(SVerticalBox);
+	TSharedPtr<SHorizontalBox> Row;
 	for (int32 N = 1; N <= Offer.Top; N++)
 	{
-		Pips->AddSlot().AutoWidth().Padding(0, 0, 4, 0)
+		if (N % 12 == 1) // so many fit side by side
+		{
+			Pips->AddSlot().AutoHeight().Padding(0, 0, 0, 4)[SAssignNew(Row, SHorizontalBox)];
+		}
+		Row->AddSlot().AutoWidth().Padding(0, 0, 4, 0)
 		[
 			SNew(SBox).WidthOverride(10).HeightOverride(9)
 			[
@@ -425,6 +452,13 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
 	{
 		const auto Lasts = [&](float Depth) { return FText::Format(LOCTEXT("Minutes", "{0} dk"), Decimal(Gives / FKraterFuel::Rate(Depth, false, Tune) / 60)); };
 		return { { LOCTEXT("TankNear", "10 m'de"), Lasts(10) }, { LOCTEXT("TankDeep", "40 m'de"), Lasts(40) } };
+	}
+	case EKraterUpgrade::Scanner:
+	{
+		const FKraterScanPower Power = FKraterScanPower::At(Level, Tune);
+		return {
+			{ LOCTEXT("ScannerSees", "Menzil"), FText::Format(LOCTEXT("Metres", "{0} m"), Decimal(Power.Range)) },
+			{ LOCTEXT("ScannerWaits", "Bekleme"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Power.Wait)) } };
 	}
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };

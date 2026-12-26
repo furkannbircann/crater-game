@@ -23,13 +23,13 @@ struct FKraterShape
 	float Glow = 0;
 };
 
-/** Shows a machine that is still in the hand: see-through, green where it can stand and red where it cannot, with a ring of posts round the ground it would work on. */
+/** Shows a machine that is still in the hand: see-through, green where it can stand and red where it cannot, with a ring of posts round the ground it would work on, if there is any. */
 USTRUCT()
 struct FKraterSketch
 {
 	GENERATED_BODY()
 
-	/** Paints all of an actor, which nothing bumps into from then on, and puts the posts up. The middle and the radius are in metres. */
+	/** Paints all of an actor, which nothing bumps into from then on, and puts the posts up. The middle and the radius are in metres. With no radius there are no posts. */
 	void Show(AActor* Owner, bool bCanStand, const FKraterField& Field, const FVector& Middle, double Radius);
 
 private:

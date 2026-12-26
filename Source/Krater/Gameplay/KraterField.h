@@ -161,6 +161,9 @@ public:
 	/** Metres to the surface, above zero inside the ground. */
 	double Sample(const FVector& P) const;
 
+	/** The way straight out of the ground at a place near its surface. */
+	FVector Slope(const FVector& P) const;
+
 	/** Walks a line until it enters the ground. Direction must be a unit vector. */
 	bool Ray(const FVector& From, const FVector& Direction, double Reach, FVector& OutHit) const;
 

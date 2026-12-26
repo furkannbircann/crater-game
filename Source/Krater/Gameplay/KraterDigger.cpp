@@ -5,12 +5,14 @@
 #include "KraterBuilder.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "KraterGearShop.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
 #include "KraterMovement.h"
 #include "KraterLumps.h"
 #include "KraterRobot.h"
+#include "KraterScanner.h"
 #include "KraterShaker.h"
 #include "KraterSpeaker.h"
 #include "KraterTablet.h"
@@ -75,6 +77,7 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 	Tool = CreateDefaultSubobject<UKraterTool>(TEXT("Tool"));
 	Tool->SetupAttachment(Camera);
 	Builder = CreateDefaultSubobject<UKraterBuilder>(TEXT("Builder"));
+	Scanner = CreateDefaultSubobject<UKraterScanner>(TEXT("Scanner"));
 	Ears = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Ears"));
 	Ears->SetupAttachment(Camera);
 
@@ -100,6 +103,7 @@ void AKraterDigger::BeginPlay()
 	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
 	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
 	Vendor = Cast<AKraterVendor>(UGameplayStatics::GetActorOfClass(this, AKraterVendor::StaticClass()));
+	GearShop = Cast<AKraterGearShop>(UGameplayStatics::GetActorOfClass(this, AKraterGearShop::StaticClass()));
 }
 
 void AKraterDigger::SetBase(FMovementBaseInterfaceData* NewBase, const FName BoneName, bool bNotifyActor)
@@ -195,6 +199,8 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		}
 		Input->BindActionValueLambda(New, ETriggerEvent::Started, [Then](const FInputActionValue&) { Then(); });
 	};
+	OnPress({ EKeys::Two, EKeys::Q }, [this] { Scan(); });
+	OnPress({ EKeys::Three }, [this] { TakeGear(EKraterGear::Lamp); });
 	OnPress({ EKeys::Four }, [this] { Builder->Take(); });
 	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
 	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
@@ -231,6 +237,11 @@ void AKraterDigger::Build()
 	if (!Builder->GetProblem().IsEmpty())
 	{
 		Say(Builder->GetProblem(), true);
+		return;
+	}
+	if (Builder->GetGear() != INDEX_NONE)
+	{
+		ServerHang(Camera->GetComponentLocation(), Sight.Vector()); // the next one stays in the hand
 		return;
 	}
 	const int32 Machine = Builder->GetInHand();
@@ -271,6 +282,58 @@ void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVecto
 	case EKraterMachine::Mole: ClientTell(OnBelt(Crew().Moles.Last()->GetSpot().Along) ? TEXT("Köstebek bandın üstüne kuruldu. F: kazacağı yeri göster") : TEXT("Köstebek kuruldu. F: kazacağı yeri göster"), false); break;
 	default: ClientTell(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 	}
+}
+
+void AKraterDigger::TakeGear(int32 Gear)
+{
+	Builder->TakeGear(Gear);
+	if (!Builder->IsBuilding())
+	{
+		Say(TEXT("Fener kalmadı: gereç dükkânından al"), true);
+	}
+}
+
+void AKraterDigger::ServerHang_Implementation(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
+{
+	FKraterLamp New;
+	const TCHAR* Problem = FVector::Dist(Eye, Camera->GetComponentLocation()) >= GetDefault<UKraterTuning>()->FriendLeash * 100 ? TEXT("Buradan takılamadı: bir daha dene")
+		: Builder->PlanLamp(Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector), *Ground, New);
+	if (!*Problem)
+	{
+		Crew().Gear.Hang(New);
+		MulticastPlay(uint8(EKraterSound::LampOn), 1, 1);
+	}
+	Settle(Problem);
+}
+
+int32 AKraterDigger::GetLampInSight() const
+{
+	return Ground ? Crew().Gear.FindLamp(Ground->GetField(), Ground->ToField(Camera->GetComponentLocation()), Sight.Vector(), *GetDefault<UKraterTuning>()) : INDEX_NONE;
+}
+
+void AKraterDigger::ServerTakeLamp_Implementation(FVector_NetQuantize100 Place)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const int32 Found = Crew().Gear.Lamps.IndexOfByPredicate([&Place](const FKraterLamp& One) { return FVector::Dist(One.Place, Place) < 0.1; });
+	const TCHAR* Problem = Found == INDEX_NONE ? TEXT("Bu fener az önce söküldü")
+		: FVector::Dist(Ground->ToField(Camera->GetComponentLocation()), Place) >= Tune.LampReach + Tune.FriendLeash ? TEXT("Daha yakına gel") : TEXT("");
+	if (!*Problem)
+	{
+		Crew().Gear.TakeOff(Found);
+		MulticastPlay(uint8(EKraterSound::LampOff), 1, 1);
+	}
+	Settle(Problem);
+}
+
+void AKraterDigger::Scan()
+{
+	if (!Ground || !Scanner->Scan(*Ground, Ground->ToField(Camera->GetComponentLocation())))
+	{
+		Say(FString::Printf(TEXT("Tarayıcı %d sn sonra hazır"), FMath::CeilToInt32(Scanner->GetWait())), true);
+		return;
+	}
+	Ears->Play(EKraterSound::Scan);
+	Say(Scanner->GetLook().Tell(Ground->GetField().GetCrystals()), false, 3);
 }
 
 void AKraterDigger::ServerSend_Implementation(AKraterMole* Mole, FVector_NetQuantize100 Target)
@@ -457,7 +520,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		Notice.Reset();
 	}
 	WatchFuel(DeltaSeconds);
-	if ((Shop == EKraterShop::Bench && !GetBenchInReach()) || (Shop == EKraterShop::Machines && !GetVendorInReach()))
+	if ((Shop == EKraterShop::Bench && !GetBenchInReach()) || (Shop == EKraterShop::Machines && !GetVendorInReach()) || (Shop == EKraterShop::Gear && !GetGearShopInReach()))
 	{
 		LeaveShop();
 	}
@@ -467,11 +530,15 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		BoughtTime -= DeltaSeconds;
 		BoughtMachine = BoughtTime > 0 && !Builder->IsBuilding() ? BoughtMachine : INDEX_NONE;
 	}
-	const bool bHadAny = Builder->IsBuilding(), bHadMole = Builder->GetGuided() != nullptr;
+	const bool bHadAny = Builder->IsBuilding(), bHadMole = Builder->GetGuided() != nullptr, bHadGear = Builder->GetGear() != INDEX_NONE;
 	Builder->Look(Camera->GetComponentLocation(), Sight.Vector(), GetFeet(), *Ground);
 	if (bHadAny && !Builder->IsBuilding())
 	{
-		Say(bHadMole ? TEXT("Bu köstebek az önce söküldü") : TEXT("Bu makine az önce kuruldu"), true);
+		Say(bHadMole ? TEXT("Bu köstebek az önce söküldü") : bHadGear ? TEXT("Fener kalmadı: gereç dükkânından al") : TEXT("Bu makine az önce kuruldu"), !bHadGear);
+	}
+	if (Builder->IsBuilding())
+	{
+		SetDigging(false);
 	}
 	TunnelTime = Builder->GetGuided() ? TunnelTime - DeltaSeconds : 0;
 	if (Builder->GetGuided() && TunnelTime <= 0 && !HasAuthority())
@@ -858,6 +925,10 @@ void AKraterDigger::Use()
 	{
 		StepUp(EKraterShop::Machines);
 	}
+	else if (GetGearShopInReach())
+	{
+		StepUp(EKraterShop::Gear);
+	}
 	else if (AKraterHoist* Hoist = GetHopperInReach())
 	{
 		TakeFrom(*Hoist);
@@ -929,7 +1000,7 @@ void AKraterDigger::ServerTakeFrom_Implementation(AKraterMachine* Machine)
 
 AKraterTablet* AKraterDigger::GetTablet(EKraterShop At) const
 {
-	return At == EKraterShop::Machines ? Vendor->GetTablet() : At == EKraterShop::Bench ? Bench->GetTablet() : nullptr;
+	return At == EKraterShop::Machines ? Vendor->GetTablet() : At == EKraterShop::Bench ? Bench->GetTablet() : At == EKraterShop::Gear ? GearShop->GetTablet() : nullptr;
 }
 
 void AKraterDigger::LeaveShop()
@@ -958,6 +1029,12 @@ void AKraterDigger::TakeBought()
 
 void AKraterDigger::TakeDown()
 {
+	const bool bFree = !Builder->IsBuilding() || Builder->GetGear() != INDEX_NONE;
+	if (const int32 Seen = GetLampInSight(); bFree && Seen != INDEX_NONE)
+	{
+		ServerTakeLamp(Crew().Gear.Lamps[Seen].Place);
+		return;
+	}
 	AKraterMachine* Machine = GetHopperInReach();
 	Machine = Machine ? Machine : GetMoleInReach();
 	Machine = Machine ? Machine : GetRigInReach();
@@ -996,6 +1073,11 @@ void AKraterDigger::ServerTakeDown_Implementation(AKraterMachine* Machine)
 AKraterVendor* AKraterDigger::GetVendorInReach() const
 {
 	return Vendor && Vendor->IsInReach(GetActorLocation()) ? Vendor : nullptr;
+}
+
+AKraterGearShop* AKraterDigger::GetGearShopInReach() const
+{
+	return GearShop && GearShop->IsInReach(GetActorLocation()) ? GearShop : nullptr;
 }
 
 AKraterHoist* AKraterDigger::GetHopperInReach() const
@@ -1104,6 +1186,28 @@ void AKraterDigger::ServerBuyMachine_Implementation(int32 Machine, int32 Steps)
 		: Crew().Stock.GetSteps(Machine) != Steps ? TEXT("Bu az önce alındı")
 		: Machine == EKraterMachine::Belt && !Crew().HasUseForBelt() ? TEXT("Yeni bant artık gerekmiyor")
 		: !Crew().Stock.Buy(Machine, Crew().Purse(), *GetDefault<UKraterTuning>()) ? TEXT("Para az önce harcandı") : TEXT(""));
+}
+
+bool AKraterDigger::BuyGear(int32 Gear)
+{
+	const int32 Owned = Crew().Gear.GetOwned(Gear);
+	if (!Offer(EKraterUpgrade::Count + EKraterMachine::Count + Gear, Owned, Shop == EKraterShop::Gear && Crew().Gear.CanBuy(Gear, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Buy))
+	{
+		return false;
+	}
+	ServerBuyGear(Gear, Owned);
+	return true;
+}
+
+void AKraterDigger::ServerBuyGear_Implementation(int32 Gear, int32 Owned)
+{
+	if (Gear < 0 || Gear >= EKraterGear::Count)
+	{
+		return;
+	}
+	Settle(!GetGearShopInReach() ? TEXT("Daha yakına gel")
+		: Crew().Gear.GetOwned(Gear) != Owned ? TEXT("Bu az önce alındı")
+		: !Crew().Gear.Buy(Gear, Crew().Purse(), *GetDefault<UKraterTuning>()) ? TEXT("Para az önce harcandı") : TEXT(""));
 }
 
 void AKraterDigger::Tap()

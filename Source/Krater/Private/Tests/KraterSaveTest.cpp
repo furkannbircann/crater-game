@@ -204,6 +204,8 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 			Crew.Stock.Held[Machine] = Machine;
 			TestTrue(TEXT("a machine that this test does not know: is it kept?"), Pit.BuildOne(Machine));
 		}
+		Crew.Gear.Held[EKraterGear::Lamp] = 4;
+		Crew.Gear.Hang({ FVector(-15, -15, Pit.Ground().GetField().TopAt(-15, -15, 1)), FVector::UpVector });
 		Pit.Run(60);
 		TestTrue(TEXT("it saved itself on the way"), Trial.Find(TEXT(".sav")).Num() == 1);
 		TestTrue(TEXT("the mole has dug"), Crew.Moles[0]->GetWork().Nodes.Num() > 10 && Crew.Moles[0]->GetWork().Load.Kg > 0);
@@ -234,6 +236,7 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("%s of %s is the same"), *Name, *Was[N].Class), Now && *Now == Bytes);
 		}
 	}
+	TestTrue(TEXT("a lamp hangs, and three wait"), Crew.Gear.Lamps.Num() == 1 && Crew.Gear.Held[EKraterGear::Lamp] == 3);
 	TestTrue(TEXT("the ground is the same"), Pit.Ground().GetField().Pack() == Dug);
 	TestTrue(TEXT("so is the time of day"), FMath::IsNearlyEqual(Crew.GetDay().Hour, Hour, 0.01f));
 

@@ -325,6 +325,13 @@ double FKraterField::Sample(const FVector& P) const
 	return FMath::Lerp(FMath::Lerp(Row(0, 0), Row(1, 0), V), FMath::Lerp(Row(0, 1), Row(1, 1), V), W);
 }
 
+FVector FKraterField::Slope(const FVector& P) const
+{
+	constexpr double E = 0.3;
+	const auto At = [&](double X, double Y, double Z) { return Sample(P + FVector(X, Y, Z)); };
+	return FVector(At(-E, 0, 0) - At(E, 0, 0), At(0, -E, 0) - At(0, E, 0), At(0, 0, -E) - At(0, 0, E)).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+}
+
 bool FKraterField::Ray(const FVector& From, const FVector& Direction, double Reach, FVector& OutHit) const
 {
 	constexpr double Step = 0.12;

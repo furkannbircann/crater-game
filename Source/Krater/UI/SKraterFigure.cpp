@@ -1,16 +1,11 @@
 #include "SKraterFigure.h"
+#include "KraterTool.h"
 #include "Rendering/DrawElements.h"
 
 namespace
 {
-	struct FStroke
-	{
-		/** In the second colour: what moves, cuts or burns. */
-		bool bBright;
-		TArray<FVector2f> Points;
-	};
-	/** In a square of 100, down from its upper left corner, in the order of EKraterFigure. */
-	const TArray<FStroke> Figures[] = {
+	/** In the order of EKraterFigure. */
+	const TArray<FKraterStroke> Figures[] = {
 		// Shovel
 		{ { false, { { 70.4f, 7.6f }, { 86.2f, 19.9f }, { 82.5f, 24.6f }, { 74.7f, 24.9f }, { 53.2f, 52.5f }, { 46.8f, 47.5f }, { 68.4f, 20.0f }, { 66.7f, 12.3f }, { 70.4f, 7.6f } } }, { false, { { 45.3f, 46.3f }, { 54.7f, 53.7f }, { 48.7f, 63.0f }, { 37.7f, 54.4f }, { 45.3f, 46.3f } } }, { true, { { 29.8f, 48.2f }, { 56.6f, 69.1f }, { 46.9f, 83.1f }, { 34.0f, 88.3f }, { 21.7f, 86.2f }, { 16.7f, 74.7f }, { 18.6f, 61.0f }, { 29.8f, 48.2f } } }, { true, { { 43.2f, 58.7f }, { 29.1f, 76.8f } } } },
 		// Drill
@@ -35,8 +30,22 @@ namespace
 		{ { false, { { 2, 26 }, { 78, 26 } } }, { false, { { 2, 82 }, { 78, 82 } } }, { false, { { 8, 42 }, { 42, 42 }, { 45, 46 }, { 45, 64 }, { 42, 68 }, { 8, 68 }, { 8, 42 } } }, { false, { { 53, 40 }, { 72, 40 }, { 72, 68 }, { 53, 68 }, { 53, 40 } } }, { false, { { 45, 50 }, { 53, 50 } } }, { false, { { 45, 59 }, { 53, 59 } } }, { false, { { 8, 48 }, { 2, 48 } } }, { false, { { 8, 60 }, { 2, 60 } } }, { false, { { 57, 46 }, { 66, 46 }, { 66, 53 }, { 57, 53 }, { 57, 46 } } }, { false, { { 11, 75 }, { 14, 70 }, { 20, 70 }, { 23, 75 }, { 20, 80 }, { 14, 80 }, { 11, 75 } } }, { false, { { 28, 75 }, { 31, 70 }, { 37, 70 }, { 40, 75 }, { 37, 80 }, { 31, 80 }, { 28, 75 } } }, { false, { { 56, 75 }, { 59, 70 }, { 65, 70 }, { 68, 75 }, { 65, 80 }, { 59, 80 }, { 56, 75 } } }, { true, { { 13, 42 }, { 18, 35 }, { 25, 32 }, { 33, 35 }, { 39, 42 } } }, { true, { { 72, 34 }, { 80, 36 }, { 86, 45 }, { 88, 54 }, { 86, 63 }, { 80, 72 }, { 72, 74 }, { 72, 34 } } }, { true, { { 80, 36 }, { 84, 31 } } }, { true, { { 86, 45 }, { 92, 42 } } }, { true, { { 88, 54 }, { 95, 54 } } }, { true, { { 86, 63 }, { 92, 66 } } }, { true, { { 80, 72 }, { 84, 77 } } }, { true, { { 91, 8 }, { 96, 15 }, { 91, 24 }, { 86, 15 }, { 91, 8 } } }, { true, { { 86, 15 }, { 96, 15 } } } },
 		// Tank
 		{ { false, { { 20, 34 }, { 28, 26 }, { 70, 26 }, { 80, 38 }, { 80, 90 }, { 20, 90 }, { 20, 34 } } }, { false, { { 28, 82 }, { 28, 42 }, { 72, 42 }, { 72, 82 }, { 28, 82 } } }, { false, { { 30, 26 }, { 30, 14 }, { 56, 14 }, { 56, 26 } } }, { false, { { 36, 26 }, { 36, 20 }, { 50, 20 }, { 50, 26 } } }, { false, { { 63, 26 }, { 70, 16 }, { 82, 25 }, { 76, 33 } } }, { false, { { 73, 11 }, { 87, 21 } } }, { true, { { 28, 64 }, { 36, 60 }, { 45, 65 }, { 55, 60 }, { 64, 65 }, { 72, 61 } } }, { true, { { 50, 46 }, { 57, 55 }, { 55, 59 } } }, { true, { { 50, 46 }, { 43, 55 }, { 45, 59 } } }, { true, { { 34, 75 }, { 48, 75 } } }, { true, { { 54, 71 }, { 66, 71 } } } },
+		// Scanner
+		{ { false, { { 20, 42 }, { 52, 42 }, { 58, 48 }, { 58, 72 }, { 52, 78 }, { 20, 78 }, { 14, 72 }, { 14, 48 }, { 20, 42 } } }, { false, { { 22, 50 }, { 50, 50 }, { 50, 67 }, { 22, 67 }, { 22, 50 } } }, { false, { { 27, 78 }, { 25, 96 }, { 41, 96 }, { 43, 78 } } }, { false, { { 36, 42 }, { 36, 30 } } }, { false, { { 30, 24 }, { 32, 19 }, { 36, 17 }, { 40, 19 }, { 42, 24 }, { 40, 28 }, { 36, 30 }, { 32, 28 }, { 30, 24 } } }, { false, { { 22, 73 }, { 28, 73 } } }, { false, { { 33, 73 }, { 39, 73 } } }, { true, { { 36, 53 }, { 40, 58.5f }, { 36, 64 }, { 32, 58.5f }, { 36, 53 } } }, { true, { { 50, 12 }, { 54, 18 }, { 55, 25 }, { 53, 32 } } }, { true, { { 61, 6 }, { 67, 15 }, { 69, 25 }, { 67, 36 } } }, { true, { { 73, 2 }, { 81, 13 }, { 84, 25 }, { 81, 40 } } }, { true, { { 80, 58 }, { 89, 70 }, { 80, 84 }, { 71, 70 }, { 80, 58 } } }, { true, { { 71, 70 }, { 89, 70 } } } },
+		// Lamp
+		{ { false, { { 14, 6 }, { 14, 94 } } }, { false, { { 14, 38 }, { 3, 38 } } }, { false, { { 14, 62 }, { 3, 62 } } }, { false, { { 14, 28 }, { 24, 28 }, { 24, 72 }, { 14, 72 } } }, { false, { { 24, 34 }, { 33, 34 }, { 33, 66 }, { 24, 66 } } }, { false, { { 33, 32 }, { 50, 29 }, { 62, 36 }, { 68, 50 }, { 62, 64 }, { 50, 71 }, { 33, 68 }, { 33, 32 } } }, { false, { { 50, 29 }, { 50, 71 } } }, { false, { { 33, 50 }, { 68, 50 } } }, { true, { { 33, 41 }, { 45, 40 }, { 54, 50 }, { 45, 60 }, { 33, 59 } } }, { true, { { 77, 50 }, { 95, 50 } } }, { true, { { 74, 34 }, { 89, 25 } } }, { true, { { 74, 66 }, { 89, 75 } } }, { true, { { 61, 21 }, { 68, 6 } } }, { true, { { 61, 79 }, { 68, 94 } } } },
 	};
 	static_assert(UE_ARRAY_COUNT(Figures) == EKraterFigure::Count);
+}
+
+TConstArrayView<FKraterStroke> SKraterFigure::GetStrokes(int32 Figure)
+{
+	return Figures[FMath::Clamp(Figure, 0, EKraterFigure::Count - 1)];
+}
+
+int32 SKraterFigure::OfTool(int32 Level)
+{
+	return UKraterTool::IsShovel(Level) ? EKraterFigure::Shovel : Level < UKraterTool::FirstBeam ? EKraterFigure::Drill : EKraterFigure::Cutter;
 }
 
 void SKraterFigure::Construct(const FArguments& Args)
@@ -51,14 +60,14 @@ int32 SKraterFigure::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 	const FVector2f Size(Geometry.GetLocalSize());
 	const float Scale = FMath::Min(Size.X, Size.Y) / 100;
 	const FVector2f Corner = (Size - FVector2f(100 * Scale)) / 2;
-	for (const FStroke& Stroke : Figures[FMath::Clamp(Figure.Get(), 0, EKraterFigure::Count - 1)])
+	for (const FKraterStroke& Stroke : GetStrokes(Figure.Get()))
 	{
 		TArray<FVector2f> Points = Stroke.Points;
 		for (FVector2f& Point : Points)
 		{
 			Point = Corner + Point * Scale;
 		}
-		FSlateDrawElement::MakeLines(Out, Layer, Geometry.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, FLinearColor::FromSRGBColor(FColor::FromHex(Stroke.bBright ? TEXT("ff9a3d") : TEXT("e4efe6"))) * Style.GetColorAndOpacityTint(), true, Thick);
+		FSlateDrawElement::MakeLines(Out, Layer, Geometry.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, Stroke.GetInk() * Style.GetColorAndOpacityTint(), true, Thick);
 	}
 	return Layer;
 }

@@ -3,6 +3,7 @@
 #include "KraterBoreWork.h"
 #include "KraterHoistWork.h"
 #include "KraterMoleWork.h"
+#include "KraterScan.h"
 #include "KraterShakerWork.h"
 #include "KraterTuning.h"
 
@@ -31,6 +32,7 @@ double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)
 	case EKraterUpgrade::Jet: return Tuning.JetSpeed + (At - 1) * Tuning.JetSpeedStep;
 	case EKraterUpgrade::Furnace: return 1 + (At - 1) * Tuning.SaleStep;
 	case EKraterUpgrade::Tank: return Tuning.FuelCap * FMath::Pow(double(Tuning.FuelStep), At - 1);
+	case EKraterUpgrade::Scanner: return FKraterScanPower::At(At, Tuning).Range;
 	case EKraterUpgrade::Belt: return FKraterBeltPower::At(At, Tuning).Rate();
 	case EKraterUpgrade::Shaker: return FKraterShakerPower::At(At, Tuning).Radius;
 	case EKraterUpgrade::Bore: return FKraterBorePower::At(At, Tuning).Cap;

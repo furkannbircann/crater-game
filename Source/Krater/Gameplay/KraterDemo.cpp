@@ -10,6 +10,7 @@
 #include "KraterHoist.h"
 #include "KraterMole.h"
 #include "KraterParty.h"
+#include "KraterScanner.h"
 #include "KraterMovement.h"
 #include "KraterShaker.h"
 #include "KraterSite.h"
@@ -323,6 +324,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterFuel")))
 	{
 		PlayFuel();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterGear")))
+	{
+		PlayGear();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
@@ -978,6 +984,145 @@ void AKraterDemo::PlayFuel()
 	}
 }
 
+void AKraterDemo::PlayGear()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FKraterGear& Gear = Crew.Gear;
+	const int32 Held = Gear.Held[EKraterGear::Lamp], Hung = Gear.Lamps.Num();
+	const auto ClickAt = [this](float From) { Hold(EKeys::LeftMouseButton, StepTime > From && StepTime < From + 0.1f); };
+	switch (Step)
+	{
+	case 0: // the camp, with time for the shaders
+		if (StepTime < 1) { Put(FVector(-420, -2420, 110)); }
+		Look(-104, 2);
+		ShootAt(6, TEXT("camp"));
+		if (StepTime > 6.5f)
+		{
+			Next(TEXT("start"));
+			Put(FVector(-640, -2850, 90));
+		}
+		break;
+	case 1: // two lamps, and a click that the money is not enough for
+		Look(-90, 4);
+		ShootAt(1, TEXT("shop"));
+		Press({ EKeys::E }, 1.4f);
+		if (StepTime > 2.5f) { Press({ EKeys::Invalid, EKeys::Right, EKeys::Enter, EKeys::Enter }, 2.3f); }
+		ShootAt(4, TEXT("shop-screen"));
+		if (StepTime > 4.5f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Enter, EKeys::Enter, EKeys::E }, 3.5f); }
+		if (StepTime > 6.5f)
+		{
+			Check(TEXT("three lamps for thirty, and no fourth"), Held == 3 && Hung == 0 && Crew.Money == 0);
+			Next(TEXT("bought"));
+			for (double X = -9; X <= 9; X += 1.5)
+			{
+				Digger->GetGround()->Dig({ FVector(X, -12, -14), 2.6f, EKraterLayer::VoidGlass });
+				Digger->GetGround()->Dig({ FVector(X, -5.5, -14), 2.6f, EKraterLayer::VoidGlass }); // with a thin wall between the two
+			}
+			Crew.Upgrades.Level[EKraterUpgrade::Tool] = 6; // breaks what is down there
+			Put(FVector(-300, -1200, -1450));
+		}
+		break;
+	case 2: // in a tunnel: on the wall, on the ceiling, on the floor
+		Look(StepTime < 3.2f ? 40 : StepTime < 4.6f ? -20 : 0, StepTime < 3.2f ? 8 : StepTime < 4.6f ? 48 : -40);
+		Press({ EKeys::Three }, 1.5f);
+		ShootAt(1.2f, TEXT("dark"));
+		ShootAt(2.4f, TEXT("in-hand"));
+		ClickAt(StepTime < 3 ? 2.6f : StepTime < 4.4f ? 4.f : 5.4f);
+		ShootAt(3, TEXT("hung"));
+		if (StepTime > 6)
+		{
+			Check(TEXT("all three hang"), Held == 0 && Hung == 3);
+			Next(TEXT("hung"));
+		}
+		break;
+	case 3: // and how much of their light gets through to the tunnel beside it
+		Look(StepTime < 0.8f ? 0 : 50, 0); // at the wall that faces them
+		ShootAt(0.5f, TEXT("lit"));
+		if (StepTime > 0.8f && StepTime < 1.8f) { Put(FVector(-300, -550, -1450)); }
+		ShootAt(1.7f, TEXT("next-door"));
+		if (StepTime > 1.8f) { Put(FVector(-300, -1200, -1450)); }
+		if (StepTime > 2.3f)
+		{
+			Next(TEXT("lit"));
+		}
+		break;
+	case 4: // off with the one on the floor, and it goes on again a little further on
+		Look(0, StepTime < 1.6f ? -40 : -30);
+		ShootAt(0.6f, TEXT("take-off"));
+		Press({ EKeys::X }, 0.8f);
+		if (StepTime > 1.2f && StepTime < 1.3f && Pressed == 1) { Check(TEXT("one is back"), Held == 1 && Hung == 2); Pressed++; }
+		Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Three }, 1.3f);
+		ClickAt(2.4f);
+		if (StepTime > 3)
+		{
+			Check(TEXT("it hangs again"), Held == 0 && Hung == 3);
+			Next(TEXT("again"));
+		}
+		break;
+	case 5: // and is dug loose
+		Look(0, -30);
+		Hold(EKeys::LeftMouseButton, StepTime > 0.3f && Held == 0 && StepTime < 8);
+		if (Held == 1) { ShootAt(0, TEXT("fell")); }
+		if (Held == 1 ? StepTime > ShotTime + 0.5f : StepTime > 9)
+		{
+			Check(TEXT("the one without ground is back, and the player is told"), Held == 1 && Hung == 2 && Digger->GetNotice().Contains(TEXT("zemini kazıldı")));
+			Next(TEXT("fell"));
+		}
+		break;
+	case 6: // ore through the ground, and too early for another look
+		Look(120, -8);
+		Press({ EKeys::Q }, 0.5f);
+		ShootAt(0.85f, TEXT("scan-wave"));
+		ShootAt(2.5f, TEXT("scan"));
+		if (StepTime > 1) { Press({ EKeys::Invalid, EKeys::Two }, 2.75f); }
+		ShootAt(3.5f, TEXT("scan-early"));
+		ShootAt(6.9f, TEXT("scan-fades"));
+		if (StepTime > 8)
+		{
+			Check(TEXT("it found ore"), Digger->GetScanner().GetLook().Found.Num() > 0);
+			Check(TEXT("and waits"), Digger->GetScanner().GetWait() > 10 && Digger->GetScanner().GetWait() < 25);
+			Next(TEXT("scan"));
+			Put(FVector(600, -2900, 90));
+			Crew.Money = 330;
+		}
+		break;
+	case 7:
+		Look(-90, 0);
+		Press({ EKeys::E }, 0.5f);
+		if (StepTime > 2) { Press({ EKeys::Invalid, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Right }, 1.75f); } // the fifth of the list
+		ShootAt(4, TEXT("bench"));
+		if (StepTime > 4.5f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Enter, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 3); }
+		if (StepTime > 7)
+		{
+			Check(TEXT("a better scanner"), Crew.Upgrades.Level[EKraterUpgrade::Scanner] == 2 && Crew.Money == 10);
+			Next(TEXT("bench"));
+			Put(FVector(-420, -2420, 110));
+			Crew.DayStart = (GetDefault<UKraterTuning>()->DayMinutes + GetDefault<UKraterTuning>()->NightMinutes * 0.4f) * 60 - Crew.GetServerWorldTimeSeconds();
+			Crew.Gear.Held[EKraterGear::Lamp] = 4;
+		}
+		break;
+	case 8: // the camp at night, with lamps on the ground
+	{
+		const float At[] = { -140, -118, -92, -60 };
+		const int32 Nth = FMath::Clamp(FMath::FloorToInt32((StepTime - 0.6f) / 0.4f), 0, 3);
+		Look(StepTime < 2.3f ? At[Nth] : -104, StepTime < 2.3f ? -28 : -2);
+		Press({ EKeys::Three }, 0.3f);
+		Hold(EKeys::LeftMouseButton, StepTime > 0.6f && StepTime < 2.2f && FMath::Fmod(StepTime - 0.6f, 0.4f) > 0.2f);
+		ShootAt(3.5f, TEXT("night"));
+		if (StepTime > 4)
+		{
+			Check(TEXT("four lamps on the ground of the camp"), Held == 0 && Hung == 6);
+			Next(TEXT("night"));
+			Step = Over;
+		}
+		break;
+	}
+	default:
+		Step = Over;
+	}
+}
+
 void AKraterDemo::PlayTools()
 {
 	int32& Tool = GetWorld()->GetGameStateChecked<AKraterGameState>()->Upgrades.Level[EKraterUpgrade::Tool];
@@ -1389,7 +1534,7 @@ void AKraterDemo::PlayBore()
 		if (StepTime > 23) { Next(Bore->GetLoad().Kg > 40 && Shaker->GetCarrier() == Bore ? TEXT("they dig together") : TEXT("NO FASTER")); }
 		break;
 	case 8: // the shaker first, then the drill
-		if (StepTime < 0.2f) { Put(Floor(-0.3, -1.8) + FVector(0, 0, 110)); }
+		if (StepTime < 0.2f) { Put(Bore->GetActorLocation() + FVector(-30, -160, 100)); } // it has not always sunk as deep
 		Hold(EKeys::X, (StepTime > 0.6f && StepTime < 0.8f) || (StepTime > 1.6f && StepTime < 1.8f));
 		if (StepTime > 1.2f && StepTime < 1.4f && (Shaker || !Bore)) { Pressed = 1; }
 		if (StepTime > 2.4f)

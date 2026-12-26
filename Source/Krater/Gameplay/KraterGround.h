@@ -50,11 +50,14 @@ public:
 	UKraterDust* GetDust() const { return Dust; }
 	/** The colour of the ground, and the way straight out of it, at a place in the field's metres. */
 	FLinearColor GetColour(const FVector& Place) const;
-	FVector GetSlope(const FVector& Place) const;
+	FVector GetSlope(const FVector& Place) const { return Field.Slope(Place); }
 	/** The colour of a layer. */
 	static FLinearColor GetPaint(int32 Layer);
 	UStaticMesh* GetCrystalMesh() const { return CrystalMesh; }
 	UMaterialInterface* GetCrystalPaint(int32 Kind) const { return CrystalPaints[Kind]; }
+	static FLinearColor GetCrystalColour(int32 Kind);
+	/** How one of the field's crystals sits in the ground, in centimetres from the ground's middle. */
+	FTransform GetCrystalPose(int32 Crystal) const;
 	const FKraterField& GetField() const { return Field; }
 
 	/** What the last redraw after a bite cost: chunks, and milliseconds on the game thread. */

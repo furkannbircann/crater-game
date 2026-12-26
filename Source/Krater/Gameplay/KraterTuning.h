@@ -43,6 +43,20 @@ struct FKraterMachinePrice
 	int32 Top = 6;
 };
 
+/** What a piece of gear costs. */
+USTRUCT()
+struct FKraterGearPrice
+{
+	GENERATED_BODY()
+
+	/** Money for each. */
+	UPROPERTY(EditAnywhere, Category = "Gear", meta = (ClampMin = 1))
+	float Each = 10;
+	/** How many the crew may own. */
+	UPROPERTY(EditAnywhere, Category = "Gear", meta = (ClampMin = 1))
+	int32 Top = 24;
+};
+
 /** How the crystals of one layer are shared out. The shares of a layer add up to 1. */
 USTRUCT()
 struct FKraterCrystalMix
@@ -173,9 +187,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
 	float FuelStep = 1.35f;
 
-	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, and of the fuel tank. */
+	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, of the fuel tank and of the ore scanner. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 } };
+	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
@@ -391,6 +405,62 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.6))
 	float FuelPauseLast = 1.f;
+
+	/** Prices of the gear: the lamps. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear")
+	TArray<FKraterGearPrice> GearPrice = { { 10.f, 24 } };
+
+	/** How near the gear shop has to be. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear")
+	float GearReach = 3.f;
+
+	/** How far away a lamp can be hung or taken off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 2, ClampMax = 8))
+	float LampReach = 5.4f;
+
+	/** Metres from one lamp to the next, at least. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0))
+	float LampApart = 1.f;
+
+	/** How deep the spikes of a lamp go. With no ground there it comes off. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0.05, ClampMax = 0.5))
+	float LampGrip = 0.15f;
+
+	/** Brightness of a hanging lamp in candelas, and how many metres its light goes. 24 of them were measured with these. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0))
+	float LampGlow = 12.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 1, ClampMax = 20))
+	float LampLight = 12.f;
+
+	/** How far the ore scanner sees at level 1, and what each level adds. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 1))
+	float ScanRange = 9.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 0))
+	float ScanRangeStep = 3.f;
+
+	/** Seconds from one look to the next at level 1, and how many times as long with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 1))
+	float ScanWait = 25.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 0.4, ClampMax = 1))
+	float ScanWaitStep = 0.85f;
+
+	/** Seconds the ore shines, and how many of them the light takes to fade at the end. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 1))
+	float ScanShow = 7.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 0.1))
+	float ScanFade = 1.5f;
+
+	/** Metres a second that the light of the scanner runs out over the ore. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 1))
+	float ScanSpeed = 16.f;
+
+	/** The most crystals that are shown at once. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scanner", meta = (ClampMin = 1))
+	int32 ScanMost = 120;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float Walk = 5.2f;

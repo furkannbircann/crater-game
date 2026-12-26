@@ -15,7 +15,7 @@ using KraterTest::FPit;
 // The fuel tank: docs/superpowers/specs/2026-12-26-fuel-design.md
 namespace
 {
-	constexpr float Frame = 1.f / 60;
+	constexpr float FuelFrame = 1.f / 60;
 
 	/** Seconds until a full tank is empty at a depth. */
 	float CountSeconds(float Depth, bool bJets, double Tank, const UKraterTuning& Tune)
@@ -24,8 +24,8 @@ namespace
 		float Seconds = 0;
 		while (!Fuel.IsOut() && Seconds < 10000)
 		{
-			Fuel.Step(Depth, bJets, Tank, Tune, Frame);
-			Seconds += Frame;
+			Fuel.Step(Depth, bJets, Tank, Tune, FuelFrame);
+			Seconds += FuelFrame;
 		}
 		return Seconds;
 	}
@@ -35,9 +35,9 @@ namespace
 	{
 		FKraterFuel Fuel;
 		Fuel.Full = Full;
-		for (; Depth > Tune.FuelBelow; Depth -= Rise * Frame)
+		for (; Depth > Tune.FuelBelow; Depth -= Rise * FuelFrame)
 		{
-			Fuel.Step(Depth, true, Tank, Tune, Frame);
+			Fuel.Step(Depth, true, Tank, Tune, FuelFrame);
 			if (Fuel.IsOut())
 			{
 				return {};
@@ -126,7 +126,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterFuelSleepTest, "Krater.Fuel.WhoRunsDryIs
 bool FKraterFuelSleepTest::RunTest(const FString& Parameters)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	for (const float Slice : { Frame, Tune.FuelSleep * 2 }) // the second as if the computer had stopped for a moment
+	for (const float Slice : { FuelFrame, Tune.FuelSleep * 2 }) // the second as if the computer had stopped for a moment
 	{
 		FKraterFuel Fuel;
 		Fuel.Full = 0.0001f;
@@ -140,13 +140,13 @@ bool FKraterFuelSleepTest::RunTest(const FString& Parameters)
 			if (Fuel.Step(Taken ? 0 : 30, true, 100, Tune, Slice))
 			{
 				Taken++;
-				Dark = Slice == Frame ? Fuel.GetDark(Tune) : 1;
+				Dark = Slice == FuelFrame ? Fuel.GetDark(Tune) : 1;
 				TestEqual(TEXT("with a full tank"), Fuel.Full, 1.f);
 			}
 		}
 		TestEqual(TEXT("once"), Taken, 1);
 		TestEqual(TEXT("when nothing can be seen"), Dark, 1.f);
-		TestTrue(TEXT("and soon it works again"), Seconds <= FMath::Max(Slice, Tune.FuelSleep) + Frame * 2 && Fuel.Full == 1 && Fuel.GetDark(Tune) == 0);
+		TestTrue(TEXT("and soon it works again"), Seconds <= FMath::Max(Slice, Tune.FuelSleep) + FuelFrame * 2 && Fuel.Full == 1 && Fuel.GetDark(Tune) == 0);
 	}
 	return true;
 }

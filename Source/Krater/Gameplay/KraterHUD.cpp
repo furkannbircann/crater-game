@@ -8,11 +8,13 @@
 #include "KraterHoist.h"
 #include "KraterMole.h"
 #include "KraterParty.h"
+#include "KraterScanner.h"
 #include "KraterShaker.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
 #include "KraterWire.h"
 #include "SKraterCheats.h"
+#include "SKraterFigure.h"
 #include "SKraterFriends.h"
 #include "SKraterShop.h"
 #include "KraterBuilder.h"
@@ -110,7 +112,7 @@ void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 	}
 	if (Screens.IsEmpty())
 	{
-		for (const EKraterShop Place : { EKraterShop::Bench, EKraterShop::Machines })
+		for (const EKraterShop Place : { EKraterShop::Bench, EKraterShop::Machines, EKraterShop::Gear })
 		{
 			Digger->GetTablet(Place)->Show(Screens.Add(Place, SNew(SKraterShop, Digger, Place)).ToSharedRef());
 		}
@@ -225,6 +227,64 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 	return !Price ? FString() : bOutReady ? FString::Printf(TEXT("Tezgâhtan %s al"), KraterToolNames[Tool]) : FString::Printf(TEXT("Sonraki alet: %s, %s para"), KraterToolNames[Tool], *KraterText::Amount(*Price));
 }
 
+float AKraterHUD::ShowBelt(const AKraterDigger& Digger, const AKraterGameState& Crew, float From, float Scale)
+{
+	constexpr int32 MachineFigures[EKraterMachine::Count] = { EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole };
+	struct FPocket { int32 Figure; int32 Count; bool bInHand; };
+	const UKraterBuilder& Builder = Digger.GetBuilder();
+	const FKraterStock& Stock = Crew.Stock;
+	int32 Machine = Builder.GetInHand(), Machines = 0;
+	for (int32 N = 0; N < EKraterMachine::Count; N++)
+	{
+		Machine = Machine == INDEX_NONE && Stock.Held[N] > 0 ? N : Machine;
+		Machines += Stock.Held[N];
+	}
+	const int32 Lamps = Crew.Gear.Held[EKraterGear::Lamp];
+	const FPocket Pockets[] = { { SKraterFigure::OfTool(Crew.Upgrades.Level[EKraterUpgrade::Tool]), INDEX_NONE, !Builder.IsBuilding() }, { EKraterFigure::Scanner, INDEX_NONE, false },
+		{ EKraterFigure::Lamp, Lamps, Builder.GetGear() == EKraterGear::Lamp }, { Machine == INDEX_NONE ? INDEX_NONE : MachineFigures[Machine], Machines, Builder.GetInHand() != INDEX_NONE } };
+
+	const float Side = 68 * Scale, Step = Side + 8 * Scale, Whole = Step * UE_ARRAY_COUNT(Pockets) - 8 * Scale;
+	const float Left = FMath::Max(From, (Canvas->ClipX - Whole) / 2), Top = Canvas->ClipY - 34 * Scale - Side;
+	const FLinearColor Mark(1, 0.95f, 0.85f, 0.9f), Orange(1, 0.42f, 0.08f);
+	for (int32 N = 0; N < UE_ARRAY_COUNT(Pockets); N++)
+	{
+		const FPocket& Pocket = Pockets[N];
+		const float X = Left + N * Step;
+		DrawRect(FLinearColor(0.02f, 0.01f, 0.015f, 0.72f), X, Top, Side, Side);
+		if (Pocket.bInHand)
+		{
+			DrawRect(Orange, X, Top + Side - 4 * Scale, Side, 4 * Scale);
+		}
+		const float Fade = Pocket.Count == 0 ? 0.3f : 1;
+		if (Pocket.Figure != INDEX_NONE)
+		{
+			const float Inch = Side * 0.62f / 100;
+			const FVector2D Corner(X + Side * 0.27f, Top + Side * 0.14f);
+			for (const FKraterStroke& Stroke : SKraterFigure::GetStrokes(Pocket.Figure))
+			{
+				for (int32 P = 1; P < Stroke.Points.Num(); P++)
+				{
+					FCanvasLineItem Line(Corner + FVector2D(Stroke.Points[P - 1]) * Inch, Corner + FVector2D(Stroke.Points[P]) * Inch);
+					Line.LineThickness = FMath::Max(1.f, 1.5f * Scale);
+					Line.SetColor(Stroke.GetInk() * FLinearColor(1, 1, 1, Fade));
+					Canvas->DrawItem(Line);
+				}
+			}
+		}
+		Write(FString::FromInt(N + 1), X + 6 * Scale, Top + 2 * Scale, FMath::RoundToInt32(12 * Scale), Mark * FLinearColor(1, 1, 1, 0.75f), false);
+		if (Pocket.Count > 0)
+		{
+			Write(FString::FromInt(Pocket.Count), X + Side - (Pocket.Count > 9 ? 22 : 13) * Scale, Top + Side - 24 * Scale, FMath::RoundToInt32(13 * Scale), Mark, false);
+		}
+	}
+	if (const float Wait = Digger.GetScanner().GetWait(); Wait > 0) // the scanner's pocket is shut, and opens as it gets ready
+	{
+		DrawRect(FLinearColor(0.02f, 0.01f, 0.015f, 0.78f), Left + Step, Top, Side, Side * Digger.GetScanner().GetWaitShare());
+		Write(FString::FromInt(FMath::CeilToInt32(Wait)), Left + Step + Side / 2, Top + Side / 2 - 15 * Scale, FMath::RoundToInt32(18 * Scale), Mark, true);
+	}
+	return Left + Whole;
+}
+
 bool AKraterHUD::ShowWaiting()
 {
 	const AKraterPitController* Player = Cast<AKraterPitController>(PlayerOwner);
@@ -282,7 +342,7 @@ void AKraterHUD::DrawHUD()
 	bool bReady = false;
 	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç") };
 	const UKraterBuilder& Builder = Digger->GetBuilder();
-	const FString Next = !Builder.IsBuilding() ? Goal(Crew, bReady) : !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Places[Builder.GetInHand()];
+	const FString Next = !Builder.IsBuilding() ? Goal(Crew, bReady) : !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Builder.GetGear() != INDEX_NONE ? TEXT("Fener için duvara, zemine ya da tavana bak") : Places[Builder.GetInHand()];
 	if (!Next.IsEmpty())
 	{
 		Write(Next, 40 * Scale + Size(16), 134 * Scale, Size(16), bReady ? FLinearColor(1, 0.62f, 0.2f) : Mark, false, true);
@@ -307,9 +367,10 @@ void AKraterHUD::DrawHUD()
 		DrawRect(Orange, Beside + Wide * Home - Thick, Top - 7 * Scale, Thick * 2, Tall + 14 * Scale);
 	}
 
+	const float After = ShowBelt(*Digger, Crew, Beside + Wide + 40 * Scale, Scale);
 	if (Digger->IsUnderHoist())
 	{
-		Write(TEXT("Vinç menzilindesin"), Beside + Wide + 40 * Scale, Top - 10 * Scale, Size(16), FLinearColor(0.35f, 1, 0.9f), false, true);
+		Write(TEXT("Vinç menzilindesin"), After + 40 * Scale, Top - 10 * Scale, Size(16), FLinearColor(0.35f, 1, 0.9f), false, true);
 	}
 
 	FString Prompt;
@@ -318,6 +379,7 @@ void AKraterHUD::DrawHUD()
 		const FString& Problem = Builder.GetProblem();
 		Prompt = !Problem.IsEmpty() ? *Problem
 			: Builder.GetGuided() ? Crew.Moles.Num() > 1 ? TEXT("Sol tık: gönder    Tekerlek: derinlik    F: sonraki köstebek    Sağ tık: vazgeç") : TEXT("Sol tık: gönder    Tekerlek: derinlik    Sağ tık: vazgeç")
+			: Builder.GetGear() != INDEX_NONE ? TEXT("Sol tık: tak    Sağ tık: vazgeç")
 			: Builder.GetInHand() == EKraterMachine::Hoist ? TEXT("Sol tık: kur    R: kolu çevir    Sağ tık: vazgeç") : TEXT("Sol tık: kur    Sağ tık: vazgeç");
 	}
 	else if (const AKraterFurnace* Furnace = Digger->GetFurnaceInReach())
@@ -326,11 +388,19 @@ void AKraterHUD::DrawHUD()
 	}
 	else if (Digger->GetBenchInReach())
 	{
-		Prompt = TEXT("E   Tezgâh: alet, çanta, jetpack, yakıt tankı, fırın");
+		Prompt = TEXT("E   Tezgâh: alet, çanta, jetpack, yakıt tankı, tarayıcı, fırın");
 	}
 	else if (Digger->GetVendorInReach())
 	{
 		Prompt = TEXT("E   Makine satıcısı");
+	}
+	else if (Digger->GetGearShopInReach())
+	{
+		Prompt = TEXT("E   Gereç dükkânı: fener");
+	}
+	else if (Digger->GetLampInSight() != INDEX_NONE)
+	{
+		Prompt = TEXT("X   Feneri sök");
 	}
 	else if (AKraterHoist* Hoist = Digger->GetHopperInReach())
 	{

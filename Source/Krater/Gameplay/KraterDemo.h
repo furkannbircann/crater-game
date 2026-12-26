@@ -22,6 +22,7 @@ class AKraterDigger;
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterCheats with -KraterSave=<name> types the word for the cheats, uses their screen, leaves for the dig before them and for a new one, and says what went wrong.
  * -KraterFuel digs far down on the last of a tank, is warned, runs dry, wakes at the furnace, and buys a bigger tank: it says what went wrong.
+ * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
 UCLASS()
@@ -74,6 +75,7 @@ private:
 	void PlayTaps();
 	void PlayCheats();
 	void PlayFuel();
+	void PlayGear();
 	void PlayFriends();
 	void PlayWork();
 	void PlayRobot();

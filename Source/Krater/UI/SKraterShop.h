@@ -6,7 +6,7 @@
 enum class EKraterShop : uint8;
 
 /**
- * What the tablet of the workbench or of the machine seller shows: a list of the things on sale, and beside it all that can be bought
+ * What the tablet of the workbench, of the machine seller or of the gear shop shows: a list of the things on sale, and beside it all that can be bought
  * for the chosen one. Reads the crew's levels as it is drawn and asks the player's character to buy; it changes nothing itself.
  */
 class SKraterShop : public SKraterScreen
@@ -57,6 +57,7 @@ private:
 
 	FThing Upgrade(int32 Kind, const FText& Name, const FText& Does, TFunction<int32()> Figure) const;
 	FThing Machine(int32 Machine, int32 Kind, const FText& Name, const FText& Does, int32 Figure) const;
+	FThing Gear(int32 Gear, const FText& Name, const FText& Does, int32 Figure) const;
 	FOffer LevelOffer(int32 Kind) const;
 	TSharedRef<SWidget> MakeButton(int32 Index);
 	TSharedRef<SWidget> MakePage(FThing& Thing);

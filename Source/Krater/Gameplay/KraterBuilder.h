@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "KraterGear.h"
 #include "KraterMoleWork.h"
 #include "KraterBuilder.generated.h"
 
@@ -12,7 +13,7 @@ class AKraterHoist;
 class AKraterMole;
 class AKraterShaker;
 
-/** Puts bought machines up: shows where the one in hand would stand, and builds it there. Shows the moles where to dig in the same way. */
+/** Puts bought machines up: shows where the one in hand would stand, and builds it there. Shows the moles where to dig, and where a lamp would hang, in the same way. */
 UCLASS()
 class UKraterBuilder : public UActorComponent
 {
@@ -21,12 +22,16 @@ class UKraterBuilder : public UActorComponent
 public:
 	/** Takes a machine that waits to be built into the hand: the kind after the one in it, or this kind if there is one. Does nothing when there is none. */
 	void Take(int32 Wanted = INDEX_NONE);
+	/** Takes an EKraterGear into the hand. Does nothing when there is none. */
+	void TakeGear(int32 Wanted);
 	/** Takes the next of the crew's moles, to show it where to dig. False when none stands. */
 	bool Guide();
 	void PutAway();
-	bool IsBuilding() const { return InHand != INDEX_NONE || Guided; }
-	/** The kind in the hand, or INDEX_NONE. */
+	bool IsBuilding() const { return InHand != INDEX_NONE || Gear != INDEX_NONE || Guided; }
+	/** The kind of machine in the hand, or INDEX_NONE. */
 	int32 GetInHand() const { return InHand; }
+	/** The EKraterGear in the hand, or INDEX_NONE. */
+	int32 GetGear() const { return Gear; }
 	/** The mole that is being shown a place, if there is one. */
 	AKraterMole* GetGuided() const { return Guided; }
 	/** Where it would dig to, in the field's metres. */
@@ -41,6 +46,8 @@ public:
 	void Look(const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
 	/** In the host's game: builds one of the machines that wait where somebody looks, with the boom swung to a side. Gives the reason why it cannot be there, or an empty line. */
 	FString BuildAt(int32 Machine, int32 NewSide, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
+	/** Finds the place for a lamp where an eye in the world looks. Gives the reason why it cannot be there, or an empty line. */
+	const TCHAR* PlanLamp(const FVector& Eye, const FVector& Way, const AKraterGround& Ground, FKraterLamp& OutLamp) const;
 	/** Why it cannot be there, or empty when it can. */
 	const FString& GetProblem() const { return Problem; }
 	/** What is worth knowing about this place, or empty. */
@@ -76,6 +83,7 @@ private:
 	/** How far its end is under the place that is looked at, in metres. Below zero until the first mole is sent. */
 	double Depth = -1;
 	int32 InHand = INDEX_NONE;
+	int32 Gear = INDEX_NONE;
 	int32 Side = 0;
 	/** Where on the ring the hopper is that the belt in the hand would go to. */
 	double BeltTo = 0;

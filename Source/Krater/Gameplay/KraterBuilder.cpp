@@ -4,6 +4,7 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
+#include "KraterLamps.h"
 #include "KraterMole.h"
 #include "KraterShaker.h"
 #include "KraterSite.h"
@@ -22,6 +23,12 @@ void UKraterBuilder::Take(int32 Wanted)
 	{
 		InHand = Next;
 	}
+}
+
+void UKraterBuilder::TakeGear(int32 Wanted)
+{
+	PutAway();
+	Gear = GetWorld()->GetGameStateChecked<AKraterGameState>()->Gear.Held[Wanted] > 0 ? Wanted : INDEX_NONE;
 }
 
 bool UKraterBuilder::Guide()
@@ -73,6 +80,7 @@ void UKraterBuilder::PutAway()
 		Guided = nullptr;
 	}
 	InHand = INDEX_NONE;
+	Gear = INDEX_NONE;
 	Note.Reset();
 	Hide();
 }
@@ -92,12 +100,29 @@ void UKraterBuilder::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
+const TCHAR* UKraterBuilder::PlanLamp(const FVector& Eye, const FVector& Way, const AKraterGround& Ground, FKraterLamp& OutLamp) const
+{
+	const TCHAR* Reason = GetWorld()->GetGameStateChecked<AKraterGameState>()->Gear.PlanLamp(Ground.GetField(), Ground.ToField(Eye), Way, *GetDefault<UKraterTuning>(), OutLamp);
+	FCollisionQueryParams Others(NAME_None, false, GetOwner());
+	Others.AddIgnoredActor(&Ground); // the field knows it better
+	FHitResult Hit;
+	const FVector Glass = Ground.GetActorTransform().TransformPosition((OutLamp.Place + OutLamp.Out * 0.2) * 100);
+	return !*Reason && GetWorld()->LineTraceSingleByChannel(Hit, Eye, Glass, ECC_Visibility, Others) ? TEXT("Önünde bir şey var") : Reason;
+}
+
 void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground)
 {
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	if (Guided && Crew.Moles.Contains(Guided))
 	{
 		Show(Eye, Way, Ground);
+		return;
+	}
+	if (Gear != INDEX_NONE && Crew.Gear.Held[Gear] > 0)
+	{
+		FKraterLamp Lamp;
+		Problem = PlanLamp(Eye, Way, Ground, Lamp);
+		Show<AKraterLamps>()->Preview(Lamp, Problem.IsEmpty(), Ground.GetField());
 		return;
 	}
 	if (InHand == INDEX_NONE || Crew.Stock.Held[InHand] <= 0) // somebody else may have built the last one

@@ -67,8 +67,8 @@ void UKraterShapes::AddWalls(AActor* Owner, TConstArrayView<FBox> Walls, USceneC
 
 void FKraterSketch::Show(AActor* Owner, bool bCanStand, const FKraterField& Field, const FVector& Middle, double Radius)
 {
-	constexpr int32 PostCount = 16;
-	if (Posts.IsEmpty())
+	const int32 PostCount = Radius > 0 ? 16 : 0;
+	if (Paints.IsEmpty())
 	{
 		Owner->SetActorEnableCollision(false);
 		Paints = { UKraterShapes::Paint(Owner, FColor::FromHex("2ff0a0"), 0.5f, 0.6f, 0.35f), UKraterShapes::Paint(Owner, FColor::FromHex("ff4030"), 0.5f, 0.6f, 0.35f) };
