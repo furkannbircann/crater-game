@@ -22,16 +22,6 @@ SIGN = 2.02  # the height of the middle of both signs
 # (0.385, -0.055, 0.930), both pointing down, and where the hose (0.505, -0.060, 1.660) and the cable (0.385, -0.030, 0.560) leave
 
 
-def closed(tube):
-    """A pipe or a sweep with both of its ends shut."""
-    lid = lambda ring: [ring.mean(0) + (ring - ring.mean(0)) * share for share in (0.0001, 0.8)]
-    return np.concatenate([lid(tube[0]), tube, lid(tube[-1])[::-1]])
-
-
-def board(part, wide, deep, thick, x, y, z, bevel=0.008, wear=0.0):
-    part.solid(block((wide, deep, thick), bevel), (x, y, z), wear=wear)
-
-
 def upright(part, stations, y=0.0, sides=72, b=0.005, wear=0.1):
     """A body along Z from heights, half depths, half widths and how square it is."""
     part.grid(moved(loft([(z, deep, wide, 0, n) for z, deep, wide, n in stations], sides, b), (0, y, 0), UP), wear, ring=True)

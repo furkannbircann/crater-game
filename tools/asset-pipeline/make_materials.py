@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground and the lines through it, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground, the lines through it and the light of the gate, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -313,6 +313,22 @@ float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));
 }
 return way;
 """)
+
+# The light in the ring of a teleport gate, on a flat round piece a metre across: it opens from the middle and turns, the faster the nearer to the middle.
+material("M_GateLight", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + """
+float2 d = P.xy * 0.02;
+float r = length(d), a = atan2(d.y, d.x);
+float slow = T * 0.7 + 1.9 / (r + 0.30), fast = -T * 0.45 + 2.6 / (r + 0.22);
+float2 one = float2(d.x * cos(slow) - d.y * sin(slow), d.x * sin(slow) + d.y * cos(slow)), two = float2(d.x * cos(fast) + d.y * sin(fast), d.y * cos(fast) - d.x * sin(fast));
+float n = Noise.Cloud(one * 3.2 + 11), m = Noise.Cloud(two * 6.5 + 31);
+float arms = pow(0.5 + 0.5 * sin(a * 3 + T * 2.2 + 4.5 / (r + 0.35) + n * 5), 2.2);
+float torn = Open * 1.06 - (m - 0.5) * 0.16 * (1.02 - Open);
+float inside = smoothstep(torn, torn - 0.05, r);
+float rim = exp(-pow((r - torn * 0.96) / 0.055, 2)), core = exp(-r * r * 9);
+float3 light = lerp(Deep.rgb, Colour.rgb, saturate(arms * 0.75 + (n - 0.35) * 0.9)) * (0.45 + 0.9 * m);
+light += Colour.rgb * (rim * 1.7 + arms * smoothstep(0.55, 0.8, m) * 1.4) + float3(0.75, 1, 0.95) * core * (0.7 + 0.6 * n);
+return float4(light * Bright * inside, saturate(inside * (0.82 + 0.18 * arms)));
+""", {"Colour": (0.055, 0.745, 0.62, 1), "Deep": (0.004, 0.055, 0.12, 1)}, {"Long": 0.0, "Open": 1.0, "Bright": 1.6}, True)
 
 # A line that is seen through the ground: the tunnels of a mole, and the one it would dig.
 material("M_Through", unreal.BlendMode.BLEND_TRANSLUCENT, "return float4(Colour.rgb * (0.55 + 0.45 * f), Cover);", {"Colour": (0.1, 1.0, 0.6, 1)}, {"Long": 0.0, "Cover": 0.6}, disable_depth_test=True)

@@ -3,6 +3,7 @@
 #include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
+#include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterGuest.h"
 #include "KraterHoist.h"
@@ -161,6 +162,11 @@ void AKraterKeeper::Resume()
 			Mole->Resume();
 			Crew.Moles.Add(Mole);
 		}
+		else if (AKraterGate* Gate = Cast<AKraterGate>(Object))
+		{
+			Gate->Start(Gate->GetStand());
+			Crew.Gates.Add(Gate);
+		}
 	}
 	Save = FKraterSave();
 
@@ -202,6 +208,7 @@ TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 	All.Append(Crew.Shakers);
 	All.Append(Crew.Bores);
 	All.Append(Crew.Moles);
+	All.Append(Crew.Gates);
 	TArray<FKraterCopy> Copies;
 	for (const UObject* Object : All)
 	{

@@ -24,6 +24,7 @@ class AKraterDigger;
  * -KraterFuel digs far down on the last of a tank, is warned, fills up at the pump, runs dry, wakes at the pump, and buys a bigger tank: it says what went wrong.
  * -KraterStation fills up at both stations with one key, walks out of reach, shows the hoses in another robot, lets the head lamp run down, and improves both stations: it says what went wrong.
  * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
+ * -KraterGate buys the gate, stands it in a hall far down, goes through it and back, finds it empty, films another player who passes, and takes it down, with StartMoney=40000: it says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
 UCLASS()
@@ -78,6 +79,7 @@ private:
 	void PlayFuel();
 	void PlayGear();
 	void PlayStation();
+	void PlayGate();
 	void PlayFriends();
 	void PlayWork();
 	void PlayRobot();

@@ -4,6 +4,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "KraterBeltWork.h"
 #include "KraterDay.h"
+#include "KraterGateWork.h"
 #include "KraterGear.h"
 #include "KraterStock.h"
 #include "KraterTuning.h"
@@ -11,6 +12,7 @@
 #include "KraterGameState.generated.h"
 
 class AKraterBore;
+class AKraterGate;
 class AKraterHoist;
 class AKraterMachine;
 class AKraterMole;
@@ -101,6 +103,12 @@ public:
 	/** The moles whose stations stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterMole>> Moles;
+	/** The gates that stand: one at the most. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AKraterGate>> Gates;
+	/** What the gate has stored. It fills up only while the gate stands. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterGateWork Gate;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

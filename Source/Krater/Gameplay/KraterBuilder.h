@@ -8,6 +8,7 @@
 
 class AKraterBelt;
 class AKraterBore;
+class AKraterGate;
 class AKraterGround;
 class AKraterHoist;
 class AKraterMole;

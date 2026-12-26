@@ -4,6 +4,7 @@
 #include "KraterGameState.h"
 #include "KraterHoistWork.h"
 #include "KraterBoreWork.h"
+#include "KraterGateWork.h"
 #include "KraterMoleWork.h"
 #include "KraterScan.h"
 #include "KraterShakerWork.h"
@@ -48,6 +49,7 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		Things.Add(Machine(EKraterMachine::Shaker, EKraterUpgrade::Shaker, LOCTEXT("Shaker", "Sarsıcı"), LOCTEXT("ShakerDoes", "Ağırlığını düşürüp çevresindeki kayayı çatlatır. Gevşek zemin çok daha hızlı, bir kat daha sert kazılır."), EKraterFigure::Shaker));
 		Things.Add(Machine(EKraterMachine::Bore, EKraterUpgrade::Bore, LOCTEXT("Bore", "Otomatik matkap"), LOCTEXT("BoreDoes", "Kendi başına kuyu açar. Vincin kovası tepesine iner, sarsıcı tepesinde durur: ikisinin de altına kurulur."), EKraterFigure::Bore));
 		Things.Add(Machine(EKraterMachine::Mole, EKraterUpgrade::Mole, LOCTEXT("Mole", "Köstebek"), LOCTEXT("MoleDoes", "Gösterdiğin yere tünel kazar, oradaki kristalleri toplar, dolunca istasyonuna döner. Tünelinden sen de inebilirsin."), EKraterFigure::Mole));
+		Things.Add(Machine(EKraterMachine::Gate, EKraterUpgrade::Gate, LOCTEXT("Gate", "Geçit"), LOCTEXT("GateDoes", "Bir ucunu çukurun dibine kurarsın, öbür ucu kampta belirir. E ile açılır, açıkken herkes çantasıyla içinden geçer."), EKraterFigure::Gate));
 	}
 	else
 	{
@@ -478,6 +480,10 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level) const
 		}
 		return { { LOCTEXT("ChargerLasts", "Pil"), FText::Format(LOCTEXT("Minutes", "{0} dk"), Decimal(Power.Cap / 60)) }, { LOCTEXT("ChargerTakes", "Şarj"), Takes } };
 	}
+	case EKraterUpgrade::Gate: return {
+		{ LOCTEXT("GateTakes", "Dolum"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(FKraterGateWork::GetSeconds(Level, Tune))) },
+		{ LOCTEXT("GateStores", "Saklar"), FText::Format(LOCTEXT("Openings", "{0} açılış"), Tune.GateStore) },
+		{ LOCTEXT("GateStays", "Açık kalır"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Tune.GateOpen)) } };
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };
 	}

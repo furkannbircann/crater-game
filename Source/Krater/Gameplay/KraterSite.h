@@ -4,6 +4,7 @@
 #include "KraterStand.h"
 
 class FKraterField;
+class UKraterTuning;
 
 /** Where a machine would stand, and whether it can. */
 struct FKraterPlan
@@ -24,11 +25,15 @@ struct FKraterSite
 	/** The feet of the shakers and the automatic drills, and the places where buckets come down. */
 	TArray<FVector> Shakers, Bores;
 	TArray<FVector2D> Buckets;
+	/** The feet of the gates. */
+	TArray<FVector> Gates;
 
 	/** Aim is where the player looks, Seen the drill that is in the way of that look, or INDEX_NONE. */
 	FKraterPlan PlaceShaker(const FKraterField& Field, const FVector& Aim, const FVector& Player, int32 Seen = INDEX_NONE) const;
 	/** Seen is the shaker that is in the way of the look, or INDEX_NONE. */
 	FKraterPlan PlaceBore(const FKraterField& Field, const FVector& Aim, const FVector& Player, int32 Seen = INDEX_NONE) const;
+	/** A gate looks at the player who builds it. */
+	FKraterPlan PlaceGate(const FKraterField& Field, const FVector& Aim, const FVector& Player, const UKraterTuning& Tuning) const;
 	/** Why no bucket can come down here, or null when one can. */
 	const TCHAR* BucketProblem(const FVector2D& Bucket) const;
 

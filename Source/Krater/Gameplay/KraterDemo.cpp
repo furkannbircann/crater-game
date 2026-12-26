@@ -5,6 +5,7 @@
 #include "KraterDigger.h"
 #include "KraterField.h"
 #include "KraterGameState.h"
+#include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterBore.h"
 #include "KraterHoist.h"
@@ -334,6 +335,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStation")))
 	{
 		PlayStation();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterGate")))
+	{
+		PlayGate();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
@@ -1133,6 +1139,165 @@ void AKraterDemo::PlayGear()
 	}
 }
 
+void AKraterDemo::PlayGate()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterGate* Gate = Crew.Gates.IsEmpty() ? nullptr : Crew.Gates[0].Get();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Before = [Gate](int32 End, double Side, double Out, double Up) { return Gate->GetEnd(End).TransformPosition(FVector(Side, Out, Up)); };
+	const auto IsAt = [this, Gate](int32 End) { return Gate->FindEnd(Digger->GetActorLocation()) == End; };
+	const auto Film = [this](const FVector& From, const FVector& To) { Lens->SetActorLocationAndRotation(From, (To - From).Rotation()); };
+	const FVector Hall(0, 0, -2200); // its floor, more or less
+	switch (Step)
+	{
+	case 0: // the seller, with time for the shaders
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1: // the lock and the gate
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
+		ShootAt(2.95f, TEXT("listed"));
+		ShootAt(3.9f, TEXT("bought"));
+		if (StepTime > 4.5f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.4f); }
+		if (StepTime > 5.2f)
+		{
+			Check(TEXT("bought for 40 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Gate);
+			Next(TEXT("bought"));
+			for (double Z = -17; Z > -21; Z -= 1.5)
+			{
+				for (double X = -6; X <= 6; X += 1.5)
+				{
+					for (double Y = -4.5; Y <= 4.5; Y += 1.5)
+					{
+						Digger->GetGround()->Dig({ FVector(X, Y, Z), 1.8f, EKraterLayer::VoidGlass });
+					}
+				}
+			}
+			Put(FVector(420, 0, Hall.Z + 160));
+			FKraterLoad Bag;
+			Bag.Kg = 60;
+			Bag.Value = 90;
+			Digger->SetBag(Bag);
+		}
+		break;
+	case 2:
+		LookAt(Hall);
+		ShootAt(2, TEXT("preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2.6f && StepTime < 2.8f);
+		if (StepTime > 3.4f)
+		{
+			Check(TEXT("it stands"), Gate && Crew.Stock.Held[EKraterMachine::Gate] == 0);
+			Next(TEXT("built"));
+			if (!Gate) { Step = Over; return; }
+			Put(Before(AKraterGate::InPit, 60, 380, 110));
+		}
+		break;
+	case 3: // opens it, and up
+		if (StepTime < 3.6f) { LookAt(Before(AKraterGate::InPit, 0, 0, 115)); }
+		ShootAt(1.2f, TEXT("ready"));
+		if (StepTime > 1.4f && StepTime < 1.5f) { Put(Before(AKraterGate::InPit, 0, 260, 110)); }
+		Press({ EKeys::E }, 1.8f);
+		ShootAt(2.05f, TEXT("unfolds"));
+		ShootAt(2.9f, TEXT("open"));
+		Hold(EKeys::W, StepTime > 3.6f && IsAt(AKraterGate::InPit));
+		if (Poured == 0 && IsAt(AKraterGate::InCamp)) { Poured = StepTime; UE_LOG(LogKrater, Display, TEXT("KraterDemo: through after %.2f s"), StepTime); }
+		if (Poured > 0) { ShootAt(Poured + 0.03f, TEXT("through")); }
+		if (Poured > 0 && StepTime > Poured + 1.2f)
+		{
+			Check(TEXT("in the camp with the bag"), IsAt(AKraterGate::InCamp) && Digger->GetBag().Kg == 60 && Digger->GetDepth() < 1);
+			ShotTime = 0;
+			ShootAt(StepTime - 0.01f, TEXT("arrived"));
+			Poured = 0;
+			Next(TEXT("up"));
+		}
+		if (StepTime > 9) { Check(TEXT("it lets the player through"), false); Next(TEXT("not through")); }
+		break;
+	case 4: // the end in the camp, still open, then shut, and down again
+		if (StepTime < 0.2f) { Put(Before(AKraterGate::InCamp, 90, 330, 110)); }
+		LookAt(Before(AKraterGate::InCamp, 0, 0, 125));
+		ShootAt(0.8f, TEXT("camp-open"));
+		if (StepTime > 5 && StepTime < 5.2f) { Put(Before(AKraterGate::InCamp, 0, 250, 110)); }
+		ShootAt(5.5f, TEXT("camp-shut"));
+		Press({ EKeys::E }, 5.8f);
+		Hold(EKeys::W, StepTime > 6.6f && IsAt(AKraterGate::InCamp));
+		if (StepTime > 9)
+		{
+			Check(TEXT("back in the hall"), IsAt(AKraterGate::InPit) && Digger->GetDepth() > 15);
+			Next(TEXT("down"));
+		}
+		break;
+	case 5: // where one comes out, and nothing left
+		ShootAt(0.5f, TEXT("hall"));
+		if (StepTime > 3.6f && StepTime < 3.8f) { Put(Before(AKraterGate::InPit, 0, 260, 110)); }
+		if (StepTime > 3.6f) { LookAt(Before(AKraterGate::InPit, 0, 0, 115)); }
+		Press({ EKeys::E }, 5);
+		ShootAt(5.6f, TEXT("empty"));
+		if (StepTime > 6)
+		{
+			Check(TEXT("it says how long it takes"), !Gate->IsOpen() && Digger->GetNotice().Contains(TEXT("Geçit doluyor")));
+			Next(TEXT("empty"));
+		}
+		break;
+	case 6: // as the others see it
+		if (!Actor)
+		{
+			Crew.Gate.Stored = 2;
+			Put(FVector(0, -1400, 110));
+			Actor = GetWorld()->SpawnActor<AKraterDigger>(Before(AKraterGate::InCamp, 0, 200, 110), (Before(AKraterGate::InCamp, 0, 0, 0) - Before(AKraterGate::InCamp, 0, 200, 0)).Rotation());
+			Actor->GetLegs().bRunPhysicsWithNoController = true;
+			Actor->GetLegs().SetDefaultMovementMode();
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(60);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		Film(Before(AKraterGate::InCamp, 380, 330, 190), Before(AKraterGate::InCamp, 0, 40, 120));
+		if (StepTime > 2 && Pressed == 0) { Gate->Open(); Pressed++; }
+		ShootAt(2.8f, TEXT("robot-before"));
+		if (StepTime > 3.2f && Gate->FindEnd(Actor->GetActorLocation()) == AKraterGate::InCamp) { Actor->AddMovementInput(-Gate->GetEnd(AKraterGate::InCamp).GetUnitAxis(EAxis::Y)); }
+		ShootAt(3.7f, TEXT("robot-goes"));
+		if (StepTime > 6)
+		{
+			Check(TEXT("the other robot is down there"), Gate->FindEnd(Actor->GetActorLocation()) == AKraterGate::InPit);
+			Next(TEXT("robot"));
+			Actor->Destroy();
+			Crew.DayStart = (GetDefault<UKraterTuning>()->DayMinutes + GetDefault<UKraterTuning>()->NightMinutes * 0.4f) * 60 - Crew.GetServerWorldTimeSeconds();
+		}
+		break;
+	case 7: // the camp at night
+		Film(FVector(-150, -1980, 200), FVector(-330, -2560, 120));
+		if (StepTime > 2 && Pressed == 0) { Gate->Open(); Pressed++; }
+		ShootAt(3.2f, TEXT("night"));
+		if (StepTime > 3.8f)
+		{
+			Next(TEXT("night"));
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+			Put(Before(AKraterGate::InCamp, 0, 280, 110));
+		}
+		break;
+	case 8: // and gone
+		if (Gate) { LookAt(Before(AKraterGate::InCamp, 0, 0, 115)); }
+		Press({ EKeys::X }, 1);
+		ShootAt(1.8f, TEXT("taken-down"));
+		if (StepTime > 2.2f)
+		{
+			Check(TEXT("taken down at the camp's end"), !Gate && Crew.Stock.Held[EKraterMachine::Gate] == 1);
+			Next(TEXT("taken down"));
+			Step = Over;
+		}
+		break;
+	default:
+		Step = Over;
+	}
+}
+
 void AKraterDemo::PlayStation()
 {
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
@@ -1920,6 +2085,7 @@ void AKraterDemo::PlayCrowd()
 	}
 	const bool bNight = Step > 3;
 	if (StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(bNight ? 1 : 13, Tune) - Crew->GetServerWorldTimeSeconds(); }
+	if (StepTime < 0.1f && !Crew->Gates.IsEmpty()) { Crew->Gates[0]->Open(); }
 	switch (Step == 0 && StepTime > 8 ? 1 : Step % 3) // the first look at all of them does not count
 	{
 	case 1: // over a corner of the pit, as by the jetpack, with all of it in view
@@ -1963,7 +2129,7 @@ void AKraterDemo::PlayCrowd()
 			Crew->Hoists.Num(), Cut, Crew->Bores.Num(), *Feet, Struck, Crew->Shakers.Num(), Dig, Crew->Moles.Num(), Crew->Belt.Lines[0].Piles.Num() + Crew->Belt.Lines[1].Piles.Num(), Crew->GetHoppersWithoutBelt(), Pressed);
 		const auto IsAll = [&Tune](int32 Machine, int32 Count) { return Count == Tune.MachinePrice[Machine].Top; };
 		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0
-			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
+			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
 		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
 	}
 }
@@ -2121,7 +2287,8 @@ void AKraterDemo::PlayCamp()
 		{ TEXT("a mole is built"), 5, FVector(3050, 500, 110), FVector(2700, 500, 0), FVector(2150, 0, 230), FVector(2650, 500, 110) },
 		{ TEXT("it is sent off"), 7, FVector(0, 0, 100), FVector(1400, 500, 0), FVector(2050, 0, 230), FVector(2450, 500, 60) },
 		{ TEXT("money for one"), 6, FVector(720, -2900, 90), FVector(600, -3060, 100), FVector(480, -2900, 90), FVector(600, -3060, 100) },
-		{ TEXT("a hoist is taken down"), 5, FVector(1200, -2890, 110), FVector(1200, -2700, 150), FVector(720, -2880, 230), FVector(1200, -2850, 110) } };
+		{ TEXT("a hoist is taken down"), 5, FVector(1200, -2890, 110), FVector(1200, -2700, 150), FVector(720, -2880, 230), FVector(1200, -2850, 110) },
+		{ TEXT("through the gate"), 9, FVector(-382, -2537, 110), FVector(-610, -2505, 115), FVector(-330, -2190, 170), FVector(-560, -2510, 120) } };
 	if (Step == 0)
 	{
 		if (bHost && StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(13, Tune) - Crew->GetServerWorldTimeSeconds(); }
@@ -2189,6 +2356,16 @@ void AKraterDemo::PlayCamp()
 		case 6:
 			Hold(EKeys::X, StepTime > 1.5f && StepTime < 1.7f);
 			ShootAt(2.3f, TEXT("taken-down"));
+			break;
+		case 7:
+		{
+			const bool bUp = Crew->Gates.IsEmpty() || Crew->Gates[0]->FindEnd(Digger->GetActorLocation()) == AKraterGate::InCamp;
+			Hold(EKeys::E, StepTime > 2 && StepTime < 2.2f);
+			ShootAt(2.8f, TEXT("gate-open"));
+			Hold(EKeys::W, StepTime > 3.6f && bUp);
+			if (!bUp && Pressed == 0) { Pressed = 1; UE_LOG(LogKrater, Display, TEXT("KraterDemo: down in the hall after %.2f s, %.1f m deep"), StepTime, Digger->GetDepth()); }
+			ShootAt(6.5f, bUp ? TEXT("NOT THROUGH THE GATE") : TEXT("in-the-hall"));
+		}
 		default:;
 		}
 	}
@@ -2215,7 +2392,15 @@ void AKraterDemo::PlayCamp()
 		}
 		if (Now == 3 && Pressed == 0) { Pressed = 1; Crew->Stock.bOpen[EKraterMachine::Mole] = Crew->Stock.Owned[EKraterMachine::Mole] = Crew->Stock.Held[EKraterMachine::Mole] = 1; }
 		if (Now == 6) { Press({ EKeys::E }, 0.4f); } // the screen of the stop before
-		static constexpr const TCHAR* Shots[] = { TEXT("friend-at-the-bench"), TEXT("friend-at-the-seller"), TEXT("friend-has-built"), TEXT("friend-has-a-mole"), TEXT("mole-leaves"), nullptr, TEXT("hoist-is-gone") };
+		if (Now == 7 && Pressed == 0) // a gate in a hall
+		{
+			Pressed = 1;
+			for (int32 N = 0; N < 98; N++) { Digger->GetGround()->Dig({ FVector(-13 + N % 7, 5 + N / 7 % 7, N < 49 ? -5 : -6.5), 1.8f, EKraterLayer::VoidGlass }); }
+			AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();
+			Gate->Start(FKraterStand::On(Digger->GetGround()->GetField(), FVector(-11, 8, Digger->GetGround()->GetField().TopAt(-11, 8, -5)), FKraterGateWork::Bulk()));
+			Crew->Gates.Add(Gate);
+		}
+		static constexpr const TCHAR* Shots[] = { TEXT("friend-at-the-bench"), TEXT("friend-at-the-seller"), TEXT("friend-has-built"), TEXT("friend-has-a-mole"), TEXT("mole-leaves"), nullptr, TEXT("hoist-is-gone"), TEXT("friend-opens-the-gate") };
 		ShootAt(Now == 2 || Now == 4 ? 6.2f : Now == 1 ? 5.2f : 3.4f, Shots[Now]); // a picture holds up this game, so not while they click
 	}
 	if (Clock > (Step == 0 ? 0.f : bOver ? 3.f : Stops[Now].Long))
@@ -2247,9 +2432,9 @@ void AKraterDemo::PlayKept()
 		int32 Dug = 0;
 		for (const FKraterCrystal& Crystal : Field.GetCrystals()) { Dug += Crystal.bDug; }
 		const TArray<uint8> Ground = Field.Pack();
-		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | money %.0f, %.2f o'clock, at %s looking %s, bag %.1f kg, %d hoists, %d shakers, %d drills, %d moles with tunnels of%s steps, %d and %d piles on the belts, %d crystals dug, ground %d bytes %08x"),
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | money %.0f, %.2f o'clock, at %s looking %s, bag %.1f kg, %d hoists, %d shakers, %d drills, %d moles with tunnels of%s steps, %d and %d piles on the belts, %d crystals dug, gate %s with %.1f openings, ground %d bytes %08x"),
 			When, Crew->Money, Crew->GetDay().Hour, *Digger->GetActorLocation().ToCompactString(), *Digger->GetControlRotation().ToCompactString(), Digger->GetBag().Kg,
-			Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(), *Tunnels, Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Dug, Ground.Num(), FCrc::MemCrc32(Ground.GetData(), Ground.Num()));
+			Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(), *Tunnels, Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Dug, Crew->Stock.bOpen[EKraterMachine::Gate] ? TEXT("bought") : TEXT("locked"), Crew->Gate.Stored, Ground.Num(), FCrc::MemCrc32(Ground.GetData(), Ground.Num()));
 	};
 	if (Step == 0 && !Pressed && !Crew->Hoists.IsEmpty())
 	{
@@ -2368,7 +2553,13 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		Problem = Way.Problem == FKraterMoleWay::None ? Spot.Problem(Feet, Others) : TEXT("no way for the mole");
 		break;
 	}
-	case 13: // the belts, and enough in the moles' hoppers to keep them full to the end
+	case 13: // the gate, the belts, and enough in the moles' hoppers to keep them full to the end
+	{
+		const FKraterPlan Plan = Site.PlaceGate(Field, Shelf(FreeDrill.GetRotated(180)), Feet, Tune);
+		AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();
+		Gate->Start(Plan.Stand);
+		Crew->Gates.Add(Gate);
+		Problem = Plan.Problem;
 		for (const double Along : { 47, 88, 130, 209, 184, 155 }) { Crew->Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along)); }
 		for (AKraterMole* Mole : Crew->Moles)
 		{
@@ -2378,6 +2569,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 			Mole->GetHopper().Add(Load);
 		}
 		break;
+	}
 	case CrowdShakers: case CrowdShakers + 1: // on the decks of those two
 		AddShaker(Site.Bores[Nth - CrowdShakers + 6]);
 		break;

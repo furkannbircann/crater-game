@@ -4,6 +4,7 @@
 #include "KraterBore.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
+#include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
@@ -83,6 +84,7 @@ namespace KraterTest
 			Mole->Send(Mole->Plan(FVector(12, 5, -7)));
 			return true;
 		}
+		case EKraterMachine::Gate: Build(Crew.Gates, World, FKraterStand::On(Field, FVector(0, 14, 1), FKraterGateWork::Bulk())); return true;
 		default: return false;
 		}
 	}
@@ -128,6 +130,7 @@ namespace KraterTest
 			All.Append(Crew().Shakers);
 			All.Append(Crew().Bores);
 			All.Append(Crew().Moles);
+			All.Append(Crew().Gates);
 			TArray<FKraterRecord> Records;
 			for (const UObject* Object : All)
 			{

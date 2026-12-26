@@ -2,6 +2,7 @@
 #include "KraterBelt.h"
 #include "KraterBore.h"
 #include "KraterGameState.h"
+#include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterLamps.h"
@@ -172,6 +173,23 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 	{
 		Site.Buckets.Add(Hoist->GetSpot().Bucket);
 	}
+	for (const AKraterGate* Gate : Crew.Gates)
+	{
+		Site.Gates.Add(Gate->GetStand().Foot);
+	}
+	if (InHand == EKraterMachine::Gate)
+	{
+		if (!bOnGround)
+		{
+			Problem = TEXT("Kurmak için zemine bak");
+			Hide();
+			return;
+		}
+		const FKraterPlan Plan = Site.PlaceGate(Ground.GetField(), Hit, Feet, *GetDefault<UKraterTuning>());
+		Problem = Plan.Problem;
+		Show<AKraterGate>()->Preview(Plan.Stand, Problem.IsEmpty());
+		return;
+	}
 	if (InHand == EKraterMachine::Shaker || InHand == EKraterMachine::Bore)
 	{
 		const bool bShaker = InHand == EKraterMachine::Shaker;
@@ -264,6 +282,12 @@ void UKraterBuilder::Build()
 		AKraterMole* Mole = GetWorld()->SpawnActor<AKraterMole>();
 		Mole->Start(CastChecked<AKraterMole>(Shown)->GetSpot());
 		Crew.Moles.Add(Mole);
+	}
+	else if (InHand == EKraterMachine::Gate)
+	{
+		AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();
+		Gate->Start(CastChecked<AKraterGate>(Shown)->GetStand());
+		Crew.Gates.Add(Gate);
 	}
 	else
 	{

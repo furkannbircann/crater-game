@@ -13,6 +13,7 @@ import unreal
 PLACE = "/Game/Krater/Sounds"
 folder, loops = Path(sys.argv[1]), sys.argv[2:]
 library = unreal.EditorAssetLibrary
+assert all((folder / f"S_{name}.wav").exists() for name in loops), f"no such loops in {folder}: {loops}, they are named without S_"
 for file in sorted(folder.glob("S_*.wav")):
     path = f"{PLACE}/{file.stem}"
     if library.does_asset_exist(path):

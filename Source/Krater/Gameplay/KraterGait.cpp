@@ -6,7 +6,7 @@ namespace
 	/** Seconds in the air before the legs leave their walk: over uneven ground everybody falls a little all the time. */
 	constexpr double Hop = 0.12;
 	/** Seconds of a step on the spot, and between two of them. */
-	constexpr double OnTheSpot = 0.26, Between = 0.05;
+	constexpr double OnTheSpot = 0.26, BetweenSteps = 0.05;
 	/** Degrees between the look and the hips that a standing robot bears. */
 	constexpr double Bears = 45;
 	/** The furthest that a foot finds ground above or below the body, in centimetres. */
@@ -118,7 +118,7 @@ void FKraterGait::Stamp(int32 N, const FVector& Place, double Yaw)
 	Foot.High = Foot.Heel = 0;
 	LastStamp = N;
 	Stamps++;
-	Pause = Between;
+	Pause = BetweenSteps;
 }
 
 void FKraterGait::Step(const FKraterMotion& Now, const FKraterBones& Rest, FHeight Height, float Seconds)

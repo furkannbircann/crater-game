@@ -17,8 +17,8 @@
 // A save keeps these by their place in the list. A new one goes to the end, or every save there is would open with the wrong things.
 static_assert(EKraterUpgrade::Tool == 0 && EKraterUpgrade::Bag == 1 && EKraterUpgrade::Jet == 2 && EKraterUpgrade::Furnace == 3 && EKraterUpgrade::Hoist == 4
 	&& EKraterUpgrade::Belt == 5 && EKraterUpgrade::Shaker == 6 && EKraterUpgrade::Bore == 7 && EKraterUpgrade::Mole == 8 && EKraterUpgrade::Tank == 9 && EKraterUpgrade::Scanner == 10
-	&& EKraterUpgrade::Pump == 11 && EKraterUpgrade::Charger == 12);
-static_assert(EKraterMachine::Hoist == 0 && EKraterMachine::Belt == 1 && EKraterMachine::Shaker == 2 && EKraterMachine::Bore == 3 && EKraterMachine::Mole == 4);
+	&& EKraterUpgrade::Pump == 11 && EKraterUpgrade::Charger == 12 && EKraterUpgrade::Gate == 13);
+static_assert(EKraterMachine::Hoist == 0 && EKraterMachine::Belt == 1 && EKraterMachine::Shaker == 2 && EKraterMachine::Bore == 3 && EKraterMachine::Mole == 4 && EKraterMachine::Gate == 5);
 static_assert(EKraterGear::Lamp == 0);
 static_assert(EKraterLayer::Dust == 0 && EKraterLayer::Clay == 1 && EKraterLayer::BlueRock == 2 && EKraterLayer::Basalt == 3 && EKraterLayer::MeteorIron == 4 && EKraterLayer::VoidGlass == 5);
 static_assert(EKraterCrystal::Turquoise == 0 && EKraterCrystal::Gold == 1 && EKraterCrystal::StarGlass == 2 && EKraterCrystal::Iridium == 3 && EKraterCrystal::Nebula == 4);
@@ -28,7 +28,7 @@ namespace
 	/** What a save begins with. */
 	constexpr uint32 SaveSign = 0x5254524B; // KRTR
 	/** Goes up with everything new that is kept, so that an older game, which would lose it, leaves the file alone. */
-	constexpr int32 Newest = 5;
+	constexpr int32 Newest = 6;
 
 	/** A field's name with its kind: what was once a number is not read into a list. */
 	FString NameOf(const FProperty& Field)

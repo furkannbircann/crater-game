@@ -133,6 +133,7 @@ bool FKraterCheatSpeedTest::RunTest(const FString& Parameters)
 			case EKraterMachine::Shaker: Way[Machine] = Crew.Shakers[0]->GetWork().Weight; break;
 			case EKraterMachine::Bore: Way[Machine] = Crew.Bores[0]->GetWork().Load.Kg; break;
 			case EKraterMachine::Mole: Way[Machine] = FMath::Abs(Crew.Moles[0]->GetWork().Driven); break;
+			case EKraterMachine::Gate: Way[Machine] = Crew.Gate.Stored; break;
 			default: AddError(TEXT("There is a machine that this test does not know: does it hurry?"));
 			}
 		}
@@ -155,6 +156,7 @@ bool FKraterCheatSpeedTest::RunTest(const FString& Parameters)
 			}
 		}
 		Pit.Crew().Hoists[0]->GetHopper().Kg = 1000; // for the belt
+		Pit.Crew().Gate.Stored = 0;
 		if (bFast)
 		{
 			TestTrue(TEXT("turned on"), CheatsOf(Digger).Use(EKraterCheat::Speed));

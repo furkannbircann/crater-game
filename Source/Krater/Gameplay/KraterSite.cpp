@@ -1,11 +1,13 @@
 #include "KraterSite.h"
 #include "KraterBoreWork.h"
+#include "KraterGateWork.h"
 #include "KraterShakerWork.h"
+#include "KraterTuning.h"
 
 namespace
 {
 	// How near two machines may stand, in metres. A drill's arm goes all the way round it.
-	constexpr double ShakerToShaker = 2.5, ShakerToBucket = 1.7, BoreToShaker = 2.9, BoreToBucket = 2.7, BoreToBore = 3.6;
+	constexpr double ShakerToShaker = 2.5, ShakerToBucket = 1.7, BoreToShaker = 2.9, BoreToBucket = 2.7, BoreToBore = 3.6, GateToShaker = 2.2, GateToBucket = 2.2, GateToBore = 3.4, GateToGate = 3;
 	/** A machine that is looked at this far beside is meant all the same. */
 	constexpr double Meant = 1.2;
 
@@ -37,6 +39,10 @@ FKraterPlan FKraterSite::PlaceShaker(const FKraterField& Field, const FVector& A
 	if (AnyNear(Shakers, Plan.Stand.Foot, ShakerToShaker))
 	{
 		Plan.Problem = TEXT("Başka bir sarsıcıya çok yakın");
+	}
+	else if (AnyNear(Gates, Plan.Stand.Foot, GateToShaker))
+	{
+		Plan.Problem = TEXT("Geçide çok yakın");
 	}
 	else if (Under == INDEX_NONE && AnyNear(Bores, Plan.Stand.Foot, BoreToShaker))
 	{
@@ -87,6 +93,10 @@ FKraterPlan FKraterSite::PlaceBore(const FKraterField& Field, const FVector& Aim
 	{
 		Plan.Problem = TEXT("Başka bir otomatik matkaba çok yakın");
 	}
+	else if (AnyNear(Gates, Plan.Stand.Foot, GateToBore))
+	{
+		Plan.Problem = TEXT("Matkabın kolu geçide değer");
+	}
 	else if (AnyNear(Other(Shakers, Over), Plan.Stand.Foot, BoreToShaker))
 	{
 		Plan.Problem = TEXT("Matkabın kolu sarsıcıya değer: sarsıcıya bak, altına kur");
@@ -94,6 +104,41 @@ FKraterPlan FKraterSite::PlaceBore(const FKraterField& Field, const FVector& Aim
 	else if (Other(Buckets, Bucket).ContainsByPredicate([&](const FVector2D& Place) { return Plan.Stand.IsNear(Place, BoreToBucket); }))
 	{
 		Plan.Problem = TEXT("Matkabın kolu vincin kovasına değer");
+	}
+	return Plan;
+}
+
+FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim, const FVector& Player, const UKraterTuning& Tuning) const
+{
+	const FKraterBulk Bulk = FKraterGateWork::Bulk();
+	FKraterPlan Plan;
+	Plan.Stand = FKraterStand::On(Field, Aim, Bulk);
+	Plan.Stand.Face = FMath::RadiansToDegrees(FMath::Atan2(Player.Y - Aim.Y, Player.X - Aim.X));
+	const FVector& Foot = Plan.Stand.Foot;
+	Plan.Problem = Foot.Z > -Tuning.GateDepth ? TEXT("Geçit çukurun içine kurulur: daha derine in") : Plan.Stand.Problem(Field, Player, Bulk);
+	if (Plan.Problem)
+	{
+		return Plan;
+	}
+	if (!FKraterGateWork::Fits(Field, Foot, Plan.Stand.Face))
+	{
+		Plan.Problem = TEXT("Geçidin halkası duvara değiyor: çevresini aç");
+	}
+	else if (AnyNear(Shakers, Foot, GateToShaker))
+	{
+		Plan.Problem = TEXT("Sarsıcıya çok yakın");
+	}
+	else if (AnyNear(Bores, Foot, GateToBore))
+	{
+		Plan.Problem = TEXT("Matkabın kolu geçide değer");
+	}
+	else if (AnyNear(Gates, Foot, GateToGate))
+	{
+		Plan.Problem = TEXT("Başka bir geçide çok yakın");
+	}
+	else if (Buckets.ContainsByPredicate([&](const FVector2D& Bucket) { return Plan.Stand.IsNear(Bucket, GateToBucket); }))
+	{
+		Plan.Problem = TEXT("Vincin kovası buraya iniyor");
 	}
 	return Plan;
 }
@@ -107,6 +152,10 @@ const TCHAR* FKraterSite::BucketProblem(const FVector2D& Bucket) const
 	if (Bores.ContainsByPredicate([&](const FVector& Foot) { return FVector2D::Distance(FVector2D(Foot), Bucket) < BoreToBucket && !IsOver(Foot, Bucket); }))
 	{
 		return TEXT("Kova matkabın koluna iner: önce vinci, sonra kovasının altına matkabı kur");
+	}
+	if (Gates.ContainsByPredicate([&](const FVector& Foot) { return FVector2D::Distance(FVector2D(Foot), Bucket) < GateToBucket; }))
+	{
+		return TEXT("Kova geçidin üstüne iner");
 	}
 	return nullptr;
 }

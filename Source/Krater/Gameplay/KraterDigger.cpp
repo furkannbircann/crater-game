@@ -5,6 +5,7 @@
 #include "KraterBuilder.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "KraterGate.h"
 #include "KraterGearShop.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
@@ -286,6 +287,7 @@ void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVecto
 	case EKraterMachine::Belt: ClientTell(TEXT("Bant kuruldu: üstündeki her makinenin yükünü fırına taşır"), false); break;
 	case EKraterMachine::Shaker: ClientTell(TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz"), false); break;
 	case EKraterMachine::Bore: ClientTell(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
+	case EKraterMachine::Gate: ClientTell(TEXT("Geçit kuruldu: öbür ucu kampta, yakıt pompasının yanında. E: aç"), false); break;
 	case EKraterMachine::Mole: ClientTell(OnBelt(Crew().Moles.Last()->GetSpot().Along) ? TEXT("Köstebek bandın üstüne kuruldu. F: kazacağı yeri göster") : TEXT("Köstebek kuruldu. F: kazacağı yeri göster"), false); break;
 	default: ClientTell(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 	}
@@ -962,10 +964,16 @@ void AKraterDigger::GoHome()
 	const FVector Home = Ground->GetActorTransform().TransformPosition(FVector(-190, -2400, 110));
 	const AKraterStation* Pump = Stations[EKraterStation::Fuel];
 	const FRotator Way = Pump ? FRotator(0, (Pump->GetActorLocation() - Home).Rotation().Yaw, 0) : GetActorRotation();
+	PutAt(Home, Way);
+}
+
+void AKraterDigger::PutAt(const FVector& Place, const FRotator& Way)
+{
+	Filling = 0;
 	GetLegs().StopMovementImmediately();
-	if (!TeleportTo(Home, Way)) // beside whoever stands there
+	if (!TeleportTo(Place, Way)) // beside whoever stands there
 	{
-		SetActorLocation(Home, false, nullptr, ETeleportType::TeleportPhysics);
+		SetActorLocation(Place, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	if (APlayerController* Player = Cast<APlayerController>(GetController()))
 	{
@@ -980,6 +988,11 @@ double AKraterDigger::GetBagCap() const
 
 void AKraterDigger::Use()
 {
+	if (AKraterGate* Gate = GetGateInSight())
+	{
+		ServerOpen(Gate);
+		return;
+	}
 	const bool bFurnace = GetFurnaceInReach() != nullptr, bStation = GetStationInReach(EKraterStation::Fuel) || GetStationInReach(EKraterStation::Charge);
 	if (bFurnace)
 	{
@@ -1119,7 +1132,8 @@ void AKraterDigger::TakeDown()
 		ServerTakeLamp(Crew().Gear.Lamps[Seen].Place);
 		return;
 	}
-	AKraterMachine* Machine = GetHopperInReach();
+	AKraterMachine* Machine = GetGateInSight();
+	Machine = Machine ? Machine : GetHopperInReach();
 	Machine = Machine ? Machine : GetMoleInReach();
 	Machine = Machine ? Machine : GetRigInReach();
 	if (Machine && !Builder->IsBuilding())
@@ -1162,6 +1176,41 @@ AKraterVendor* AKraterDigger::GetVendorInReach() const
 AKraterGearShop* AKraterDigger::GetGearShopInReach() const
 {
 	return GearShop && GearShop->IsInReach(GetActorLocation()) ? GearShop : nullptr;
+}
+
+AKraterGate* AKraterDigger::GetGateInSight() const
+{
+	const FVector Eye = Camera->GetComponentLocation();
+	for (AKraterGate* Gate : Crew().Gates)
+	{
+		const int32 End = Gate->FindEnd(GetActorLocation());
+		const FVector Way = End == INDEX_NONE ? FVector::ZeroVector : Gate->GetEnd(End).TransformPosition(FVector(0, 0, FKraterGateWork::Middle * 100)) - Eye;
+		if (End != INDEX_NONE && (Way.Size2D() < 60 || (Way.GetSafeNormal() | Sight.Vector()) > 0.5))
+		{
+			return Gate;
+		}
+	}
+	return nullptr;
+}
+
+void AKraterDigger::Dazzle()
+{
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	if (Player && Player->PlayerCameraManager)
+	{
+		Player->PlayerCameraManager->SetGameCameraCutThisFrame(); // or the last place would shine through this one
+		Player->PlayerCameraManager->OnAudioFadeChangeEvent.AddUniqueDynamic(this, &AKraterDigger::KeepVolume);
+		Player->PlayerCameraManager->StartCameraFade(0.9f, 0, 0.4f, FLinearColor(0.10f, 0.75f, 0.62f));
+	}
+}
+
+void AKraterDigger::ServerOpen_Implementation(AKraterGate* Gate)
+{
+	if (!CanReach(Gate) || Gate->IsOpen() || Gate->Open())
+	{
+		return;
+	}
+	ClientTell(FString::Printf(TEXT("Geçit doluyor: %d sn"), FMath::CeilToInt32(Gate->GetWait())), true);
 }
 
 AKraterHoist* AKraterDigger::GetHopperInReach() const

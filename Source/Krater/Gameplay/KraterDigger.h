@@ -11,6 +11,7 @@
 class AKraterBench;
 class AKraterBore;
 class AKraterFurnace;
+class AKraterGate;
 class AKraterGameState;
 class AKraterGearShop;
 class AKraterGround;
@@ -132,6 +133,9 @@ public:
 	void ServerTakeFrom(AKraterMachine* Machine);
 	UFUNCTION(Server, Reliable)
 	void ServerTakeDown(AKraterMachine* Machine);
+	/** That it opens for everybody. */
+	UFUNCTION(Server, Reliable)
+	void ServerOpen(AKraterGate* Gate);
 	/** That it digs to a place in the field's metres. */
 	UFUNCTION(Server, Reliable)
 	void ServerSend(AKraterMole* Mole, FVector_NetQuantize100 Target);
@@ -165,6 +169,8 @@ public:
 	FTransform GetPort(int32 Kind) const;
 	/** The share of the tank that the way straight up takes from here, with some to spare, or zero where nothing burns. */
 	float GetWayHome() const;
+	/** Puts the player somewhere else in the world at once, or right beside it when somebody stands there. No hose and no cable comes along. Only for the host's game. */
+	void PutAt(const FVector& Place, const FRotator& Way);
 	/** Puts the player in front of the fuel pump, where nobody can dig. Only for the host's game. */
 	void GoHome();
 	/** The furnace, when the bag can be emptied into it from here. */
@@ -178,6 +184,13 @@ public:
 	AKraterVendor* GetVendorInReach() const;
 	/** The gear shop, when it can be traded with from here. */
 	AKraterGearShop* GetGearShopInReach() const;
+	/** The gate, when one of its rings is near and looked at. The keys are for it then, whatever else is in reach. */
+	AKraterGate* GetGateInSight() const;
+	/** Dazzles the player for a moment, as somebody who comes out of a gate. */
+	void Dazzle();
+	/** At the end of every fade of the picture the engine sets the volume to full, unless somebody listens for it: this does, and keeps what the player has set. */
+	UFUNCTION()
+	void KeepVolume(bool bFadeOut, float Seconds) { SetVolume(Volume, bMuted); }
 	/** The hanging lamp that is looked at from near enough to be taken off, by its place in the crew's list, or INDEX_NONE. */
 	int32 GetLampInSight() const;
 	/** The hoist whose hopper can be reached from here. */

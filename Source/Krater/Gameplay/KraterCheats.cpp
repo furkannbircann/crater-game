@@ -3,6 +3,7 @@
 #include "KraterBore.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
+#include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterKeeper.h"
@@ -200,6 +201,7 @@ void UKraterCheats::Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) con
 	Machines.Append(Crew.Shakers);
 	Machines.Append(Crew.Bores);
 	Machines.Append(Crew.Moles);
+	Machines.Append(Crew.Gates);
 	for (TActorIterator<AKraterBelt> It(World); It; ++It)
 	{
 		Machines.Add(*It);

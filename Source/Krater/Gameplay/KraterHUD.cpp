@@ -5,6 +5,7 @@
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "KraterGate.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
 #include "KraterParty.h"
@@ -211,7 +212,8 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 	constexpr FGoal Rigs[] = {
 		{ EKraterMachine::Shaker, TEXT("4: sarsıcıyı eline al, çukurun dibine kur"), TEXT("Makine satıcısından sarsıcı al"), TEXT("Zemini gevşeten sarsıcı için {0} para topla") },
 		{ EKraterMachine::Bore, TEXT("4: otomatik matkabı eline al, gevşek zemine kur"), TEXT("Makine satıcısından otomatik matkap al"), TEXT("Kendi kazan otomatik matkap için {0} para topla") },
-		{ EKraterMachine::Mole, TEXT("4: köstebeği eline al, istasyonunu çukurun kenarına kur"), TEXT("Makine satıcısından köstebek al"), TEXT("Tünel kazan köstebek için {0} para topla") } };
+		{ EKraterMachine::Mole, TEXT("4: köstebeği eline al, istasyonunu çukurun kenarına kur"), TEXT("Makine satıcısından köstebek al"), TEXT("Tünel kazan köstebek için {0} para topla") },
+		{ EKraterMachine::Gate, TEXT("4: geçidi eline al, çukurun dibine kur"), TEXT("Makine satıcısından geçit al"), TEXT("Kampa açılan geçit için {0} para topla") } };
 	bOutReady = true;
 	if (Crew.Stock.Held[Hoist] > 0)
 	{
@@ -261,7 +263,7 @@ FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 
 float AKraterHUD::ShowBelt(const AKraterDigger& Digger, const AKraterGameState& Crew, float From, float Scale)
 {
-	constexpr int32 MachineFigures[EKraterMachine::Count] = { EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole };
+	constexpr int32 MachineFigures[EKraterMachine::Count] = { EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole, EKraterFigure::Gate };
 	struct FPocket { int32 Figure; int32 Count; bool bInHand; };
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	const FKraterStock& Stock = Crew.Stock;
@@ -372,7 +374,7 @@ void AKraterHUD::DrawHUD()
 	}
 
 	bool bReady = false;
-	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç") };
+	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç"), TEXT("Geçit için çukurun dibinde yer seç") };
 	const UKraterBuilder& Builder = Digger->GetBuilder();
 	const FKraterFuel& Fuel = Digger->GetFuel();
 	const FKraterBattery& Battery = Digger->GetBattery();
@@ -424,6 +426,14 @@ void AKraterHUD::DrawHUD()
 			: Builder.GetGuided() ? Crew.Moles.Num() > 1 ? TEXT("Sol tık: gönder    Tekerlek: derinlik    F: sonraki köstebek    Sağ tık: vazgeç") : TEXT("Sol tık: gönder    Tekerlek: derinlik    Sağ tık: vazgeç")
 			: Builder.GetGear() != INDEX_NONE ? TEXT("Sol tık: tak    Sağ tık: vazgeç")
 			: Builder.GetInHand() == EKraterMachine::Hoist ? TEXT("Sol tık: kur    R: kolu çevir    Sağ tık: vazgeç") : TEXT("Sol tık: kur    Sağ tık: vazgeç");
+	}
+	else if (const AKraterGate* Gate = Digger->GetGateInSight())
+	{
+		const bool bUpHere = Gate->FindEnd(Digger->GetActorLocation()) == AKraterGate::InCamp;
+		const FString Leads = bUpHere ? FString::Printf(TEXT("%.0f m derine"), Gate->GetDepth()) : FString(TEXT("kampa"));
+		Prompt = (Gate->IsOpen() ? FString(TEXT("Geçit açık: içinden yürü"))
+			: Gate->GetWait() > 0 ? FString::Printf(TEXT("Geçit doluyor: %d sn"), FMath::CeilToInt32(Gate->GetWait())) : FString::Printf(TEXT("E   Geçidi aç: %s"), *Leads))
+			+ (Digger->GetLampInSight() != INDEX_NONE ? TEXT("    X   feneri sök") : TEXT("    X   sök"));
 	}
 	else if (const FString Here = AskHere(*Digger); !Here.IsEmpty())
 	{

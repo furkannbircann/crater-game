@@ -365,6 +365,16 @@ def pipe(points, radius, n=60, sides=24, times=30, ribs=None):
     return sweep(line, np.array([squared(q, q, 2.0, sides) for q in r]), (0.13, 0.97, 0.2))
 
 
+def closed(tube):
+    """A pipe or a sweep with both of its ends shut."""
+    lid = lambda ring: [ring.mean(0) + (ring - ring.mean(0)) * share for share in (0.0001, 0.8)]
+    return np.concatenate([lid(tube[0]), tube, lid(tube[-1])[::-1]])
+
+
+def board(part, wide, deep, thick, x, y, z, bevel=0.008, wear=0.0):
+    part.solid(block((wide, deep, thick), bevel), (x, y, z), wear=wear)
+
+
 def arch(half, spring, foot, sides=20):
     """The outline of an arched hole, from its right foot over the top to its left foot."""
     a = np.linspace(0, math.pi, sides)

@@ -1,5 +1,6 @@
 #include "KraterGameState.h"
 #include "KraterBore.h"
+#include "KraterGate.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
 #include "KraterPitGameMode.h"
@@ -16,6 +17,7 @@ void AKraterGameState::PostInitializeComponents()
 	}
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	Money = Tune.StartMoney;
+	Gate.Stored = Tune.GateStore;
 	DayStart = FKraterDay::Until(Tune.StartHour, Tune);
 	Upgrades.Level[EKraterUpgrade::Tool] = FMath::Clamp(Tune.ToolLevel, 1, FKraterUpgrades::Top(EKraterUpgrade::Tool, Tune));
 }
@@ -84,6 +86,7 @@ void AKraterGameState::Enlist(AKraterMachine& Machine, bool bStands)
 	Put(Shakers);
 	Put(Bores);
 	Put(Moles);
+	Put(Gates);
 }
 
 TArray<FVector> AKraterGameState::GetFeet() const
@@ -96,6 +99,10 @@ TArray<FVector> AKraterGameState::GetFeet() const
 	for (const AKraterBore* Bore : Bores)
 	{
 		Feet.Add(Bore->GetStand().Foot);
+	}
+	for (const AKraterGate* Each : Gates)
+	{
+		Feet.Add(Each->GetStand().Foot);
 	}
 	return Feet;
 }
