@@ -10,8 +10,10 @@
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterShaker.h"
+#include "KraterStage.h"
 #include "KraterTuning.h"
 #include "Krater.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -23,6 +25,15 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "TimerManager.h"
+
+bool AKraterKeeper::PlaysItself()
+{
+#if UE_BUILD_SHIPPING
+	return false;
+#else
+	return FParse::Param(FCommandLine::Get(), TEXT("KraterDemo")) || FApp::IsUnattended() || GIsAutomationTesting;
+#endif
+}
 
 AKraterKeeper* AKraterKeeper::In(const UObject& Context)
 {
@@ -42,8 +53,7 @@ FString AKraterKeeper::ChooseFile()
 {
 	FString Name = TEXT("Krater");
 #if !UE_BUILD_SHIPPING
-	// A game that plays itself keeps nothing, unless it is given a file of its own
-	if (!FParse::Value(FCommandLine::Get(), TEXT("KraterSave="), Name) && (FParse::Param(FCommandLine::Get(), TEXT("KraterDemo")) || FApp::IsUnattended() || GIsAutomationTesting))
+	if (!FParse::Value(FCommandLine::Get(), TEXT("KraterSave="), Name) && PlaysItself()) // that keeps nothing, unless it is given a file of its own
 	{
 		return FString();
 	}
@@ -82,10 +92,13 @@ void AKraterKeeper::BeginPlay()
 	{
 		News = News.IsEmpty() ? Left : Left + TEXT(". ") + News;
 	}
-	if (!News.IsEmpty())
+	const bool bWelcome = GetGameInstance()->GetSubsystem<UKraterWelcome>()->TakeTurn(PlaysItself());
+	if (APlayerCameraManager* Eyes = bWelcome ? UGameplayStatics::GetPlayerCameraManager(this, 0) : nullptr) // the first pictures are far too bright
 	{
-		GetWorldTimerManager().SetTimerForNextTick([this] { Tell(News); }); // the player begins after this
+		Eyes->SetManualCameraFade(1, FLinearColor::Black, false);
+		Eyes->StartCameraFade(1, 0, 1, FLinearColor::Black);
 	}
+	GetWorldTimerManager().SetTimerForNextTick([this, bWelcome] { Greet(bWelcome); }); // the player begins after this
 	if (!File.IsEmpty())
 	{
 		GetWorldTimerManager().SetTimer(Timer, this, &AKraterKeeper::Keep, GetDefault<UKraterTuning>()->SaveSeconds, true);
@@ -113,10 +126,23 @@ void AKraterKeeper::Tell(const FString& Line) const
 	}
 }
 
+void AKraterKeeper::Greet(bool bWelcome)
+{
+	if (AKraterDigger* Digger = bWelcome ? GetDigger() : nullptr)
+	{
+		Digger->StepUp(EKraterShop::Front);
+	}
+	if (!News.IsEmpty())
+	{
+		Tell(News);
+	}
+}
+
 void AKraterKeeper::Resume()
 {
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	AKraterDigger* Digger = GetDigger();
+	Crew.Deepest = -1; // a new dig has none yet, and one that was kept before this was counted says nothing of it
 	for (const FKraterRecord& Record : Save.Records)
 	{
 		UClass* Class = LoadClass<AActor>(nullptr, *Record.Class);
@@ -175,6 +201,10 @@ void AKraterKeeper::Resume()
 		}
 	}
 	Save = FKraterSave();
+	if (Crew.Deepest < 0)
+	{
+		Crew.Deepest = Ground ? Ground->GetField().GetDeepest() : 0;
+	}
 
 	// The levels that can be bought may have become fewer
 	for (int32 Kind = 0; Kind < EKraterUpgrade::Count; Kind++)
@@ -300,6 +330,28 @@ bool AKraterKeeper::Leave(bool bForNew)
 	}
 	File.Reset();
 	return true;
+}
+
+bool AKraterKeeper::Restart(bool bForNew)
+{
+	if (GetWorld()->IsInSeamlessTravel()) // this dig is already left, and only waits for the next one
+	{
+		return false;
+	}
+	if (!Leave(bForNew))
+	{
+		if (AKraterDigger* Digger = GetDigger())
+		{
+			Digger->Say(TEXT("Bu kazı kaydedilemedi: kaybolmasın diye sürüyor"), true, 8);
+		}
+		return false;
+	}
+	if (GetWorld()->IsNetMode(NM_Standalone))
+	{
+		GetWorld()->GetFirstPlayerController()->RestartLevel();
+		return true;
+	}
+	return GetWorld()->ServerTravel(TEXT("?Restart"));
 }
 
 void AKraterKeeper::OnTearDown(UWorld* World)

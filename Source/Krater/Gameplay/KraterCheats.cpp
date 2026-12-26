@@ -84,17 +84,7 @@ bool UKraterCheats::Use(int32 Cheat)
 			Digger->Say(TEXT("Geri dönülecek bir kazı yok"), true);
 			return false;
 		}
-		if (!Keeper->Leave(Cheat == EKraterCheat::StartOver))
-		{
-			Digger->Say(TEXT("Bu kazı kaydedilemedi: kaybolmasın diye sürüyor"), true, 8);
-			return false;
-		}
-		if (GetWorld()->IsNetMode(NM_Standalone))
-		{
-			GetPlayerController()->RestartLevel();
-			return true;
-		}
-		return GetWorld()->ServerTravel(TEXT("?Restart")); // the friends come along
+		return Keeper->Restart(Cheat == EKraterCheat::StartOver);
 	}
 	if (!Keeper->PutAside())
 	{

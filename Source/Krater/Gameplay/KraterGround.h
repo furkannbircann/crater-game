@@ -53,6 +53,8 @@ public:
 	FVector GetSlope(const FVector& Place) const { return Field.Slope(Place); }
 	/** The colour of a layer. */
 	static FLinearColor GetPaint(int32 Layer);
+	/** The colour of the ground with its bands, at a height in metres from the crater floor. */
+	static FLinearColor GetStrata(double Height);
 	UStaticMesh* GetCrystalMesh() const { return CrystalMesh; }
 	UMaterialInterface* GetCrystalPaint(int32 Kind) const { return CrystalPaints[Kind]; }
 	static FLinearColor GetCrystalColour(int32 Kind);

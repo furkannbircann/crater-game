@@ -92,6 +92,9 @@ public:
 	/** The lamps that hang are in it too. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterGear Gear;
+	/** Metres under the crater floor that anybody of the crew has been. */
+	UPROPERTY(SaveGame, Replicated)
+	float Deepest = 0;
 	/** The hoists that stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterHoist>> Hoists;

@@ -26,6 +26,7 @@ class AKraterDigger;
  * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
  * -KraterGate buys the gate, stands it in a hall far down, goes through it and back, finds it empty, films another player who passes, and takes it down, with StartMoney=40000: it says what went wrong.
  * -KraterNest buys the drones' nest, builds it behind the belt, follows a drone to a drill and to the furnace, looks at a drill with a roof, sends three drones by day and by night, and takes the nest down with them in the air, with StartMoney=65000: it says what went wrong.
+ * -KraterMenu goes through the start menu, its settings, the menu of Escape and all other screens, and shows the gauges at the edge, far down, while building and with an empty tank: it says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
 UCLASS()
@@ -83,6 +84,7 @@ private:
 	void PlayGate();
 	void PlayNest();
 	void PlayFriends();
+	void PlayMenu();
 	void PlayWork();
 	void PlayRobot();
 	/** Takes a picture of every frame from a moment on. Only with -UseFixedTimeStep do they show even steps. */
@@ -92,6 +94,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterDigger> Digger;
+	/** The world's time when a menu stopped it. */
+	double LastPause = 0;
 	/** The one that is filmed, and what films it. */
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterDigger> Actor;

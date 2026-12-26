@@ -1,6 +1,7 @@
 #include "SKraterScreen.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
+#include "KraterLook.h"
 #include "KraterText.h"
 #include "KraterTuning.h"
 #include "Engine/World.h"
@@ -26,7 +27,7 @@ const FSlateBrush* SKraterScreen::White()
 
 FSlateFontInfo SKraterScreen::Letters(int32 Size, bool bBold)
 {
-	return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
+	return FKraterLook::Letters(bBold ? EKraterLetters::Bold : EKraterLetters::Regular, Size * 1.22f); // the screens count in points, 1.33 of these units, and were laid out for narrower letters
 }
 
 FText SKraterScreen::Amount(double Number)

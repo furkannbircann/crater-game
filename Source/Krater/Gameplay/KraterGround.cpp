@@ -83,35 +83,16 @@ namespace
 	/** The strata: coloured bands by height, the brief's signature look, painted into a tall texture. */
 	UTexture2D* PaintLayers()
 	{
-		constexpr int32 Width = 64, Tall = 4096, Walls = 7;
-		const TArray<float>& Depths = GetDefault<UKraterTuning>()->LayerDepth;
+		constexpr int32 Width = 64, Tall = 4096;
 		FRandomStream Random(1);
 		TArray<FLinearColor> Texels;
 		Texels.SetNumUninitialized(Width * Tall);
 		for (int32 Y = 0; Y < Tall; Y++)
 		{
-			const double Height = FMath::Lerp(FKraterField::PaintTop, FKraterField::PaintBottom, (Y + 0.5) / Tall);
-			int32 Layer = Height > 3 ? Walls : EKraterLayer::Dust;
-			for (int32 N = 0; N < Depths.Num() && Height < -Depths[N]; N++)
-			{
-				Layer = N + 1;
-			}
-			if (Height < -FKraterField::BedDepth)
-			{
-				Layer = EKraterLayer::Bedrock;
-			}
-			const FPaint& Paint = Paints[Layer];
-			const double Turn = Height * Paint.Frequency * 0.5, Band = FMath::Floor(Turn), Within = Turn - Band;
-			const double Chance = FMath::Frac(FMath::Abs(FMath::Sin(Band * 12.9898 + Layer * 78.233) * 43758.5453)); // each band its own strength
-			double Strength = FMath::SmoothStep(0.0, Paint.Sharpness, Within) * (1 - FMath::SmoothStep(1 - Paint.Sharpness, 1.0, Within)) * (Chance > 0.3 ? 0.75 : 0.15);
-			if (Height > -1.6 && Height < 3)
-			{
-				Strength *= 0.25; // the open floor stays calm: flat ground would show the bands as wood grain
-			}
-			const float Row = Random.FRandRange(0.96f, 1.04f);
+			const FLinearColor Row = AKraterGround::GetStrata(FMath::Lerp(FKraterField::PaintTop, FKraterField::PaintBottom, (Y + 0.5) / Tall)) * Random.FRandRange(0.96f, 1.04f);
 			for (int32 X = 0; X < Width; X++)
 			{
-				Texels[Y * Width + X] = FMath::Lerp(Paint.Base, Paint.Band, float(Strength)) * Row;
+				Texels[Y * Width + X] = Row;
 			}
 		}
 		return MakeTexture(MoveTemp(Texels), Width, Tall, true);
@@ -322,6 +303,30 @@ FLinearColor AKraterGround::GetColour(const FVector& Place) const
 FLinearColor AKraterGround::GetPaint(int32 Layer)
 {
 	return Paints[Layer].Base;
+}
+
+FLinearColor AKraterGround::GetStrata(double Height)
+{
+	constexpr int32 Walls = 7;
+	const TArray<float>& Depths = GetDefault<UKraterTuning>()->LayerDepth;
+	int32 Layer = Height > 3 ? Walls : EKraterLayer::Dust;
+	for (int32 N = 0; N < Depths.Num() && Height < -Depths[N]; N++)
+	{
+		Layer = N + 1;
+	}
+	if (Height < -FKraterField::BedDepth)
+	{
+		Layer = EKraterLayer::Bedrock;
+	}
+	const FPaint& Paint = Paints[Layer];
+	const double Turn = Height * Paint.Frequency * 0.5, Band = FMath::Floor(Turn), Within = Turn - Band;
+	const double Chance = FMath::Frac(FMath::Abs(FMath::Sin(Band * 12.9898 + Layer * 78.233) * 43758.5453)); // each band its own strength
+	double Strength = FMath::SmoothStep(0.0, Paint.Sharpness, Within) * (1 - FMath::SmoothStep(1 - Paint.Sharpness, 1.0, Within)) * (Chance > 0.3 ? 0.75 : 0.15);
+	if (Height > -1.6 && Height < 3)
+	{
+		Strength *= 0.25; // the open floor stays calm: flat ground would show the bands as wood grain
+	}
+	return FMath::Lerp(Paint.Base, Paint.Band, float(Strength));
 }
 
 UProceduralMeshComponent* AKraterGround::AddMesh()

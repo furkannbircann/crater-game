@@ -94,6 +94,11 @@ void UKraterSpeaker::Play(EKraterSound Sound, float Volume, float Pitch)
 	UGameplayStatics::SpawnSoundAttached(Find(Sound, LastTake), this, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Takes.Volume * Volume, Pitch * FMath::FRandRange(1 - Takes.Sway, 1 + Takes.Sway), 0, GetWay());
 }
 
+void UKraterSpeaker::PlayFlat(EKraterSound Sound, float Volume, float Pitch)
+{
+	UGameplayStatics::PlaySound2D(this, Find(Sound, 0), KraterSounds[int32(Sound)].Volume * Volume, Pitch, 0, nullptr, nullptr, true);
+}
+
 void UKraterSpeaker::Run(EKraterSound Sound, float Volume, float Pitch, float Below)
 {
 	Running.SetNum(int32(EKraterSound::Count));

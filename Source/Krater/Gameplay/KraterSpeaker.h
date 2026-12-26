@@ -40,6 +40,9 @@ public:
 	/** Plays a sound once. */
 	void Play(EKraterSound Sound, float Volume = 1, float Pitch = 1);
 
+	/** Plays a sound of the screens once. It is heard while the game stands still too. */
+	void PlayFlat(EKraterSound Sound, float Volume = 1, float Pitch = 1);
+
 	/** Keeps a sound running at this volume. Zero stops it. Below, if it is given, is the highest pitch that comes through, in hertz: ground swallows what is above. */
 	void Run(EKraterSound Sound, float Volume, float Pitch = 1, float Below = 0);
 

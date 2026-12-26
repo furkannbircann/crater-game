@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="206" height="178" viewBox="0 0 206 178">
+<g id="tanks">
+<path d="M5 56Q5 43 18 43Q31 43 31 56V146Q31 152 25 152H11Q5 152 5 146Z" fill="#241009" stroke="#241009" stroke-width="7"/>
+<path d="M5 56Q5 43 18 43Q31 43 31 56V146Q31 152 25 152H11Q5 152 5 146Z" fill="#d97f20"/>
+<path d="M11 152H25L31 167H5Z" fill="#4a3a33" stroke="#241009" stroke-width="3"/>
+<rect x="10" y="62" width="16" height="78" rx="4" fill="#21140f"/>
+<path d="M153 56Q153 43 166 43Q179 43 179 56V146Q179 152 173 152H159Q153 152 153 146Z" fill="#241009" stroke="#241009" stroke-width="7"/>
+<path d="M153 56Q153 43 166 43Q179 43 179 56V146Q179 152 173 152H159Q153 152 153 146Z" fill="#d97f20"/>
+<path d="M159 152H173L179 167H153Z" fill="#4a3a33" stroke="#241009" stroke-width="3"/>
+<rect x="158" y="62" width="16" height="78" rx="4" fill="#21140f"/>
+</g>
+<path d="M44 24Q46 10 60 10H124Q138 10 140 24L148 158Q148 170 136 170H48Q36 170 36 158Z" fill="#241009" stroke="#241009" stroke-width="7"/>
+<path d="M44 24Q46 10 60 10H124Q138 10 140 24L148 158Q148 170 136 170H48Q36 170 36 158Z" fill="#41736d"/>
+<path d="M41 60L36 158Q36 170 48 170H60L52 14Q45 17 44 24Z" fill="#548179"/>
+<rect x="58" y="22" width="68" height="22" rx="5" fill="#1d120d"/>
+<rect x="49" y="49" width="86" height="106" rx="9" fill="#1d120d"/>
+</svg>

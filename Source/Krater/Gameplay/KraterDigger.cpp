@@ -18,6 +18,7 @@
 #include "KraterScanner.h"
 #include "KraterShaker.h"
 #include "KraterSpeaker.h"
+#include "KraterStage.h"
 #include "KraterStation.h"
 #include "KraterTablet.h"
 #include "KraterTool.h"
@@ -36,7 +37,6 @@
 #include "InputModifiers.h"
 #include "AudioDevice.h"
 #include "Kismet/GameplayStatics.h"
-#include "Misc/ConfigCacheIni.h"
 #include "Sound/ReverbEffect.h"
 
 namespace
@@ -62,7 +62,7 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 	Camera->SetupAttachment(GetCapsuleComponent());
 	Camera->SetRelativeLocation(FVector(0, 0, 72));
 	Camera->bUsePawnControlRotation = true;
-	Camera->FieldOfView = 90.f;
+	Camera->FieldOfView = Tune.ViewAngle;
 	Camera->bEnableFirstPersonScale = true; // the tool is drawn nearer than it is, so it does not sink into the wall
 	Camera->FirstPersonScale = 0.4f;
 
@@ -128,9 +128,8 @@ void AKraterDigger::PawnClientRestart()
 	{
 		return;
 	}
-	float Kept = GetDefault<UKraterTuning>()->Volume;
-	GConfig->GetFloat(TEXT("Krater"), TEXT("Volume"), Kept, GGameUserSettingsIni);
-	SetVolume(Kept, bMuted);
+	Options = FKraterOptions::Load(*GetDefault<UKraterTuning>());
+	ApplyOptions();
 	if (auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()))
 	{
 		Input->AddMappingContext(Keys, 0);
@@ -241,6 +240,13 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		if (Shop == EKraterShop::None && Player && !Player->IsInputKeyDown(EKeys::LeftShift)) // with Shift it is Steam's own
 		{
 			StepUp(EKraterShop::Friends);
+		}
+	});
+	OnPress({ EKeys::Escape, EKeys::Gamepad_Special_Right }, [this]
+	{
+		if (Shop == EKraterShop::None)
+		{
+			StepUp(EKraterShop::Menu);
 		}
 	});
 	OnPress({ EKeys::MouseScrollDown }, [this] { Builder->Deepen(1); });
@@ -406,7 +412,7 @@ void AKraterDigger::OnLook(const FInputActionValue& Value)
 	// Degrees go straight onto the view: the controller's own input scales are the template's, not ours
 	if (AController* Player = GetController())
 	{
-		const FVector2D Turn = Value.Get<FVector2D>();
+		const FVector2D Turn = Value.Get<FVector2D>() * Options.Look;
 		FRotator View = Player->GetControlRotation();
 		View.Yaw += Turn.X;
 		View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch) + Turn.Y, -89.0, 89.0);
@@ -469,7 +475,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Sell(DeltaSeconds);
 	Fill(DeltaSeconds);
 	Burn(DeltaSeconds);
-	const float Light = Fuel.IsOut() ? 0 : Battery.GetLight(*GetDefault<UKraterTuning>());
+	const float Light = Fuel.IsOut() || Shop == EKraterShop::Front ? 0 : Battery.GetLight(*GetDefault<UKraterTuning>());
 	Lamp->SetVisibility(Light > 0);
 	Lamp->SetIntensity(GetDefault<UKraterTuning>()->LampBrightness * Light);
 	const bool bOwn = IsLocallyControlled();
@@ -500,6 +506,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	if (HasAuthority())
 	{
 		Doing = Legs.Doing;
+		Crew().Deepest = FMath::Max(Crew().Deepest, GetDepth());
 	}
 
 	bCutting = bCutting && Cooldown > -Quiet;
@@ -538,6 +545,10 @@ void AKraterDigger::Tick(float DeltaSeconds)
 
 void AKraterDigger::UseHands(float DeltaSeconds)
 {
+	if (Shop == EKraterShop::Front) // their game has not begun
+	{
+		return;
+	}
 	NoticeTime -= DeltaSeconds;
 	if (NoticeTime <= 0)
 	{
@@ -586,7 +597,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 
 void AKraterDigger::Burn(float DeltaSeconds)
 {
-	if (!HasAuthority() || !Ground)
+	if (!HasAuthority() || !Ground || Shop == EKraterShop::Front)
 	{
 		return;
 	}
@@ -728,7 +739,7 @@ void AKraterDigger::Sound(float DeltaSeconds)
 		}
 	}
 
-	const FKraterAir Air = FKraterAir::At(GetDepth());
+	const FKraterAir Air = FKraterAir::At(Shop == EKraterShop::Front ? 0 : GetDepth());
 	const float Light = Crew().GetDay().Light;
 	Ears->Run(EKraterSound::Wind, Air.Wind * FMath::Lerp(0.45f, 1.f, Light)); // the air is still at night
 	Ears->Run(EKraterSound::Night, Air.Wind * (1 - Light));
@@ -753,23 +764,37 @@ void AKraterDigger::Landed(const FHitResult& Hit)
 
 void AKraterDigger::SetVolume(float NewVolume, bool bSilent)
 {
-	Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
+	Options.Volume = FMath::Clamp(NewVolume, 0.f, 1.f);
 	bMuted = bSilent;
 	if (FAudioDeviceHandle Device = GetWorld()->GetAudioDevice())
 	{
-		Device->SetTransientPrimaryVolume(bMuted ? 0 : Volume);
+		Device->SetTransientPrimaryVolume(bMuted ? 0 : Options.Volume);
 	}
+}
+
+void AKraterDigger::ApplyOptions()
+{
+	SetVolume(Options.Volume, bMuted);
+	Camera->SetFieldOfView(Options.View);
+}
+
+void AKraterDigger::SetOptions(const FKraterOptions& New)
+{
+	bMuted = bMuted && New.Volume == Options.Volume;
+	Options = New;
+	Options.Fit(*GetDefault<UKraterTuning>());
+	Options.Keep();
+	ApplyOptions();
 }
 
 void AKraterDigger::ChangeVolume(float Step)
 {
-	SetVolume(Volume + Step, Step == 0 && !bMuted);
+	SetVolume(Options.Volume + Step, Step == 0 && !bMuted);
 	if (Step != 0)
 	{
-		GConfig->SetFloat(TEXT("Krater"), TEXT("Volume"), Volume, GGameUserSettingsIni);
-		GConfig->Flush(false, GGameUserSettingsIni);
+		Options.Keep();
 	}
-	Say(bMuted ? FString(TEXT("Ses kapalı")) : FString::Printf(TEXT("Ses %%%d"), FMath::RoundToInt32(Volume * 100)), false);
+	Say(bMuted ? FString(TEXT("Ses kapalı")) : FString::Printf(TEXT("Ses %%%d"), FMath::RoundToInt32(Options.Volume * 100)), false);
 }
 
 float AKraterDigger::GetStrokeTime() const
@@ -1058,13 +1083,48 @@ void AKraterDigger::StepUp(EKraterShop To)
 		return;
 	}
 	Shop = To;
-	Ears->Play(EKraterSound::Click);
 	SetDigging(false);
 	Builder->PutAway();
 	APlayerController* Player = Cast<APlayerController>(GetController());
+	if (Shop != EKraterShop::Front)
+	{
+		Ears->PlayFlat(EKraterSound::Click);
+	}
 	if (AKraterTablet* Tablet = GetTablet(Shop); Tablet && Player)
 	{
 		Tablet->LeanIn(Player);
+	}
+	else if (Shop == EKraterShop::Front && Player)
+	{
+		ShowStage(*Player, true);
+	}
+	else if (Shop == EKraterShop::Menu && Player && IsNetMode(NM_Standalone))
+	{
+		Player->SetPause(true);
+	}
+}
+
+void AKraterDigger::ShowStage(APlayerController& Player, bool bOn)
+{
+	if (bOn && Ground)
+	{
+		Stage = GetWorld()->SpawnActor<AKraterStage>();
+		Stage->Set(*Ground, Design);
+		Player.SetViewTarget(Stage);
+		Away = 1; // the hands come up again as the game begins
+		Tool->SetHiddenInGame(true, true);
+	}
+	else if (Stage)
+	{
+		Player.SetViewTarget(this);
+		Stage->Destroy();
+		Stage = nullptr;
+	}
+	if (Player.PlayerCameraManager)
+	{
+		Player.PlayerCameraManager->SetGameCameraCutThisFrame();
+		Player.PlayerCameraManager->OnAudioFadeChangeEvent.AddUniqueDynamic(this, &AKraterDigger::KeepVolume);
+		Player.PlayerCameraManager->StartCameraFade(1, 0, bOn ? 0.8f : 0.5f, FLinearColor::Black);
 	}
 }
 
@@ -1118,9 +1178,17 @@ void AKraterDigger::LeaveShop()
 	{
 		Tablet->LeanOut(Player);
 	}
+	else if (Shop == EKraterShop::Front && Player)
+	{
+		ShowStage(*Player, false);
+	}
+	else if (Shop == EKraterShop::Menu && Player && IsNetMode(NM_Standalone))
+	{
+		Player->SetPause(false);
+	}
 	Shop = EKraterShop::None;
 	BoughtTime = WordTime;
-	Ears->Play(EKraterSound::Click);
+	Ears->PlayFlat(EKraterSound::Click);
 }
 
 void AKraterDigger::TakeBought()
@@ -1363,7 +1431,7 @@ void AKraterDigger::ServerBuyGear_Implementation(int32 Gear, int32 Owned)
 
 void AKraterDigger::Tap()
 {
-	Ears->Play(EKraterSound::Click, 0.6f, 1.25f);
+	Ears->PlayFlat(EKraterSound::Click, 0.6f, 1.25f);
 }
 
 FVector AKraterDigger::GetFeet() const

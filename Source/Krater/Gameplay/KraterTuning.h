@@ -642,6 +642,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1.5, ClampMax = 4))
 	float CheatHollow = 2.4f;
 
+	/** Degrees that the player sees from left to right until they set it, and the least and the most that they can set. */
+	UPROPERTY(Config, EditAnywhere, Category = "View", meta = (ClampMin = 60, ClampMax = 120))
+	float ViewAngle = 90.f;
+	UPROPERTY(Config, EditAnywhere, Category = "View")
+	FVector2D ViewAngles = FVector2D(70, 110);
+
+	/** The least and the most times LookSpeed that the player can set. */
+	UPROPERTY(Config, EditAnywhere, Category = "View")
+	FVector2D LookShares = FVector2D(0.2, 3);
+
 	/** How loud the game is until the player changes it with Page Up and Page Down. */
 	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 1))
 	float Volume = 0.8f;

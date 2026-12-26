@@ -111,6 +111,7 @@ void UKraterTool::Hold(int32 NewLevel, bool bNewSeen)
 		Part->SetStaticMesh(Model);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetCastShadow(bSeen);
+		Part->SetHiddenInGame(bHiddenInGame);
 		Part->SetFirstPersonPrimitiveType(bSeen ? EFirstPersonPrimitiveType::None : EFirstPersonPrimitiveType::FirstPerson);
 		Part->RegisterComponent();
 		Parts.Add(Part);

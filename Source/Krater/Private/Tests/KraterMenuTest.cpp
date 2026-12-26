@@ -1,0 +1,200 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "KraterTestPit.h"
+#include "KraterOptions.h"
+#include "KraterStage.h"
+#include "KraterTool.h"
+#include "SKraterGauges.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/GameInstance.h"
+#include "EngineUtils.h"
+#include "Misc/ScopeExit.h"
+
+using KraterTest::FPit;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuOptionsTest, "Krater.Menu.WhatAPlayerSetsComesBack", KraterTest::Kind)
+bool FKraterMenuOptionsTest::RunTest(const FString& Parameters)
+{
+	// Arrange: a settings file that nobody has written to
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("KraterMenuTest.ini"));
+	GConfig->Add(File, FConfigFile());
+	ON_SCOPE_EXIT
+	{
+		GConfig->Remove(File);
+		IFileManager::Get().Delete(*File);
+	};
+	const FKraterOptions First = FKraterOptions::Load(Tune, File);
+	TestEqual(TEXT("the first time it is as loud as the tuning says"), First.Volume, Tune.Volume);
+	TestEqual(TEXT("and turns as that says"), First.Look, 1.f);
+	TestEqual(TEXT("and sees as far around"), First.View, Tune.ViewAngle);
+
+	// Act
+	FKraterOptions Mine;
+	Mine.Volume = 0.25f;
+	Mine.Look = 1.75f;
+	Mine.View = 104;
+	Mine.Keep(File);
+	const FKraterOptions Back = FKraterOptions::Load(Tune, File);
+
+	// Assert
+	TestEqual(TEXT("the sound"), Back.Volume, 0.25f);
+	TestEqual(TEXT("the mouse"), Back.Look, 1.75f);
+	TestEqual(TEXT("the view"), Back.View, 104.f);
+	TestTrue(TEXT("it is on the disk"), FPaths::FileExists(File));
+
+	GConfig->SetFloat(TEXT("Krater"), TEXT("Volume"), 7, File);
+	GConfig->SetFloat(TEXT("Krater"), TEXT("Look"), 0, File);
+	GConfig->SetFloat(TEXT("Krater"), TEXT("View"), 179, File);
+	const FKraterOptions Odd = FKraterOptions::Load(Tune, File);
+	TestEqual(TEXT("no louder than all of it"), Odd.Volume, 1.f);
+	TestEqual(TEXT("the view can always be turned"), Odd.Look, float(Tune.LookShares.X));
+	TestEqual(TEXT("and is never all around"), Odd.View, float(Tune.ViewAngles.Y));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuTurnTest, "Krater.Menu.TheStartMenuComesOnce", KraterTest::Kind)
+bool FKraterMenuTurnTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	UGameInstance* Game = Pit.GetTestWorld()->GetGameInstance(); // its own has had its turn already, and nobody was there
+	TestFalse(TEXT("not in a test"), Game->GetSubsystem<UKraterWelcome>()->TakeTurn(false));
+
+	UKraterWelcome& Welcome = *NewObject<UKraterWelcome>(Game);
+	TestTrue(TEXT("when the game starts"), Welcome.TakeTurn(false));
+	TestFalse(TEXT("not when a dig begins anew"), Welcome.TakeTurn(false));
+
+	UKraterWelcome& Alone = *NewObject<UKraterWelcome>(Game);
+	TestFalse(TEXT("not for a game that plays itself"), Alone.TakeTurn(true));
+	TestFalse(TEXT("nor later in it"), Alone.TakeTurn(false));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuStageTest, "Krater.Menu.TheirRobotStandsInTheirCampUntilTheyStart", KraterTest::Kind)
+bool FKraterMenuStageTest::RunTest(const FString& Parameters)
+{
+	// Arrange: a dig that has gone up to the edge, with its player somewhere in it
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	APlayerController* Player = Digger.GetController<APlayerController>();
+	Pit.Crew().Upgrades.Level[EKraterUpgrade::Tool] = 5;
+	const FVector Was(300, 400, -900);
+	Digger.SetActorLocation(Was);
+	const auto Bodies = [&Pit] { int32 Count = 0; for (TActorIterator<AKraterDigger> It(Pit.GetTestWorld()); It; ++It) { Count++; } return Count; };
+
+	// Act
+	Digger.StepUp(EKraterShop::Front);
+	Pit.Run(1);
+
+	// Assert
+	const AKraterStage* Stage = Cast<AKraterStage>(Player->GetViewTarget());
+	TestTrue(TEXT("the start menu is there"), Digger.GetShop() == EKraterShop::Front);
+	if (!TestNotNull(TEXT("the view is the camp's"), Stage) || !TestNotNull(TEXT("with a robot in it"), Stage->GetRobot()))
+	{
+		return false;
+	}
+	const FVector Feet = Stage->GetRobot()->GetActorLocation() - FVector(0, 0, 88);
+	TestTrue(TEXT("on ground that nobody can dig"), Feet.Y < -100 * FKraterField::Edge);
+	TestTrue(TEXT("with its feet on it"), FMath::Abs(Feet.Z) < 40);
+	TestTrue(TEXT("and before the camera"), FVector::DotProduct((Feet - Stage->GetActorLocation()).GetSafeNormal(), Stage->GetActorForwardVector()) > 0.85);
+	TestEqual(TEXT("the player is where they were"), Digger.GetActorLocation(), Was);
+	TArray<USceneComponent*> Parts;
+	Digger.GetTool().GetChildrenComponents(true, Parts);
+	TestFalse(TEXT("without a tool that hangs in the air"), Parts.IsEmpty() || Parts.ContainsByPredicate([](const USceneComponent* Part) { return Part->IsA<UPrimitiveComponent>() && !Part->bHiddenInGame; }));
+
+	Digger.LeaveShop();
+	Pit.Run(0.3);
+	TestTrue(TEXT("then the view is their own"), Player->GetViewTarget() == &Digger);
+	TestEqual(TEXT("and nobody else is there"), Bodies(), 1);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuRestTest, "Krater.Menu.NothingRunsDownBehindTheStartMenu", KraterTest::Kind)
+bool FKraterMenuRestTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	Digger.SetActorLocation(FVector(0, 0, -2000));
+	Digger.StepUp(EKraterShop::Front);
+	Pit.Run(5);
+	TestEqual(TEXT("the battery of the head lamp"), Digger.GetBattery().Full, 1.f);
+	TestEqual(TEXT("and the tank"), Digger.GetFuel().Full, 1.f);
+	Digger.LeaveShop();
+	Pit.Run(5);
+	TestTrue(TEXT("in the game they do"), Digger.GetBattery().Full < 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuPauseTest, "Krater.Menu.EscapeStopsTheGameOfWhoeverPlaysAlone", KraterTest::Kind)
+bool FKraterMenuPauseTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	Digger.StepUp(EKraterShop::Menu);
+	TestTrue(TEXT("the menu is there"), Digger.GetShop() == EKraterShop::Menu);
+	TestTrue(TEXT("and the game stands still"), Pit.GetTestWorld()->IsPaused());
+	Digger.LeaveShop();
+	TestFalse(TEXT("and goes on after it"), Pit.GetTestWorld()->IsPaused());
+
+	Digger.StepUp(EKraterShop::Friends);
+	TestFalse(TEXT("the other screens stop nothing"), Pit.GetTestWorld()->IsPaused());
+	Digger.LeaveShop();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuDeepestTest, "Krater.Menu.TheCoreIsAsLongAsTheDigIsDeep", KraterTest::Kind)
+bool FKraterMenuDeepestTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	Pit.Run(0.2);
+	TestTrue(TEXT("nobody has been down yet"), Pit.Crew().Deepest < 1);
+	Digger.SetActorLocation(FVector(0, 0, -3000));
+	Pit.Run(0.2);
+	const float Down = Digger.GetDepth();
+	TestTrue(TEXT("deep"), Down > 30);
+	Digger.SetActorLocation(FVector(0, 0, -500));
+	Pit.Run(0.2);
+	TestEqual(TEXT("it stays that long on the way up"), Pit.Crew().Deepest, Down);
+
+	// What a save from before this was counted is asked for
+	TestTrue(TEXT("untouched ground"), Pit.Ground().GetField().GetDeepest() < 1);
+	for (double Z = 0; Z > -9.5; Z -= 1)
+	{
+		Pit.Ground().Dig({ FVector(5, -6, Z), 1.4f, EKraterLayer::VoidGlass });
+	}
+	TestTrue(TEXT("a shaft is found"), FMath::IsNearlyEqual(Pit.Ground().GetField().GetDeepest(), 10.4, 1.0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuPackTest, "Krater.Menu.ThePackShowsWhatIsInTheBag", KraterTest::Kind)
+bool FKraterMenuPackTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("nothing in an empty one"), SKraterGauges::Stack(FKraterLoad(), 100).Num(), 0);
+
+	FKraterLoad Bag;
+	Bag.Kg = 60;
+	Bag.Ground[EKraterLayer::Dust] = 40;
+	Bag.Ground[EKraterLayer::BlueRock] = 10; // and 10 kg of crystals
+	const TArray<TPair<int32, float>> Parts = SKraterGauges::Stack(Bag, 100);
+	if (!TestEqual(TEXT("two layers"), Parts.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("what was dug first is at the bottom"), Parts[0].Key == EKraterLayer::Dust && Parts[1].Key == EKraterLayer::BlueRock);
+	TestTrue(TEXT("each as much as there is of it"), FMath::IsNearlyEqual(Parts[0].Value, 0.48f, 1e-4f) && FMath::IsNearlyEqual(Parts[1].Value, 0.12f, 1e-4f));
+
+	Bag.Kg = 500;
+	float Whole = 0;
+	for (const TPair<int32, float>& Part : SKraterGauges::Stack(Bag, 100))
+	{
+		Whole += Part.Value;
+	}
+	TestTrue(TEXT("never more than full"), FMath::IsNearlyEqual(Whole, 1.f, 1e-4f));
+	return true;
+}
+
+#endif

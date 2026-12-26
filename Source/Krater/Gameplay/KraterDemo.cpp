@@ -28,6 +28,7 @@
 #include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "InputKeyEventArgs.h"
@@ -43,6 +44,7 @@
 AKraterDemo::AKraterDemo()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true;
 }
 
 void AKraterDemo::ShootAt(float Seconds, const TCHAR* Name)
@@ -316,6 +318,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterFriends")))
 	{
 		PlayFriends();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMenu")))
+	{
+		PlayMenu();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCheats")))
@@ -655,6 +662,168 @@ void AKraterDemo::PlayTaps()
 }
 
 /** The friends' screen with friends who are made up: no real name gets into a picture, and nobody is invited. With Steam the dig really opens there. */
+void AKraterDemo::PlayMenu()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	constexpr int32 Kinds = 6;
+	constexpr struct { int32 Quality; float Hour; } Looks[] = { { 0, 9 }, { 1, 9 }, { 2, 9 }, { 3, 9 }, { 3, 13 }, { 3, 18 }, { 3, 22 } };
+	constexpr float Each = 2.5f;
+	const FVector Stands[Kinds] = { FVector(600, -2900, 90), FVector(1260, -3240, 110), FVector(-640, -2880, 110), FVector(-200, -2450, 110), FVector(-200, -2450, 110), FVector(-200, -2450, 110) };
+	constexpr EKraterShop Screens[Kinds] = { EKraterShop::Bench, EKraterShop::Machines, EKraterShop::Gear, EKraterShop::Friends, EKraterShop::Cheats, EKraterShop::Menu };
+	constexpr const TCHAR* Names[Kinds] = { TEXT("bench"), TEXT("vendor"), TEXT("gear"), TEXT("friends"), TEXT("cheats"), TEXT("escape") };
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const EKraterShop Shop = Digger->GetShop();
+	const bool bFirst = Pressed == 0;
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	UGameUserSettings& Settings = *GEngine->GetGameUserSettings();
+	const auto Set = [&](int32 Quality) { Settings.SetOverallScalabilityLevel(Quality); Settings.ApplyNonResolutionSettings(); };
+	switch (Step)
+	{
+	case 0:
+		if (StepTime > 4)
+		{
+			Crew.Money = 12400;
+			Crew.Deepest = 31.4f;
+			Crew.Upgrades.Level[EKraterUpgrade::Tool] = 4;
+			Digger->StepUp(EKraterShop::Front);
+			Next(TEXT("the start menu"));
+		}
+		break;
+	case 1: // how it looks at each quality, and round the clock
+	{
+		const int32 Nth = FMath::Min(int32(StepTime / Each), int32(UE_ARRAY_COUNT(Looks)) - 1);
+		if (Pressed <= Nth)
+		{
+			Set(Looks[Nth].Quality);
+			Crew.DayStart = FKraterDay::Until(Looks[Nth].Hour, *GetDefault<UKraterTuning>()) - Crew.GetServerWorldTimeSeconds();
+			Pressed = Nth + 1;
+		}
+		ShootAt((Nth + 0.8f) * Each, *FString::Printf(TEXT("front-%d-%.0f"), Looks[Nth].Quality, Looks[Nth].Hour));
+		if (StepTime > UE_ARRAY_COUNT(Looks) * Each)
+		{
+			Check(TEXT("the camera is not the player's"), Player->GetViewTarget() != Digger);
+			Crew.DayStart = FKraterDay::Until(13, *GetDefault<UKraterTuning>()) - Crew.GetServerWorldTimeSeconds();
+			Next(TEXT("the looks of the menu"));
+		}
+		break;
+	}
+	case 2: // the page of settings, with the keys
+		Press({ EKeys::Down, EKeys::Enter, EKeys::Left, EKeys::Left, EKeys::S, EKeys::D }, 0.5f);
+		ShootAt(2.6f, TEXT("settings"));
+		if (StepTime > 3.5f)
+		{
+			Check(TEXT("two steps quieter"), FMath::IsNearlyEqual(Digger->GetOptions().Volume, FMath::Max(0.f, GetDefault<UKraterTuning>()->Volume - 0.1f), 0.01f));
+			Check(TEXT("one step faster"), FMath::IsNearlyEqual(Digger->GetOptions().Look, 1.1f, 0.01f));
+			Next(TEXT("keys"));
+		}
+		break;
+	case 3: // and with the mouse: the view on its slider, and a word
+		Click(0.4f, 0.43f, 0.5f, 0);
+		Click(0.255f, 0.62f, 1, 1);
+		ShootAt(2, TEXT("mouse"));
+		if (StepTime > 3)
+		{
+			Check(TEXT("a wider view"), Digger->GetOptions().View > 100);
+			Check(TEXT("the lowest quality"), Settings.GetOverallScalabilityLevel() == 0);
+			Set(3);
+			FKraterOptions Usual = Digger->GetOptions();
+			Usual.View = GetDefault<UKraterTuning>()->ViewAngle;
+			Usual.Look = 1;
+			Digger->SetOptions(Usual);
+			Next(TEXT("mouse"));
+		}
+		break;
+	case 4: // back, and into the game
+		Press({ EKeys::Escape, EKeys::Up, EKeys::Enter }, 0.5f);
+		ShootAt(1.4f, TEXT("begins"));
+		if (StepTime > 3) { Check(TEXT("the game has begun"), Shop == EKraterShop::None && Player->GetViewTarget() == Digger); Next(TEXT("into the game")); Put(FVector(-250, -2150, 110)); }
+		break;
+	case 5: // something in the bag, then the look from the edge
+		Look(-90, StepTime < 3 ? -50 : 0);
+		Hold(EKeys::LeftMouseButton, StepTime > 0.5f && StepTime < 2.5f);
+		if (StepTime > 3.2f) { Next(TEXT("a bag")); Put(FVector(-250, -2390, 110)); }
+		break;
+	case 6:
+		Look(90, -12);
+		ShootAt(2, TEXT("edge"));
+		if (StepTime > 3) { Next(TEXT("the edge")); }
+		break;
+	case 7: // Escape, twice
+	{
+		Press({ EKeys::Escape }, 0.5f);
+		if (Pressed == 1 && StepTime > 1.5f && LastPause <= 0) { LastPause = GetWorld()->GetTimeSeconds(); }
+		ShootAt(2.5f, TEXT("pause"));
+		if (StepTime > 3.5f)
+		{
+			Check(TEXT("the game waits"), Shop == EKraterShop::Menu && GetWorld()->IsPaused() && GetWorld()->GetTimeSeconds() == LastPause);
+			Next(TEXT("Escape"));
+		}
+		break;
+	}
+	case 8:
+		Press({ EKeys::Escape }, 0.5f);
+		if (StepTime > 1.5f)
+		{
+			Check(TEXT("it goes on"), Shop == EKraterShop::None && !GetWorld()->IsPaused());
+			DigBigPit();
+			Next(TEXT("Escape again"));
+			Put(FVector(0, -200, -4000));
+		}
+		break;
+	case 9:
+		Look(90, 4);
+		ShootAt(3, TEXT("deep"));
+		if (StepTime > 4)
+		{
+			Next(TEXT("far down"));
+			Put(FVector(-250, -2390, 110));
+			for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++) { Crew.Stock.bOpen[Machine] = true; Crew.Stock.Held[Machine] = Crew.Stock.Owned[Machine] = 1; }
+			Crew.Gear.Held[EKraterGear::Lamp] = 3;
+		}
+		break;
+	case 10:
+		Look(90, -40);
+		Press({ EKeys::Four }, 1);
+		ShootAt(2.5f, TEXT("building"));
+		if (StepTime > 3.5f) { Next(TEXT("building")); }
+		break;
+	case 11: // a long name and a long line, and the numbers of the engine
+		Press({ EKeys::One }, 0.3f);
+		Look(-60, -5);
+		if (StepTime < 0.1f) { Put(FVector(-200, -2450, 110)); Digger->Say(TEXT("Çanta doldu: 240 kg, fırına götür"), true); }
+		ShootAt(1, TEXT("notice"));
+		if (StepTime > 2) { Next(TEXT("a notice")); }
+		break;
+	case 12: case 13: case 14: case 15: case 16: case 17: // each screen
+	{
+		const int32 Nth = Step - 12;
+		Look(-90, 0);
+		if (bFirst) { Pressed = 1; Put(Stands[Nth]); }
+		if (Pressed == 1 && StepTime > 0.4f) { Pressed = 2; Digger->StepUp(Screens[Nth]); }
+		ShootAt(2, Names[Nth]);
+		if (StepTime > 3) { Check(Names[Nth], Shop == Screens[Nth]); Digger->LeaveShop(); Next(Names[Nth]); }
+		break;
+	}
+	case 18: case 19: // the hands at the ends of the slider
+	{
+		const float Angle = Step == 18 ? GetDefault<UKraterTuning>()->ViewAngles.X : GetDefault<UKraterTuning>()->ViewAngles.Y;
+		if (bFirst) { Pressed = 1; FKraterOptions Options = Digger->GetOptions(); Options.View = Angle; Digger->SetOptions(Options); }
+		if (StepTime < 0.1f) { Put(FVector(-250, -2390, 110)); }
+		if (Pressed == 1 && StepTime > 0.5f) { Pressed = 0; Press({ EKeys::One }, 0); Pressed = 2; }
+		Look(90, -12);
+		ShootAt(2, *FString::Printf(TEXT("view-%.0f"), Angle));
+		if (StepTime > 3) { Next(TEXT("another view")); }
+		break;
+	}
+	case 20: // the way out that players have, which keeps the dig
+		Press({ EKeys::Escape, EKeys::Down, EKeys::Down, EKeys::Enter }, 0.5f);
+		if (StepTime > 5) { Check(TEXT("the button ends the game"), false); Step = Over; }
+		break;
+	default:
+		Step = Over;
+	}
+}
+
 void AKraterDemo::PlayFriends()
 {
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };

@@ -5,6 +5,7 @@
 #include "KraterField.h"
 #include "KraterFuel.h"
 #include "KraterMoleWork.h"
+#include "KraterOptions.h"
 #include "KraterStationWork.h"
 #include "KraterDigger.generated.h"
 
@@ -21,6 +22,7 @@ class AKraterMole;
 class AKraterNest;
 class AKraterRig;
 class AKraterShaker;
+class AKraterStage;
 class AKraterStation;
 class AKraterVendor;
 class UCameraComponent;
@@ -38,8 +40,8 @@ class USpotLightComponent;
 enum class EKraterSound : uint8;
 struct FInputActionValue;
 
-/** The screens a player can be at. The cheats and the friends have no place of their own: their screens open wherever the player is. */
-enum class EKraterShop : uint8 { None, Bench, Machines, Gear, Cheats, Friends };
+/** The screens a player can be at. The last four have no place of their own and open wherever the player is: the cheats, the friends, the start menu, and the one that Escape opens. */
+enum class EKraterShop : uint8 { None, Bench, Machines, Gear, Cheats, Friends, Front, Menu };
 
 /** A stroke of a tool into the ground, as the others are shown it. */
 USTRUCT()
@@ -193,7 +195,7 @@ public:
 	void Dazzle();
 	/** At the end of every fade of the picture the engine sets the volume to full, unless somebody listens for it: this does, and keeps what the player has set. */
 	UFUNCTION()
-	void KeepVolume(bool bFadeOut, float Seconds) { SetVolume(Volume, bMuted); }
+	void KeepVolume(bool bFadeOut, float Seconds) { SetVolume(Options.Volume, bMuted); }
 	/** The hanging lamp that is looked at from near enough to be taken off, by its place in the crew's list, or INDEX_NONE. */
 	int32 GetLampInSight() const;
 	/** The hoist whose hopper can be reached from here. */
@@ -222,7 +224,7 @@ public:
 	const UKraterScanner& GetScanner() const { return *Scanner; }
 	/** What the left button does with something in hand: builds the machine, hangs the lamp, or sends the mole. */
 	void Build();
-	/** Lets the hands go of everything for a screen. */
+	/** Lets the hands go of everything for a screen. The start menu shows the camp meanwhile, and the one of Escape stops the game of a player who is alone in it. */
 	void StepUp(EKraterShop To);
 	/** The shop the player stands at. Its screen shows while this is so. */
 	EKraterShop GetShop() const { return Shop; }
@@ -247,6 +249,9 @@ public:
 	AKraterGround* GetGround() const { return Ground; }
 	/** How loud the whole game is, from 0 to 1, and whether it is silent for now. */
 	void SetVolume(float NewVolume, bool bSilent);
+	const FKraterOptions& GetOptions() const { return Options; }
+	/** Changes what the player has set for themselves, at once and for the next time. */
+	void SetOptions(const FKraterOptions& New);
 
 protected:
 	virtual void BeginPlay() override;
@@ -307,6 +312,9 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	/** The volume keys: a step up or down is remembered, no step turns the sound off and on. */
 	void ChangeVolume(float Step);
+	void ApplyOptions();
+	/** Takes the player's eyes to the start menu's place in the camp, or back. */
+	void ShowStage(APlayerController& Player, bool bOn);
 	/** Runs the sounds of the tool, the jetpack, the boots and the place around. */
 	void Sound(float DeltaSeconds);
 	/** Lets the tank and the head lamp's battery run down, and takes home who ran dry. Only in the host's game. */
@@ -334,6 +342,9 @@ private:
 	TObjectPtr<UKraterSpeaker> Ears;
 	UPROPERTY(Transient)
 	TObjectPtr<UReverbEffect> Cave;
+	/** The camp as the start menu shows it, while it does. */
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterStage> Stage;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
@@ -425,7 +436,7 @@ private:
 	/** How full the head lamp's battery was a frame ago. */
 	float LastCharge = 1;
 
-	float Volume = 1;
+	FKraterOptions Options;
 	bool bMuted = false;
 	/** How hard the ground being cut is for the tool, and what the ear makes of it. */
 	float Hardness = 0;

@@ -85,6 +85,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Ay yıldız: aydan kopan yıldız gökte dolaşır, 4 dakikada bir ayın yanına gelir ve 75 saniye kalır; ay hilale döner, gök kızarır, ışık kratere iner *(süreler guessed)*
 - [x] Aynalar: duvara ya da zemine kurulur, ışığı aynadan aynaya dibe taşır. Buluşmada ışık alan makinenin çatlağı kapanır ve bir sonraki buluşmaya kadar çatlamaz; ışık çekirdek odasına inince her buluşmada bütün makineler ışık alır *(guessed)*
 - [x] Bot ekip: boş rolleri botlar oynar, her biri kendi rolünün işini yapar, arada kazar ve taşır (thin stand-in)
+- [ ] Uzaylı saldırısı: oyunun orta seviyelerinde, birden fazla makine kurulunca uzaylı yaratıklar gelir. Bir kısmı makinelere zarar verir; bir türü yalnızca makinelerin içinde toplanan parçaları çalar. Saldırılar oyuncunun aleti ışın seviyesine (Lazer kesici) ulaşınca başlar, yaratıklar lazerle kesilir
 
 ## Your systems
 - Kazılabilen voxel zemin · in the slice
@@ -123,6 +124,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 1. Tek ve tam bir oturum: kazılan chunk'lı zemin, satış, yükseltme, kademeli otomasyon, yakıt kaybı, çekirdek ve bitiş.
 2. Oyundan sonraki değişiklikler.
 3. Steam için motor seçimi ve gerçek co-op.
+4. En son, bu sırayla: hikâye ve oyunun sonu kesinleşir, oyuna yeni ve global bir ad bulunur (Krater adı Steam'de dolu), menü ve göstergeler hikâyeye ve ada göre yeniden tasarlanır.
 
 ---
 **Kill condition:** İki ayar turundan sonra kazmak hâlâ tatmin etmiyorsa. *(guessed)*

@@ -293,6 +293,12 @@ double FKraterField::TopAt(double X, double Y, double Below) const
 	return Bottom;
 }
 
+double FKraterField::GetDeepest() const
+{
+	const int32 Lowest = Density.IndexOfByPredicate([](float Value) { return Value < 0; });
+	return Lowest == INDEX_NONE ? 0 : FMath::Max(0.0, -(Lowest / (NXY * NXY) * Cell + Bottom));
+}
+
 FVector2D FKraterField::PaintUV(const FVector& P)
 {
 	const double Ragged = 0.15 * FMath::PerlinNoise3D(P * 1.7);

@@ -188,6 +188,9 @@ public:
 	/** Height of the first ground below this height at a place, which is under the open sky without one. */
 	double TopAt(double X, double Y, double Below = 1) const;
 
+	/** Metres from the crater floor down to the lowest place where the ground is gone, or zero. */
+	double GetDeepest() const;
+
 	/** Every crystal of this dig, the ones already dug included. */
 	const TArray<FKraterCrystal>& GetCrystals() const { return Crystals; }
 

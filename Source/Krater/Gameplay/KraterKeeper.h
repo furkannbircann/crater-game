@@ -58,6 +58,8 @@ public:
 	 * One with a copy is put away under the time of day, and the game does not touch it again. False when nothing has changed.
 	 */
 	bool Leave(bool bForNew);
+	/** Leaves in that way and starts the level again. The friends come along. When it cannot, the player is told why, and it says false. */
+	bool Restart(bool bForNew);
 
 	/** Remembers what a friend carries and where they are, until they come back. Not for the player whose game this is, nor for somebody without a body. */
 	void Remember(const AKraterPitController& Friend);
@@ -69,6 +71,10 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	/** Whether nobody sits before this game. */
+	static bool PlaysItself();
+	/** The first words to the player, and the start menu if it is its turn. */
+	void Greet(bool bWelcome);
 	/** The file of this game, or nothing when it is not kept. */
 	static FString ChooseFile();
 	AKraterDigger* GetDigger() const;
