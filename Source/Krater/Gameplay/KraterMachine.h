@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "KraterLoad.h"
+#include "KraterStock.h"
 #include "KraterMachine.generated.h"
 
 class AKraterGround;
@@ -21,6 +23,15 @@ public:
 
 	/** How often a second the friends' games hear of a machine. */
 	static constexpr float Tellings = 10;
+
+	/** Which EKraterMachine it is. */
+	virtual int32 GetKind() const PURE_VIRTUAL(AKraterMachine::GetKind, return INDEX_NONE;);
+	/** Whether somebody here can take its load, or take it down. */
+	virtual bool IsInReach(const FVector& Place) const PURE_VIRTUAL(AKraterMachine::IsInReach, return false;);
+	/** What a player can fill the bag from, or null. */
+	virtual FKraterLoad* GetStore() { return nullptr; }
+	/** All that is in it, for when it is taken down. */
+	virtual FKraterLoad TakeAll() { return FKraterLoad(); }
 
 protected:
 	virtual void BeginPlay() override;

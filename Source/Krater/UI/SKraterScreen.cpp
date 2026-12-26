@@ -47,8 +47,9 @@ FSlateColor SKraterScreen::Lit(const TWeakPtr<SWidget>& Button, double UsedAt)
 	return FMath::Lerp(Plain, Colour(Orange), Glow * 0.7f);
 }
 
-TSharedRef<SWidget> SKraterScreen::Frame(const FText& Name, const TSharedRef<SWidget>& Body, const TSharedRef<SWidget>& Keys) const
+TSharedRef<SWidget> SKraterScreen::Frame(const FText& Name, const TSharedRef<SWidget>& Body, const FText& Keys) const
 {
+	const auto IsTold = [this] { return Digger.IsValid() && !Digger->GetNotice().IsEmpty(); };
 	return SNew(SBorder)
 		.BorderImage(White())
 		.BorderBackgroundColor(Colour(Dark))
@@ -75,7 +76,13 @@ TSharedRef<SWidget> SKraterScreen::Frame(const FText& Name, const TSharedRef<SWi
 				SNew(SBox).HeightOverride(6)[SNew(SImage).Image(White()).ColorAndOpacity(Colour(Orange))]
 			]
 			+ SVerticalBox::Slot().FillHeight(1)[Body]
-			+ SVerticalBox::Slot().AutoHeight().Padding(36, 12, 36, 16)[Keys]
+			+ SVerticalBox::Slot().AutoHeight().Padding(36, 12, 36, 16)
+			[
+				SNew(STextBlock)
+				.Text_Lambda([this, IsTold, Keys] { return IsTold() ? FText::FromString(Digger->GetNotice()) : Keys; })
+				.Font(Letters(16, false))
+				.ColorAndOpacity_Lambda([IsTold] { return FSlateColor(Colour(IsTold() ? Gold : Dim)); })
+			]
 		];
 }
 

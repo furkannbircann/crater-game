@@ -19,14 +19,19 @@ TOptional<double> FKraterStock::Price(int32 Machine, const UKraterTuning& Tuning
 	return BuildPrice(Machine, Owned[Machine], Tuning);
 }
 
-bool FKraterStock::Buy(int32 Machine, double& Money, const UKraterTuning& Tuning)
+bool FKraterStock::CanBuy(int32 Machine, double Money, const UKraterTuning& Tuning) const
 {
 	const TOptional<double> Cost = Price(Machine, Tuning);
-	if (!Cost || Money < *Cost)
+	return Cost && Money >= *Cost;
+}
+
+bool FKraterStock::Buy(int32 Machine, double& Money, const UKraterTuning& Tuning)
+{
+	if (!CanBuy(Machine, Money, Tuning))
 	{
 		return false;
 	}
-	Money -= *Cost;
+	Money -= *Price(Machine, Tuning);
 	if (bOpen[Machine])
 	{
 		Owned[Machine]++;

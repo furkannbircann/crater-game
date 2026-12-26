@@ -52,21 +52,15 @@ void UKraterBuilder::Show(const FVector& Eye, const FVector& Way, const AKraterG
 		Guided->HideMap();
 		return;
 	}
-	const double Most = FKraterField::Edge - FKraterMoleWork::Half;
-	Tunnel = Guided->Plan(FVector(FMath::Clamp(Hit.X, -Most, Most), FMath::Clamp(Hit.Y, -Most, Most), FMath::Max(Hit.Z - Depth, 1 - FKraterField::BedDepth)));
-	Problem.Reset();
-	if (Tunnel.Problem == FKraterMoleWay::TooHard)
+	if (Guided->GetWork().Nodes.IsEmpty())
 	{
-		Problem = FString::Printf(TEXT("%s çok sert: daha yukarıyı seç ya da köstebeği yükselt"), KraterLayerNames[Tunnel.Layer]);
+		Problem = TEXT("Köstebeğin tünelleri geliyor");
+		Guided->HideMap();
+		return;
 	}
-	else if (Tunnel.Problem == FKraterMoleWay::TooFar)
-	{
-		Problem = FString::Printf(TEXT("Çok uzak: yol %.0f m, köstebeğin menzili %.0f m"), Tunnel.Metres, Guided->GetPower().Reach);
-	}
-	else if (Tunnel.Problem == FKraterMoleWay::InTheWay)
-	{
-		Problem = TEXT("Yolun üstünde bir makine duruyor");
-	}
+	Target = Hit - FVector(0, 0, Depth);
+	const FKraterMoleWay Tunnel = Guided->Plan(Target);
+	Problem = Tunnel.Explain(Guided->GetPower().Reach);
 	Note = FString::Printf(TEXT("Köstebeğin hedefi: baktığın yerin %.0f m altı, istasyondan %.0f m"), Hit.Z - Tunnel.Places.Last().Z, Tunnel.Metres);
 	Guided->ShowMap(Tunnel, Hit);
 }
@@ -201,18 +195,21 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 	Show<AKraterHoist>()->Preview(Spot, Problem.IsEmpty());
 }
 
-bool UKraterBuilder::Build()
+FString UKraterBuilder::BuildAt(int32 Machine, int32 NewSide, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground)
 {
-	if (!Problem.IsEmpty() || (!Shown && !Guided))
+	Take(Machine);
+	Side = FMath::Clamp(NewSide, -1, 1);
+	Look(Eye, Way, Feet, Ground);
+	if (Problem.IsEmpty())
 	{
-		return false;
+		Build();
 	}
-	if (Guided)
-	{
-		Guided->Send(Tunnel);
-		PutAway();
-		return true;
-	}
+	PutAway();
+	return Problem;
+}
+
+void UKraterBuilder::Build()
+{
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	if (InHand == EKraterMachine::Belt)
 	{
@@ -250,6 +247,4 @@ bool UKraterBuilder::Build()
 		Crew.Hoists.Add(Hoist);
 	}
 	Crew.Stock.Held[InHand]--;
-	PutAway();
-	return true;
 }

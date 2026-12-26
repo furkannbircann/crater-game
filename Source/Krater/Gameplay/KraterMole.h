@@ -41,14 +41,18 @@ public:
 	FKraterLoad& GetHopper() { return Work.Hopper; }
 	/** Kilos the hopper takes. */
 	double GetHopperCap() const;
-	/** All that is in the mole and its hopper, for when they are taken down. */
-	FKraterLoad TakeAll();
+	virtual int32 GetKind() const override { return EKraterMachine::Mole; }
 	/** Whether somebody here is at the station. */
-	bool IsInReach(const FVector& Place) const;
+	virtual bool IsInReach(const FVector& Place) const override;
+	virtual FKraterLoad* GetStore() override { return &Work.Hopper; }
+	/** All that is in the mole and its hopper. */
+	virtual FKraterLoad TakeAll() override;
 	/** Where its front is, in the world. */
 	FVector GetFront() const;
 
-	/** The tunnel it would dig to a place in the field's metres. */
+	/** In a friend's game: takes in the steps of its tunnels from this one on. */
+	void Learn(int32 From, const TArray<FKraterMoleNode>& Steps) { Work.Learn(Spot, From, Steps); }
+	/** The tunnel it would dig to a place in the field's metres, or as near to it as moles may go. It has to know its tunnels. */
 	FKraterMoleWay Plan(const FVector& Target) const;
 	/** Sends it down a planned way. */
 	void Send(const FKraterMoleWay& Way);
@@ -60,6 +64,9 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** Lets everybody hear that it sets off. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastDepart();
 	void Place(const FKraterMoleSpot& NewSpot);
 	/** Lays the mole along its way. */
 	void Pose(float DeltaSeconds);

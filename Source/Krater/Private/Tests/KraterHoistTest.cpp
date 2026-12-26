@@ -38,6 +38,25 @@ bool FKraterStockBuyTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterStockStepsTest, "Krater.Stock.EveryPurchaseIsAStepOfItsOwn", KraterTest::Kind)
+bool FKraterStockStepsTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	constexpr int32 Hoist = EKraterMachine::Hoist;
+	FKraterStock Stock;
+	double Money = 1e12;
+	for (int32 Step = 0; Step <= Tune.MachinePrice[Hoist].Top; Step++) // the lock, and then every machine
+	{
+		const double Price = Stock.Price(Hoist, Tune).Get(0);
+		TestEqual(TEXT("so many are paid for"), Stock.GetSteps(Hoist), Step);
+		TestFalse(TEXT("a coin short"), Stock.CanBuy(Hoist, Price - 1, Tune));
+		TestTrue(TEXT("the exact price is enough"), Stock.CanBuy(Hoist, Price, Tune));
+		Stock.Buy(Hoist, Money, Tune);
+	}
+	TestFalse(TEXT("then there is nothing left to buy"), Stock.CanBuy(Hoist, Money, Tune));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterHoistSpotTest, "Krater.Hoist.StandsOnTheRimAndReachesThePit", KraterTest::Kind)
 bool FKraterHoistSpotTest::RunTest(const FString& Parameters)
 {

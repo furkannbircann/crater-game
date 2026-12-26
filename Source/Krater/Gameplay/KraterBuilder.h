@@ -29,14 +29,18 @@ public:
 	int32 GetInHand() const { return InHand; }
 	/** The mole that is being shown a place, if there is one. */
 	AKraterMole* GetGuided() const { return Guided; }
+	/** Where it would dig to, in the field's metres. */
+	const FVector& GetTarget() const { return Target; }
 	/** Puts a mole's mark further under the place that is looked at, or less far, in metres. */
 	void Deepen(double Metres);
 	/** Swings the boom to the next side. */
 	void Turn() { Side = Side >= 1 ? -1 : Side + 1; }
+	/** The side the boom is swung to: -1, 0 or 1. */
+	int32 GetSide() const { return Side; }
 	/** Moves the preview to where the player looks. The eye is in the world, the feet are in metres. */
 	void Look(const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
-	/** Builds it, or sends the mole. False when it cannot be there. */
-	bool Build();
+	/** In the host's game: builds one of the machines that wait where somebody looks, with the boom swung to a side. Gives the reason why it cannot be there, or an empty line. */
+	FString BuildAt(int32 Machine, int32 NewSide, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
 	/** Why it cannot be there, or empty when it can. */
 	const FString& GetProblem() const { return Problem; }
 	/** What is worth knowing about this place, or empty. */
@@ -46,6 +50,8 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	/** Builds the one in the hand where it is shown. */
+	void Build();
 	/** Takes away the preview, if there is one. */
 	void Hide();
 	/** Plans the mole's tunnel to under the place that is looked at. */
@@ -66,7 +72,7 @@ private:
 	TObjectPtr<AActor> Shown;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterMole> Guided;
-	FKraterMoleWay Tunnel;
+	FVector Target = FVector::ZeroVector;
 	/** How far its end is under the place that is looked at, in metres. Below zero until the first mole is sent. */
 	double Depth = -1;
 	int32 InHand = INDEX_NONE;

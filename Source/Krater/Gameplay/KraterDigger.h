@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "KraterField.h"
+#include "KraterMoleWork.h"
 #include "KraterDigger.generated.h"
 
 class AKraterBench;
@@ -11,6 +12,7 @@ class AKraterFurnace;
 class AKraterGameState;
 class AKraterGround;
 class AKraterHoist;
+class AKraterMachine;
 class AKraterMole;
 class AKraterRig;
 class AKraterShaker;
@@ -100,6 +102,25 @@ public:
 	/** A friend's tool bites: from where the eye is, and the way it looks. The host's game does it if it can be so. */
 	UFUNCTION(Server, Reliable)
 	void ServerBite(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
+
+	// What a player's hands ask of the host's game, the host's own hands too. It checks everything again, does what is asked first, and tells whoever comes too late why.
+	/** The next level of an EKraterUpgrade. From is the level that they saw. */
+	UFUNCTION(Server, Reliable)
+	void ServerBuy(int32 Kind, int32 From);
+	/** The next step of an EKraterMachine, its lock or one more. Steps is how many they saw paid for. */
+	UFUNCTION(Server, Reliable)
+	void ServerBuyMachine(int32 Machine, int32 Steps);
+	/** One of an EKraterMachine to be built where they look, with its boom swung to this side. */
+	UFUNCTION(Server, Reliable)
+	void ServerBuild(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
+	/** As much of its load as the bag takes. */
+	UFUNCTION(Server, Reliable)
+	void ServerTakeFrom(AKraterMachine* Machine);
+	UFUNCTION(Server, Reliable)
+	void ServerTakeDown(AKraterMachine* Machine);
+	/** That it digs to a place in the field's metres. */
+	UFUNCTION(Server, Reliable)
+	void ServerSend(AKraterMole* Mole, FVector_NetQuantize100 Target);
 	UKraterMovement& GetLegs() const;
 	const UKraterTool& GetTool() const { return *Tool; }
 	/** What the others see. It has no model in the game of its own player. */
@@ -140,6 +161,8 @@ public:
 	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.f, Strength)); }
 	/** Takes down the machine in reach. What is in it is sold. */
 	void TakeDown();
+	/** What the left button does with a machine in hand: builds it, or sends the mole. */
+	void Build();
 	/** Lets the hands go of everything for a screen. */
 	void StepUp(EKraterShop To);
 	/** The shop the player stands at. Its screen shows while this is so. */
@@ -148,9 +171,9 @@ public:
 	AKraterTablet* GetTablet(EKraterShop At) const;
 	/** Ends the shopping. A machine just bought goes into the hand. */
 	void LeaveShop();
-	/** Buys the next level of an EKraterUpgrade with the crew's money, at the shop that has it. */
+	/** Asks for the next level of an EKraterUpgrade with the crew's money, at the shop that has it. False when it is plain that it cannot be had. */
 	bool Buy(int32 Kind);
-	/** Opens the lock of an EKraterMachine, or buys one more. */
+	/** Asks for the lock of an EKraterMachine to be opened, or for one more of it. False when it is plain that it cannot be had. */
 	bool BuyMachine(int32 Machine);
 	/** Lets the click of a finger on the tablet be heard. */
 	void Tap();
@@ -169,11 +192,24 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 private:
-	/**
-	 * Tells a friend in the host's game that their hands cannot do this yet, and whether that is so.
-	 * shortcut: friends cannot use the shops and the machines, until step 3 of docs/superpowers/specs/2026-12-25-coop-design.md
-	 */
-	bool IsOnlyVisiting();
+	/** Tells the player whose hands these are something, from the host's game. */
+	UFUNCTION(Client, Reliable)
+	void ClientTell(const FString& Line, bool bBad);
+	/** Lets everybody hear an EKraterSound where these hands are. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlay(uint8 Sound, float Loudness, float Pitch);
+	/** Asks for a mole's tunnels, all but the first steps of them, which this game knows. */
+	UFUNCTION(Server, Reliable)
+	void ServerAskTunnels(AKraterMole* Mole, int32 Known);
+	/** The next steps of a mole's tunnels, from this one on: as many as go into one message. */
+	UFUNCTION(Client, Reliable)
+	void ClientTunnels(AKraterMole* Mole, int32 From, const TArray<FKraterMoleNode>& Steps);
+	/** Whether these hands reach a machine in the host's game. If not, tells why. */
+	bool CanReach(const AKraterMachine* Machine);
+	/** Ends a deal: tells the player what was wrong with it, if anything was. */
+	void Settle(const TCHAR* Problem);
+	/** Tells the player's ears whether something can be bought, with this sound if so, and passes that on. From is the step they buy from. A second click before the host's game has answered is still the first one. */
+	bool Offer(int32 Thing, int32 From, bool bCan, EKraterSound Yes);
 	/** Strikes with the tool where an eye looks. In a friend's game that only shows what the host's will do. False when it reaches nothing, or has no room for it. */
 	bool Bite(const FVector& Eye, const FVector& Way);
 	/** Moves the tool for a stroke and lets it be heard. */
@@ -191,20 +227,18 @@ private:
 	void Embody();
 	/** Seconds that a stroke of the crew's tool takes. */
 	float GetStrokeTime() const;
-	/** What the left button does with a machine in hand: builds it, or sends the mole. */
-	void Build();
 	/** Fills the bag out of a machine. */
-	void TakeFrom(FKraterLoad& Store);
-	/** Sells what is left in a machine that is taken down, and tells the player that it waits to be built again. */
-	void Clear(const FKraterLoad& Left, const FString& Line);
+	void TakeFrom(AKraterMachine& Machine);
+	/** Takes the machine that was bought last into the hand, once this game has heard of it. */
+	void TakeBought();
+	/** Where the feet are, in the field's metres. */
+	FVector GetFeet() const;
 	/** The crew's money and levels. */
 	AKraterGameState& Crew() const;
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
 	/** The volume keys: a step up or down is remembered, no step turns the sound off and on. */
 	void ChangeVolume(float Step);
-	/** Tells the player's ears whether something could be bought, with this sound if so, and passes the answer on. */
-	bool Answer(bool bBought, EKraterSound Yes);
 	/** Runs the sounds of the tool, the jetpack, the boots and the place around. */
 	void Sound(float DeltaSeconds);
 
@@ -274,8 +308,13 @@ private:
 	float Shaken = 0;
 
 	EKraterShop Shop = EKraterShop::None;
-	/** What was bought last at the seller, to be taken in the hand on the way out. */
+	/** What was bought last at the seller, to be taken in the hand on the way out, and the seconds that word of it may still take. */
 	int32 BoughtMachine = INDEX_NONE;
+	float BoughtTime = 0;
+	/** What a friend's game asked for last at a shop, and from which step on: until the step has changed, or the host's game has said no. */
+	TPair<int32, int32> Asked = { INDEX_NONE, 0 };
+	/** Seconds until this game asks again how far the tunnels of the mole in hand go. */
+	float TunnelTime = 0;
 	/** How far the tool is put away while the hands are at a shop, from 0 to 1. */
 	float Away = 0;
 	/** Whether the last bite went into the ground, and where. */

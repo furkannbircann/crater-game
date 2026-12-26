@@ -284,6 +284,11 @@ void AKraterDemo::Play()
 		PlayCrowd();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCamp")))
+	{
+		PlayCamp();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")))
 	{
 		PlayCoop();
@@ -1489,6 +1494,134 @@ void AKraterDemo::PlayCoop()
 			Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Digger->GetGround()->GetField().Hash(), Line ? (bHost ? Line->OutBytesPerSecond : Line->InBytesPerSecond) : 0);
 		Next(View < UE_ARRAY_COUNT(Views) ? Views[View].Name : TEXT("alone again"));
 		if (View == UE_ARRAY_COUNT(Views) - (bHost ? 0 : 1)) { Step = Over; } // the friend leaves first
+	}
+}
+
+/** A friend shops in the host's dig, builds, sends a mole and takes a hoist down again. The host looks on, and once is a moment faster at the bench. */
+void AKraterDemo::PlayCamp()
+{
+	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const bool bHost = Crew->HasAuthority();
+	constexpr double AllAreIn = 24; // on the crew's clock, which is the same in both
+	constexpr float Lag = 0.6f, HostBuys = 2.3f;
+	const struct { const TCHAR* Name; float Long; FVector Friend, FriendSees, Host, HostSees; } Stops[] = {
+		{ TEXT("a bag"), 5, FVector(600, -2900, 90), FVector(600, -3060, 100), FVector(230, -2560, 230), FVector(820, -3000, 60) },
+		{ TEXT("a hoist and a belt"), 6, FVector(1260, -3240, 110), FVector(1260, -3500, 100), FVector(1660, -2860, 230), FVector(1080, -3400, 80) },
+		{ TEXT("both are built"), 9, FVector(1200, -3060, 110), FVector(1200, -2700, 0), FVector(720, -2880, 230), FVector(1200, -2850, 170) },
+		{ TEXT("a mole is built"), 5, FVector(3050, 500, 110), FVector(2700, 500, 0), FVector(2150, 0, 230), FVector(2650, 500, 110) },
+		{ TEXT("it is sent off"), 7, FVector(0, 0, 100), FVector(1400, 500, 0), FVector(2050, 0, 230), FVector(2450, 500, 60) },
+		{ TEXT("money for one"), 6, FVector(720, -2900, 90), FVector(600, -3060, 100), FVector(480, -2900, 90), FVector(600, -3060, 100) },
+		{ TEXT("a hoist is taken down"), 5, FVector(1200, -2890, 110), FVector(1200, -2700, 150), FVector(720, -2880, 230), FVector(1200, -2850, 110) } };
+	if (Step == 0)
+	{
+		if (bHost && StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(13, Tune) - Crew->GetServerWorldTimeSeconds(); }
+		Look(90, -20);
+	}
+	double From = AllAreIn;
+	for (int32 N = 0; N < FMath::Min(Step - 1, int32(UE_ARRAY_COUNT(Stops))); N++) { From += Stops[N].Long; }
+	const float Clock = Crew->GetServerWorldTimeSeconds() - From; // a friend's makes jumps: only good for going on to the next stop together
+	const int32 Now = Step - 1;
+	const bool bOver = Now == UE_ARRAY_COUNT(Stops); // the friend has left
+	if (Step > 0 && !bOver)
+	{
+		const FVector Way = (bHost ? Stops[Now].HostSees : Stops[Now].FriendSees) - (bHost ? Stops[Now].Host : Stops[Now].Friend) - FVector(0, 0, 72);
+		Look(Way.Rotation().Yaw, Way.Rotation().Pitch);
+		if (bHost && Now != 5) { Put(Stops[Now].Host); }
+	}
+	const auto LagBy = [this](int32 Milliseconds)
+	{
+#if DO_ENABLE_NET_TEST // not in a shipping build
+		FPacketSimulationSettings Slow;
+		Slow.PktLag = Milliseconds;
+		GetWorld()->GetNetDriver()->SetPacketSimulationSettings(Slow);
+#endif
+	};
+	const auto Left = [this](float Since, float Until) { Hold(EKeys::LeftMouseButton, StepTime > Since && StepTime < Until); };
+	if (!bHost)
+	{
+		switch (Now)
+		{
+		case 0:
+			Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
+			Press({ EKeys::Down, EKeys::Enter, EKeys::Enter }, 1.8f);
+			ShootAt(3.2f, TEXT("bench"));
+			break;
+		case 1: // both locks and one of each. The screen closes as the host's game puts them somewhere else
+			Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
+			Press({ EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::Left, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.8f);
+			ShootAt(4.4f, TEXT("seller"));
+			break;
+		case 2:
+			ShootAt(1.6f, TEXT("hoist-in-hand"));
+			Hold(EKeys::Four, StepTime > 3 && StepTime < 3.2f);
+			ShootAt(4, TEXT("belt-in-hand"));
+			StepTime < 3 ? Left(2, 2.2f) : Left(4.6f, 4.8f);
+			ShootAt(8, TEXT("belt-runs"));
+			break;
+		case 3:
+			Hold(EKeys::Four, StepTime > 0.8f && StepTime < 1);
+			ShootAt(1.8f, TEXT("mole-in-hand"));
+			Left(2.4f, 2.6f);
+			break;
+		case 4:
+			Hold(EKeys::F, StepTime > 0.8f && StepTime < 1);
+			ShootAt(2.4f, TEXT("mole-map"));
+			Left(3, 3.2f);
+			ShootAt(3.8f, TEXT("mole-sent"));
+			break;
+		case 5: // they click first, but the host's game hears of it later than of its own player
+			if (Pressed == 0 && StepTime < 0.5f) { LagBy(Lag * 1000); }
+			Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
+			Press({ EKeys::Down, EKeys::Enter, EKeys::Enter }, HostBuys + 0.25f - 0.5f - Lag / 3); // from the bag's page, which is still open
+			ShootAt(HostBuys + 1.2f, TEXT("too-late"));
+			if (StepTime > 5) { LagBy(0); }
+			break;
+		case 6:
+			Hold(EKeys::X, StepTime > 1.5f && StepTime < 1.7f);
+			ShootAt(2.3f, TEXT("taken-down"));
+		default:;
+		}
+	}
+	else if (Now == 5)
+	{
+		if (Pressed == 0 && StepTime < 0.5f)
+		{
+			Digger->SetActorLocation(Stops[Now].Host);
+			Crew->Money = FMath::Max(FKraterUpgrades::Price(EKraterUpgrade::Tool, 1, Tune).Get(0), FKraterUpgrades::Price(EKraterUpgrade::Jet, 1, Tune).Get(0));
+		}
+		Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
+		Press({ EKeys::Enter, EKeys::Enter }, HostBuys);
+		ShootAt(HostBuys + 1.2f, TEXT("faster"));
+	}
+	else if (Now >= 0 && !bOver)
+	{
+		if (Now == 2 && StepTime > 5.4f && Pressed == 0 && !Crew->Hoists.IsEmpty()) // something for the belt
+		{
+			Pressed = 1;
+			FKraterLoad Load = { 260, 60 };
+			Load.Ground[EKraterLayer::Dust] = 260;
+			Load.Crystals[0] = Load.Crystals[2] = 6;
+			Crew->Hoists[0]->GetHopper().Add(Load);
+		}
+		if (Now == 3 && Pressed == 0) { Pressed = 1; Crew->Stock.bOpen[EKraterMachine::Mole] = Crew->Stock.Owned[EKraterMachine::Mole] = Crew->Stock.Held[EKraterMachine::Mole] = 1; }
+		if (Now == 6) { Press({ EKeys::E }, 0.4f); } // the screen of the stop before
+		static constexpr const TCHAR* Shots[] = { TEXT("friend-at-the-bench"), TEXT("friend-at-the-seller"), TEXT("friend-has-built"), TEXT("friend-has-a-mole"), TEXT("mole-leaves"), nullptr, TEXT("hoist-is-gone") };
+		ShootAt(Now == 2 || Now == 4 ? 6.2f : Now == 1 ? 5.2f : 3.4f, Shots[Now]); // a picture holds up this game, so not while they click
+	}
+	if (Clock > (Step == 0 ? 0.f : bOver ? 3.f : Stops[Now].Long))
+	{
+		FString Seen;
+		for (const int32 Level : Crew->Upgrades.Level) { Seen += FString::Printf(TEXT(" %d"), Level); }
+		for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++) { Seen += FString::Printf(TEXT(" | %d paid, %d held"), Crew->Stock.GetSteps(Machine), Crew->Stock.Held[Machine]); }
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: camp after %d: money %.0f, levels%s, %d hoists, %d without a belt, %d moles, %d idle, told \"%s\""), Step, Crew->Money, *Seen, Crew->Hoists.Num(), Crew->GetHoppersWithoutBelt(), Crew->Moles.Num(),
+			Crew->Moles.IsEmpty() ? 0 : int32(Crew->Moles[0]->GetWork().bIdle), *Digger->GetNotice());
+		Next(Step == 0 ? TEXT("all are in") : bOver ? TEXT("alone again") : Stops[Now].Name);
+		for (TActorIterator<AKraterDigger> It(GetWorld()); It && Step <= UE_ARRAY_COUNT(Stops); ++It) // in both games, or one would draw it back
+		{
+			if ((*It != Digger) == bHost) { It->SetActorLocation(Stops[Step - 1].Friend, false, nullptr, ETeleportType::TeleportPhysics); }
+		}
+		if (bOver || (!bHost && Step > UE_ARRAY_COUNT(Stops))) { Step = Over; }
 	}
 }
 

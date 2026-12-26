@@ -206,7 +206,7 @@ bool AKraterHoist::Covers(const FVector& Place) const
 	return FVector::Dist2D(Place, FVector(Spot.Bucket, 0) * 100) < GetPower().Catch * 100 && FMath::Abs(Place.Z - GetFloor() * 100) < 900;
 }
 
-bool AKraterHoist::IsHopperInReach(const FVector& Place) const
+bool AKraterHoist::IsInReach(const FVector& Place) const
 {
 	return FVector::Dist2D(Place, FVector(Spot.Hopper, 0) * 100) < 240 && FMath::Abs(Place.Z) < 300;
 }

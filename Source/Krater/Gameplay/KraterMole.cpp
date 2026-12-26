@@ -197,12 +197,19 @@ bool AKraterMole::IsInReach(const FVector& Where) const
 
 FKraterMoleWay AKraterMole::Plan(const FVector& Target) const
 {
-	return Work.Plan(Ground->GetField(), Target, GetPower(), GetWorld()->GetGameStateChecked<AKraterGameState>()->GetFeet());
+	const double Most = FKraterField::Edge - FKraterMoleWork::Half;
+	const FVector Within(FMath::Clamp(Target.X, -Most, Most), FMath::Clamp(Target.Y, -Most, Most), FMath::Clamp(Target.Z, 1 - FKraterField::BedDepth, 0.0));
+	return Work.Plan(Ground->GetField(), Within, GetPower(), GetWorld()->GetGameStateChecked<AKraterGameState>()->GetFeet());
 }
 
 void AKraterMole::Send(const FKraterMoleWay& Way)
 {
 	Work.Send(Way);
+	MulticastDepart();
+}
+
+void AKraterMole::MulticastDepart_Implementation()
+{
 	Speaker->Play(EKraterSound::Depart);
 }
 

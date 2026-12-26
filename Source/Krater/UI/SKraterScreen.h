@@ -32,8 +32,8 @@ protected:
 	/** The colour of a button that can be pressed: lighter while it has the keys or the mouse, and orange for a moment after this time. */
 	static FSlateColor Lit(const TWeakPtr<SWidget>& Button, double UsedAt);
 
-	/** What all screens have around them: their name, the crew's money, and in the last line what the keys do. */
-	TSharedRef<SWidget> Frame(const FText& Name, const TSharedRef<SWidget>& Body, const TSharedRef<SWidget>& Keys) const;
+	/** What all screens have around them: their name, the crew's money, and in the last line what the player was just told, or else what the keys do. */
+	TSharedRef<SWidget> Frame(const FText& Name, const TSharedRef<SWidget>& Body, const FText& Keys) const;
 	const AKraterGameState* Crew() const;
 
 	TWeakObjectPtr<AKraterDigger> Digger;

@@ -77,7 +77,7 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 				[
 					SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Colour(Sheet)).ColorAndOpacity_Lambda([this] { return FadeIn(ChosenAt); }).Padding(FMargin(36, 32, 36, 0))[Pages]
 				],
-				SNew(STextBlock).Text(LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: satın al    ·    E: kapat")).Font(Letters(16, false)).ColorAndOpacity(Colour(Dim)))
+				LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: satın al    ·    E: kapat"))
 		]
 	];
 }
@@ -264,7 +264,9 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 		];
 	}
 
-	const TSharedRef<double> Bought = MakeShared<double>(-1); // when it was last bought, in Slate's seconds
+	const TSharedRef<double> Bought = MakeShared<double>(-1); // when it was last bought here, in Slate's seconds
+	struct FShown { int32 Have = 0; double Price = 0, Since = -1; };
+	const TSharedRef<FShown> Shown = MakeShared<FShown>(); // what the card says, and since when: a friend's game hears of it later than the click, and others buy too
 	TSharedRef<SButton> Button = SNew(SButton)
 		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
 		.ContentPadding(FMargin(0))
@@ -273,7 +275,7 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 		{
 			if (Digger.IsValid() && Buy())
 			{
-				*Bought = PaidAt = FSlateApplication::Get().GetCurrentTime();
+				*Bought = FSlateApplication::Get().GetCurrentTime();
 			}
 			return FReply::Handled();
 		});
@@ -282,7 +284,15 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 		SNew(SBorder)
 		.BorderImage(White())
 		.BorderBackgroundColor_Lambda([Self, Bought] { return Lit(Self, *Bought); })
-		.ColorAndOpacity_Lambda([Bought] { return FadeIn(*Bought); })
+		.ColorAndOpacity_Lambda([this, Shown, Have = Offer.Have, Price = Offer.Price]
+		{
+			if (const FShown Now{ Have(), Price().Get(0), FSlateApplication::Get().GetCurrentTime() }; Now.Have != Shown->Have || Now.Price != Shown->Price)
+			{
+				*Shown = Now;
+				PaidAt = Now.Since;
+			}
+			return FadeIn(Shown->Since);
+		})
 		.Padding(FMargin(26, 0, 26, 0))
 		[
 			SNew(SBox).HeightOverride(142)

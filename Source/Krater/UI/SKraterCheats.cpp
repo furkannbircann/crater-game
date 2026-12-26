@@ -44,14 +44,7 @@ void SKraterCheats::Construct(const FArguments& Args, AKraterDigger* InDigger, U
 						+ SHorizontalBox::Slot().FillWidth(1)[MakeColumn(LOCTEXT("Once", "Bir kerelik"), EKraterCheat::Toggles, EKraterCheat::Camp)]
 						+ SHorizontalBox::Slot().FillWidth(1)[MakeColumn(LOCTEXT("Jumps", "Işınlan"), EKraterCheat::Camp, EKraterCheat::Count)]
 					],
-					SNew(STextBlock)
-					.Text_Lambda([this]
-					{
-						return Digger.IsValid() && !Digger->GetNotice().IsEmpty() ? FText::FromString(Digger->GetNotice())
-							: LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: uygula    ·    E: kapat");
-					})
-					.Font(Letters(16, false))
-					.ColorAndOpacity_Lambda([this] { return FSlateColor(Colour(Digger.IsValid() && !Digger->GetNotice().IsEmpty() ? Gold : Dim)); }))
+					LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: uygula    ·    E: kapat"))
 			]
 		]
 	];

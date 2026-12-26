@@ -28,6 +28,7 @@ public:
 	void Preview(const FKraterStand& NewStand, bool bCanStand);
 
 	const FKraterShakerWork& GetWork() const { return Work; }
+	virtual int32 GetKind() const override { return EKraterMachine::Shaker; }
 	/** The drill it stands on, or null. */
 	const AKraterBore* GetCarrier() const;
 

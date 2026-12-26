@@ -27,6 +27,9 @@ public:
 
 	const FKraterBoreWork& GetWork() const { return Work; }
 	FKraterLoad& GetLoad() { return Work.Load; }
+	virtual int32 GetKind() const override { return EKraterMachine::Bore; }
+	virtual FKraterLoad* GetStore() override { return &Work.Load; }
+	virtual FKraterLoad TakeAll() override { return Work.Load.Take(Work.Load.Kg); }
 	/** Kilos its hold takes. */
 	double GetCap() const { return GetPower().Cap; }
 	/** How something stands on top of it. */

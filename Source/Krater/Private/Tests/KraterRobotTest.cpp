@@ -221,8 +221,8 @@ bool FKraterRobotFlameTest::RunTest(const FString& Parameters)
 			{
 				if (const UStaticMeshComponent* Sheet = Cast<UStaticMeshComponent>(Part); Sheet && Sheet->IsVisible())
 				{
-					const FVector Nozzle = Sheet->GetComponentTransform().TransformPosition(FVector(0, -50, 0)); // its upper edge
-					double& Best = Shown[Robot->GetComponentTransform().InverseTransformPosition(Nozzle).Y > 0];
+					const FVector Edge = Sheet->GetComponentTransform().TransformPosition(FVector(0, -50, 0)); // its upper edge
+					double& Best = Shown[Robot->GetComponentTransform().InverseTransformPosition(Edge).Y > 0];
 					Best = FMath::Max(Best, Sheet->GetUpVector() | (Robot->Eye - Sheet->GetComponentLocation()).GetSafeNormal());
 				}
 			}

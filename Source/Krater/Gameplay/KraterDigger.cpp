@@ -36,6 +36,11 @@ namespace
 {
 	/** Seconds that the others see somebody dig on without word of another stroke. */
 	constexpr float Quiet = 0.25f;
+	/** Seconds that the word of a machine just bought may take to a friend's game. */
+	constexpr float WordTime = 2;
+	/** How many steps of a mole's tunnels go into one message, about 10 KB, and the seconds until a friend's game asks for more. */
+	constexpr int32 TunnelPiece = 256;
+	constexpr float TunnelsAgain = 0.5f;
 }
 
 AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Initializer.SetDefaultSubobjectClass<UKraterMovement>(ACharacter::CharacterMovementComponentName))
@@ -98,16 +103,6 @@ void AKraterDigger::BeginPlay()
 void AKraterDigger::SetBase(FMovementBaseInterfaceData* NewBase, const FName BoneName, bool bNotifyActor)
 {
 	Super::SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr), NAME_None, bNotifyActor);
-}
-
-bool AKraterDigger::IsOnlyVisiting()
-{
-	if (!IsNetMode(NM_Client))
-	{
-		return false;
-	}
-	Say(TEXT("Dükkânı ve makineleri şimdilik yalnızca oyunu kuran kullanır"), true, 4);
-	return true;
 }
 
 void AKraterDigger::PawnClientRestart()
@@ -198,16 +193,12 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		}
 		Input->BindActionValueLambda(New, ETriggerEvent::Started, [Then](const FInputActionValue&) { Then(); });
 	};
-	OnPress({ EKeys::Four }, [this] { if (!IsOnlyVisiting()) { Builder->Take(); } });
+	OnPress({ EKeys::Four }, [this] { Builder->Take(); });
 	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
 	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
-	OnPress({ EKeys::X }, [this] { if (!IsOnlyVisiting()) { TakeDown(); } });
+	OnPress({ EKeys::X }, [this] { TakeDown(); });
 	OnPress({ EKeys::F }, [this]
 	{
-		if (IsOnlyVisiting())
-		{
-			return;
-		}
 		if (Builder->Guide())
 		{
 			SetDigging(false);
@@ -227,28 +218,86 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 
 void AKraterDigger::Build()
 {
-	const int32 Machine = Builder->GetInHand();
-	const bool bGuides = Builder->GetGuided() != nullptr;
-	if (!Builder->Build())
+	if (!Builder->GetProblem().IsEmpty())
 	{
 		Say(Builder->GetProblem(), true);
 		return;
 	}
-	if (bGuides)
+	const int32 Machine = Builder->GetInHand();
+	AKraterMole* Mole = Builder->GetGuided();
+	Builder->PutAway();
+	if (Mole)
 	{
 		Ears->Play(EKraterSound::Click);
-		Say(TEXT("Köstebek yola çıktı"), false);
+		ServerSend(Mole, Builder->GetTarget());
+	}
+	else if (Machine != INDEX_NONE)
+	{
+		ServerBuild(Machine, Builder->GetSide(), Camera->GetComponentLocation(), Sight.Vector());
+	}
+}
+
+void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
+{
+	if (Machine < 0 || Machine >= EKraterMachine::Count)
+	{
 		return;
 	}
-	Ears->Play(EKraterSound::Build);
+	const FString Problem = FVector::Dist(Eye, Camera->GetComponentLocation()) >= GetDefault<UKraterTuning>()->FriendLeash * 100 ? TEXT("Buradan kurulamadı: bir daha dene")
+		: Crew().Stock.Held[Machine] <= 0 ? TEXT("Bu makine az önce kuruldu")
+		: *Builder->BuildAt(Machine, Side, Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector), GetFeet(), *Ground);
+	if (!Problem.IsEmpty())
+	{
+		ClientTell(Problem, true);
+		return;
+	}
+	MulticastPlay(uint8(EKraterSound::Build), 1, 1);
 	const auto OnBelt = [this](double Along) { return Crew().Belt.Serves(Along); };
 	switch (Machine)
 	{
-	case EKraterMachine::Belt: Say(TEXT("Bant kuruldu: üstündeki her makinenin yükünü fırına taşır"), false); break;
-	case EKraterMachine::Shaker: Say(TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz"), false); break;
-	case EKraterMachine::Bore: Say(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
-	case EKraterMachine::Mole: Say(OnBelt(Crew().Moles.Last()->GetSpot().Along) ? TEXT("Köstebek bandın üstüne kuruldu. F: kazacağı yeri göster") : TEXT("Köstebek kuruldu. F: kazacağı yeri göster"), false); break;
-	default: Say(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+	case EKraterMachine::Belt: ClientTell(TEXT("Bant kuruldu: üstündeki her makinenin yükünü fırına taşır"), false); break;
+	case EKraterMachine::Shaker: ClientTell(TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz"), false); break;
+	case EKraterMachine::Bore: ClientTell(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
+	case EKraterMachine::Mole: ClientTell(OnBelt(Crew().Moles.Last()->GetSpot().Along) ? TEXT("Köstebek bandın üstüne kuruldu. F: kazacağı yeri göster") : TEXT("Köstebek kuruldu. F: kazacağı yeri göster"), false); break;
+	default: ClientTell(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
+	}
+}
+
+void AKraterDigger::ServerSend_Implementation(AKraterMole* Mole, FVector_NetQuantize100 Target)
+{
+	if (!Crew().Moles.Contains(Mole))
+	{
+		ClientTell(TEXT("Bu köstebek az önce söküldü"), true);
+		return;
+	}
+	const FKraterMoleWay Way = Mole->Plan(Target);
+	const FString Problem = Way.Explain(Mole->GetPower().Reach);
+	if (Problem.IsEmpty())
+	{
+		Mole->Send(Way);
+	}
+	ClientTell(Problem.IsEmpty() ? TEXT("Köstebek yola çıktı") : *Problem, !Problem.IsEmpty());
+}
+
+void AKraterDigger::ServerAskTunnels_Implementation(AKraterMole* Mole, int32 Known)
+{
+	if (Crew().Moles.Contains(Mole))
+	{
+		const TArray<FKraterMoleNode>& Nodes = Mole->GetWork().Nodes;
+		const int32 From = FMath::Clamp(Known, 0, Nodes.Num());
+		if (const int32 Count = FMath::Min(TunnelPiece, Nodes.Num() - From); Count > 0)
+		{
+			ClientTunnels(Mole, From, TArray<FKraterMoleNode>(&Nodes[From], Count));
+		}
+	}
+}
+
+void AKraterDigger::ClientTunnels_Implementation(AKraterMole* Mole, int32 From, const TArray<FKraterMoleNode>& Steps)
+{
+	if (Mole)
+	{
+		Mole->Learn(From, Steps);
+		TunnelTime = Steps.Num() < TunnelPiece ? TunnelsAgain : 0; // a full piece has more behind it
 	}
 }
 
@@ -399,8 +448,24 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	{
 		LeaveShop();
 	}
-	const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	Builder->Look(Camera->GetComponentLocation(), Sight.Vector(), Ground->ToField(Feet), *Ground);
+	if (BoughtMachine != INDEX_NONE && Shop == EKraterShop::None)
+	{
+		TakeBought();
+		BoughtTime -= DeltaSeconds;
+		BoughtMachine = BoughtTime > 0 && !Builder->IsBuilding() ? BoughtMachine : INDEX_NONE;
+	}
+	const bool bHadAny = Builder->IsBuilding(), bHadMole = Builder->GetGuided() != nullptr;
+	Builder->Look(Camera->GetComponentLocation(), Sight.Vector(), GetFeet(), *Ground);
+	if (bHadAny && !Builder->IsBuilding())
+	{
+		Say(bHadMole ? TEXT("Bu köstebek az önce söküldü") : TEXT("Bu makine az önce kuruldu"), true);
+	}
+	TunnelTime = Builder->GetGuided() ? TunnelTime - DeltaSeconds : 0;
+	if (Builder->GetGuided() && TunnelTime <= 0 && !HasAuthority())
+	{
+		TunnelTime = TunnelsAgain;
+		ServerAskTunnels(Builder->GetGuided(), Builder->GetGuided()->GetWork().Nodes.Num());
+	}
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	const bool bLeaning = Shop != EKraterShop::None || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
@@ -523,12 +588,6 @@ void AKraterDigger::ChangeVolume(float Step)
 	Say(bMuted ? FString(TEXT("Ses kapalı")) : FString::Printf(TEXT("Ses %%%d"), FMath::RoundToInt32(Volume * 100)), false);
 }
 
-bool AKraterDigger::Answer(bool bBought, EKraterSound Yes)
-{
-	Ears->Play(bBought ? Yes : EKraterSound::No);
-	return bBought;
-}
-
 float AKraterDigger::GetStrokeTime() const
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -647,6 +706,17 @@ void AKraterDigger::Say(const FString& Line, bool bBad, float Seconds)
 	NoticeTime = Seconds;
 }
 
+void AKraterDigger::ClientTell_Implementation(const FString& Line, bool bBad)
+{
+	Asked.Key = bBad ? INDEX_NONE : Asked.Key;
+	Say(Line, bBad);
+}
+
+void AKraterDigger::MulticastPlay_Implementation(uint8 Sound, float Loudness, float Pitch)
+{
+	Ears->Play(EKraterSound(Sound), Loudness, Pitch);
+}
+
 AKraterFurnace* AKraterDigger::GetFurnaceInReach() const
 {
 	return Furnace && Furnace->IsInReach(GetActorLocation()) ? Furnace : nullptr;
@@ -677,10 +747,6 @@ void AKraterDigger::Use()
 		}
 		ServerSell();
 	}
-	else if (IsOnlyVisiting())
-	{
-		return;
-	}
 	else if (GetBenchInReach())
 	{
 		StepUp(EKraterShop::Bench);
@@ -691,15 +757,15 @@ void AKraterDigger::Use()
 	}
 	else if (AKraterHoist* Hoist = GetHopperInReach())
 	{
-		TakeFrom(Hoist->GetHopper());
+		TakeFrom(*Hoist);
 	}
 	else if (AKraterMole* Mole = GetMoleInReach())
 	{
-		TakeFrom(Mole->GetHopper());
+		TakeFrom(*Mole);
 	}
 	else if (AKraterBore* Bore = GetBoreInReach())
 	{
-		TakeFrom(Bore->GetLoad());
+		TakeFrom(*Bore);
 	}
 }
 
@@ -716,19 +782,42 @@ void AKraterDigger::StepUp(EKraterShop To)
 	}
 }
 
-void AKraterDigger::TakeFrom(FKraterLoad& Store)
+void AKraterDigger::TakeFrom(AKraterMachine& Machine)
 {
-	const double Room = GetBagCap() - Bag.Kg;
-	if (Room < 1)
+	if (GetBagCap() - Bag.Kg < 1)
 	{
 		Say(TEXT("Çanta dolu: fırına boşalt"), true);
-		return;
 	}
-	if (Store.Kg > 0)
+	else if (Machine.GetStore()->Kg > 0)
 	{
 		Ears->Play(EKraterSound::Pour);
+		ServerTakeFrom(&Machine);
 	}
-	Bag.Add(Store.Take(Room));
+}
+
+bool AKraterDigger::CanReach(const AKraterMachine* Machine)
+{
+	const TCHAR* Problem = !IsValid(Machine) ? TEXT("Bu makine az önce söküldü") : !Machine->IsInReach(GetActorLocation()) ? TEXT("Daha yakına gel") : nullptr;
+	if (Problem)
+	{
+		ClientTell(Problem, true);
+	}
+	return !Problem;
+}
+
+void AKraterDigger::ServerTakeFrom_Implementation(AKraterMachine* Machine)
+{
+	if (!CanReach(Machine))
+	{
+		return;
+	}
+	FKraterLoad* Store = Machine->GetStore();
+	if (!Store || Store->Kg <= 0)
+	{
+		ClientTell(TEXT("Yükü az önce alındı"), true);
+		return;
+	}
+	Bag.Add(Store->Take(FMath::Max(0.0, GetBagCap() - Bag.Kg)));
 }
 
 AKraterTablet* AKraterDigger::GetTablet(EKraterShop At) const
@@ -744,82 +833,57 @@ void AKraterDigger::LeaveShop()
 		Tablet->LeanOut(Player);
 	}
 	Shop = EKraterShop::None;
+	BoughtTime = WordTime;
 	Ears->Play(EKraterSound::Click);
-	if (BoughtMachine != INDEX_NONE)
+}
+
+void AKraterDigger::TakeBought()
+{
+	// A belt goes to a hopper: the machine that was bought with it has to stand first
+	const bool bWaits = BoughtMachine == EKraterMachine::Belt && Crew().GetHoppersWithoutBelt() == 0;
+	const int32* Held = Crew().Stock.Held;
+	const int32 First = bWaits && Held[EKraterMachine::Hoist] > 0 ? int32(EKraterMachine::Hoist) : bWaits && Held[EKraterMachine::Mole] > 0 ? int32(EKraterMachine::Mole) : BoughtMachine;
+	if (Held[First] > 0)
 	{
-		// A belt goes to a hopper: the machine that was bought with it has to stand first
-		const bool bWaits = BoughtMachine == EKraterMachine::Belt && Crew().GetHoppersWithoutBelt() == 0;
-		const int32* Held = Crew().Stock.Held;
-		Builder->Take(bWaits && Held[EKraterMachine::Hoist] > 0 ? int32(EKraterMachine::Hoist) : bWaits && Held[EKraterMachine::Mole] > 0 ? int32(EKraterMachine::Mole) : BoughtMachine);
+		Builder->Take(First);
 	}
-	BoughtMachine = INDEX_NONE;
 }
 
 void AKraterDigger::TakeDown()
 {
-	if (Builder->IsBuilding())
+	AKraterMachine* Machine = GetHopperInReach();
+	Machine = Machine ? Machine : GetMoleInReach();
+	Machine = Machine ? Machine : GetRigInReach();
+	if (Machine && !Builder->IsBuilding())
 	{
-		return;
+		ServerTakeDown(Machine);
 	}
-	AKraterHoist* Hoist = GetHopperInReach();
-	AKraterMole* Mole = GetMoleInReach();
-	if (!Hoist && !Mole)
-	{
-		AKraterRig* Rig = GetRigInReach();
-		if (AKraterBore* Bore = Cast<AKraterBore>(Rig))
-		{
-			Crew().Bores.Remove(Bore);
-			Crew().Stock.Held[EKraterMachine::Bore]++;
-			Clear(Bore->GetLoad(), TEXT("Otomatik matkap söküldü: 4 ile yeniden kur"));
-		}
-		else if (AKraterShaker* Shaker = Cast<AKraterShaker>(Rig))
-		{
-			Crew().Shakers.Remove(Shaker);
-			Crew().Stock.Held[EKraterMachine::Shaker]++;
-			Clear({}, TEXT("Sarsıcı söküldü: 4 ile yeniden kur"));
-		}
-		if (Rig)
-		{
-			Rig->Destroy();
-		}
-		return;
-	}
-	const double Along = Hoist ? Hoist->GetSpot().Along : Mole->GetSpot().Along;
-	const FString Name = Hoist ? TEXT("Kovalı vinç") : TEXT("Köstebek");
-	FKraterLoad Left = Hoist ? Hoist->TakeAll() : Mole->TakeAll();
-	Crew().Stock.Held[Hoist ? EKraterMachine::Hoist : EKraterMachine::Mole]++;
-	if (Hoist)
-	{
-		Crew().Hoists.Remove(Hoist);
-		Hoist->Destroy();
-	}
-	else
-	{
-		Crew().Moles.Remove(Mole);
-		Mole->Destroy();
-	}
-	const int32 Side = FKraterBelts::SideOf(Along);
-	TArray<double> Others;
-	for (const FKraterRimHopper& Other : Crew().GetHoppers())
-	{
-		if (FKraterBelts::SideOf(Other.Along) == Side)
-		{
-			Others.Add(FKraterBelts::WayOf(Other.Along));
-		}
-	}
-	const int32 Belts = Crew().Belt.Lines[Side].TakeUp(Others, Left);
-	Crew().Stock.Held[EKraterMachine::Belt] += Belts;
-	Clear(Left, Name + (Belts > 0 ? TEXT(" ve boş kalan bandı söküldü: 4 ile yeniden kur") : TEXT(" söküldü: 4 ile yeniden kur")));
 }
 
-void AKraterDigger::Clear(const FKraterLoad& Left, const FString& Line)
+void AKraterDigger::ServerTakeDown_Implementation(AKraterMachine* Machine)
 {
+	if (!CanReach(Machine))
+	{
+		return;
+	}
+	const int32 Kind = Machine->GetKind();
+	FKraterLoad Left = Machine->TakeAll();
+	Crew().Enlist(*Machine, false);
+	Machine->Destroy();
+	TArray<double> Ways[2];
+	for (const FKraterRimHopper& Other : Crew().GetHoppers())
+	{
+		Ways[FKraterBelts::SideOf(Other.Along)].Add(FKraterBelts::WayOf(Other.Along));
+	}
+	const int32 Belts = Crew().Belt.Lines[0].TakeUp(Ways[0], Left) + Crew().Belt.Lines[1].TakeUp(Ways[1], Left); // the lengths that no hopper needs any more
+	Crew().Stock.Held[Kind]++;
+	Crew().Stock.Held[EKraterMachine::Belt] += Belts;
 	if (Left.Kg > 0 && Furnace)
 	{
 		Furnace->Burn(Left);
 	}
-	Ears->Play(EKraterSound::Build, 0.8f, 0.85f);
-	Say(Line, false);
+	MulticastPlay(uint8(EKraterSound::Build), 0.8f, 0.85f);
+	ClientTell(FString(KraterMachineNames[Kind]) + (Belts > 0 ? TEXT(" ve boş kalan bandı söküldü: 4 ile yeniden kur") : TEXT(" söküldü: 4 ile yeniden kur")), false);
 }
 
 AKraterVendor* AKraterDigger::GetVendorInReach() const
@@ -829,7 +893,7 @@ AKraterVendor* AKraterDigger::GetVendorInReach() const
 
 AKraterHoist* AKraterDigger::GetHopperInReach() const
 {
-	const TObjectPtr<AKraterHoist>* Found = Crew().Hoists.FindByPredicate([this](const AKraterHoist* Hoist) { return Hoist->IsHopperInReach(GetActorLocation()); });
+	const TObjectPtr<AKraterHoist>* Found = Crew().Hoists.FindByPredicate([this](const AKraterHoist* Hoist) { return Hoist->IsInReach(GetActorLocation()); });
 	return Found ? Found->Get() : nullptr;
 }
 
@@ -864,21 +928,75 @@ bool AKraterDigger::IsUnderHoist() const
 	return Crew().Hoists.ContainsByPredicate([this](const AKraterHoist* Hoist) { return Hoist->Reaches(GetActorLocation()); });
 }
 
+bool AKraterDigger::Offer(int32 Thing, int32 From, bool bCan, EKraterSound Yes)
+{
+	const TPair<int32, int32> New(Thing, From);
+	if (!HasAuthority() && Asked == New)
+	{
+		return false;
+	}
+	Ears->Play(bCan ? Yes : EKraterSound::No);
+	Asked = bCan ? New : Asked;
+	return bCan;
+}
+
 bool AKraterDigger::Buy(int32 Kind)
 {
+	const int32 From = Crew().Upgrades.Level[Kind];
 	const EKraterShop Sells = Kind >= EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
-	return Answer(Shop == Sells && Crew().Upgrades.Buy(Kind, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Buy);
+	if (!Offer(Kind, From, Shop == Sells && Crew().Upgrades.CanBuy(Kind, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Buy))
+	{
+		return false;
+	}
+	ServerBuy(Kind, From);
+	return true;
+}
+
+void AKraterDigger::Settle(const TCHAR* Problem)
+{
+	if (*Problem)
+	{
+		ClientTell(Problem, true);
+	}
+	Crew().ForceNetUpdate(); // the sooner a friend sees what they have, the less they ask for the same again
+}
+
+void AKraterDigger::ServerBuy_Implementation(int32 Kind, int32 From)
+{
+	if (Kind < 0 || Kind >= EKraterUpgrade::Count)
+	{
+		return;
+	}
+	const bool bHere = Kind >= EKraterUpgrade::Hoist ? GetVendorInReach() != nullptr : GetBenchInReach() != nullptr;
+	Settle(!bHere ? TEXT("Daha yakına gel")
+		: Crew().Upgrades.Level[Kind] != From ? TEXT("Bu az önce alındı")
+		: !Crew().Upgrades.Buy(Kind, Crew().Purse(), *GetDefault<UKraterTuning>()) ? TEXT("Para az önce harcandı") : TEXT(""));
 }
 
 bool AKraterDigger::BuyMachine(int32 Machine)
 {
+	const FKraterStock& Stock = Crew().Stock;
+	const int32 Steps = Stock.GetSteps(Machine);
 	const bool bUseful = Machine != EKraterMachine::Belt || Crew().HasUseForBelt();
-	if (!Answer(Shop == EKraterShop::Machines && bUseful && Crew().Stock.Buy(Machine, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Sale))
+	if (!Offer(EKraterUpgrade::Count + Machine, Steps, Shop == EKraterShop::Machines && bUseful && Stock.CanBuy(Machine, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Sale))
 	{
 		return false;
 	}
-	BoughtMachine = Crew().Stock.Held[Machine] > 0 ? Machine : BoughtMachine;
+	BoughtMachine = Stock.bOpen[Machine] ? Machine : BoughtMachine; // its lock alone gives no machine
+	ServerBuyMachine(Machine, Steps);
 	return true;
+}
+
+void AKraterDigger::ServerBuyMachine_Implementation(int32 Machine, int32 Steps)
+{
+	if (Machine < 0 || Machine >= EKraterMachine::Count)
+	{
+		return;
+	}
+	Settle(!GetVendorInReach() ? TEXT("Daha yakına gel")
+		: Crew().Stock.GetSteps(Machine) != Steps ? TEXT("Bu az önce alındı")
+		: Machine == EKraterMachine::Belt && !Crew().HasUseForBelt() ? TEXT("Yeni bant artık gerekmiyor")
+		: !Crew().Stock.Buy(Machine, Crew().Purse(), *GetDefault<UKraterTuning>()) ? TEXT("Para az önce harcandı") : TEXT(""));
 }
 
 void AKraterDigger::Tap()
@@ -886,9 +1004,14 @@ void AKraterDigger::Tap()
 	Ears->Play(EKraterSound::Click, 0.6f, 1.25f);
 }
 
+FVector AKraterDigger::GetFeet() const
+{
+	return Ground->ToField(GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+}
+
 float AKraterDigger::GetDepth() const
 {
-	return Ground ? FMath::Max(0.0, -Ground->ToField(GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight())).Z) : 0;
+	return Ground ? FMath::Max(0.0, -GetFeet().Z) : 0;
 }
 
 int32 AKraterDigger::GetLayer() const

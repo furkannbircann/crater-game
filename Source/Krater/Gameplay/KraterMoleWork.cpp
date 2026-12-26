@@ -38,6 +38,27 @@ const TCHAR* FKraterMoleSpot::Problem(const FVector& Player, TConstArrayView<dou
 	return FVector2D::Distance(Here, Stand) < 2.2 || FVector2D::Distance(Here, Hopper) < 1.6 || FVector2D::Distance(Here, FVector2D(Home)) < 2.2 ? TEXT("Biraz geri çekil") : nullptr;
 }
 
+FString FKraterMoleWay::Explain(double Reach) const
+{
+	switch (Problem)
+	{
+	case TooHard: return FString::Printf(TEXT("%s çok sert: daha yukarıyı seç ya da köstebeği yükselt"), KraterLayerNames[Layer]);
+	case TooFar: return FString::Printf(TEXT("Çok uzak: yol %.0f m, köstebeğin menzili %.0f m"), Metres, Reach);
+	case InTheWay: return TEXT("Yolun üstünde bir makine duruyor");
+	default: return FString();
+	}
+}
+
+void FKraterMoleWork::Learn(const FKraterMoleSpot& Spot, int32 From, const TArray<FKraterMoleNode>& Steps)
+{
+	if (From <= Nodes.Num()) // else a piece before this one is missing
+	{
+		Inward = Spot.Inward;
+		Nodes.SetNum(From);
+		Nodes.Append(Steps);
+	}
+}
+
 void FKraterMoleWork::Start(const FKraterMoleSpot& Spot)
 {
 	*this = FKraterMoleWork();

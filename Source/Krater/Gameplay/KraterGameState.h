@@ -68,7 +68,7 @@ public:
 	bool HasUseForBelt() const { return Stock.Held[EKraterMachine::Belt] < GetHoppersWithoutBelt() + Stock.Held[EKraterMachine::Hoist] + Stock.Held[EKraterMachine::Mole]; }
 	/** Where the machines in the pit stand, in the field's metres. */
 	TArray<FVector> GetFeet() const;
-	/** In a friend's game: puts a machine of the host's on its list below, or takes it off. */
+	/** Puts a machine on its list below, or takes it off. */
 	void Enlist(AKraterMachine& Machine, bool bStands);
 
 	/** Which cheats are on, as 0 or 1: the engine shares no arrays of bool. Not kept in the save. */

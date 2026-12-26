@@ -28,8 +28,7 @@ public:
 	const FKraterStand& GetStand() const { return Stand; }
 	/** The ground it works on, in the field's metres. */
 	virtual FVector GetWorkPlace() const { return Stand.Foot; }
-	/** Whether somebody here can take it down. */
-	bool IsInReach(const FVector& Place) const;
+	virtual bool IsInReach(const FVector& Place) const override;
 	/** Whether a line of sight, in world centimetres, runs into it. */
 	bool IsInSight(const FVector& Eye, const FVector& Way) const;
 

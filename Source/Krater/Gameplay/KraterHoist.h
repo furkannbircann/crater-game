@@ -69,11 +69,12 @@ public:
 	bool Reaches(const FVector& Place) const;
 	/** Whether the bucket collects from a machine here once it is down. One right under it is reached at any depth. */
 	bool Covers(const FVector& Place) const;
-	/** Whether somebody here can take from the hopper. */
-	bool IsHopperInReach(const FVector& Place) const;
 	FKraterLoad& GetHopper() { return Work.Hopper; }
-	/** All that is in it, for when it is taken down. */
-	FKraterLoad TakeAll();
+
+	virtual int32 GetKind() const override { return EKraterMachine::Hoist; }
+	virtual bool IsInReach(const FVector& Place) const override;
+	virtual FKraterLoad* GetStore() override { return &Work.Hopper; }
+	virtual FKraterLoad TakeAll() override;
 
 protected:
 	virtual void BeginPlay() override;

@@ -112,6 +112,52 @@ bool FKraterMoleTunnelTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoleLearnTest, "Krater.Mole.WhoIsToldOfItsTunnelsPlansTheSameWays", KraterTest::Kind)
+bool FKraterMoleLearnTest::RunTest(const FString& Parameters)
+{
+	// Arrange: one that has dug, and one in a friend's game that hears of the tunnels in pieces, the last of them twice
+	const FKraterMoleSpot Spot = FKraterMoleSpot::Plan(FVector2D(2, 30));
+	FMole Mole(1);
+	FKraterMoleWork Told;
+	const auto Tell = [&](int32 From, int32 Count) { Told.Learn(Spot, From, TArray<FKraterMoleNode>(&Mole.Work.Nodes[From], FMath::Min(Count, Mole.Work.Nodes.Num() - From))); };
+	const auto Compare = [&](const TCHAR* When, const FVector& Target)
+	{
+		const FKraterMoleWay Real = Mole.Plan(Target), Seen = Told.Nodes.IsEmpty() ? FKraterMoleWay() : Told.Plan(Mole.Field, Target, Mole.Power, {});
+		TestEqual(FString(When) + TEXT(", from the same step"), Seen.From, Real.From);
+		TestEqual(FString(When) + TEXT(", as long"), Seen.Metres, Real.Metres);
+		TestTrue(FString(When) + TEXT(", over the same places"), Seen.Places == Real.Places);
+	};
+
+	// Act and assert
+	Tell(0, 1);
+	Compare(TEXT("before it has dug"), FVector(2, 6, -9));
+	Mole.Work.Send(Mole.Plan(FVector(2, 6, -9)));
+	Mole.Run(600, [&] { return Mole.Work.Nodes.Num() > 45; });
+	for (int32 From = 1; From < Mole.Work.Nodes.Num(); From += 20)
+	{
+		Tell(From, 20);
+	}
+	Tell(41, 20);
+	TestEqual(TEXT("every step is known, once"), Told.Nodes.Num(), Mole.Work.Nodes.Num());
+	Compare(TEXT("near the end of it"), FVector(6, 8, -8));
+	Compare(TEXT("near its beginning"), FVector(8, 20, -6));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoleExplainTest, "Krater.Mole.SaysWhyItCannotGoToAPlace", KraterTest::Kind)
+bool FKraterMoleExplainTest::RunTest(const FString& Parameters)
+{
+	FMole Mole(1);
+	const FVector Target(2, 6, -9);
+	TestEqual(TEXT("where it can go there is nothing to say"), Mole.Plan(Target).Explain(Mole.Power.Reach), FString());
+	TestTrue(TEXT("too hard, and which layer"), Mole.Plan(FVector(2, 6, -30)).Explain(Mole.Power.Reach).StartsWith(KraterLayerNames[Mole.Power.MaxLayer + 1]));
+	const FVector Foot = Mole.Plan(Target).Places.Last();
+	TestTrue(TEXT("a machine is in the way"), Mole.Work.Plan(Mole.Field, Target, Mole.Power, { Foot }).Explain(Mole.Power.Reach).Contains(TEXT("makine")));
+	Mole.Power.Reach = 10;
+	TestTrue(TEXT("too far, and how far it goes"), Mole.Plan(Target).Explain(Mole.Power.Reach).Contains(TEXT("menzili 10 m")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoleCrystalTest, "Krater.Mole.HuntsCrystalsUntilNoneIsLeft", KraterTest::Kind)
 bool FKraterMoleCrystalTest::RunTest(const FString& Parameters)
 {

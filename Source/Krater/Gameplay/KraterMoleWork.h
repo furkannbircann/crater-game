@@ -63,6 +63,9 @@ struct FKraterMoleWay
 	int32 From = 0;
 	/** Where the cutter goes, one step after the other. */
 	TArray<FVector> Places;
+
+	/** Why it cannot be dug, for the player, or empty when it can. Reach is as far as the mole goes. */
+	FString Explain(double Reach) const;
 };
 
 /** One step of a mole's tunnels. */
@@ -110,11 +113,11 @@ struct FKraterMoleWork
 	/** What it has brought to the station. */
 	UPROPERTY(SaveGame)
 	FKraterLoad Hopper;
-	// A friend's game knows nothing of the tunnels. shortcut: until friends send moles, step 3 of docs/superpowers/specs/2026-12-25-coop-design.md
+	/** A friend's game is told of these on its own, by AKraterDigger::ClientTunnels: they grow too long for one message. Until then it has none. */
 	UPROPERTY(SaveGame, NotReplicated)
 	TArray<FKraterMoleNode> Nodes;
 	/** Where the player sent it, once somebody has. */
-	UPROPERTY(SaveGame, NotReplicated)
+	UPROPERTY(SaveGame)
 	TOptional<FVector> Mark;
 	/** The layer that stopped it on the way to its mark, or INDEX_NONE. */
 	UPROPERTY(SaveGame)
@@ -128,8 +131,10 @@ struct FKraterMoleWork
 
 	/** Puts it into its station. */
 	void Start(const FKraterMoleSpot& Spot);
+	/** In a friend's game: takes in the steps of its tunnels from this one on, as the host's game tells them. */
+	void Learn(const FKraterMoleSpot& Spot, int32 From, const TArray<FKraterMoleNode>& Steps);
 
-	/** The tunnel it would dig to a place. Avoid are the feet of the machines that it must not dig under. */
+	/** The tunnel it would dig to a place. It has to know its tunnels. Avoid are the feet of the machines that it must not dig under. */
 	FKraterMoleWay Plan(const FKraterField& Field, const FVector& Target, const FKraterMolePower& Power, TConstArrayView<FVector> Avoid) const;
 	/** Sends it down a planned way. It sets off as soon as it can. */
 	void Send(const FKraterMoleWay& Way);
