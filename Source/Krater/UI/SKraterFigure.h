@@ -6,11 +6,11 @@
 /** The things that are drawn on the shops' screens and on the tool belt. */
 namespace EKraterFigure
 {
-	enum Type : int32 { Shovel, Drill, Cutter, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Lamp, Count };
+	enum Type : int32 { Shovel, Drill, Cutter, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Lamp, Pump, Charger, Count };
 }
 
 /** A line of a figure. */
-struct FKraterStroke
+struct FKraterFigureLine
 {
 	/** In the second colour: what moves, cuts or burns. */
 	bool bBright;
@@ -35,7 +35,7 @@ public:
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(32, 32); }
 
 	/** The lines of an EKraterFigure. */
-	static TConstArrayView<FKraterStroke> GetStrokes(int32 Figure);
+	static TConstArrayView<FKraterFigureLine> GetStrokes(int32 Figure);
 	/** The figure of the crew's digging tool at this level. */
 	static int32 OfTool(int32 Level);
 

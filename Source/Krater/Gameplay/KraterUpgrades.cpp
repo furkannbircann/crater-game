@@ -32,6 +32,8 @@ double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)
 	case EKraterUpgrade::Jet: return Tuning.JetSpeed + (At - 1) * Tuning.JetSpeedStep;
 	case EKraterUpgrade::Furnace: return 1 + (At - 1) * Tuning.SaleStep;
 	case EKraterUpgrade::Tank: return Tuning.FuelCap * FMath::Pow(double(Tuning.FuelStep), At - 1);
+	case EKraterUpgrade::Pump: return Tuning.PumpRate * FMath::Pow(double(Tuning.PumpStep), At - 1);
+	case EKraterUpgrade::Charger: return Tuning.ChargeCap * FMath::Pow(double(Tuning.ChargeCapStep), At - 1);
 	case EKraterUpgrade::Scanner: return FKraterScanPower::At(At, Tuning).Range;
 	case EKraterUpgrade::Belt: return FKraterBeltPower::At(At, Tuning).Rate();
 	case EKraterUpgrade::Shaker: return FKraterShakerPower::At(At, Tuning).Radius;

@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the fire, the smoke, the dug bits, the stars, the belt, the ground and the lines through it, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground and the lines through it, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -145,6 +145,9 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
 
 material("M_BeamSolid", unreal.BlendMode.BLEND_OPAQUE, "return float4(lerp(Edge.rgb, Middle.rgb, pow(f, Sharp)), 1);",
          {"Edge": (1, 0.1, 0.05, 1), "Middle": (4, 3, 2, 1)}, {"Long": 1.0, "Sharp": 1.5})
+# The glass of a robot's lamp whose battery runs down: dark, with as much light in it as is left.
+material("M_LampGlass", unreal.BlendMode.BLEND_OPAQUE, "return float4(Colour.rgb * Glow * 9 + float3(0.020, 0.022, 0.026) * (0.4 + 2 * pow(1 - f, 3)), 1);",
+         {"Colour": (1, 0.82, 0.55, 1)}, {"Long": 0.0, "Glow": 0.0}, used_with_skeletal_mesh=True)
 # Light that hangs in the air. It also dims what is behind it, or its colour would be lost on bright ground.
 material("M_BeamGlow", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, """
 float s = pow(f, Soft);

@@ -67,7 +67,7 @@ private:
 	/** The first card on the open page, or the one this many away from the card that has the keys. */
 	TSharedPtr<SWidget> FindCard(int32 Away) const;
 	/** What a level gives, by name. */
-	static TArray<TPair<FText, FText>> Describe(int32 Kind, int32 Level);
+	TArray<TPair<FText, FText>> Describe(int32 Kind, int32 Level) const;
 	bool CanPay(const TOptional<double>& Price) const;
 
 	TArray<FThing> Things;

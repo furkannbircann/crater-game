@@ -3,6 +3,9 @@
 #include "KraterTestGround.h"
 #include "KraterDigger.h"
 #include "KraterMachine.h"
+#include "KraterStation.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCoopEaseTest, "Krater.Coop.WhatIsToldNowAndThenIsShownEvenly", KraterTest::Kind)
 bool FKraterCoopEaseTest::RunTest(const FString& Parameters)
@@ -684,13 +687,13 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(IsTrue(Friend.Digger()->GetDepth() > 8));
 		})
 		.UntilClient(TEXT("They wake"), 0, [](FGame& Friend) { return !Friend.Digger()->GetFuel().IsOut(); })
-		.ThenClient(TEXT("In front of the furnace, with half of the bag"), 0, [this](FGame& Friend)
+		.ThenClient(TEXT("In front of the pump, with an empty tank and half of the bag"), 0, [this](FGame& Friend)
 		{
 			AKraterDigger* Digger = Friend.Digger();
 			Place = Digger->GetActorLocation();
-			ASSERT_THAT(IsTrue(Digger->GetDepth() == 0 && Digger->GetFurnaceInReach() != nullptr, Place.ToString()));
-			ASSERT_THAT(IsNear(90.0, FRotator::NormalizeAxis(Digger->GetControlRotation().Yaw) * -1, 25.0));
-			ASSERT_THAT(IsNear(1.f, Digger->GetFuel().Full, 0.0001f));
+			ASSERT_THAT(IsTrue(Digger->GetDepth() == 0 && Digger->GetStationInReach(EKraterStation::Fuel) != nullptr, Place.ToString()));
+			ASSERT_THAT(IsNear(129.0, FRotator::NormalizeAxis(Digger->GetControlRotation().Yaw) * -1, 25.0));
+			ASSERT_THAT(IsNear(0.f, Digger->GetFuel().Full, 0.0001f));
 			ASSERT_THAT(IsNear(20.0, Digger->GetBag().Kg, 0.01));
 			Until = 0;
 		})
@@ -707,6 +710,92 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(IsTrue(FVector::Dist(Game.Digger(false)->GetActorLocation(), Place) < 20, Game.Digger(false)->GetActorLocation().ToString()));
 			ASSERT_THAT(IsNear(1.f, Game.Digger()->GetFuel().Full, 0.0001f));
 		});
+	}
+
+	/** Where the plugs of a station are that are not on their hook. */
+	static TArray<FVector> PlugsInUse(const FGame& Game, int32 Kind)
+	{
+		TArray<FVector> Places;
+		for (TActorIterator<AKraterStation> It(Game.World); It; ++It)
+		{
+			for (const FKraterHose& Hose : It->GetHoses())
+			{
+				if (It->GetKind() == Kind && Hose.Plug->IsVisible() && !Hose.Plug->GetComponentLocation().Equals(It->GetHook().GetLocation(), 5))
+				{
+					Places.Add(Hose.Plug->GetComponentLocation());
+				}
+			}
+		}
+		return Places;
+	}
+
+	TEST_METHOD(AFriendFillsTheirOwnTankAndBothSeeTheHose)
+	{
+		const FVector Middle(0, -2420, 110);
+		ThenAllAreIn();
+		PutFriend(Middle, FRotator(0, -90, 0));
+		Network.ThenServer(TEXT("Both have used half of what they had, and the host is not at the stations"), [](FGame& Game)
+		{
+			for (AKraterDigger* Digger : { Game.Digger(), Game.Digger(false) })
+			{
+				FKraterFuel Fuel;
+				Fuel.Full = 0.5f;
+				Digger->SetFuel(Fuel);
+				FKraterBattery Battery;
+				Battery.Full = 0.5f;
+				Digger->SetBattery(Battery);
+			}
+			Game.Digger()->SetActorLocation(FVector(0, -1900, 110));
+		})
+		.UntilClient(TEXT("Their own game knows"), 0, [](FGame& Friend) { return FMath::IsNearlyEqual(Friend.Digger()->GetFuel().Full, 0.5f) && FMath::IsNearlyEqual(Friend.Digger()->GetBattery().Full, 0.5f); })
+		.ThenClient(TEXT("They press the key once"), 0, [this](FGame& Friend) { Friend.Digger()->Use(); Until = 0; })
+		.UntilServer(TEXT("Both fill up"), [](FGame& Game) { return Game.Digger(false)->IsFilling(EKraterStation::Fuel) && Game.Digger(false)->IsFilling(EKraterStation::Charge); })
+		.UntilServer([this](FGame& Game) { return Wait(Game, 0.7); })
+		.ThenServer(TEXT("The host sees both in the friend's robot"), [this](FGame& Game)
+		{
+			for (int32 Kind = 0; Kind < EKraterStation::Count; Kind++)
+			{
+				const TArray<FVector> Plugs = PlugsInUse(Game, Kind);
+				ASSERT_THAT(AreEqual(1, Plugs.Num()));
+				ASSERT_THAT(IsTrue(FVector::Dist(Plugs[0], Game.Digger(false)->GetPort(Kind).GetLocation()) < 5 && FVector::Dist(Plugs[0], Game.Digger(false)->GetActorLocation()) < 80, Plugs[0].ToString()));
+			}
+			Until = 0;
+		})
+		.ThenClient(TEXT("And the friend their own"), 0, [this](FGame& Friend) { ASSERT_THAT(IsTrue(PlugsInUse(Friend, EKraterStation::Fuel).Num() == 1 && PlugsInUse(Friend, EKraterStation::Charge).Num() == 1)); })
+		.UntilClient(TEXT("Both are full"), 0, [](FGame& Friend) { return Friend.Digger()->GetFuel().Full == 1 && Friend.Digger()->GetBattery().Full == 1; })
+		.UntilClient(TEXT("The plugs go back"), 0, [this](FGame& Friend) { return PlugsInUse(Friend, EKraterStation::Fuel).IsEmpty() && PlugsInUse(Friend, EKraterStation::Charge).IsEmpty(); })
+		.ThenServer(TEXT("The host's own have stayed as they were"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsNear(0.5f, Game.Digger()->GetFuel().Full, 0.0001f));
+			ASSERT_THAT(IsNear(0.5f, Game.Digger()->GetBattery().Full, 0.0001f));
+			ASSERT_THAT(IsTrue(PlugsInUse(Game, EKraterStation::Fuel).IsEmpty()));
+		});
+	}
+
+	TEST_METHOD(AHeadLampThatIsTurnedOffIsDarkInBothGames)
+	{
+		const auto Shines = [](const AKraterDigger* Digger) { return Digger->FindComponentByClass<USpotLightComponent>()->IsVisible(); };
+		PutFriendBelow(0.9f);
+		Network.UntilServer([this](FGame& Game) { return Wait(Game, 1); })
+		.ThenServer(TEXT("Lit, it takes from the battery"), [this, Shines](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(Shines(Game.Digger(false)) && Game.Digger(false)->GetBattery().Full < 1));
+		})
+		.ThenClient(TEXT("They turn it off"), 0, [this, Shines](FGame& Friend) { Friend.Digger()->SwitchLamp(); })
+		.UntilServer(TEXT("The host sees it go out"), [Shines](FGame& Game) { return !Game.Digger(false)->GetBattery().bOn && !Shines(Game.Digger(false)); })
+		.ThenServer([this](FGame& Game) { Place.X = Game.Digger(false)->GetBattery().Full; Until = 0; })
+		.UntilServer([this](FGame& Game) { return Wait(Game, 1); })
+		.ThenServer(TEXT("It takes nothing now, and the host's own is still lit"), [this, Shines](FGame& Game)
+		{
+			ASSERT_THAT(IsNear(Place.X, double(Game.Digger(false)->GetBattery().Full), 0.00001));
+			ASSERT_THAT(IsTrue(Shines(Game.Digger())));
+		})
+		.ThenClient(TEXT("Off in their own game too, and on again"), 0, [this, Shines](FGame& Friend)
+		{
+			ASSERT_THAT(IsFalse(Shines(Friend.Digger())));
+			Friend.Digger()->SwitchLamp();
+		})
+		.UntilServer(TEXT("The host sees it again"), [Shines](FGame& Game) { return Shines(Game.Digger(false)); });
 	}
 
 	TEST_METHOD(TwoWhoRunDryTogetherWakeBesideEachOther)
@@ -731,7 +820,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		.ThenServer(TEXT("Each has a place"), [this](FGame& Game)
 		{
 			const FVector One = Game.Digger()->GetActorLocation(), Other = Game.Digger(false)->GetActorLocation();
-			ASSERT_THAT(IsTrue(Game.Digger()->GetFurnaceInReach() && Game.Digger(false)->GetFurnaceInReach()));
+			ASSERT_THAT(IsTrue(Game.Digger()->GetStationInReach(EKraterStation::Fuel) && Game.Digger(false)->GetStationInReach(EKraterStation::Fuel)));
 			ASSERT_THAT(IsTrue(Place.X >= GetDefault<UKraterTuning>()->BodyRadius * 200 - 1 && Place.X < 1000, FString::Printf(TEXT("%.0f cm apart at the nearest"), Place.X)));
 			ASSERT_THAT(IsTrue(FMath::Abs(One.Z - Other.Z) < 50, TEXT("side by side and not on top")));
 			Place = Other;

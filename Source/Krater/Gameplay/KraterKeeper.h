@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "KraterFuel.h"
+#include "KraterStationWork.h"
 #include "KraterLoad.h"
 #include "KraterSave.h"
 #include "Tasks/Task.h"
@@ -26,6 +27,8 @@ struct FKraterFriend
 	FRotator View = FRotator::ZeroRotator;
 	UPROPERTY(SaveGame)
 	FKraterFuel Fuel;
+	UPROPERTY(SaveGame)
+	FKraterBattery Battery;
 };
 
 /**

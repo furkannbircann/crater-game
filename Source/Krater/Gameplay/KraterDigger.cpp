@@ -15,6 +15,7 @@
 #include "KraterScanner.h"
 #include "KraterShaker.h"
 #include "KraterSpeaker.h"
+#include "KraterStation.h"
 #include "KraterTablet.h"
 #include "KraterTool.h"
 #include "KraterTuning.h"
@@ -25,6 +26,7 @@
 #include "Components/SpotLightComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -40,8 +42,8 @@ namespace
 	constexpr float Quiet = 0.25f;
 	/** Seconds that the word of a machine just bought may take to a friend's game. */
 	constexpr float WordTime = 2;
-	/** How full a tank may be for its filling to be heard: a few drops are not worth a sound that comes at every way up. */
-	constexpr float HeardBelow = 0.75f;
+	/** Where the hose and the cable go in on their left side, the other way round on their right: into the robot's back, from its chest, or beside the player's own hips. */
+	const FVector RobotPort(-25.3, 18.5, -14), OwnPort(-10, 34, -30);
 	/** How many steps of a mole's tunnels go into one message, about 10 KB, and the seconds until a friend's game asks for more. */
 	constexpr int32 TunnelPiece = 256;
 	constexpr float TunnelsAgain = 0.5f;
@@ -104,6 +106,10 @@ void AKraterDigger::BeginPlay()
 	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
 	Vendor = Cast<AKraterVendor>(UGameplayStatics::GetActorOfClass(this, AKraterVendor::StaticClass()));
 	GearShop = Cast<AKraterGearShop>(UGameplayStatics::GetActorOfClass(this, AKraterGearShop::StaticClass()));
+	for (TActorIterator<AKraterStation> It(GetWorld()); It; ++It)
+	{
+		Stations[It->GetKind()] = *It;
+	}
 }
 
 void AKraterDigger::SetBase(FMovementBaseInterfaceData* NewBase, const FName BoneName, bool bNotifyActor)
@@ -205,6 +211,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
 	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
 	OnPress({ EKeys::X }, [this] { TakeDown(); });
+	OnPress({ EKeys::T }, [this] { SwitchLamp(); });
 	OnPress({ EKeys::F }, [this]
 	{
 		if (Builder->Guide())
@@ -447,8 +454,11 @@ void AKraterDigger::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Sell(DeltaSeconds);
+	Fill(DeltaSeconds);
 	Burn(DeltaSeconds);
-	Lamp->SetVisibility(!Fuel.IsOut());
+	const float Light = Fuel.IsOut() ? 0 : Battery.GetLight(*GetDefault<UKraterTuning>());
+	Lamp->SetVisibility(Light > 0);
+	Lamp->SetIntensity(GetDefault<UKraterTuning>()->LampBrightness * Light);
 	const bool bOwn = IsLocallyControlled();
 	if (!Ground || (!bOwn && GetLocalRole() == ROLE_AutonomousProxy)) // the player's own body comes a moment before the player does
 	{
@@ -502,6 +512,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Robot->Motion.bFlies = Legs.IsFalling();
 	Robot->Motion.bHolds = !Legs.Does(EKraterDoing::Away);
 	Robot->Jet = JetRun;
+	Robot->Lamp = Light;
 	if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
 		Robot->Eye = Eyes->GetCameraLocation();
@@ -520,6 +531,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		Notice.Reset();
 	}
 	WatchFuel(DeltaSeconds);
+	WatchLamp();
 	if ((Shop == EKraterShop::Bench && !GetBenchInReach()) || (Shop == EKraterShop::Machines && !GetVendorInReach()) || (Shop == EKraterShop::Gear && !GetGearShopInReach()))
 	{
 		LeaveShop();
@@ -568,10 +580,12 @@ void AKraterDigger::Burn(float DeltaSeconds)
 	if (Crew().bCheat[EKraterCheat::Fuel])
 	{
 		Fuel = FKraterFuel();
+		Battery.Full = 1;
 		return;
 	}
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const bool bWasOut = Fuel.IsOut();
+	Battery.Step(GetDepth(), Crew().Give(EKraterUpgrade::Charger), Tune, DeltaSeconds);
 	if (Fuel.Step(GetDepth(), GetLegs().IsJetting(), Crew().Give(EKraterUpgrade::Tank), Tune, DeltaSeconds))
 	{
 		Bag.Take(Bag.Kg * Tune.FuelLost);
@@ -601,7 +615,7 @@ void AKraterDigger::WatchFuel(float DeltaSeconds)
 		else
 		{
 			EnableInput(nullptr);
-			Say(Bag.Kg > 0 ? TEXT("Yakıtın bitti: yükünün yarısı çukurda kaldı") : TEXT("Yakıtın bitti: tankın yeniden dolu"), true, 4);
+			Say(Bag.Kg > 0 ? TEXT("Yakıtın bitti: yükünün yarısı çukurda kaldı. E ile tankını doldur") : TEXT("Yakıtın bitti: E ile tankını doldur"), true, 5);
 		}
 	}
 
@@ -619,14 +633,21 @@ void AKraterDigger::WatchFuel(float DeltaSeconds)
 		}
 	}
 	bWarned = bLow || (bWarned && WarnTime > 0);
+}
 
-	if (Fuel.Full > LastFull && LastFull < HeardBelow && !bFilling)
+void AKraterDigger::WatchLamp()
+{
+	const float Fade = GetDefault<UKraterTuning>()->ChargeFade;
+	if (Battery.Full < Fade && LastCharge >= Fade)
 	{
-		bFilling = true;
-		Ears->Play(EKraterSound::Refuel);
+		Ears->Play(EKraterSound::LampLow);
+		Say(TEXT("Kafa fenerin zayıflıyor: T ile kapat ya da yukarıda şarj et"), false, 4);
 	}
-	bFilling &= Fuel.Full >= LastFull && Fuel.Full < 1;
-	LastFull = Fuel.Full;
+	else if (Battery.Full <= 0 && LastCharge > 0)
+	{
+		Say(TEXT("Kafa fenerinin pili bitti: fener as ya da yukarıda şarj et"), false, 4);
+	}
+	LastCharge = Battery.Full;
 }
 
 void AKraterDigger::ServerSell_Implementation()
@@ -872,6 +893,55 @@ AKraterFurnace* AKraterDigger::GetFurnaceInReach() const
 	return Furnace && Furnace->IsInReach(GetActorLocation()) ? Furnace : nullptr;
 }
 
+AKraterStation* AKraterDigger::GetStationInReach(int32 Kind) const
+{
+	return Stations[Kind] && Stations[Kind]->IsInReach(GetActorLocation()) ? Stations[Kind] : nullptr;
+}
+
+FTransform AKraterDigger::GetPort(int32 Kind) const
+{
+	const bool bRobot = Robot->IsReady();
+	const double Side = Kind == EKraterStation::Fuel ? -1 : 1;
+	return FTransform(FRotator(0, -90 * Side, 0), (bRobot ? RobotPort : OwnPort) * FVector(1, Side, 1)) * (bRobot ? Robot->GetSocketTransform(KraterBoneNames[EKraterBone::Chest]) : GetActorTransform());
+}
+
+void AKraterDigger::ServerPlug_Implementation()
+{
+	Filling = 0;
+	for (int32 Kind = 0; Kind < EKraterStation::Count; Kind++)
+	{
+		const float Full = Kind == EKraterStation::Fuel ? Fuel.Full : Battery.Full;
+		Filling |= !Fuel.IsOut() && Full < 1 && GetStationInReach(Kind) ? 1 << Kind : 0;
+	}
+}
+
+void AKraterDigger::Fill(float DeltaSeconds)
+{
+	for (int32 Kind = 0; HasAuthority() && Kind < EKraterStation::Count; Kind++)
+	{
+		if (!IsFilling(Kind))
+		{
+			continue;
+		}
+		float& Full = Kind == EKraterStation::Fuel ? Fuel.Full : Battery.Full;
+		const bool bHere = GetStationInReach(Kind) != nullptr;
+		Full = bHere ? FKraterStationPower::At(Kind, Crew().Upgrades, *GetDefault<UKraterTuning>()).Fill(Full, DeltaSeconds) : Full;
+		Filling &= bHere && Full < 1 ? 0xff : ~(1 << Kind);
+	}
+}
+
+void AKraterDigger::SwitchLamp()
+{
+	Battery.bOn = !Battery.bOn;
+	Ears->Play(EKraterSound::Switch);
+	ServerSetLamp(Battery.bOn);
+}
+
+void AKraterDigger::ServerSetLamp_Implementation(bool bOn)
+{
+	Battery.bOn = bOn;
+}
+
 AKraterBench* AKraterDigger::GetBenchInReach() const
 {
 	return Bench && Bench->IsInReach(GetActorLocation()) ? Bench : nullptr;
@@ -889,8 +959,9 @@ float AKraterDigger::GetWayHome() const
 
 void AKraterDigger::GoHome()
 {
-	const FVector Home = Ground->GetActorTransform().TransformPosition(FVector(0, -2390, 110));
-	const FRotator Way = Furnace ? FRotator(0, (Furnace->GetActorLocation() - Home).Rotation().Yaw, 0) : GetActorRotation();
+	const FVector Home = Ground->GetActorTransform().TransformPosition(FVector(-190, -2400, 110));
+	const AKraterStation* Pump = Stations[EKraterStation::Fuel];
+	const FRotator Way = Pump ? FRotator(0, (Pump->GetActorLocation() - Home).Rotation().Yaw, 0) : GetActorRotation();
 	GetLegs().StopMovementImmediately();
 	if (!TeleportTo(Home, Way)) // beside whoever stands there
 	{
@@ -909,7 +980,8 @@ double AKraterDigger::GetBagCap() const
 
 void AKraterDigger::Use()
 {
-	if (GetFurnaceInReach())
+	const bool bFurnace = GetFurnaceInReach() != nullptr, bStation = GetStationInReach(EKraterStation::Fuel) || GetStationInReach(EKraterStation::Charge);
+	if (bFurnace)
 	{
 		if (Bag.Kg > 0 && Selling <= 0)
 		{
@@ -917,7 +989,19 @@ void AKraterDigger::Use()
 		}
 		ServerSell();
 	}
-	else if (GetBenchInReach())
+	if (bStation)
+	{
+		if (GetStationInReach(EKraterStation::Fuel) && Fuel.Full < 1 && !IsFilling(EKraterStation::Fuel))
+		{
+			Ears->Play(EKraterSound::Refuel);
+		}
+		ServerPlug();
+	}
+	if (bFurnace || bStation)
+	{
+		return;
+	}
+	if (GetBenchInReach())
 	{
 		StepUp(EKraterShop::Bench);
 	}

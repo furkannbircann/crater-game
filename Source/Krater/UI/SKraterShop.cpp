@@ -7,6 +7,7 @@
 #include "KraterMoleWork.h"
 #include "KraterScan.h"
 #include "KraterShakerWork.h"
+#include "KraterStationWork.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
 #include "SKraterFigure.h"
@@ -53,9 +54,11 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		Things.Add(Upgrade(EKraterUpgrade::Tool, LOCTEXT("Tool", "Kazma aleti"), LOCTEXT("ToolDoes", "Daha sert katmanları kırar, daha geniş kazar."), [this] { return SKraterFigure::OfTool(Crew() ? Crew()->Upgrades.Level[EKraterUpgrade::Tool] : 1); }));
 		Things.Add(Upgrade(EKraterUpgrade::Bag, LOCTEXT("Bag", "Çanta"), LOCTEXT("BagDoes", "Yukarı çıkmadan daha çok toprak ve kristal taşırsın."), [] { return int32(EKraterFigure::Bag); }));
 		Things.Add(Upgrade(EKraterUpgrade::Jet, LOCTEXT("Jet", "Jetpack"), LOCTEXT("JetDoes", "Çukurdan daha hızlı çıkarsın."), [] { return int32(EKraterFigure::Jet); }));
-		Things.Add(Upgrade(EKraterUpgrade::Tank, LOCTEXT("Tank", "Yakıt tankı"), LOCTEXT("TankDoes", "Çukurda daha uzun kalırsın. Yakıt derinde ve jetpackle daha hızlı biter, yukarıda kendiliğinden dolar."), [] { return int32(EKraterFigure::Tank); }));
+		Things.Add(Upgrade(EKraterUpgrade::Tank, LOCTEXT("Tank", "Yakıt tankı"), LOCTEXT("TankDoes", "Çukurda daha uzun kalırsın. Yakıt derinde ve jetpackle daha hızlı biter, yukarıda pompadan doldurulur."), [] { return int32(EKraterFigure::Tank); }));
 		Things.Add(Upgrade(EKraterUpgrade::Scanner, LOCTEXT("Scanner", "Cevher tarayıcı"), LOCTEXT("ScannerDoes", "Çevrendeki cevheri zeminin içinden gösterir. 2 ya da Q ile tara."), [] { return int32(EKraterFigure::Scanner); }));
 		Things.Add(Upgrade(EKraterUpgrade::Furnace, LOCTEXT("Furnace", "Fırın"), LOCTEXT("FurnaceDoes", "İçine attığın her yük daha pahalıya satılır."), [] { return int32(EKraterFigure::Furnace); }));
+		Things.Add(Upgrade(EKraterUpgrade::Pump, LOCTEXT("Pump", "Yakıt istasyonu"), LOCTEXT("PumpDoes", "Fırının solundaki pompa. Herkesin tankını daha hızlı doldurur."), [] { return int32(EKraterFigure::Pump); }));
+		Things.Add(Upgrade(EKraterUpgrade::Charger, LOCTEXT("Charger", "Şarj istasyonu"), LOCTEXT("ChargerDoes", "Fırının sağında. Kafa fenerlerinin pili daha uzun gider ve daha hızlı dolar. T feneri kapatır, kapalıyken pil bitmez."), [] { return int32(EKraterFigure::Charger); }));
 	}
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	TSharedRef<SWidgetSwitcher> Pages = SNew(SWidgetSwitcher).WidgetIndex_Lambda([this] { return Chosen; });
@@ -94,7 +97,7 @@ SKraterShop::FOffer SKraterShop::LevelOffer(int32 Kind) const
 	const TArray<TPair<FText, FText>> Names = Describe(Kind, 1);
 	for (int32 N = 0; N < Names.Num(); N++)
 	{
-		Offer.Facts.Add({ Names[N].Key, [Have = Offer.Have, Kind, N] { return Describe(Kind, Have())[N].Value; }, [Have = Offer.Have, Kind, N, Top = Offer.Top]
+		Offer.Facts.Add({ Names[N].Key, [this, Have = Offer.Have, Kind, N] { return Describe(Kind, Have())[N].Value; }, [this, Have = Offer.Have, Kind, N, Top = Offer.Top]
 		{
 			const FText Now = Describe(Kind, Have())[N].Value, Then = Have() < Top ? Describe(Kind, Have() + 1)[N].Value : Now;
 			return Then.EqualTo(Now) ? FText::GetEmpty() : Then;
@@ -162,6 +165,7 @@ SKraterShop::FThing SKraterShop::Gear(int32 Gear, const FText& Name, const FText
 TSharedRef<SWidget> SKraterShop::MakeButton(int32 Index)
 {
 	const FThing& Thing = Things[Index];
+	const float Tall = FMath::Min(102.f, 648.f / Things.Num() - 6), Drawn = FMath::Min(72.f, Tall - 12); // so that a long list fits
 	TSharedRef<SButton> Button = SNew(SButton)
 		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
 		.ContentPadding(FMargin(0))
@@ -182,7 +186,7 @@ TSharedRef<SWidget> SKraterShop::MakeButton(int32 Index)
 		})
 		.Padding(FMargin(0))
 		[
-			SNew(SBox).HeightOverride(102)
+			SNew(SBox).HeightOverride(Tall)
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth()
@@ -197,7 +201,7 @@ TSharedRef<SWidget> SKraterShop::MakeButton(int32 Index)
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 16, 0)
 				[
-					SNew(SBox).WidthOverride(72).HeightOverride(72)[SNew(SKraterFigure).Figure_Lambda(CopyTemp(Thing.Figure)).Thick(1.5f)]
+					SNew(SBox).WidthOverride(72).HeightOverride(Drawn)[SNew(SKraterFigure).Figure_Lambda(CopyTemp(Thing.Figure)).Thick(1.5f)]
 				]
 				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
 				[
@@ -403,7 +407,7 @@ bool SKraterShop::CanPay(const TOptional<double>& Price) const
 	return Crew() && Price && Crew()->Purse() >= *Price;
 }
 
-TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
+TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level) const
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const double Gives = FKraterUpgrades::Give(Kind, Level, Tune);
@@ -459,6 +463,20 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
 		return {
 			{ LOCTEXT("ScannerSees", "Menzil"), FText::Format(LOCTEXT("Metres", "{0} m"), Decimal(Power.Range)) },
 			{ LOCTEXT("ScannerWaits", "Bekleme"), FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Power.Wait)) } };
+	}
+	case EKraterUpgrade::Pump:
+	case EKraterUpgrade::Charger:
+	{
+		FKraterUpgrades Then = Crew() ? Crew()->Upgrades : FKraterUpgrades();
+		Then.Level[Kind] = Level;
+		const bool bFuel = Kind == EKraterUpgrade::Pump;
+		const FKraterStationPower Power = FKraterStationPower::At(bFuel ? EKraterStation::Fuel : EKraterStation::Charge, Then, Tune);
+		const FText Takes = FText::Format(LOCTEXT("Seconds", "{0} sn"), Decimal(Power.Cap / Power.Rate));
+		if (bFuel)
+		{
+			return { { LOCTEXT("PumpTakes", "Dolum"), Takes } };
+		}
+		return { { LOCTEXT("ChargerLasts", "Pil"), FText::Format(LOCTEXT("Minutes", "{0} dk"), Decimal(Power.Cap / 60)) }, { LOCTEXT("ChargerTakes", "Şarj"), Takes } };
 	}
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };

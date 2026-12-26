@@ -331,6 +331,11 @@ void AKraterDemo::Play()
 		PlayGear();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStation")))
+	{
+		PlayStation();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
 	{
 		PlayWork();
@@ -914,7 +919,7 @@ void AKraterDemo::PlayFuel()
 			Hold(EKeys::SpaceBar, false);
 			Check(TEXT("who turns back at the warning gets out"), !Fuel.IsOut() && Fuel.Full > 0);
 			Next(*FString::Printf(TEXT("out with %.0f %% left"), Fuel.Full * 100));
-			Put(FVector(0, -2390, 110));
+			Put(FVector(-190, -2400, 110));
 		}
 		else if (StepTime > 25)
 		{
@@ -922,11 +927,16 @@ void AKraterDemo::PlayFuel()
 			Step = Over;
 		}
 		break;
-	case 3: // it fills up by itself
-		ShootAt(0.25f, TEXT("filling"));
-		if (StepTime > 3)
+	case 3: // nothing comes by itself, and then all of it
+		Look(-129, -12);
+		if (StepTime < 0.1f) { BagWas = Fuel.Full; }
+		if (StepTime > 1.8f && StepTime < 2 && Fuel.Full != BagWas) { Check(TEXT("no fuel without a hose"), false); }
+		ShootAt(1.5f, TEXT("low"));
+		Press({ EKeys::E }, 2.2f);
+		ShootAt(3.5f, TEXT("filling"));
+		if (StepTime > 10)
 		{
-			Check(TEXT("full again above"), Fuel.Full == 1);
+			Check(TEXT("full again at the pump"), Fuel.Full == 1);
 			Next(TEXT("filled"));
 			Put(FVector(0, -1200, -2900));
 			Fill(0.03f);
@@ -950,7 +960,7 @@ void AKraterDemo::PlayFuel()
 		if (!Fuel.IsOut())
 		{
 			Check(TEXT("half of the bag is gone"), BagWas > 1 && FMath::IsNearlyEqual(Digger->GetBag().Kg, BagWas / 2, 0.1));
-			Check(TEXT("at the furnace"), Digger->GetFurnaceInReach() != nullptr);
+			Check(TEXT("at the pump, with an empty tank, and the furnace beside it"), Fuel.Full == 0 && Digger->GetStationInReach(EKraterStation::Fuel) && Digger->GetFurnaceInReach());
 			Next(TEXT("woke"));
 		}
 		break;
@@ -959,7 +969,7 @@ void AKraterDemo::PlayFuel()
 		Press({ EKeys::E }, 2);
 		if (StepTime > 4)
 		{
-			Check(TEXT("the rest is sold"), Digger->GetBag().Kg == 0);
+			Check(TEXT("the rest is sold, and the tank fills up"), Digger->GetBag().Kg == 0 && Fuel.Full > 0.1f);
 			Next(TEXT("sold"));
 			Put(FVector(600, -2900, 90));
 			Crew.Money = 200;
@@ -1104,7 +1114,7 @@ void AKraterDemo::PlayGear()
 		break;
 	case 8: // the camp at night, with lamps on the ground
 	{
-		const float At[] = { -140, -118, -92, -60 };
+		const float At[] = { -150, -128, -104, -80 }; // past the fuel pump
 		const int32 Nth = FMath::Clamp(FMath::FloorToInt32((StepTime - 0.6f) / 0.4f), 0, 3);
 		Look(StepTime < 2.3f ? At[Nth] : -104, StepTime < 2.3f ? -28 : -2);
 		Press({ EKeys::Three }, 0.3f);
@@ -1118,6 +1128,157 @@ void AKraterDemo::PlayGear()
 		}
 		break;
 	}
+	default:
+		Step = Over;
+	}
+}
+
+void AKraterDemo::PlayStation()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const auto Use = [](AKraterDigger& Of, float Tank, float Charge) // leaves this much
+	{
+		FKraterFuel Fuel;
+		Fuel.Full = Tank;
+		Of.SetFuel(Fuel);
+		FKraterBattery Battery;
+		Battery.Full = Charge;
+		Of.SetBattery(Battery);
+	};
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FKraterFuel& Fuel = Digger->GetFuel();
+	const FKraterBattery& Battery = Digger->GetBattery();
+	const FVector Middle(0, -2420, 110);
+	const auto Filling = [this](int32 Kind) { return Digger->IsFilling(Kind); };
+	switch (Step)
+	{
+	case 0: // the camp, with time for the shaders
+		if (StepTime < 1) { Put(FVector(0, -2050, 110)); }
+		if (StepTime < 0.2f) { Use(*Digger, 0.1f, 0.05f); }
+		Look(-90, 3);
+		ShootAt(6, TEXT("camp"));
+		if (StepTime > 6.5f)
+		{
+			Next(TEXT("start"));
+			Put(Middle);
+			FKraterLoad Bag;
+			Bag.Kg = 20;
+			Bag.Value = 30;
+			Digger->SetBag(Bag);
+		}
+		break;
+	case 1: // one key for the furnace and both stations, and the screen says so
+		Look(StepTime < 3 ? -90 : StepTime < 4.5f ? -155 : -25, StepTime < 3 ? -2 : -14);
+		ShootAt(1, TEXT("prompt"));
+		Press({ EKeys::E }, 1.5f);
+		ShootAt(2.7f, TEXT("both"));
+		ShootAt(4, TEXT("pump"));
+		ShootAt(5.5f, TEXT("charger"));
+		if (StepTime > 2.4f && StepTime < 2.5f && !(Filling(EKraterStation::Fuel) && Filling(EKraterStation::Charge))) { Check(TEXT("both fill up"), false); }
+		if (StepTime > 12.5f)
+		{
+			Check(TEXT("sold, filled and charged with one key"), Digger->GetBag().Kg == 0 && Fuel.Full == 1 && Battery.Full == 1 && !Filling(EKraterStation::Fuel) && !Filling(EKraterStation::Charge));
+			Next(TEXT("filled"));
+			Use(*Digger, 0.2f, 0.2f);
+		}
+		break;
+	case 2: // away from there with the hose still in
+		Press({ EKeys::E }, 0.5f);
+		Look(90, 0);
+		Hold(EKeys::W, StepTime > 1.6f && StepTime < 3);
+		if (StepTime > 3.2f) { Look(-90, 0); }
+		ShootAt(4, TEXT("walked-away"));
+		if (StepTime > 4.5f)
+		{
+			Check(TEXT("who walks away keeps what they have, and no more"), Fuel.Full > 0.25f && Fuel.Full < 0.7f && !Filling(EKraterStation::Fuel) && !Filling(EKraterStation::Charge));
+			Next(TEXT("walked away"));
+		}
+		break;
+	case 3: // as the others see it
+		if (!Actor)
+		{
+			Put(FVector(0, -1400, 110));
+			Actor = GetWorld()->SpawnActor<AKraterDigger>(Middle, FRotator(0, -90, 0));
+			Actor->GetLegs().bRunPhysicsWithNoController = true;
+			Actor->GetLegs().SetDefaultMovementMode();
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(60);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+			Crew.Upgrades.Level[EKraterUpgrade::Tank] = 8;
+			Use(*Actor, 0, 0);
+		}
+		if (StepTime > 1 && Pressed == 0) { Actor->Use(); Pressed++; }
+		{
+			const FVector From = StepTime < 3 ? FVector(260, -2060, 210) : StepTime < 4 ? FVector(-60, -2290, 175) : StepTime < 5 ? FVector(150, -2330, 60) : Actor->GetActorLocation() + FVector(75, -95, 110), To = StepTime < 3 ? FVector(-60, -2500, 95) : Actor->GetActorLocation() + FVector(0, 0, StepTime < 4 ? 15 : StepTime < 5 ? 0 : 85);
+			Lens->SetActorLocationAndRotation(From, (To - From).Rotation());
+		}
+		ShootAt(1.25f, TEXT("plug-on-its-way"));
+		ShootAt(2.7f, TEXT("robot"));
+		ShootAt(3.8f, TEXT("robot-near"));
+		ShootAt(4.8f, TEXT("robot-low"));
+		ShootAt(5.6f, TEXT("glass-lit"));
+		if (StepTime > 6 && Pressed == 1) { Actor->SwitchLamp(); Pressed++; }
+		ShootAt(6.6f, TEXT("glass-dark"));
+		if (StepTime > 7)
+		{
+			Check(TEXT("the other robot fills up"), Actor->IsFilling(EKraterStation::Fuel) && Actor->GetFuel().Full > 0);
+			Next(TEXT("robot"));
+			Actor->Destroy();
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+			Crew.Upgrades.Level[EKraterUpgrade::Tank] = 1;
+			for (double Z = -1; Z > -16; Z -= 1.5)
+			{
+				Digger->GetGround()->Dig({ FVector(0, -12, Z), 2.6f, EKraterLayer::VoidGlass });
+			}
+			Put(FVector(0, -1200, -1500));
+			Use(*Digger, 1, 0.108f);
+		}
+		break;
+	case 4: // far down: it fades, goes out, comes back on, and is almost empty
+		Look(90, -10);
+		ShootAt(1, TEXT("lamp-on"));
+		if (StepTime > 1.8f && StepTime < 2.4f && Battery.Full < 0.1f && Digger->GetNotice().IsEmpty()) { Check(TEXT("the player is told that it fades"), false); }
+		ShootAt(2.6f, TEXT("lamp-fades"));
+		Press({ EKeys::T }, 3);
+		if (StepTime > 3.3f && StepTime < 3.5f && Battery.bOn) { Check(TEXT("one key turns it off"), false); }
+		ShootAt(3.9f, TEXT("lamp-off"));
+		if (StepTime > 4) { Press({ EKeys::Invalid, EKeys::T }, 4); }
+		if (StepTime > 4.8f && StepTime < 4.9f) { Use(*Digger, 1, 0.001f); }
+		ShootAt(6, TEXT("lamp-empty"));
+		if (StepTime > 6.5f)
+		{
+			Check(TEXT("on again, and empty"), Battery.bOn && Battery.Full == 0 && Digger->GetNotice().Contains(TEXT("pili bitti")));
+			Next(TEXT("lamp"));
+			Put(FVector(600, -2900, 90));
+			Crew.Money = 360;
+		}
+		break;
+	case 5: // the last two of the workbench's list
+		Look(-90, 0);
+		Press({ EKeys::E }, 0.5f);
+		if (StepTime > 2) { Press({ EKeys::Invalid, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Right }, 1.75f); }
+		ShootAt(4.3f, TEXT("bench-pump"));
+		if (StepTime > 4.8f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Enter, EKeys::Left, EKeys::Down, EKeys::Right }, 2.8f); }
+		ShootAt(6.4f, TEXT("bench-charger"));
+		if (StepTime > 6.9f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Enter, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 3.9f); }
+		if (StepTime > 9)
+		{
+			Check(TEXT("both improved"), Crew.Upgrades.Level[EKraterUpgrade::Pump] == 2 && Crew.Upgrades.Level[EKraterUpgrade::Charger] == 2 && Crew.Money == 10);
+			Next(TEXT("bench"));
+			Put(FVector(-60, -2230, 110));
+			Crew.DayStart = (GetDefault<UKraterTuning>()->DayMinutes + GetDefault<UKraterTuning>()->NightMinutes * 0.4f) * 60 - Crew.GetServerWorldTimeSeconds();
+		}
+		break;
+	case 6: // at night
+		Look(-90, -4);
+		ShootAt(2, TEXT("night"));
+		if (StepTime > 2.5f)
+		{
+			Next(TEXT("night"));
+			Step = Over;
+		}
+		break;
 	default:
 		Step = Over;
 	}

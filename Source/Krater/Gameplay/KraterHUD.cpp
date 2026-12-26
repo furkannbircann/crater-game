@@ -10,6 +10,7 @@
 #include "KraterParty.h"
 #include "KraterScanner.h"
 #include "KraterShaker.h"
+#include "KraterStation.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
 #include "KraterWire.h"
@@ -171,6 +172,37 @@ void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
+FString AKraterHUD::AskHere(const AKraterDigger& Digger) const
+{
+	TArray<FString> Do, Doing, Done; // what one key does here, what goes on, and what there is no need for
+	if (const AKraterFurnace* Furnace = Digger.GetFurnaceInReach())
+	{
+		const FKraterLoad& Bag = Digger.GetBag();
+		(Bag.Kg > 0 ? Do : Done).Add(Bag.Kg > 0 ? FString::Printf(TEXT("Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş")));
+	}
+	struct FLine { const TCHAR* Do; const TCHAR* Doing; const TCHAR* Done; };
+	constexpr FLine Lines[EKraterStation::Count] = { { TEXT("Yakıt doldur"), TEXT("Yakıt doluyor"), TEXT("Tank dolu") }, { TEXT("Kafa fenerini şarj et"), TEXT("Kafa feneri şarj oluyor"), TEXT("Kafa feneri dolu") } };
+	for (int32 Kind = 0; Kind < EKraterStation::Count; Kind++)
+	{
+		const float Full = Kind == EKraterStation::Fuel ? Digger.GetFuel().Full : Digger.GetBattery().Full;
+		if (Digger.IsFilling(Kind))
+		{
+			Doing.Add(FString::Printf(TEXT("%s: %%%d"), Lines[Kind].Doing, FMath::FloorToInt32(Full * 100)));
+		}
+		else if (Digger.GetStationInReach(Kind))
+		{
+			(Full < 1 ? Do : Done).Add(Full < 1 ? Lines[Kind].Do : Lines[Kind].Done);
+		}
+	}
+	TArray<FString> Parts;
+	if (!Do.IsEmpty())
+	{
+		Parts.Add(TEXT("E   ") + FString::Join(Do, TEXT("  ·  ")));
+	}
+	Parts.Append(Doing);
+	return FString::Join(Parts.IsEmpty() ? Done : Parts, TEXT("    "));
+}
+
 FString AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -260,7 +292,7 @@ float AKraterHUD::ShowBelt(const AKraterDigger& Digger, const AKraterGameState& 
 		{
 			const float Inch = Side * 0.62f / 100;
 			const FVector2D Corner(X + Side * 0.27f, Top + Side * 0.14f);
-			for (const FKraterStroke& Stroke : SKraterFigure::GetStrokes(Pocket.Figure))
+			for (const FKraterFigureLine& Stroke : SKraterFigure::GetStrokes(Pocket.Figure))
 			{
 				for (int32 P = 1; P < Stroke.Points.Num(); P++)
 				{
@@ -342,10 +374,16 @@ void AKraterHUD::DrawHUD()
 	bool bReady = false;
 	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç") };
 	const UKraterBuilder& Builder = Digger->GetBuilder();
-	const FString Next = !Builder.IsBuilding() ? Goal(Crew, bReady) : !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Builder.GetGear() != INDEX_NONE ? TEXT("Fener için duvara, zemine ya da tavana bak") : Places[Builder.GetInHand()];
+	const FKraterFuel& Fuel = Digger->GetFuel();
+	const FKraterBattery& Battery = Digger->GetBattery();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const bool bUp = Digger->GetDepth() <= Tune.FuelBelow;
+	const auto Asks = [&](int32 Kind, float Share) { return bUp && Share < Tune.FuelAsk && !Digger->IsFilling(Kind); }; // before the next way down
+	const bool bAsksFuel = Asks(EKraterStation::Fuel, Fuel.Full), bAsksCharge = Asks(EKraterStation::Charge, Battery.Full);
+	const FString Next = !Builder.IsBuilding() ? bAsksFuel ? TEXT("Yakıtın az: fırının solundaki pompadan doldur") : bAsksCharge ? TEXT("Kafa fenerinin pili az: fırının sağındaki istasyonda şarj et") : *Goal(Crew, bReady) : !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Builder.GetGear() != INDEX_NONE ? TEXT("Fener için duvara, zemine ya da tavana bak") : Places[Builder.GetInHand()];
 	if (!Next.IsEmpty())
 	{
-		Write(Next, 40 * Scale + Size(16), 134 * Scale, Size(16), bReady ? FLinearColor(1, 0.62f, 0.2f) : Mark, false, true);
+		Write(Next, 40 * Scale + Size(16), 134 * Scale, Size(16), bReady || bAsksFuel || bAsksCharge ? FLinearColor(1, 0.62f, 0.2f) : Mark, false, true);
 	}
 
 	const FKraterLoad& Bag = Digger->GetBag();
@@ -355,19 +393,24 @@ void AKraterHUD::DrawHUD()
 	DrawRect(FLinearColor(0, 0, 0, 0.55f), Left, Top, Wide, Tall);
 	DrawRect(Full > 0.99f ? Orange : Mark, Left, Top, Wide * Full, Tall);
 
-	const FKraterFuel& Fuel = Digger->GetFuel();
-	const float Home = Digger->GetWayHome(), Beside = Left + Wide + 40 * Scale;
-	const bool bLow = Fuel.Full < Home, bLit = !bLow || FMath::Fmod(GetWorld()->GetTimeSeconds(), 1.f) < 0.65f;
-	Write(FString::Printf(TEXT("Yakıt  %%%d"), FMath::CeilToInt32(Fuel.Full * 100)), Beside, Top - 36 * Scale, Size(18), bLow ? FLinearColor(1, 0.62f, 0.2f) : Mark, false);
-	DrawRect(FLinearColor(0, 0, 0, 0.55f), Beside, Top, Wide, Tall);
-	DrawRect(bLow ? Orange * (bLit ? 1.f : 0.45f) : Mark, Beside, Top, Wide * Fuel.Full, Tall);
+	const float Narrow = 220 * Scale, Between = 32 * Scale, Beside = Left + Wide + Between, Behind = Beside + Narrow + Between;
+	const auto Gauge = [&](const FString& Line, float From, float Share, bool bLow)
+	{
+		const bool bLit = !bLow || FMath::Fmod(GetWorld()->GetTimeSeconds(), 1.f) < 0.65f;
+		Write(Line, From, Top - 36 * Scale, Size(18), bLow ? FLinearColor(1, 0.62f, 0.2f) : Mark, false);
+		DrawRect(FLinearColor(0, 0, 0, 0.55f), From, Top, Narrow, Tall);
+		DrawRect(bLow ? Orange * (bLit ? 1.f : 0.45f) : Mark, From, Top, Narrow * Share, Tall);
+	};
+	const float Home = Digger->GetWayHome();
+	Gauge(FString::Printf(TEXT("Yakıt  %%%d"), FMath::CeilToInt32(Fuel.Full * 100)), Beside, Fuel.Full, Fuel.Full < Home || bAsksFuel);
 	if (Home > 0) // what the way up takes
 	{
-		DrawRect(FLinearColor(0.02f, 0.01f, 0.015f), Beside + Wide * Home - Thick * 2, Top - 7 * Scale, Thick * 4, Tall + 14 * Scale);
-		DrawRect(Orange, Beside + Wide * Home - Thick, Top - 7 * Scale, Thick * 2, Tall + 14 * Scale);
+		DrawRect(FLinearColor(0.02f, 0.01f, 0.015f), Beside + Narrow * Home - Thick * 2, Top - 7 * Scale, Thick * 4, Tall + 14 * Scale);
+		DrawRect(Orange, Beside + Narrow * Home - Thick, Top - 7 * Scale, Thick * 2, Tall + 14 * Scale);
 	}
+	Gauge(Battery.bOn ? FString::Printf(TEXT("Kafa feneri  %%%d"), FMath::CeilToInt32(Battery.Full * 100)) : FString(TEXT("Kafa feneri  kapalı")), Behind, Battery.Full, Battery.Full < Tune.ChargeFade || bAsksCharge);
 
-	const float After = ShowBelt(*Digger, Crew, Beside + Wide + 40 * Scale, Scale);
+	const float After = ShowBelt(*Digger, Crew, Behind + Narrow + Between, Scale);
 	if (Digger->IsUnderHoist())
 	{
 		Write(TEXT("Vinç menzilindesin"), After + 40 * Scale, Top - 10 * Scale, Size(16), FLinearColor(0.35f, 1, 0.9f), false, true);
@@ -382,13 +425,13 @@ void AKraterHUD::DrawHUD()
 			: Builder.GetGear() != INDEX_NONE ? TEXT("Sol tık: tak    Sağ tık: vazgeç")
 			: Builder.GetInHand() == EKraterMachine::Hoist ? TEXT("Sol tık: kur    R: kolu çevir    Sağ tık: vazgeç") : TEXT("Sol tık: kur    Sağ tık: vazgeç");
 	}
-	else if (const AKraterFurnace* Furnace = Digger->GetFurnaceInReach())
+	else if (const FString Here = AskHere(*Digger); !Here.IsEmpty())
 	{
-		Prompt = Bag.Kg > 0 ? FString::Printf(TEXT("E   Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş"));
+		Prompt = Here;
 	}
 	else if (Digger->GetBenchInReach())
 	{
-		Prompt = TEXT("E   Tezgâh: alet, çanta, jetpack, yakıt tankı, tarayıcı, fırın");
+		Prompt = TEXT("E   Tezgâh: alet, çanta, jetpack, yakıt tankı, tarayıcı, fırın, istasyonlar");
 	}
 	else if (Digger->GetVendorInReach())
 	{

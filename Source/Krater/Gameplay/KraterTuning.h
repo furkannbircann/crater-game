@@ -187,9 +187,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
 	float FuelStep = 1.35f;
 
-	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, of the fuel tank and of the ore scanner. */
+	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, of the fuel tank, of the ore scanner, and of the fuel pump and the charging station. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 } };
+	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 }, { 150.f, 3.f, 8 }, { 200.f, 3.2f, 6 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
@@ -377,13 +377,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0))
 	float FuelJet = 5.f;
 
-	/** Metres under the crater floor where it begins to burn. Above, the tank fills up. */
+	/** Metres under the crater floor where it begins to burn, and the battery of the head lamp to run down. */
 	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.5))
 	float FuelBelow = 1.f;
-
-	/** Seconds that an empty tank takes to fill up. */
-	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.1))
-	float FuelFill = 2.f;
 
 	/** Seconds that a robot without fuel sleeps, and the share of its bag that it loses. */
 	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.5))
@@ -405,6 +401,42 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.6))
 	float FuelPauseLast = 1.f;
+
+	/** Above ground the screen asks for a visit to the pump or the charger when there is less than this share in the tank or the head lamp's battery. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0, ClampMax = 1))
+	float FuelAsk = 0.25f;
+
+	/** How near the fuel pump and the charging station have to be. From between them one reaches both, and the furnace. */
+	UPROPERTY(Config, EditAnywhere, Category = "Stations")
+	float StationReach = 3.8f;
+
+	/** Units of fuel the pump gives in a second at level 1, and how many times more with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 1))
+	float PumpRate = 16.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 1))
+	float PumpStep = 1.45f;
+
+	/** Seconds the head lamp shines with a full battery at level 1 of the charging station, and how many times more with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 1))
+	float ChargeCap = 240.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 1))
+	float ChargeCapStep = 1.35f;
+
+	/** Seconds of light that the charging station gives in a second at level 1, and how many times more with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 1))
+	float ChargeRate = 30.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 1))
+	float ChargeRateStep = 1.65f;
+
+	/** The share of the battery over which the head lamp fades at the end, and the share of its brightness that stays. */
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 0.01, ClampMax = 1))
+	float ChargeFade = 0.1f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Stations", meta = (ClampMin = 0, ClampMax = 1))
+	float ChargeLast = 0.12f;
 
 	/** Prices of the gear: the lamps. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear")

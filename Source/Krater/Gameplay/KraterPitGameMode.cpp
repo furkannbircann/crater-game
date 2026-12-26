@@ -12,6 +12,7 @@
 #include "KraterKeeper.h"
 #include "KraterLamps.h"
 #include "KraterSky.h"
+#include "KraterStation.h"
 #include "KraterVendor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -49,6 +50,8 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterGearShop>(FVector(-640, -3060, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterPump>(FVector(-310, -2550, 0), FRotator(0, -20, 0));
+	World.SpawnActor<AKraterCharger>(FVector(310, -2550, 0), FRotator(0, 20, 0));
 	World.SpawnActor<AKraterBelt>();
 	World.SpawnActor<AKraterLamps>();
 	if (World.GetNetMode() != NM_Client) // the dig belongs to the host
@@ -95,6 +98,7 @@ void AKraterPitGameMode::Welcome(AKraterPitController& Friend, const FString& Wh
 	}
 	Digger->SetBag(Had->Bag);
 	Digger->SetFuel(Had->Fuel);
+	Digger->SetBattery(Had->Battery);
 	if (Digger->TeleportTo(Had->Place, FRotator(0, Had->View.Yaw, 0))) // or they stay at the start: something stands there now
 	{
 		Friend.SetControlRotation(Had->View);

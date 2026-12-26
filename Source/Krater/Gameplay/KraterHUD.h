@@ -41,6 +41,8 @@ private:
 	void AddCheats(class AKraterDigger* Digger);
 	/** What to do next, and whether it can be done now. */
 	FString Goal(const class AKraterGameState& Crew, bool& bOutReady) const;
+	/** What the E key does at the furnace and the stations, all that is in reach in one line. Empty when none is. */
+	FString AskHere(const class AKraterDigger& Digger) const;
 
 	void Write(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Color, bool bCentre, bool bPanel = false);
 };

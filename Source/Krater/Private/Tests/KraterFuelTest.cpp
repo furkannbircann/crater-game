@@ -7,6 +7,7 @@
 #include "KraterFurnace.h"
 #include "Kismet/GameplayStatics.h"
 #include "KraterFuel.h"
+#include "KraterStation.h"
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
 
@@ -80,11 +81,12 @@ bool FKraterFuelBurnTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("twice the tank lasts twice as long"), CountSeconds(30, false, Tank * 2, Tune), Far * 2, 0.1f);
 
 	FKraterFuel Fuel;
+	Fuel.Full = 0.5f;
+	Fuel.Step(0, true, Tank, Tune, 60);
+	TestEqual(TEXT("above ground nothing burns, even with the jetpack on, and nothing fills up"), Fuel.Full, 0.5f);
 	Fuel.Full = 0;
-	Fuel.Step(0, true, Tank, Tune, Tune.FuelFill / 2);
-	TestEqual(TEXT("above ground it fills up, even with the jetpack on"), Fuel.Full, 0.5f, 0.001f);
-	Fuel.Step(0, false, Tank, Tune, Tune.FuelFill);
-	TestEqual(TEXT("and is never more than full"), Fuel.Full, 1.f);
+	Fuel.Step(0, true, Tank, Tune, 60);
+	TestFalse(TEXT("and an empty tank is no reason to sleep there"), Fuel.IsOut());
 	return true;
 }
 
@@ -141,12 +143,12 @@ bool FKraterFuelSleepTest::RunTest(const FString& Parameters)
 			{
 				Taken++;
 				Dark = Slice == FuelFrame ? Fuel.GetDark(Tune) : 1;
-				TestEqual(TEXT("with a full tank"), Fuel.Full, 1.f);
+				TestEqual(TEXT("with an empty tank"), Fuel.Full, 0.f);
 			}
 		}
 		TestEqual(TEXT("once"), Taken, 1);
 		TestEqual(TEXT("when nothing can be seen"), Dark, 1.f);
-		TestTrue(TEXT("and soon it works again"), Seconds <= FMath::Max(Slice, Tune.FuelSleep) + FuelFrame * 2 && Fuel.Full == 1 && Fuel.GetDark(Tune) == 0);
+		TestTrue(TEXT("and soon it works again"), Seconds <= FMath::Max(Slice, Tune.FuelSleep) + FuelFrame * 2 && Fuel.GetDark(Tune) == 0);
 	}
 	return true;
 }
@@ -167,7 +169,7 @@ bool FKraterFuelFloorTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterFuelHomeTest, "Krater.Fuel.WhoRunsDryWakesAtTheFurnaceWithHalfTheBag", KraterTest::Kind)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterFuelHomeTest, "Krater.Fuel.WhoRunsDryWakesAtThePumpWithHalfTheBag", KraterTest::Kind)
 bool FKraterFuelHomeTest::RunTest(const FString& Parameters)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -194,14 +196,17 @@ bool FKraterFuelHomeTest::RunTest(const FString& Parameters)
 	Pit.Run(Tune.FuelSleep / 2 + 0.6);
 	TestFalse(TEXT("it works again"), Digger.GetFuel().IsOut());
 	TestEqual(TEXT("on the crater floor"), Digger.GetDepth(), 0.f);
-	const AActor* Furnace = UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterFurnace::StaticClass());
-	TestTrue(TEXT("in front of the furnace"), FVector::Dist2D(Digger.GetActorLocation(), Furnace->GetActorLocation()) < 500);
-	TestTrue(TEXT("and looks at it"), (Furnace->GetActorLocation() - Digger.GetActorLocation()).GetSafeNormal2D().Dot(Digger.GetControlRotation().Vector().GetSafeNormal2D()) > 0.9);
-	TestEqual(TEXT("with a full tank"), Digger.GetFuel().Full, 1.f);
+	const AActor* Pump = UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterPump::StaticClass());
+	TestTrue(TEXT("in front of the pump, and the furnace is near too"), Digger.GetStationInReach(EKraterStation::Fuel) == Pump && Digger.GetFurnaceInReach());
+	TestTrue(TEXT("and looks at it"), (Pump->GetActorLocation() - Digger.GetActorLocation()).GetSafeNormal2D().Dot(Digger.GetControlRotation().Vector().GetSafeNormal2D()) > 0.9);
+	TestEqual(TEXT("with an empty tank"), Digger.GetFuel().Full, 0.f);
 	TestEqual(TEXT("half of the bag is gone"), Digger.GetBag().Kg, Kg * (1 - Tune.FuelLost), 0.01);
 	TestEqual(TEXT("and half of its worth"), Digger.GetBag().Value, Value * (1 - Tune.FuelLost), 0.01);
 	TestTrue(TEXT("the crew has lost nothing"), Pit.Crew().Money == 700 && Pit.Crew().Upgrades.Level[EKraterUpgrade::Bag] == 3);
 	TestEqual(TEXT("nor the pit"), Pit.Ground().GetField().Hash(), Ground);
+	Digger.Use();
+	Pit.Run(1);
+	TestTrue(TEXT("one key fills the tank there"), Digger.GetFuel().Full > 0);
 	Pit.ForwardErrorMessages(this);
 	return true;
 }
@@ -264,11 +269,14 @@ bool FKraterFuelCheatTest::RunTest(const FString& Parameters)
 	AKraterDigger& Digger = JoinBelow(Pit, 0.5f);
 	UKraterCheats& Cheats = *CastChecked<UKraterCheats>(Digger.GetController<APlayerController>()->CheatManager);
 	TestTrue(TEXT("turned on"), Cheats.Use(EKraterCheat::Fuel));
+	Digger.SetBattery({ 0.5f, false });
 	Pit.Run(2);
 	TestEqual(TEXT("full, however deep"), Digger.GetFuel().Full, 1.f);
+	TestTrue(TEXT("the head lamp's battery too, and it stays off"), Digger.GetBattery().Full == 1 && !Digger.GetBattery().bOn);
+	Digger.SwitchLamp();
 	TestTrue(TEXT("turned off"), Cheats.Use(EKraterCheat::Fuel));
 	Pit.Run(2);
-	TestTrue(TEXT("it burns again"), Digger.GetFuel().Full < 1);
+	TestTrue(TEXT("both run down again"), Digger.GetFuel().Full < 1 && Digger.GetBattery().Full < 1);
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

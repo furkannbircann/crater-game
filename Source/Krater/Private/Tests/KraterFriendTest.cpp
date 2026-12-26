@@ -32,6 +32,7 @@ namespace
 		Things.Place = FVector(900, -2300, 150);
 		Things.View = FRotator(-30, 160, 0);
 		Things.Fuel.Full = 0.4f;
+		Things.Battery = { 0.7f, false };
 		return Things;
 	}
 
@@ -50,6 +51,7 @@ namespace
 	{
 		Friend.SetBag(Things.Bag);
 		Friend.SetFuel(Things.Fuel);
+		Friend.SetBattery(Things.Battery);
 		Friend.SetActorLocation(Things.Place);
 		Friend.GetController()->SetControlRotation(Things.View);
 	}
@@ -65,7 +67,7 @@ namespace
 		return Friend.GetActorLocation().Equals(Things.Place, 1) && Friend.GetController()->GetControlRotation().Equals(Things.View, 0.1);
 	}
 
-	bool HasFuel(const AKraterDigger& Friend, const FKraterFriend& Things) { return Friend.GetFuel().Full == Things.Fuel.Full; }
+	bool HasFuel(const AKraterDigger& Friend, const FKraterFriend& Things) { return Friend.GetFuel().Full == Things.Fuel.Full && Friend.GetBattery().Full == Things.Battery.Full && Friend.GetBattery().bOn == Things.Battery.bOn; }
 
 	int32 CountBodies(const FPit& Pit)
 	{
@@ -95,10 +97,10 @@ bool FKraterFriendSaveTest::RunTest(const FString& Parameters)
 	Pit.Join();
 	const AKraterDigger& Other = Welcome(Pit, TEXT("Can"));
 	TestTrue(TEXT("somebody new has nothing"), Other.GetBag().Kg == 0 && !IsAt(Other, Things));
-	TestEqual(TEXT("but a full tank"), Other.GetFuel().Full, 1.f);
+	TestTrue(TEXT("but a full tank and battery"), Other.GetFuel().Full == 1 && Other.GetBattery().Full == 1);
 	const AKraterDigger& Same = Welcome(Pit, TEXT("Ada"));
 	TestTrue(TEXT("the friend has their bag"), HasBag(Same, Things));
-	TestTrue(TEXT("and the rest of their fuel"), HasFuel(Same, Things));
+	TestTrue(TEXT("and the rest of their fuel and battery"), HasFuel(Same, Things));
 	TestTrue(TEXT("and is where they were"), IsAt(Same, Things));
 	Pit.EndPlayInTestWorld();
 	Pit.ForwardErrorMessages(this);
@@ -117,7 +119,7 @@ bool FKraterFriendLeaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the body goes with them"), CountBodies(Pit), 1);
 	AKraterDigger& Back = Welcome(Pit, TEXT("Ada"));
 	TestTrue(TEXT("their bag"), HasBag(Back, Things));
-	TestTrue(TEXT("their fuel: going away does not fill it up"), HasFuel(Back, Things));
+	TestTrue(TEXT("their fuel and battery: going away does not fill it up"), HasFuel(Back, Things));
 	TestTrue(TEXT("their place"), IsAt(Back, Things));
 
 	Things.Bag = FKraterLoad(); // sold

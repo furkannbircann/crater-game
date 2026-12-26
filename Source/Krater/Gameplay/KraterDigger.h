@@ -5,6 +5,7 @@
 #include "KraterField.h"
 #include "KraterFuel.h"
 #include "KraterMoleWork.h"
+#include "KraterStationWork.h"
 #include "KraterDigger.generated.h"
 
 class AKraterBench;
@@ -18,6 +19,7 @@ class AKraterMachine;
 class AKraterMole;
 class AKraterRig;
 class AKraterShaker;
+class AKraterStation;
 class AKraterVendor;
 class UCameraComponent;
 class UInputAction;
@@ -150,9 +152,20 @@ public:
 	const FKraterFuel& GetFuel() const { return Fuel; }
 	/** Gives back what was in the tank. Only for the host's game. */
 	void SetFuel(const FKraterFuel& Tank) { Fuel = Tank; }
+	const FKraterBattery& GetBattery() const { return Battery; }
+	/** Gives back what was in the battery. Only for the host's game. */
+	void SetBattery(const FKraterBattery& Had) { Battery = Had; }
+	/** Turns the head lamp on or off. */
+	void SwitchLamp();
+	/** Whether the hose or cable of an EKraterStation is plugged in. */
+	bool IsFilling(int32 Kind) const { return Filling & 1 << Kind; }
+	/** The station of this EKraterStation, when it can be used from here. */
+	AKraterStation* GetStationInReach(int32 Kind) const;
+	/** Where the plug of an EKraterStation goes in, in the world. It looks along X into the robot. */
+	FTransform GetPort(int32 Kind) const;
 	/** The share of the tank that the way straight up takes from here, with some to spare, or zero where nothing burns. */
 	float GetWayHome() const;
-	/** Puts the player between the furnace and the claim, where nobody can dig. Only for the host's game. */
+	/** Puts the player in front of the fuel pump, where nobody can dig. Only for the host's game. */
 	void GoHome();
 	/** The furnace, when the bag can be emptied into it from here. */
 	AKraterFurnace* GetFurnaceInReach() const;
@@ -180,7 +193,7 @@ public:
 	/** The bag, when a hoist may take from it. */
 	FKraterLoad* GetBagForHoist() { return Bag.Kg > 0.5 && Selling <= 0 ? &Bag : nullptr; }
 
-	/** The E key: empties the bag into the furnace, steps up to a shop or fills the bag from a hopper or an automatic drill. Walking away stops the first two. */
+	/** The E key: empties the bag into the furnace and plugs in what is there to fill up, all that is in reach, or steps up to a shop or fills the bag from a hopper or an automatic drill. Walking away stops all but the last. */
 	void Use();
 	/** Shakes the view for a moment, by a strength up to 1. */
 	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.f, Strength)); }
@@ -253,6 +266,13 @@ private:
 	void ServerSell();
 	/** The bag runs out into the furnace. */
 	void Sell(float DeltaSeconds);
+	/** Plugs in the hose and the cable of the stations in reach, where there is something to fill. */
+	UFUNCTION(Server, Reliable)
+	void ServerPlug();
+	/** What is plugged in fills up. Full or out of reach, it comes off. Only in the host's game. */
+	void Fill(float DeltaSeconds);
+	UFUNCTION(Server, Reliable)
+	void ServerSetLamp(bool bOn);
 	/** What only the player's own game does: the keys, the screens and the machine in hand. */
 	void UseHands(float DeltaSeconds);
 	/** Dresses the robot, and moves the lamp, the tool and the sounds from the player's eyes to it. */
@@ -273,10 +293,12 @@ private:
 	void ChangeVolume(float Step);
 	/** Runs the sounds of the tool, the jetpack, the boots and the place around. */
 	void Sound(float DeltaSeconds);
-	/** Lets the tank burn or fill up, and takes home who ran dry. Only in the host's game. */
+	/** Lets the tank and the head lamp's battery run down, and takes home who ran dry. Only in the host's game. */
 	void Burn(float DeltaSeconds);
-	/** What the player's own game makes of the tank: the warning, the sound of filling up, and hands that do nothing while the robot sleeps. */
+	/** What the player's own game makes of the tank: the warning, and hands that do nothing while the robot sleeps. */
 	void WatchFuel(float DeltaSeconds);
+	/** Tells the player when the head lamp fades, and when its battery is empty. */
+	void WatchLamp();
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UCameraComponent> Camera;
@@ -307,6 +329,9 @@ private:
 	TObjectPtr<AKraterVendor> Vendor;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGearShop> GearShop;
+	/** By their EKraterStation. */
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterStation> Stations[EKraterStation::Count];
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> Keys;
 	UPROPERTY(Transient)
@@ -327,6 +352,11 @@ private:
 	/** The host's game counts it, and the player's own shows it: only that one has the ground and the word of the crew's tank for sure. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterFuel Fuel;
+	UPROPERTY(SaveGame, Replicated)
+	FKraterBattery Battery;
+	/** A bit for each EKraterStation that is plugged in. */
+	UPROPERTY(Replicated)
+	uint8 Filling = 0;
 	/** Kilos a second going into the furnace, or zero. */
 	UPROPERTY(Replicated)
 	double Selling = 0;
@@ -376,9 +406,8 @@ private:
 	/** Seconds until the next warning about the tank, and whether this one has been told in words. */
 	float WarnTime = 0;
 	bool bWarned = false;
-	/** How full the tank was a frame ago, and whether it is heard filling up. */
-	float LastFull = 1;
-	bool bFilling = false;
+	/** How full the head lamp's battery was a frame ago. */
+	float LastCharge = 1;
 
 	float Volume = 1;
 	bool bMuted = false;

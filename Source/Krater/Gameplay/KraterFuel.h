@@ -7,7 +7,7 @@ class UKraterTuning;
 
 /**
  * A player's tank: how full it is, and what becomes of a robot whose tank is empty.
- * It burns under the crater floor, faster the deeper one is and with the jetpack, and fills up by itself above.
+ * It burns under the crater floor, faster the deeper one is and with the jetpack. FKraterStationPower fills it up.
  * Implements docs/superpowers/specs/2026-12-26-fuel-design.md.
  */
 USTRUCT()
@@ -27,7 +27,7 @@ struct FKraterFuel
 	/** How dark it is before the eyes of a player whose robot ran dry, from 0 to 1. */
 	float GetDark(const UKraterTuning& Tune) const;
 
-	/** Lets time go by at a depth in metres, with this many units in a full tank. True at the moment when a robot that ran dry has to be taken home: it is as dark as it gets, and the tank is full again. */
+	/** Lets time go by at a depth in metres, with this many units in a full tank. True at the moment when a robot that ran dry has to be taken home: it is as dark as it gets. The tank stays empty. */
 	bool Step(float Depth, bool bJets, double Tank, const UKraterTuning& Tune, float DeltaSeconds);
 
 	/** Units that burn in a second. */

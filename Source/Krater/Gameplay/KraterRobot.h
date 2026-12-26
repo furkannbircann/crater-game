@@ -39,6 +39,8 @@ public:
 	FTransform Handles[2];
 	/** How hard the jetpack burns, from 0 to 1. */
 	float Jet = 0;
+	/** How bright its lamp is, from 0 to 1. */
+	float Lamp = 1;
 	/** Where it is seen from, in the world: its flames turn to that. */
 	FVector Eye = FVector::ZeroVector;
 
@@ -63,4 +65,11 @@ private:
 	TObjectPtr<UStaticMesh> Sheet;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> FirePaint;
+	/** What the glass of its lamp is made of while that is not at its brightest. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> GlassPaint;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Glass;
+	/** The material of its model whose name ends in Lamp, or none. */
+	int32 GlassSlot = INDEX_NONE;
 };

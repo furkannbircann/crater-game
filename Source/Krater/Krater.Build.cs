@@ -23,6 +23,7 @@ public class Krater : ModuleRules
 			"DeveloperSettings",
 			"ApplicationCore",
 			"ProceduralMeshComponent",
+			"CableComponent",
 			"MeshDescription",
 			"StaticMeshDescription"
 		});

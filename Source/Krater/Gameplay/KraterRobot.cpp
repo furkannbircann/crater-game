@@ -21,8 +21,10 @@ UKraterRobot::UKraterRobot()
 	SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Fire(TEXT("/Game/Krater/Effects/M_Fire.M_Fire"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Dim(TEXT("/Game/Krater/Effects/M_LampGlass.M_LampGlass"));
 	Sheet = Plane.Object;
 	FirePaint = Fire.Object;
+	GlassPaint = Dim.Object;
 }
 
 USkeletalMesh* UKraterRobot::FindDesign(int32 Design)
@@ -46,7 +48,10 @@ void UKraterRobot::Wear(int32 Design)
 		UE_LOG(LogKrater, Error, TEXT("Robot design %d cannot be worn: %s"), Design, Model ? TEXT("a bone is missing") : TEXT("there is no model"));
 		return;
 	}
+	EmptyOverrideMaterials();
 	SetSkinnedAssetAndUpdate(Model);
+	GlassSlot = GetMaterialSlotNames().IndexOfByPredicate([](const FName& Slot) { return Slot.ToString().EndsWith(TEXT("Lamp")); });
+	Glass = UMaterialInstanceDynamic::Create(GlassPaint, this);
 	const FReferenceSkeleton& Bones = Model->GetRefSkeleton();
 	for (int32 N = 0; N < EKraterBone::Count; N++)
 	{
@@ -89,6 +94,11 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 	if (!bReady)
 	{
 		return;
+	}
+	if (GlassSlot != INDEX_NONE)
+	{
+		Glass->SetScalarParameterValue(TEXT("Glow"), Lamp);
+		SetMaterial(GlassSlot, Lamp < 1 ? Glass.Get() : nullptr); // at its brightest it is the design's own
 	}
 	Motion.Place = GetComponentLocation();
 	Motion.Yaw = GetComponentRotation().Yaw;

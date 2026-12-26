@@ -178,7 +178,7 @@ FText SKraterCheats::Describe(int32 Cheat) const
 	{
 	case EKraterCheat::Money: return LOCTEXT("MoneyDoes", "Alırken para eksilmez.");
 	case EKraterCheat::Bag: return LOCTEXT("BagDoes", "İstediğin kadar taşırsın.");
-	case EKraterCheat::Fuel: return LOCTEXT("FuelDoes", "Herkesin tankı dolu kalır.");
+	case EKraterCheat::Fuel: return LOCTEXT("FuelDoes", "Herkesin tankı ve kafa fenerinin pili dolu kalır.");
 	case EKraterCheat::Tool: return LOCTEXT("ToolDoes", "Her katmanı büyük ve hızlı kazar.");
 	case EKraterCheat::Speed: return FText::Format(LOCTEXT("SpeedDoes", "Bütün makineler {0} kat hızlı çalışır."), Tune.CheatSpeed);
 	case EKraterCheat::GiveMoney: return FText::Format(LOCTEXT("GiveMoneyDoes", "Her basışta {0} para."), Amount(Tune.CheatMoney));

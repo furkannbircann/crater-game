@@ -12,13 +12,10 @@ bool FKraterFuel::Step(float Depth, bool bJets, double Tank, const UKraterTuning
 	{
 		const float Half = Tune.FuelSleep / 2, Was = Sleep;
 		Sleep = FMath::Max(0.f, Sleep - DeltaSeconds);
-		const bool bHome = Was > Half && Sleep <= Half;
-		Full = bHome ? 1 : Full;
-		return bHome;
+		return Was > Half && Sleep <= Half;
 	}
 	if (Depth <= Tune.FuelBelow)
 	{
-		Full = FMath::Min(1.f, Full + DeltaSeconds / Tune.FuelFill);
 		return false;
 	}
 	Full = FMath::Max(0.0, Full - Rate(Depth, bJets, Tune) * DeltaSeconds / Tank);
