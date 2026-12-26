@@ -32,7 +32,7 @@ void AKraterKeeper::Remember(const AKraterPitController& Friend)
 	const AKraterDigger* Digger = Friend.GetPawn<AKraterDigger>();
 	if (Digger && !Friend.Who.IsEmpty())
 	{
-		Friends.Add(Friend.Who, { Digger->GetBag(), Digger->GetActorLocation(), Friend.GetControlRotation() });
+		Friends.Add(Friend.Who, { Digger->GetBag(), Digger->GetActorLocation(), Friend.GetControlRotation(), Digger->GetFuel() });
 	}
 }
 

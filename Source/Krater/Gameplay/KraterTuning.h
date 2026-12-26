@@ -169,9 +169,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
 	float SaleStep = 0.2f;
 
-	/** Prices of the tool, the bag, the jetpack, the furnace, and the levels of the hoist, the belt, the shaker, the automatic drill and the mole. */
+	/** How many times more the fuel tank holds with each level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
+	float FuelStep = 1.35f;
+
+	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, and of the fuel tank. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 } };
+	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.6f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
@@ -344,6 +348,49 @@ public:
 	/** How near the furnace the bag can be emptied. */
 	UPROPERTY(Config, EditAnywhere, Category = "Bag")
 	float FurnaceReach = 4.1f;
+
+	/** Units the fuel tank holds at level 1. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 1))
+	float FuelCap = 100.f;
+
+	/** Units that burn in a second right under the crater floor, the share more for each metre down, and what the jetpack burns on top of that. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0))
+	float FuelUse = 0.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0))
+	float FuelDepth = 0.08f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0))
+	float FuelJet = 5.f;
+
+	/** Metres under the crater floor where it begins to burn. Above, the tank fills up. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.5))
+	float FuelBelow = 1.f;
+
+	/** Seconds that an empty tank takes to fill up. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.1))
+	float FuelFill = 2.f;
+
+	/** Seconds that a robot without fuel sleeps, and the share of its bag that it loses. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.5))
+	float FuelSleep = 2.4f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0, ClampMax = 1))
+	float FuelLost = 0.5f;
+
+	/** The warning comes when there is only this many times what the way straight up takes, and this share of the tank on top. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 1))
+	float FuelSpare = 1.25f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0, ClampMax = 0.5))
+	float FuelReserve = 0.05f;
+
+	/** Seconds between two warnings, when it is just enough and when there is nothing left. */
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 1))
+	float FuelPause = 8.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0.6))
+	float FuelPauseLast = 1.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float Walk = 5.2f;

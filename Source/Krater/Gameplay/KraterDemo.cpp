@@ -320,6 +320,11 @@ void AKraterDemo::Play()
 		PlayCheats();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterFuel")))
+	{
+		PlayFuel();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
 	{
 		PlayWork();
@@ -745,12 +750,12 @@ void AKraterDemo::PlayCheats()
 			Next(TEXT("the word"));
 		}
 		break;
-	case 2: // all that stays on, with the keys, and the levels beside the last of them
-		Press({ EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Right, EKeys::Enter }, 0.5f);
-		ShootAt(4, TEXT("on"));
-		if (StepTime > 5)
+	case 2: // all that stays on, with the keys, and the levels beside the last but one of them
+		Press({ EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Up, EKeys::Right, EKeys::Enter }, 0.5f);
+		ShootAt(4.5f, TEXT("on"));
+		if (StepTime > 5.5f)
 		{
-			Check(TEXT("all four are on"), !MakeArrayView(Crew.bCheat).Contains(0));
+			Check(TEXT("all five are on"), !MakeArrayView(Crew.bCheat).Contains(0));
 			Check(TEXT("the levels are at the top"), Crew.Upgrades.Level[EKraterUpgrade::Tool] == FKraterUpgrades::Top(EKraterUpgrade::Tool, *GetDefault<UKraterTuning>()));
 			Check(TEXT("the dig before that is kept"), Aside.IsSet());
 			Next(TEXT("keys"));
@@ -849,6 +854,130 @@ void AKraterDemo::PlayCheats()
 }
 
 /** Digs with every tool in turn from the one in the hand, each on ground of its own. Needs a bag that does not fill. */
+/** Goes down with little fuel, is warned, runs dry, wakes at the furnace, and buys a bigger tank. */
+void AKraterDemo::PlayFuel()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const auto Fill = [this](float Full)
+	{
+		FKraterFuel Fuel;
+		Fuel.Full = Full;
+		Digger->SetFuel(Fuel);
+	};
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FKraterFuel& Fuel = Digger->GetFuel();
+	switch (Step)
+	{
+	case 0: // a shaft to stand in, thirty metres down
+		Look(90, -20);
+		ShootAt(6, TEXT("full"));
+		if (StepTime > 7)
+		{
+			Check(TEXT("full at the start, and nothing to fly back"), Fuel.Full == 1 && Digger->GetWayHome() == 0);
+			for (double Z = -1; Z > -30; Z -= 1.5)
+			{
+				Digger->GetGround()->Dig({ FVector(0, -12, Z), 2.6f, EKraterLayer::VoidGlass });
+			}
+			Crew.Upgrades.Level[EKraterUpgrade::Tool] = 6; // breaks what is down there
+			Next(TEXT("start"));
+			Put(FVector(0, -1200, -2900));
+			Fill(0.9f);
+		}
+		break;
+	case 1: // enough, with the way home marked
+		Look(90, 10);
+		ShootAt(2, TEXT("enough"));
+		if (StepTime > 3.2f)
+		{
+			Check(TEXT("enough for the way home"), Fuel.Full > Digger->GetWayHome() && Digger->GetWayHome() > 0.2f && Digger->GetNotice().IsEmpty());
+			Next(TEXT("enough"));
+			Fill(Digger->GetWayHome() + 0.01f);
+		}
+		break;
+	case 2: // the warning, some seconds of digging, and up from there in time
+		Look(90, -40);
+		Hold(EKeys::LeftMouseButton, StepTime > 0.3f && StepTime < 2.5f);
+		ShootAt(2.2f, TEXT("warned"));
+		if (StepTime > 2.6f)
+		{
+			Hold(EKeys::SpaceBar, Digger->GetDepth() > 0.5f);
+			Look(90, 60);
+		}
+		if (StepTime > 3 && Digger->GetDepth() < 0.5f)
+		{
+			Hold(EKeys::SpaceBar, false);
+			Check(TEXT("who turns back at the warning gets out"), !Fuel.IsOut() && Fuel.Full > 0);
+			Next(*FString::Printf(TEXT("out with %.0f %% left"), Fuel.Full * 100));
+			Put(FVector(0, -2390, 110));
+		}
+		else if (StepTime > 25)
+		{
+			Check(TEXT("who turns back at the warning gets out"), false);
+			Step = Over;
+		}
+		break;
+	case 3: // it fills up by itself
+		ShootAt(0.25f, TEXT("filling"));
+		if (StepTime > 3)
+		{
+			Check(TEXT("full again above"), Fuel.Full == 1);
+			Next(TEXT("filled"));
+			Put(FVector(0, -1200, -2900));
+			Fill(0.03f);
+		}
+		break;
+	case 4: // and dry, with the keys held down
+	{
+		Look(90, -40);
+		Hold(EKeys::LeftMouseButton, !Fuel.IsOut());
+		ShootAt(1, TEXT("almost-empty"));
+		if (Fuel.IsOut())
+		{
+			BagWas = Digger->GetBag().Kg;
+			Next(TEXT("dry"));
+		}
+		break;
+	}
+	case 5:
+		Hold(EKeys::W, StepTime < 0.6f); // nothing comes of it
+		ShootAt(0.35f, TEXT("lamp-out"));
+		if (!Fuel.IsOut())
+		{
+			Check(TEXT("half of the bag is gone"), BagWas > 1 && FMath::IsNearlyEqual(Digger->GetBag().Kg, BagWas / 2, 0.1));
+			Check(TEXT("at the furnace"), Digger->GetFurnaceInReach() != nullptr);
+			Next(TEXT("woke"));
+		}
+		break;
+	case 6: // the hands work again
+		ShootAt(0.6f, TEXT("awake"));
+		Press({ EKeys::E }, 2);
+		if (StepTime > 4)
+		{
+			Check(TEXT("the rest is sold"), Digger->GetBag().Kg == 0);
+			Next(TEXT("sold"));
+			Put(FVector(600, -2900, 90));
+			Crew.Money = 200;
+		}
+		break;
+	case 7:
+		Look(-90, 0);
+		Press({ EKeys::E }, 0.5f);
+		if (StepTime > 2) { Press({ EKeys::Invalid, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Right }, 1.75f); } // the fourth of the list
+		ShootAt(4, TEXT("bench"));
+		if (StepTime > 5) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Enter }, 3.75f); }
+		ShootAt(6, TEXT("bought"));
+		if (StepTime > 7)
+		{
+			Check(TEXT("a bigger tank"), Crew.Upgrades.Level[EKraterUpgrade::Tank] == 2 && Crew.Money == 20);
+			Next(TEXT("bench"));
+			Step = Over;
+		}
+		break;
+	default:
+		Step = Over;
+	}
+}
+
 void AKraterDemo::PlayTools()
 {
 	int32& Tool = GetWorld()->GetGameStateChecked<AKraterGameState>()->Upgrades.Level[EKraterUpgrade::Tool];

@@ -21,6 +21,7 @@ class AKraterDigger;
  * -KraterRobot films a player as the others see it: walking, turning, flying, and digging with three tools. -KraterDesign=<number> puts on another design.
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterCheats with -KraterSave=<name> types the word for the cheats, uses their screen, leaves for the dig before them and for a new one, and says what went wrong.
+ * -KraterFuel digs far down on the last of a tank, is warned, runs dry, wakes at the furnace, and buys a bigger tank: it says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
 UCLASS()
@@ -72,6 +73,7 @@ private:
 	void PlayTools();
 	void PlayTaps();
 	void PlayCheats();
+	void PlayFuel();
 	void PlayFriends();
 	void PlayWork();
 	void PlayRobot();

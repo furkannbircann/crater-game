@@ -81,6 +81,7 @@ bool FKraterCoopTempoTest::RunTest(const FString& Parameters)
 #include "KraterBelt.h"
 #include "KraterBuilder.h"
 #include "KraterCheats.h"
+#include "KraterFuel.h"
 #include "KraterFurnace.h"
 #include "KraterGuest.h"
 #include "KraterParty.h"
@@ -601,6 +602,132 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(IsTrue(Host[0] - Host.Last() > 100, FString::Printf(TEXT("%.0f cm down"), Host[0] - Host.Last())));
 			ASSERT_THAT(IsTrue(Jolts <= 1, FString::Printf(TEXT("%d jolts"), Jolts))); // the first bite is no deeper than a stair, which the legs take at once
 		});
+	}
+
+	/** A hollow twelve metres under the claim with the friend in it, and this much in their tank. */
+	void PutFriendBelow(float Full)
+	{
+		static const FVector Hollow(2, -14, -12);
+		ThenAllAreIn().ThenServer(TEXT("A hollow far down"), [this](FGame& Game)
+		{
+			Game.Ground().Dig({ Hollow, 3, EKraterLayer::VoidGlass });
+			Number = Game.Number();
+		})
+		.UntilClient(TEXT("It is in the friend's game too"), 0, [this](FGame& Friend) { return Friend.Number() == Number; });
+		PutFriend(Hollow * 100, FRotator(0, 0, 0));
+		Network.ThenServer([Full](FGame& Game)
+		{
+			FKraterFuel Fuel;
+			Fuel.Full = Full;
+			Game.Digger(false)->SetFuel(Fuel);
+			FKraterLoad Bag;
+			Bag.Kg = 40;
+			Game.Digger(false)->SetBag(Bag);
+		});
+	}
+
+	TEST_METHOD(EachBurnsTheirOwnFuelAndTheJetpackMore)
+	{
+		PutFriendBelow(0.9f);
+		Network.UntilClient(TEXT("They stand there"), 0, [this](FGame& Friend) { return Wait(Friend, 1); })
+		.ThenServer([this](FGame& Game) { Place.X = Game.Digger(false)->GetFuel().Full; Until = 0; })
+		.UntilServer([this](FGame& Game) { return Wait(Game, 1); })
+		.ThenServer(TEXT("The host's game has burned some of it"), [this](FGame& Game)
+		{
+			Place.Y = Game.Digger(false)->GetFuel().Full;
+			ASSERT_THAT(IsTrue(Place.Y < Place.X, FString::Printf(TEXT("%.4f and before that %.4f"), Place.Y, Place.X)));
+			ASSERT_THAT(IsNear(1.f, Game.Digger()->GetFuel().Full, 0.0001f));
+		})
+		.ThenClient(TEXT("They fly"), 0, [this](FGame& Friend) { Friend.Digger()->SetJumping(true); Until = 0; })
+		.UntilServer(TEXT("The host's game hears of it"), [](FGame& Game) { return Game.Digger(false)->GetLegs().IsJetting(); })
+		.ThenServer([this](FGame& Game) { Place.Z = Game.Digger(false)->GetFuel().Full; })
+		.UntilServer([this](FGame& Game) { return Wait(Game, 1); })
+		.ThenServer(TEXT("That burns much more"), [this](FGame& Game)
+		{
+			const double Flying = Place.Z - Game.Digger(false)->GetFuel().Full, Standing = Place.X - Place.Y;
+			ASSERT_THAT(IsTrue(Flying > Standing * 3, FString::Printf(TEXT("%.4f and standing %.4f"), Flying, Standing)));
+			Place.X = Game.Digger(false)->GetFuel().Full;
+		})
+		.ThenClient(TEXT("Their own game shows it"), 0, [this](FGame& Friend)
+		{
+			Friend.Digger()->SetJumping(false);
+			ASSERT_THAT(IsNear(Place.X, double(Friend.Digger()->GetFuel().Full), 0.02));
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetWayHome() > 0, TEXT("and what the way home takes")));
+		});
+	}
+
+	TEST_METHOD(AFriendWhoRunsDryIsBroughtHomeAndStaysThere)
+	{
+		PutFriendBelow(0.02f);
+		Network.ThenClient(TEXT("They dig, with a screen open"), 0, [this](FGame& Friend)
+		{
+			Friend.Digger()->SetDigging(true);
+			Friend.Digger()->StepUp(EKraterShop::Friends);
+			Until = 0;
+		})
+		.UntilClient(TEXT("They run dry"), 0, [](FGame& Friend) { return Friend.Digger()->GetFuel().IsOut(); })
+		.UntilClient(0, [this](FGame& Friend) { return Wait(Friend, 0.3); })
+		.ThenClient(TEXT("Their hands do nothing"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsFalse(Friend.Digger()->InputEnabled()));
+			ASSERT_THAT(IsFalse(Friend.Digger()->GetLegs().Does(EKraterDoing::Digs)));
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetShop() == EKraterShop::None));
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetDepth() > 8));
+		})
+		.UntilClient(TEXT("They wake"), 0, [](FGame& Friend) { return !Friend.Digger()->GetFuel().IsOut(); })
+		.ThenClient(TEXT("In front of the furnace, with half of the bag"), 0, [this](FGame& Friend)
+		{
+			AKraterDigger* Digger = Friend.Digger();
+			Place = Digger->GetActorLocation();
+			ASSERT_THAT(IsTrue(Digger->GetDepth() == 0 && Digger->GetFurnaceInReach() != nullptr, Place.ToString()));
+			ASSERT_THAT(IsNear(90.0, FRotator::NormalizeAxis(Digger->GetControlRotation().Yaw) * -1, 25.0));
+			ASSERT_THAT(IsNear(1.f, Digger->GetFuel().Full, 0.0001f));
+			ASSERT_THAT(IsNear(20.0, Digger->GetBag().Kg, 0.01));
+			Until = 0;
+		})
+		.UntilClient(TEXT("They walk on from there"), 0, [this](FGame& Friend) { return Walk(Friend.Digger()); })
+		.ThenClient(0, [this](FGame& Friend)
+		{
+			const double Way = FVector::Dist2D(Friend.Digger()->GetActorLocation(), Place);
+			ASSERT_THAT(IsTrue(Friend.Digger()->InputEnabled()));
+			ASSERT_THAT(IsTrue(Way > 200 && Way < 800, FString::Printf(TEXT("%.0f cm"), Way)));
+			Place = Friend.Digger()->GetActorLocation();
+		})
+		.ThenServer(TEXT("The host sees them there"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(FVector::Dist(Game.Digger(false)->GetActorLocation(), Place) < 20, Game.Digger(false)->GetActorLocation().ToString()));
+			ASSERT_THAT(IsNear(1.f, Game.Digger()->GetFuel().Full, 0.0001f));
+		});
+	}
+
+	TEST_METHOD(TwoWhoRunDryTogetherWakeBesideEachOther)
+	{
+		PutFriendBelow(0.001f);
+		Network.ThenServer(TEXT("The host is down there too"), [this](FGame& Game)
+		{
+			Game.Digger()->SetActorLocation(Game.Digger(false)->GetActorLocation() + FVector(120, 0, 0), false, nullptr, ETeleportType::TeleportPhysics);
+			Game.Digger()->SetFuel(Game.Digger(false)->GetFuel());
+			Place.X = MAX_dbl;
+		})
+		.UntilServer(TEXT("Both run dry"), [](FGame& Game) { return Game.Digger()->GetFuel().IsOut() && Game.Digger(false)->GetFuel().IsOut(); })
+		.UntilServer(TEXT("Both wake"), [this](FGame& Game)
+		{
+			if (Game.Digger()->GetDepth() == 0 && Game.Digger(false)->GetDepth() == 0)
+			{
+				Place.X = FMath::Min(Place.X, FVector::Dist2D(Game.Digger()->GetActorLocation(), Game.Digger(false)->GetActorLocation()));
+			}
+			return !Game.Digger()->GetFuel().IsOut() && !Game.Digger(false)->GetFuel().IsOut();
+		})
+		.UntilServer([this](FGame& Game) { return Wait(Game, 1); })
+		.ThenServer(TEXT("Each has a place"), [this](FGame& Game)
+		{
+			const FVector One = Game.Digger()->GetActorLocation(), Other = Game.Digger(false)->GetActorLocation();
+			ASSERT_THAT(IsTrue(Game.Digger()->GetFurnaceInReach() && Game.Digger(false)->GetFurnaceInReach()));
+			ASSERT_THAT(IsTrue(Place.X >= GetDefault<UKraterTuning>()->BodyRadius * 200 - 1 && Place.X < 1000, FString::Printf(TEXT("%.0f cm apart at the nearest"), Place.X)));
+			ASSERT_THAT(IsTrue(FMath::Abs(One.Z - Other.Z) < 50, TEXT("side by side and not on top")));
+			Place = Other;
+		})
+		.ThenClient(TEXT("The friend is there in their own game"), 0, [this](FGame& Friend) { ASSERT_THAT(IsTrue(FVector::Dist(Friend.Digger()->GetActorLocation(), Place) < 20, Friend.Digger()->GetActorLocation().ToString())); });
 	}
 
 	TEST_METHOD(AFriendSellsForTheWholeCrew)

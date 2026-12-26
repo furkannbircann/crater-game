@@ -90,6 +90,7 @@ void AKraterPitGameMode::Welcome(AKraterPitController& Friend, const FString& Wh
 		return;
 	}
 	Digger->SetBag(Had->Bag);
+	Digger->SetFuel(Had->Fuel);
 	if (Digger->TeleportTo(Had->Place, FRotator(0, Had->View.Yaw, 0))) // or they stay at the start: something stands there now
 	{
 		Friend.SetControlRotation(Had->View);

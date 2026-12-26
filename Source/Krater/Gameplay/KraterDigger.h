@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "KraterField.h"
+#include "KraterFuel.h"
 #include "KraterMoleWork.h"
 #include "KraterDigger.generated.h"
 
@@ -135,6 +136,13 @@ public:
 	const FKraterLoad& GetBag() const { return Bag; }
 	/** Gives back what was in it. Only for the host's game. */
 	void SetBag(const FKraterLoad& Load) { Bag = Load; }
+	const FKraterFuel& GetFuel() const { return Fuel; }
+	/** Gives back what was in the tank. Only for the host's game. */
+	void SetFuel(const FKraterFuel& Tank) { Fuel = Tank; }
+	/** The share of the tank that the way straight up takes from here, with some to spare, or zero where nothing burns. */
+	float GetWayHome() const;
+	/** Puts the player between the furnace and the claim, where nobody can dig. Only for the host's game. */
+	void GoHome();
 	/** The furnace, when the bag can be emptied into it from here. */
 	AKraterFurnace* GetFurnaceInReach() const;
 	/** Kilos the bag holds. */
@@ -243,6 +251,10 @@ private:
 	void ChangeVolume(float Step);
 	/** Runs the sounds of the tool, the jetpack, the boots and the place around. */
 	void Sound(float DeltaSeconds);
+	/** Lets the tank burn or fill up, and takes home who ran dry. Only in the host's game. */
+	void Burn(float DeltaSeconds);
+	/** What the player's own game makes of the tank: the warning, the sound of filling up, and hands that do nothing while the robot sleeps. */
+	void WatchFuel(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UCameraComponent> Camera;
@@ -286,6 +298,9 @@ private:
 
 	UPROPERTY(SaveGame, Replicated)
 	FKraterLoad Bag;
+	/** The host's game counts it, and the player's own shows it: only that one has the ground and the word of the crew's tank for sure. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterFuel Fuel;
 	/** Kilos a second going into the furnace, or zero. */
 	UPROPERTY(Replicated)
 	double Selling = 0;
@@ -331,6 +346,13 @@ private:
 	FString Notice;
 	float NoticeTime = 0;
 	bool bNoticeBad = false;
+
+	/** Seconds until the next warning about the tank, and whether this one has been told in words. */
+	float WarnTime = 0;
+	bool bWarned = false;
+	/** How full the tank was a frame ago, and whether it is heard filling up. */
+	float LastFull = 1;
+	bool bFilling = false;
 
 	float Volume = 1;
 	bool bMuted = false;

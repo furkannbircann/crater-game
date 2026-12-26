@@ -38,6 +38,8 @@ namespace
 	constexpr float Quiet = 0.25f;
 	/** Seconds that the word of a machine just bought may take to a friend's game. */
 	constexpr float WordTime = 2;
+	/** How full a tank may be for its filling to be heard: a few drops are not worth a sound that comes at every way up. */
+	constexpr float HeardBelow = 0.75f;
 	/** How many steps of a mole's tunnels go into one message, about 10 KB, and the seconds until a friend's game asks for more. */
 	constexpr int32 TunnelPiece = 256;
 	constexpr float TunnelsAgain = 0.5f;
@@ -382,6 +384,8 @@ void AKraterDigger::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Sell(DeltaSeconds);
+	Burn(DeltaSeconds);
+	Lamp->SetVisibility(!Fuel.IsOut());
 	const bool bOwn = IsLocallyControlled();
 	if (!Ground || (!bOwn && GetLocalRole() == ROLE_AutonomousProxy)) // the player's own body comes a moment before the player does
 	{
@@ -452,6 +456,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	{
 		Notice.Reset();
 	}
+	WatchFuel(DeltaSeconds);
 	if ((Shop == EKraterShop::Bench && !GetBenchInReach()) || (Shop == EKraterShop::Machines && !GetVendorInReach()))
 	{
 		LeaveShop();
@@ -485,6 +490,76 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	{
 		ServerBite(Eye, Way);
 	}
+}
+
+void AKraterDigger::Burn(float DeltaSeconds)
+{
+	if (!HasAuthority() || !Ground)
+	{
+		return;
+	}
+	if (Crew().bCheat[EKraterCheat::Fuel])
+	{
+		Fuel = FKraterFuel();
+		return;
+	}
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const bool bWasOut = Fuel.IsOut();
+	if (Fuel.Step(GetDepth(), GetLegs().IsJetting(), Crew().Give(EKraterUpgrade::Tank), Tune, DeltaSeconds))
+	{
+		Bag.Take(Bag.Kg * Tune.FuelLost);
+		GoHome();
+	}
+	else if (Fuel.IsOut() && !bWasOut)
+	{
+		MulticastPlay(uint8(EKraterSound::PowerDown), 1, 1);
+	}
+}
+
+void AKraterDigger::WatchFuel(float DeltaSeconds)
+{
+	if (Fuel.IsOut() == InputEnabled()) // since the last frame it ran dry, or woke
+	{
+		if (Fuel.IsOut())
+		{
+			if (Shop != EKraterShop::None)
+			{
+				LeaveShop();
+			}
+			Builder->PutAway();
+			StopJumping();
+			GetLegs().Doing = 0; // the keys that are held now are not heard to come up
+			DisableInput(nullptr);
+		}
+		else
+		{
+			EnableInput(nullptr);
+			Say(Bag.Kg > 0 ? TEXT("Yakıtın bitti: yükünün yarısı çukurda kaldı") : TEXT("Yakıtın bitti: tankın yeniden dolu"), true, 4);
+		}
+	}
+
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const float Home = GetWayHome();
+	const bool bLow = Fuel.Full < Home && !Fuel.IsOut();
+	WarnTime -= DeltaSeconds;
+	if (bLow && WarnTime <= 0)
+	{
+		Ears->Play(EKraterSound::Reserve);
+		WarnTime = FKraterFuel::Pause(Fuel.Full, Home, Tune);
+		if (!bWarned)
+		{
+			Say(Home < 1 ? TEXT("Yakıt azaldı: yukarı dön") : TEXT("Tankın bu derinlik için küçük: tezgâhtan büyüt"), false, 4);
+		}
+	}
+	bWarned = bLow || (bWarned && WarnTime > 0);
+
+	if (Fuel.Full > LastFull && LastFull < HeardBelow && !bFilling)
+	{
+		bFilling = true;
+		Ears->Play(EKraterSound::Refuel);
+	}
+	bFilling &= Fuel.Full >= LastFull && Fuel.Full < 1;
+	LastFull = Fuel.Full;
 }
 
 void AKraterDigger::ServerSell_Implementation()
@@ -617,7 +692,7 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
 	FVector Hit;
 	bCutting = false;
-	if (!Ground || !Ground->Aim(Eye, Way, Tune.Reach, Hit))
+	if (!Ground || Fuel.IsOut() || !Ground->Aim(Eye, Way, Tune.Reach, Hit))
 	{
 		return false;
 	}
@@ -740,6 +815,26 @@ AKraterGameState& AKraterDigger::Crew() const
 	return *GetWorld()->GetGameStateChecked<AKraterGameState>();
 }
 
+float AKraterDigger::GetWayHome() const
+{
+	return Crew().bCheat[EKraterCheat::Fuel] ? 0 : FKraterFuel::WayHome(GetDepth(), Crew().Give(EKraterUpgrade::Tank), Crew().Give(EKraterUpgrade::Jet), *GetDefault<UKraterTuning>());
+}
+
+void AKraterDigger::GoHome()
+{
+	const FVector Home = Ground->GetActorTransform().TransformPosition(FVector(0, -2390, 110));
+	const FRotator Way = Furnace ? FRotator(0, (Furnace->GetActorLocation() - Home).Rotation().Yaw, 0) : GetActorRotation();
+	GetLegs().StopMovementImmediately();
+	if (!TeleportTo(Home, Way)) // beside whoever stands there
+	{
+		SetActorLocation(Home, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	if (APlayerController* Player = Cast<APlayerController>(GetController()))
+	{
+		Player->ClientSetRotation(Way);
+	}
+}
+
 double AKraterDigger::GetBagCap() const
 {
 	return Crew().bCheat[EKraterCheat::Bag] ? UE_BIG_NUMBER : Crew().Give(EKraterUpgrade::Bag);
@@ -779,6 +874,10 @@ void AKraterDigger::Use()
 
 void AKraterDigger::StepUp(EKraterShop To)
 {
+	if (Fuel.IsOut())
+	{
+		return;
+	}
 	Shop = To;
 	Ears->Play(EKraterSound::Click);
 	SetDigging(false);
@@ -951,7 +1050,7 @@ bool AKraterDigger::Offer(int32 Thing, int32 From, bool bCan, EKraterSound Yes)
 bool AKraterDigger::Buy(int32 Kind)
 {
 	const int32 From = Crew().Upgrades.Level[Kind];
-	const EKraterShop Sells = Kind >= EKraterUpgrade::Hoist ? EKraterShop::Machines : EKraterShop::Bench;
+	const EKraterShop Sells = FKraterUpgrades::IsForMachine(Kind) ? EKraterShop::Machines : EKraterShop::Bench;
 	if (!Offer(Kind, From, Shop == Sells && Crew().Upgrades.CanBuy(Kind, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Buy))
 	{
 		return false;
@@ -975,7 +1074,7 @@ void AKraterDigger::ServerBuy_Implementation(int32 Kind, int32 From)
 	{
 		return;
 	}
-	const bool bHere = Kind >= EKraterUpgrade::Hoist ? GetVendorInReach() != nullptr : GetBenchInReach() != nullptr;
+	const bool bHere = FKraterUpgrades::IsForMachine(Kind) ? GetVendorInReach() != nullptr : GetBenchInReach() != nullptr;
 	Settle(!bHere ? TEXT("Daha yakına gel")
 		: Crew().Upgrades.Level[Kind] != From ? TEXT("Bu az önce alındı")
 		: !Crew().Upgrades.Buy(Kind, Crew().Purse(), *GetDefault<UKraterTuning>()) ? TEXT("Para az önce harcandı") : TEXT(""));

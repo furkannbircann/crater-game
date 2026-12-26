@@ -158,30 +158,32 @@ void UKraterCheats::Jump(int32 Layer) const
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	AKraterDigger& Digger = *GetDigger();
 	AKraterGround& Ground = *Digger.GetGround();
-	FVector To(0, -23.9, 1.1); // between the furnace and the claim, where nobody can dig
-	if (Layer > EKraterLayer::Dust)
-	{
-		const FKraterField& Field = Ground.GetField();
-		const FVector From = Ground.ToField(Digger.GetActorLocation());
-		const double Most = FKraterField::Edge - 2 * Tune.CheatHollow;
-		for (int32 N = 0; N < 500; N++) // from here round and round outwards, until there is a floor: a pit may have taken this layer away
-		{
-			const FVector Side = FVector(0.9 * FMath::Sqrt(double(N)), 0, 0).RotateAngleAxis(N * 137.5, FVector::UpVector);
-			To.X = FMath::Clamp(From.X + Side.X, -Most, Most);
-			To.Y = FMath::Clamp(From.Y + Side.Y, -Most, Most);
-			To.Z = Field.LayerTop(Layer, To.X, To.Y) - Tune.CheatDepth;
-			if (Field.Sample(To - FVector(0, 0, Tune.CheatHollow + 1)) > 0.5) // a metre of it to stand on
-			{
-				break;
-			}
-		}
-		const float Hard = Tune.LayerHardness.IsValidIndex(Layer) ? Tune.LayerHardness[Layer] : 1.f; // or the hollow would be smaller the harder the ground is
-		Ground.Dig({ To, Tune.CheatHollow / FMath::Max(Hard, 0.1f), EKraterLayer::VoidGlass }, true);
-	}
 	if (Digger.GetShop() != EKraterShop::None)
 	{
 		Digger.LeaveShop();
 	}
+	if (Layer <= EKraterLayer::Dust)
+	{
+		Digger.GoHome();
+		return;
+	}
+	FVector To;
+	const FKraterField& Field = Ground.GetField();
+	const FVector From = Ground.ToField(Digger.GetActorLocation());
+	const double Most = FKraterField::Edge - 2 * Tune.CheatHollow;
+	for (int32 N = 0; N < 500; N++) // from here round and round outwards, until there is a floor: a pit may have taken this layer away
+	{
+		const FVector Side = FVector(0.9 * FMath::Sqrt(double(N)), 0, 0).RotateAngleAxis(N * 137.5, FVector::UpVector);
+		To.X = FMath::Clamp(From.X + Side.X, -Most, Most);
+		To.Y = FMath::Clamp(From.Y + Side.Y, -Most, Most);
+		To.Z = Field.LayerTop(Layer, To.X, To.Y) - Tune.CheatDepth;
+		if (Field.Sample(To - FVector(0, 0, Tune.CheatHollow + 1)) > 0.5) // a metre of it to stand on
+		{
+			break;
+		}
+	}
+	const float Hard = Tune.LayerHardness.IsValidIndex(Layer) ? Tune.LayerHardness[Layer] : 1.f; // or the hollow would be smaller the harder the ground is
+	Ground.Dig({ To, Tune.CheatHollow / FMath::Max(Hard, 0.1f), EKraterLayer::VoidGlass }, true);
 	Digger.GetCharacterMovement()->StopMovementImmediately();
 	Digger.SetActorLocation(Ground.GetActorTransform().TransformPosition(To * 100), false, nullptr, ETeleportType::TeleportPhysics);
 }

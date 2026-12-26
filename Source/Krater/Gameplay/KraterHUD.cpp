@@ -295,9 +295,21 @@ void AKraterHUD::DrawHUD()
 	DrawRect(FLinearColor(0, 0, 0, 0.55f), Left, Top, Wide, Tall);
 	DrawRect(Full > 0.99f ? Orange : Mark, Left, Top, Wide * Full, Tall);
 
+	const FKraterFuel& Fuel = Digger->GetFuel();
+	const float Home = Digger->GetWayHome(), Beside = Left + Wide + 40 * Scale;
+	const bool bLow = Fuel.Full < Home, bLit = !bLow || FMath::Fmod(GetWorld()->GetTimeSeconds(), 1.f) < 0.65f;
+	Write(FString::Printf(TEXT("Yakıt  %%%d"), FMath::CeilToInt32(Fuel.Full * 100)), Beside, Top - 36 * Scale, Size(18), bLow ? FLinearColor(1, 0.62f, 0.2f) : Mark, false);
+	DrawRect(FLinearColor(0, 0, 0, 0.55f), Beside, Top, Wide, Tall);
+	DrawRect(bLow ? Orange * (bLit ? 1.f : 0.45f) : Mark, Beside, Top, Wide * Fuel.Full, Tall);
+	if (Home > 0) // what the way up takes
+	{
+		DrawRect(FLinearColor(0.02f, 0.01f, 0.015f), Beside + Wide * Home - Thick * 2, Top - 7 * Scale, Thick * 4, Tall + 14 * Scale);
+		DrawRect(Orange, Beside + Wide * Home - Thick, Top - 7 * Scale, Thick * 2, Tall + 14 * Scale);
+	}
+
 	if (Digger->IsUnderHoist())
 	{
-		Write(TEXT("Vinç menzilindesin"), Left + Wide + 40 * Scale, Top - 10 * Scale, Size(16), FLinearColor(0.35f, 1, 0.9f), false, true);
+		Write(TEXT("Vinç menzilindesin"), Beside + Wide + 40 * Scale, Top - 10 * Scale, Size(16), FLinearColor(0.35f, 1, 0.9f), false, true);
 	}
 
 	FString Prompt;
@@ -314,7 +326,7 @@ void AKraterHUD::DrawHUD()
 	}
 	else if (Digger->GetBenchInReach())
 	{
-		Prompt = TEXT("E   Tezgâh: alet, çanta, jetpack, fırın");
+		Prompt = TEXT("E   Tezgâh: alet, çanta, jetpack, yakıt tankı, fırın");
 	}
 	else if (Digger->GetVendorInReach())
 	{
@@ -353,6 +365,10 @@ void AKraterHUD::DrawHUD()
 	if (!Prompt.IsEmpty())
 	{
 		Write(Prompt, X, Canvas->ClipY * 0.8f, Size(20), Mark, true, true);
+	}
+	if (Fuel.IsOut())
+	{
+		DrawRect(FLinearColor(0, 0, 0, Fuel.GetDark(*GetDefault<UKraterTuning>())), 0, 0, Canvas->ClipX, Canvas->ClipY);
 	}
 	if (!Digger->GetNotice().IsEmpty())
 	{

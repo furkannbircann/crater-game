@@ -148,6 +148,7 @@ FText SKraterCheats::GetName(int32 Cheat)
 	{
 	case EKraterCheat::Money: return LOCTEXT("Money", "Sınırsız para");
 	case EKraterCheat::Bag: return LOCTEXT("Bag", "Dolmayan çanta");
+	case EKraterCheat::Fuel: return LOCTEXT("Fuel", "Bitmeyen yakıt");
 	case EKraterCheat::Tool: return LOCTEXT("Tool", "Süper kazma");
 	case EKraterCheat::Speed: return LOCTEXT("Speed", "Hızlı makineler");
 	case EKraterCheat::GiveMoney: return LOCTEXT("GiveMoney", "Para ver");
@@ -177,6 +178,7 @@ FText SKraterCheats::Describe(int32 Cheat) const
 	{
 	case EKraterCheat::Money: return LOCTEXT("MoneyDoes", "Alırken para eksilmez.");
 	case EKraterCheat::Bag: return LOCTEXT("BagDoes", "İstediğin kadar taşırsın.");
+	case EKraterCheat::Fuel: return LOCTEXT("FuelDoes", "Herkesin tankı dolu kalır.");
 	case EKraterCheat::Tool: return LOCTEXT("ToolDoes", "Her katmanı büyük ve hızlı kazar.");
 	case EKraterCheat::Speed: return FText::Format(LOCTEXT("SpeedDoes", "Bütün makineler {0} kat hızlı çalışır."), Tune.CheatSpeed);
 	case EKraterCheat::GiveMoney: return FText::Format(LOCTEXT("GiveMoneyDoes", "Her basışta {0} para."), Amount(Tune.CheatMoney));
@@ -190,7 +192,7 @@ FText SKraterCheats::Describe(int32 Cheat) const
 		return FText::Format(LOCTEXT("OpenLocksDoes", "Makineler satışa açılır: {0} / {1} açık."), Open, int32(EKraterMachine::Count));
 	}
 	case EKraterCheat::GiveMachines: return LOCTEXT("GiveMachinesDoes", "Kemerine gelir, 4 ile kur.");
-	case EKraterCheat::RaiseLevels: return LOCTEXT("RaiseLevelsDoes", "Alet, çanta, jetpack, fırın ve makineler.");
+	case EKraterCheat::RaiseLevels: return LOCTEXT("RaiseLevelsDoes", "Alet, çanta, jetpack, tank, fırın ve makineler.");
 	case EKraterCheat::SkipHours: return FText::Format(LOCTEXT("SkipHoursDoes", "Şimdi {0}."), FText::FromString(KraterText::Clock(Crew()->GetDay().Hour)));
 	case EKraterCheat::StartOver: return Aside ? LOCTEXT("StartOverAgain", "Yeni bir kazı başlar, önceki kazın durur.") : LOCTEXT("StartOverDoes", "Yeni bir kazı başlar, bu kazın saklanır.");
 	case EKraterCheat::GoBack: return Aside ? FText::Format(LOCTEXT("GoBackDoes", "{0} kaydı geri gelir."), FText::FromString(Aside->ToString(TEXT("%d.%m.%Y %H:%M")))) : LOCTEXT("GoBackTo", "Henüz hile kullanmadın.");

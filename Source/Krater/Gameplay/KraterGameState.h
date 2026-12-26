@@ -29,8 +29,8 @@ namespace EKraterCheat
 {
 	enum Type : int32
 	{
-		/** Buying costs nothing, the bag never fills, the tool breaks everything, the machines hurry. */
-		Money, Bag, Tool, Speed, Toggles,
+		/** Buying costs nothing, the bag never fills, the tank stays full, the tool breaks everything, the machines hurry. */
+		Money, Bag, Fuel, Tool, Speed, Toggles,
 		GiveMoney = Toggles, OpenLocks, GiveMachines, RaiseLevels, SkipHours, StartOver, GoBack,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass, Count

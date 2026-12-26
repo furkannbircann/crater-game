@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "KraterFuel.h"
 #include "KraterLoad.h"
 #include "KraterSave.h"
 #include "Tasks/Task.h"
@@ -23,6 +24,8 @@ struct FKraterFriend
 	FVector Place = FVector::ZeroVector;
 	UPROPERTY(SaveGame)
 	FRotator View = FRotator::ZeroRotator;
+	UPROPERTY(SaveGame)
+	FKraterFuel Fuel;
 };
 
 /**

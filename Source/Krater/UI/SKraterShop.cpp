@@ -53,6 +53,7 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		}));
 		Things.Add(Upgrade(EKraterUpgrade::Bag, LOCTEXT("Bag", "Çanta"), LOCTEXT("BagDoes", "Yukarı çıkmadan daha çok toprak ve kristal taşırsın."), [] { return int32(EKraterFigure::Bag); }));
 		Things.Add(Upgrade(EKraterUpgrade::Jet, LOCTEXT("Jet", "Jetpack"), LOCTEXT("JetDoes", "Çukurdan daha hızlı çıkarsın."), [] { return int32(EKraterFigure::Jet); }));
+		Things.Add(Upgrade(EKraterUpgrade::Tank, LOCTEXT("Tank", "Yakıt tankı"), LOCTEXT("TankDoes", "Çukurda daha uzun kalırsın. Yakıt derinde ve jetpackle daha hızlı biter, yukarıda kendiliğinden dolar."), [] { return int32(EKraterFigure::Tank); }));
 		Things.Add(Upgrade(EKraterUpgrade::Furnace, LOCTEXT("Furnace", "Fırın"), LOCTEXT("FurnaceDoes", "İçine attığın her yük daha pahalıya satılır."), [] { return int32(EKraterFigure::Furnace); }));
 	}
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
@@ -419,6 +420,11 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level)
 			{ LOCTEXT("MoleReaches", "Menzil"), FText::Format(LOCTEXT("Metres", "{0} m"), Decimal(Power.Reach)) },
 			{ LOCTEXT("MoleHolds", "Taşır"), FText::Format(LOCTEXT("Kilos", "{0} kg"), Amount(Power.Cap)) },
 			{ LOCTEXT("MoleDigs", "Kazma"), FText::Format(LOCTEXT("SlowSpeed", "{0} m/dk"), Decimal(Power.Dig * 60)) } };
+	}
+	case EKraterUpgrade::Tank:
+	{
+		const auto Lasts = [&](float Depth) { return FText::Format(LOCTEXT("Minutes", "{0} dk"), Decimal(Gives / FKraterFuel::Rate(Depth, false, Tune) / 60)); };
+		return { { LOCTEXT("TankNear", "10 m'de"), Lasts(10) }, { LOCTEXT("TankDeep", "40 m'de"), Lasts(40) } };
 	}
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };
