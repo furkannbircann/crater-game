@@ -8,6 +8,7 @@
 #include "KraterGuest.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterNest.h"
 #include "KraterShaker.h"
 #include "KraterTuning.h"
 #include "Krater.h"
@@ -167,6 +168,11 @@ void AKraterKeeper::Resume()
 			Gate->Start(Gate->GetStand());
 			Crew.Gates.Add(Gate);
 		}
+		else if (AKraterNest* Nest = Cast<AKraterNest>(Object))
+		{
+			Nest->Start(Nest->GetStand());
+			Crew.Nests.Add(Nest);
+		}
 	}
 	Save = FKraterSave();
 
@@ -209,6 +215,7 @@ TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 	All.Append(Crew.Bores);
 	All.Append(Crew.Moles);
 	All.Append(Crew.Gates);
+	All.Append(Crew.Nests);
 	TArray<FKraterCopy> Copies;
 	for (const UObject* Object : All)
 	{

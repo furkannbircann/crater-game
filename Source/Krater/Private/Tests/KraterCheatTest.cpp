@@ -134,6 +134,7 @@ bool FKraterCheatSpeedTest::RunTest(const FString& Parameters)
 			case EKraterMachine::Bore: Way[Machine] = Crew.Bores[0]->GetWork().Load.Kg; break;
 			case EKraterMachine::Mole: Way[Machine] = FMath::Abs(Crew.Moles[0]->GetWork().Driven); break;
 			case EKraterMachine::Gate: Way[Machine] = Crew.Gate.Stored; break;
+			case EKraterMachine::Nest: Way[Machine] = FVector::Dist(Crew.Nests[0]->GetDronePlace(0), Crew.Nests[0]->GetActorLocation()) / 100; break;
 			default: AddError(TEXT("There is a machine that this test does not know: does it hurry?"));
 			}
 		}
@@ -156,6 +157,7 @@ bool FKraterCheatSpeedTest::RunTest(const FString& Parameters)
 			}
 		}
 		Pit.Crew().Hoists[0]->GetHopper().Kg = 1000; // for the belt
+		Pit.Crew().Moles[0]->GetHopper().Kg = 1000; // for the drones: it has no belt
 		Pit.Crew().Gate.Stored = 0;
 		if (bFast)
 		{

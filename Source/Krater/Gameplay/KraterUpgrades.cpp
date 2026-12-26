@@ -4,6 +4,7 @@
 #include "KraterGateWork.h"
 #include "KraterHoistWork.h"
 #include "KraterMoleWork.h"
+#include "KraterNestWork.h"
 #include "KraterScan.h"
 #include "KraterShakerWork.h"
 #include "KraterTuning.h"
@@ -41,6 +42,7 @@ double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)
 	case EKraterUpgrade::Bore: return FKraterBorePower::At(At, Tuning).Cap;
 	case EKraterUpgrade::Mole: return FKraterMolePower::At(At, Tuning).Cap;
 	case EKraterUpgrade::Gate: return 60 / FKraterGateWork::GetSeconds(At, Tuning);
+	case EKraterUpgrade::Nest: return FKraterDronePower::At(At, Tuning).Count * FKraterDronePower::At(At, Tuning).Cap;
 	default: return FKraterHoistPower::At(At, Tuning).Cap;
 	}
 }

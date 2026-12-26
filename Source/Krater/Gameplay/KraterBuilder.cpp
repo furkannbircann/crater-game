@@ -7,6 +7,7 @@
 #include "KraterHoist.h"
 #include "KraterLamps.h"
 #include "KraterMole.h"
+#include "KraterNest.h"
 #include "KraterShaker.h"
 #include "KraterSite.h"
 #include "Engine/World.h"
@@ -177,7 +178,11 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 	{
 		Site.Gates.Add(Gate->GetStand().Foot);
 	}
-	if (InHand == EKraterMachine::Gate)
+	for (const AKraterNest* Nest : Crew.Nests)
+	{
+		Site.Nests.Add(Nest->GetStand().Foot);
+	}
+	if (InHand == EKraterMachine::Gate || InHand == EKraterMachine::Nest)
 	{
 		if (!bOnGround)
 		{
@@ -185,9 +190,17 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 			Hide();
 			return;
 		}
-		const FKraterPlan Plan = Site.PlaceGate(Ground.GetField(), Hit, Feet, *GetDefault<UKraterTuning>());
+		const bool bGate = InHand == EKraterMachine::Gate;
+		const FKraterPlan Plan = bGate ? Site.PlaceGate(Ground.GetField(), Hit, Feet, *GetDefault<UKraterTuning>()) : Site.PlaceNest(Hit, Feet);
 		Problem = Plan.Problem;
-		Show<AKraterGate>()->Preview(Plan.Stand, Problem.IsEmpty());
+		if (bGate)
+		{
+			Show<AKraterGate>()->Preview(Plan.Stand, Problem.IsEmpty());
+		}
+		else
+		{
+			Show<AKraterNest>()->Preview(Plan.Stand, Problem.IsEmpty());
+		}
 		return;
 	}
 	if (InHand == EKraterMachine::Shaker || InHand == EKraterMachine::Bore)
@@ -288,6 +301,12 @@ void UKraterBuilder::Build()
 		AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();
 		Gate->Start(CastChecked<AKraterGate>(Shown)->GetStand());
 		Crew.Gates.Add(Gate);
+	}
+	else if (InHand == EKraterMachine::Nest)
+	{
+		AKraterNest* Nest = GetWorld()->SpawnActor<AKraterNest>();
+		Nest->Start(CastChecked<AKraterNest>(Shown)->GetStand());
+		Crew.Nests.Add(Nest);
 	}
 	else
 	{

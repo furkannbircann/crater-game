@@ -6,7 +6,7 @@
 /** The things that are drawn on the shops' screens and on the tool belt. */
 namespace EKraterFigure
 {
-	enum Type : int32 { Shovel, Drill, Cutter, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Lamp, Pump, Charger, Gate, Count };
+	enum Type : int32 { Shovel, Drill, Cutter, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Lamp, Pump, Charger, Gate, Nest, Count };
 }
 
 /** A line of a figure. */

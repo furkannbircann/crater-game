@@ -1,6 +1,7 @@
 #include "KraterSite.h"
 #include "KraterBoreWork.h"
 #include "KraterGateWork.h"
+#include "KraterHoistWork.h"
 #include "KraterShakerWork.h"
 #include "KraterTuning.h"
 
@@ -140,6 +141,25 @@ FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim
 	{
 		Plan.Problem = TEXT("Vincin kovası buraya iniyor");
 	}
+	return Plan;
+}
+
+FKraterPlan FKraterSite::PlaceNest(const FVector& Aim, const FVector& Player) const
+{
+	/** Half of a nest, how far behind the belts its middle is at least, and where the crater floor begins to rise. In metres. */
+	constexpr double Half = 2.3, Behind = KraterRing::Half + 4.5, Flat = 42;
+	/** The camp's side of the pit: the shops, the furnace and the way between them. */
+	const FBox2D Camp(FVector2D(-14, -Flat), FVector2D(20, 0));
+	const FVector2D At(Aim);
+	FKraterPlan Plan;
+	Plan.Stand.Foot = FVector(At, 0);
+	const FVector2D Out = FMath::Abs(At.X) > FMath::Abs(At.Y) ? FVector2D(At.X, 0) : FVector2D(0, At.Y);
+	Plan.Stand.Face = FMath::RadiansToDegrees(FMath::Atan2(-Out.Y, -Out.X));
+	Plan.Problem = At.GetAbsMax() < Behind ? TEXT("Dron yuvası çukurun dışına, bandın arkasına kurulur")
+		: Camp.IsInside(At) ? TEXT("Kampa çok yakın: çukurun başka yanına kur")
+		: At.Size() + Half > Flat ? TEXT("Zemin burada çok eğik: çukura yaklaş")
+		: AnyNear(Nests, Plan.Stand.Foot, Half * 2 + 0.4) ? TEXT("Başka bir dron yuvasına çok yakın")
+		: Plan.Stand.IsNear(FVector2D(Player), Half + 0.6) ? TEXT("Biraz geri çekil") : nullptr;
 	return Plan;
 }
 

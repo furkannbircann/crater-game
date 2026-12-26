@@ -3,6 +3,7 @@
 #include "KraterGate.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterNest.h"
 #include "KraterPitGameMode.h"
 #include "KraterShaker.h"
 #include "EngineUtils.h"
@@ -87,6 +88,7 @@ void AKraterGameState::Enlist(AKraterMachine& Machine, bool bStands)
 	Put(Bores);
 	Put(Moles);
 	Put(Gates);
+	Put(Nests);
 }
 
 TArray<FVector> AKraterGameState::GetFeet() const

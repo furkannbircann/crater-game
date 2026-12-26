@@ -16,6 +16,7 @@ class AKraterGate;
 class AKraterHoist;
 class AKraterMachine;
 class AKraterMole;
+class AKraterNest;
 class AKraterShaker;
 
 /** A hopper on the ring, of a hoist or of a mole's station. A belt under it takes its load along. */
@@ -106,6 +107,9 @@ public:
 	/** The gates that stand: one at the most. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterGate>> Gates;
+	/** The drones' nests that stand. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AKraterNest>> Nests;
 	/** What the gate has stored. It fills up only while the gate stands. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterGateWork Gate;

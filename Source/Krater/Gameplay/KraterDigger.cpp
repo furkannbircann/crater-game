@@ -10,6 +10,7 @@
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterNest.h"
 #include "KraterMovement.h"
 #include "KraterLumps.h"
 #include "KraterRobot.h"
@@ -288,6 +289,7 @@ void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVecto
 	case EKraterMachine::Shaker: ClientTell(TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz"), false); break;
 	case EKraterMachine::Bore: ClientTell(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
 	case EKraterMachine::Gate: ClientTell(TEXT("Geçit kuruldu: öbür ucu kampta, yakıt pompasının yanında. E: aç"), false); break;
+	case EKraterMachine::Nest: ClientTell(TEXT("Dron yuvası kuruldu: vincin uzanmadığı matkapların ve bantsız haznelerin yükünü fırına uçurur"), false); break;
 	case EKraterMachine::Mole: ClientTell(OnBelt(Crew().Moles.Last()->GetSpot().Along) ? TEXT("Köstebek bandın üstüne kuruldu. F: kazacağı yeri göster") : TEXT("Köstebek kuruldu. F: kazacağı yeri göster"), false); break;
 	default: ClientTell(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 	}
@@ -1135,6 +1137,7 @@ void AKraterDigger::TakeDown()
 	AKraterMachine* Machine = GetGateInSight();
 	Machine = Machine ? Machine : GetHopperInReach();
 	Machine = Machine ? Machine : GetMoleInReach();
+	Machine = Machine ? Machine : GetNestInReach();
 	Machine = Machine ? Machine : GetRigInReach();
 	if (Machine && !Builder->IsBuilding())
 	{
@@ -1222,6 +1225,12 @@ AKraterHoist* AKraterDigger::GetHopperInReach() const
 AKraterMole* AKraterDigger::GetMoleInReach() const
 {
 	const TObjectPtr<AKraterMole>* Found = Crew().Moles.FindByPredicate([this](const AKraterMole* Mole) { return Mole->IsInReach(GetActorLocation()); });
+	return Found ? Found->Get() : nullptr;
+}
+
+AKraterNest* AKraterDigger::GetNestInReach() const
+{
+	const TObjectPtr<AKraterNest>* Found = Crew().Nests.FindByPredicate([this](const AKraterNest* Nest) { return Nest->IsInReach(GetActorLocation()); });
 	return Found ? Found->Get() : nullptr;
 }
 

@@ -12,7 +12,7 @@ class AKraterDigger;
  * Development builds only: start the game with -KraterDemo -KraterShots=<folder>. Without a folder it takes no pictures, for they stall the game.
  * tools/perf/measure.py plays it to measure every frame: in the engine's CSV profile KraterStep is the step a frame counts for, or 0 when it does not count.
  * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker, -KraterBore and -KraterMole play with that machine instead, and -KraterTools digs with every tool.
- * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full.
+ * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full. With -KraterDrones the belts of one side are left out, and the drones fly.
  * -KraterKept with -KraterSave=<name> puts up that crowd and leaves. Started again with the same name it touches nothing, and shows what has come back.
  * -KraterCoop shows that crowd, and to each player the robot of the other, in two games at once: one is started with /Engine/Maps/Entry?listen, the other with the address 127.0.0.1 some seconds later.
  * -KraterCoop with -KraterCamp lets the friend shop, build, send a mole and take a hoist down in the host's dig, with -ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000.
@@ -25,6 +25,7 @@ class AKraterDigger;
  * -KraterStation fills up at both stations with one key, walks out of reach, shows the hoses in another robot, lets the head lamp run down, and improves both stations: it says what went wrong.
  * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
  * -KraterGate buys the gate, stands it in a hall far down, goes through it and back, finds it empty, films another player who passes, and takes it down, with StartMoney=40000: it says what went wrong.
+ * -KraterNest buys the drones' nest, builds it behind the belt, follows a drone to a drill and to the furnace, looks at a drill with a roof, sends three drones by day and by night, and takes the nest down with them in the air, with StartMoney=65000: it says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
 UCLASS()
@@ -80,6 +81,7 @@ private:
 	void PlayGear();
 	void PlayStation();
 	void PlayGate();
+	void PlayNest();
 	void PlayFriends();
 	void PlayWork();
 	void PlayRobot();

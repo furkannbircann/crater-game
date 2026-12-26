@@ -18,6 +18,7 @@ class AKraterGround;
 class AKraterHoist;
 class AKraterMachine;
 class AKraterMole;
+class AKraterNest;
 class AKraterRig;
 class AKraterShaker;
 class AKraterStation;
@@ -186,6 +187,8 @@ public:
 	AKraterGearShop* GetGearShopInReach() const;
 	/** The gate, when one of its rings is near and looked at. The keys are for it then, whatever else is in reach. */
 	AKraterGate* GetGateInSight() const;
+	/** The drones' nest that can be taken down from here. */
+	AKraterNest* GetNestInReach() const;
 	/** Dazzles the player for a moment, as somebody who comes out of a gate. */
 	void Dazzle();
 	/** At the end of every fade of the picture the engine sets the volume to full, unless somebody listens for it: this does, and keeps what the player has set. */

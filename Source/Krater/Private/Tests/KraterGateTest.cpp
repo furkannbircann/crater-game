@@ -18,7 +18,7 @@ using KraterTest::FPit;
 namespace
 {
 	/** Empties a room with a flat floor: from this corner to that one, in metres. */
-	void Hollow(FKraterField& Field, const FBox& Room)
+	void HollowRoom(FKraterField& Field, const FBox& Room)
 	{
 		constexpr double Step = 0.5;
 		for (double Z = Room.Max.Z - Step; Z > Room.Min.Z; Z -= Step)
@@ -149,7 +149,7 @@ bool FKraterGatePlaceTest::RunTest(const FString& Parameters)
 	const auto Place = [&](const FVector& Aim, const FVector& Player, const FKraterSite& Site = FKraterSite()) { return Site.PlaceGate(Field, Aim, Player, Tune); };
 	TestNotNull(TEXT("not on the crater floor"), Place(Floor(0, 0, 1), Floor(4, 0, 1)).Problem);
 
-	Hollow(Field, FBox(FVector(-3, -3, -8), FVector(3, 3, -4))); // a hall under the ground
+	HollowRoom(Field, FBox(FVector(-3, -3, -8), FVector(3, 3, -4))); // a hall under the ground
 	const FVector Middle = Floor(0, 0, -5), Player = Floor(2.4, 0, -5);
 	const FKraterPlan Plan = Place(Middle, Player);
 	AddInfo(FString::Printf(TEXT("the floor of the hall is at %.2f m"), Middle.Z));
@@ -170,10 +170,10 @@ bool FKraterGatePlaceTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("far away one can"), Taken.BucketProblem(FVector2D(8, 8)));
 
 	// A tunnel that is high enough and too narrow for the ring, and one as wide as the ring that ends right behind it
-	Hollow(Field, FBox(FVector(-3, 9.2, -8), FVector(3, 10.8, -4.5)));
+	HollowRoom(Field, FBox(FVector(-3, 9.2, -8), FVector(3, 10.8, -4.5)));
 	const FKraterPlan Narrow = Place(Floor(0, 10, -5), Floor(2.4, 10, -5));
 	TestNotNull(TEXT("its ring would be in the walls"), Narrow.Problem);
-	Hollow(Field, FBox(FVector(-3, -12, -8), FVector(3, -8, -4.5)));
+	HollowRoom(Field, FBox(FVector(-3, -12, -8), FVector(3, -8, -4.5)));
 	TestNull(TEXT("in a wider one there is room"), Place(Floor(0, -10, -5), Floor(2.4, -10, -5)).Problem);
 	TestNotNull(TEXT("but nobody gets through it against the wall"), Place(Floor(-2.4, -10, -5), Floor(1, -10, -5)).Problem);
 	return true;
@@ -186,7 +186,7 @@ bool FKraterGateOutTest::RunTest(const FString& Parameters)
 	const auto Out = [](const FKraterField& Field, const FVector& Foot, double Face) { return FKraterGateWork::FindWayOut(Field, Foot, Face); };
 
 	FKraterField Hall = Untouched;
-	Hollow(Hall, FBox(FVector(-3, -3, -8), FVector(3, 3, -4)));
+	HollowRoom(Hall, FBox(FVector(-3, -3, -8), FVector(3, 3, -4)));
 	const FVector Foot(0, 0, Hall.TopAt(0, 0, -5));
 	for (const double Face : { 0.0, 90.0, 215.0 })
 	{
@@ -198,19 +198,19 @@ bool FKraterGateOutTest::RunTest(const FString& Parameters)
 	}
 
 	FKraterField Behind = Untouched; // it came down in a shaft, whose wall is right in front of it now
-	Hollow(Behind, FBox(FVector(-3, -1.6, -8), FVector(0.8, 1.6, -4)));
+	HollowRoom(Behind, FBox(FVector(-3, -1.6, -8), FVector(0.8, 1.6, -4)));
 	const FVector Low(0, 0, Behind.TopAt(0, 0, -5));
 	const FKraterWayOut Back = Out(Behind, Low, 0);
 	TestTrue(TEXT("then behind it"), Back.Feet.X < -0.8 && HasRoom(Behind, Back.Feet));
 	TestTrue(TEXT("looking that way"), FMath::Abs(FMath::FindDeltaAngleDegrees(Back.Face, 180.0)) < 1);
 
 	FKraterField Pit = Untouched; // in front of it the ground goes down for metres
-	Hollow(Pit, FBox(FVector(-3, -1.6, -8), FVector(0.9, 1.6, -4)));
-	Hollow(Pit, FBox(FVector(0.9, -1.6, -14), FVector(3, 1.6, -4)));
+	HollowRoom(Pit, FBox(FVector(-3, -1.6, -8), FVector(0.9, 1.6, -4)));
+	HollowRoom(Pit, FBox(FVector(0.9, -1.6, -14), FVector(3, 1.6, -4)));
 	TestTrue(TEXT("nobody is dropped down a hole"), Out(Pit, FVector(0, 0, Pit.TopAt(0, 0, -5)), 0).Feet.X < 0);
 
 	FKraterField Shaft = Untouched; // and here there is no room on either side
-	Hollow(Shaft, FBox(FVector(-0.8, -1.5, -8), FVector(0.8, 1.5, -4)));
+	HollowRoom(Shaft, FBox(FVector(-0.8, -1.5, -8), FVector(0.8, 1.5, -4)));
 	const FVector Within(0, 0, Shaft.TopAt(0, 0, -5));
 	const FKraterWayOut Ring = Out(Shaft, Within, 0);
 	TestTrue(TEXT("within the ring there is always some"), FVector::Dist2D(Ring.Feet, Within) < 0.5 && Ring.Feet.Z >= Within.Z && HasRoom(Shaft, Ring.Feet));

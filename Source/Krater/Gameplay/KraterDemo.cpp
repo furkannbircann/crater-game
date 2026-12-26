@@ -10,6 +10,7 @@
 #include "KraterBore.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterNest.h"
 #include "KraterParty.h"
 #include "KraterScanner.h"
 #include "KraterMovement.h"
@@ -340,6 +341,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterGate")))
 	{
 		PlayGate();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterNest")))
+	{
+		PlayNest();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
@@ -1134,6 +1140,197 @@ void AKraterDemo::PlayGear()
 		}
 		break;
 	}
+	default:
+		Step = Over;
+	}
+}
+
+void AKraterDemo::PlayNest()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterGround& Ground = *Digger->GetGround();
+	AKraterNest* Nest = Crew.Nests.IsEmpty() ? nullptr : Crew.Nests[0].Get();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Film = [this](const FVector& From, const FVector& To) { Lens->SetActorLocationAndRotation(From, (To - From).Rotation()); };
+	const auto Fill = [&Crew](int32 Nth) // so that a drone comes at once
+	{
+		Crew.Bores[Nth]->GetLoad().Kg = 110;
+		Crew.Bores[Nth]->GetLoad().Value = 330;
+	};
+	const auto AddBore = [&](double X, double Y, double Below)
+	{
+		AKraterBore* Bore = GetWorld()->SpawnActor<AKraterBore>();
+		Bore->Start(FKraterStand::On(Ground.GetField(), FVector(X, Y, Ground.GetField().TopAt(X, Y, Below)), {}));
+		Crew.Bores.Add(Bore);
+		Fill(Crew.Bores.Num() - 1);
+	};
+	const auto Does = [Nest] { return Nest ? Nest->GetWork().Drones[0].State : FKraterDrone::Rests; };
+	const auto SetHour = [&Crew](float Hour) { Crew.DayStart = FKraterDay::Until(Hour, *GetDefault<UKraterTuning>()) - Crew.GetServerWorldTimeSeconds(); };
+	const FVector At(-3400, 800, 0); // the nest
+	switch (Step)
+	{
+	case 0: // the seller, with time for the shaders
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1: // the lock and the nest
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
+		ShootAt(3.15f, TEXT("listed"));
+		ShootAt(4.1f, TEXT("bought"));
+		if (StepTime > 4.8f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.5f); }
+		if (StepTime > 5.5f)
+		{
+			Check(TEXT("bought for 65 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Nest);
+			Next(TEXT("bought"));
+			for (double Z = 0; Z > -9; Z -= 1.5) // a pit, and a hall with a roof beside it
+			{
+				for (int32 Turn = 0; Turn < 360; Turn += 30)
+				{
+					const FVector2D Place = FVector2D(-10, 6) + FVector2D(5 + Z * 0.2, 0).GetRotated(Turn);
+					Ground.Dig({ FVector(Place, Z), 2.6f, EKraterLayer::VoidGlass });
+					Ground.Dig({ FVector(-10 + (Place.X + 10) / 2, 6 + (Place.Y - 6) / 2, Z), 2.6f, EKraterLayer::VoidGlass });
+				}
+			}
+			for (double X = 2; X <= 9; X += 1.2)
+			{
+				for (double Y = -4; Y <= 0; Y += 1.2) { Ground.Dig({ FVector(X, Y, -9), 2.4f, EKraterLayer::VoidGlass }); }
+			}
+			Put(FVector(-3400, 100, 110));
+		}
+		break;
+	case 2:
+		LookAt(At);
+		ShootAt(2, TEXT("preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2.6f && StepTime < 2.8f);
+		if (StepTime > 3.4f)
+		{
+			Check(TEXT("it stands"), Nest && Crew.Stock.Held[EKraterMachine::Nest] == 0);
+			Next(TEXT("built"));
+			if (!Nest) { Step = Over; return; }
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(70);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			Put(FVector(-3050, 330, 110));
+		}
+		break;
+	case 3: // it rests, and sets off
+		LookAt(Poured > 0 ? Nest->GetDronePlace(0) : Nest->GetActorLocation() + FVector(0, 0, 210));
+		ShootAt(1.5f, TEXT("rests"));
+		if (StepTime > 1.7f && Crew.Bores.IsEmpty()) { AddBore(-10, 6, -7); }
+		if (Poured == 0 && Does() == FKraterDrone::Fetches) { Poured = StepTime; }
+		if (Poured > 0) { ShootAt(Poured + 0.8f, TEXT("sets-off")); }
+		if (Does() == FKraterDrone::Takes || StepTime > 15)
+		{
+			Check(TEXT("a drone goes to the drill"), Does() == FKraterDrone::Takes);
+			Poured = 0;
+			Next(TEXT("sets off"));
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		break;
+	case 4: // over the drill
+	{
+		const FVector Foot = Crew.Bores[0]->GetStand().Foot * 100;
+		Film(Foot + FVector(-420, -300, 330), Foot + FVector(0, 0, 330));
+		ShootAt(1.1f, TEXT("draws-up"));
+		if (Poured == 0 && Does() == FKraterDrone::Brings) { Poured = StepTime; }
+		if (Poured > 0 && StepTime > Poured + 1.3f)
+		{
+			Check(TEXT("it has the load"), Nest->GetWork().Drones[0].Load.Kg > 100 && Crew.Bores[0]->GetLoad().Kg < 30);
+			Poured = 0;
+			Next(TEXT("takes"));
+		}
+		if (StepTime > 9) { Check(TEXT("it leaves with the load"), false); Next(TEXT("stays")); }
+		break;
+	}
+	case 5: // to the furnace
+		Film(FVector(330, -1820, 230), FVector(-110, -2600, 330));
+		if (Poured == 0 && Does() == FKraterDrone::Pours) { Poured = StepTime; }
+		if (Poured > 0) { ShootAt(Poured + 1, TEXT("pours")); }
+		if (Poured > 0 && StepTime > Poured + 3)
+		{
+			Check(TEXT("it is paid for"), Crew.Money >= 330);
+			Poured = 0;
+			Next(TEXT("pours"));
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+			AddBore(4, -2, -8);
+			Put((Crew.Bores[1]->GetStand().Foot + FVector(1.75, 0.6, 1.2)) * 100);
+		}
+		if (StepTime > 20) { Check(TEXT("it reaches the furnace"), false); Next(TEXT("lost")); }
+		break;
+	case 6: // the drill with a roof
+		LookAt(Crew.Bores[1]->GetStand().Foot * 100 + FVector(0, 0, 120));
+		if (StepTime > 1 && Crew.Bores[1]->GetLoad().Kg < 110) { Fill(1); }
+		ShootAt(2, TEXT("roofed"));
+		if (StepTime > 3)
+		{
+			Check(TEXT("nobody comes under a roof"), AKraterNest::IsRoofed(Crew, *Crew.Bores[1], Ground.GetField()) && !Nest->GetWork().Drones[0].IsBusyAt(Crew.Bores[1]->GetUniqueID()));
+			Next(TEXT("roofed"));
+			Put(FVector(-3400, 510, 110));
+		}
+		break;
+	case 7: // what it says
+		LookAt(Nest->GetActorLocation() + FVector(0, 0, 160));
+		ShootAt(1.5f, TEXT("says"));
+		if (StepTime > 2)
+		{
+			Next(TEXT("says"));
+			Crew.Upgrades.Level[EKraterUpgrade::Nest] = 6;
+			AddBore(-13, 17, 1);
+			AddBore(-19, 0, 1);
+			Fill(0);
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		break;
+	case 8: // three of them, by day
+	case 9: // and by night
+		if (Step == 9 && StepTime < 0.1f) { SetHour(1); }
+		if (Step == 8 || StepTime < 6) { Film(FVector(-3950, 1250, 420), FVector(-1700, 500, 420)); }
+		else { Film(FVector(-2850, 1500, 380), FVector(-3400, 750, 230)); }
+		for (const int32 Nth : { 0, 2, 3 })
+		{
+			if (Crew.Bores[Nth]->GetLoad().Kg < 60) { Fill(Nth); }
+		}
+		Pressed = FMath::Max(Pressed, Nest->GetAway());
+		ShootAt(2.3f, Step == 8 ? TEXT("three-set-off") : TEXT("night"));
+		ShootAt(5, Step == 8 ? TEXT("three-fly") : TEXT("night-far"));
+		ShootAt(7.5f, Step == 8 ? TEXT("three-later") : TEXT("night-nest"));
+		if (StepTime > 8.5f)
+		{
+			Check(TEXT("three are away at once"), Pressed == 3);
+			Next(Step == 8 ? TEXT("three") : TEXT("night"));
+			if (Step == 10)
+			{
+				SetHour(13);
+				GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+				Put(FVector(-3400, 510, 110));
+				BagWas = 0;
+			}
+		}
+		break;
+	case 10: // taken down with a load in the air
+		if (Nest)
+		{
+			LookAt(Nest->GetActorLocation() + FVector(0, 0, 160));
+			double Value = 0;
+			for (const FKraterDrone& Drone : Nest->GetWork().Drones) { Value += Drone.Load.Value; }
+			if (Poured == 0 && StepTime > 1 && Value > 300) { Poured = StepTime; BagWas = Crew.Money + Value; Press({ EKeys::X }, 0); }
+			else if (Poured > 0) { Press({ EKeys::X }, 0); }
+		}
+		if (Poured > 0) { ShootAt(Poured + 1, TEXT("taken-down")); }
+		if ((Poured > 0 && StepTime > Poured + 1.6f) || StepTime > 15)
+		{
+			Check(TEXT("taken down, and what was in the air is paid for"), !Nest && Crew.Stock.Held[EKraterMachine::Nest] == 1 && Crew.Money >= BagWas - 1);
+			Next(TEXT("taken down"));
+			Step = Over;
+		}
+		break;
 	default:
 		Step = Over;
 	}
@@ -2068,6 +2265,8 @@ namespace
 	/** The first shaker among the parts of the crowd, and how many parts there are. */
 	constexpr int32 CrowdShakers = 14, CrowdParts = CrowdShakers + 4;
 	/** In the pit, in metres: a drill with a shaker on it, another shaker, and between them the place to dig from. The same is there a quarter of the way round. */
+	/** Half of the crowd's belts are left out, so that its drones have to fly. */
+	const bool bDrones = FParse::Param(FCommandLine::Get(), TEXT("KraterDrones"));
 	const FVector2D FreeDrill(-2, 15), NearDig(-12.3, 8.6), DigFrom(-9.2, 11.8);
 }
 
@@ -2124,12 +2323,16 @@ void AKraterDemo::PlayCrowd()
 			Feet += FString::Printf(TEXT(" %.1f"), Bore->GetStand().Foot.Z);
 		}
 		for (const AKraterShaker* Shaker : Crew->Shakers) { Struck += Field.IsLoose(Shaker->GetWorkPlace() - FVector(0, 0, 0.6)); }
+		int32 Away = 0, Alone = 0;
+		for (const AKraterNest* Nest : Crew->Nests) { Away += Nest->GetAway(); }
+		for (const AKraterBore* Bore : Crew->Bores) { Alone += AKraterNest::SeesTo(*Crew, *Bore); }
 		for (const AKraterMole* Mole : Crew->Moles) { Dig += Mole->GetWork().State == FKraterMoleWork::Digs || Mole->GetWork().State == FKraterMoleWork::Goes; }
-		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %d hoists, %d of %d drills cut and are down at%s, %d of %d shakers have struck, %d of %d moles dig, %d piles on the belts, %d hoppers without one, %d bites by the player"),
-			Crew->Hoists.Num(), Cut, Crew->Bores.Num(), *Feet, Struck, Crew->Shakers.Num(), Dig, Crew->Moles.Num(), Crew->Belt.Lines[0].Piles.Num() + Crew->Belt.Lines[1].Piles.Num(), Crew->GetHoppersWithoutBelt(), Pressed);
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %d hoists, %d of %d drills cut and are down at%s, %d of %d shakers have struck, %d of %d moles dig, %d piles on the belts, %d hoppers without one, %d drones away, %d drills for them, %d bites by the player"),
+			Crew->Hoists.Num(), Cut, Crew->Bores.Num(), *Feet, Struck, Crew->Shakers.Num(), Dig, Crew->Moles.Num(), Crew->Belt.Lines[0].Piles.Num() + Crew->Belt.Lines[1].Piles.Num(), Crew->GetHoppersWithoutBelt(), Away, Alone, Pressed);
 		const auto IsAll = [&Tune](int32 Machine, int32 Count) { return Count == Tune.MachinePrice[Machine].Top; };
-		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0
-			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
+		const bool bCarried = bDrones ? Away >= 6 : IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0;
+		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && bCarried
+			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && IsAll(EKraterMachine::Nest, Crew->Nests.Num()) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
 		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
 	}
 }
@@ -2148,7 +2351,7 @@ void AKraterDemo::PlayCoop()
 	const FVector Friend = Other ? Other->GetActorLocation() : FVector::ZeroVector, Beside = Friend + (Digger->GetActorLocation() - Friend).GetSafeNormal2D() * 330 + FVector(0, 0, 40); // with the player's own tool behind it
 	const struct { const TCHAR* Name; FVector Place, At; } Views[] = {
 		{ TEXT("robot"), Beside, Friend }, { TEXT("flight"), Beside, Friend }, { TEXT("rim"), FVector(-2350, -2350, 500), FVector(0, 0, -700) }, { TEXT("camp"), FVector(650, -1700, 200), FVector(615, -2700, 200) },
-		{ TEXT("shaker"), ShakerAt + FVector(450, -250, 170), ShakerAt }, { TEXT("drill"), DrillAt + FVector(110, -170, 750), DrillAt } };
+		{ TEXT("shaker"), ShakerAt + FVector(450, -250, 170), ShakerAt }, { TEXT("drill"), DrillAt + FVector(110, -170, 750), DrillAt }, { TEXT("nest"), FVector(-3850, 1350, 480), FVector(-1700, 0, 420) } };
 	if (Step == 0)
 	{
 		if (bHost && StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(13, *GetDefault<UKraterTuning>()) - Crew->GetServerWorldTimeSeconds(); }
@@ -2428,13 +2631,20 @@ void AKraterDemo::PlayKept()
 	const auto Count = [&](const TCHAR* When)
 	{
 		FString Tunnels;
+		int32 Away = 0;
+		double InTheAir = 0;
+		for (const AKraterNest* Nest : Crew->Nests)
+		{
+			Away += Nest->GetAway();
+			for (const FKraterDrone& Drone : Nest->GetWork().Drones) { InTheAir += Drone.Load.Kg; }
+		}
 		for (const AKraterMole* Mole : Crew->Moles) { Tunnels += FString::Printf(TEXT(" %d"), Mole->GetWork().Nodes.Num()); }
 		int32 Dug = 0;
 		for (const FKraterCrystal& Crystal : Field.GetCrystals()) { Dug += Crystal.bDug; }
 		const TArray<uint8> Ground = Field.Pack();
-		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | money %.0f, %.2f o'clock, at %s looking %s, bag %.1f kg, %d hoists, %d shakers, %d drills, %d moles with tunnels of%s steps, %d and %d piles on the belts, %d crystals dug, gate %s with %.1f openings, ground %d bytes %08x"),
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | money %.0f, %.2f o'clock, at %s looking %s, bag %.1f kg, %d hoists, %d shakers, %d drills, %d moles with tunnels of%s steps, %d and %d piles on the belts, %d crystals dug, gate %s with %.1f openings, %d nests with %d drones away and %.0f kg in the air, ground %d bytes %08x"),
 			When, Crew->Money, Crew->GetDay().Hour, *Digger->GetActorLocation().ToCompactString(), *Digger->GetControlRotation().ToCompactString(), Digger->GetBag().Kg,
-			Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(), *Tunnels, Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Dug, Crew->Stock.bOpen[EKraterMachine::Gate] ? TEXT("bought") : TEXT("locked"), Crew->Gate.Stored, Ground.Num(), FCrc::MemCrc32(Ground.GetData(), Ground.Num()));
+			Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(), *Tunnels, Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Dug, Crew->Stock.bOpen[EKraterMachine::Gate] ? TEXT("bought") : TEXT("locked"), Crew->Gate.Stored, Crew->Nests.Num(), Away, InTheAir, Ground.Num(), FCrc::MemCrc32(Ground.GetData(), Ground.Num()));
 	};
 	if (Step == 0 && !Pressed && !Crew->Hoists.IsEmpty())
 	{
@@ -2553,14 +2763,27 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		Problem = Way.Problem == FKraterMoleWay::None ? Spot.Problem(Feet, Others) : TEXT("no way for the mole");
 		break;
 	}
-	case 13: // the gate, the belts, and enough in the moles' hoppers to keep them full to the end
+	case 13: // the gate, the nests, the belts, and enough in the moles' hoppers to keep them full to the end
 	{
 		const FKraterPlan Plan = Site.PlaceGate(Field, Shelf(FreeDrill.GetRotated(180)), Feet, Tune);
 		AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();
 		Gate->Start(Plan.Stand);
 		Crew->Gates.Add(Gate);
 		Problem = Plan.Problem;
-		for (const double Along : { 47, 88, 130, 209, 184, 155 }) { Crew->Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along)); }
+		for (const FVector& Place : { FVector(-34, 8, 0), FVector(-34, -4, 0), FVector(34, 10, 0) })
+		{
+			const FKraterPlan Pad = Site.PlaceNest(Place, Feet);
+			AKraterNest* Nest = GetWorld()->SpawnActor<AKraterNest>();
+			Nest->Start(Pad.Stand);
+			Crew->Nests.Add(Nest);
+			Site.Nests.Add(Pad.Stand.Foot);
+			Problem = Problem ? Problem : Pad.Problem;
+		}
+		for (const double Along : { 47, 88, 130, 209, 184, 155 })
+		{
+			if (bDrones && FKraterBelts::SideOf(Along) == 1) { continue; }
+			Crew->Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along));
+		}
 		for (AKraterMole* Mole : Crew->Moles)
 		{
 			FKraterLoad Load = { 400000, 80000 };

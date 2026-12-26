@@ -12,6 +12,7 @@ class AKraterGate;
 class AKraterGround;
 class AKraterHoist;
 class AKraterMole;
+class AKraterNest;
 class AKraterShaker;
 
 /** Puts bought machines up: shows where the one in hand would stand, and builds it there. Shows the moles where to dig, and where a lamp would hang, in the same way. */

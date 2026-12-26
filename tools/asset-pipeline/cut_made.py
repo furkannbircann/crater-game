@@ -26,9 +26,9 @@ ONCE = {
     "Tread": (8, 0.45), "SandStep": (8, 0.45), "No": (1, 0.8), "Click": (1, 0.25), "Dump": (1, 3.4), "Build": (1, 1.5), "Strike": (1, 2.5), "Depart": (1, 2.0),
     "Reserve": (1, 0.6), "PowerDown": (1, 2.2), "Refuel": (1, 2.0),
     "Scan": (1, 2.2), "LampOn": (1, 0.8), "LampOff": (1, 0.8), "Plug": (1, 0.6), "Switch": (1, 0.4), "LampLow": (1, 1.5),
-    "GateOpen": (1, 1.7), "GatePass": (1, 1.0),
+    "GateOpen": (1, 1.7), "GatePass": (1, 1.0), "DroneDraw": (1, 2.0), "DroneDrop": (1, 2.0),
 }
-LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight")
+LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight", "DroneFly")
 
 
 def events(x, count, long):
