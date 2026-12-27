@@ -1,7 +1,9 @@
 #include "KraterGameState.h"
 #include "KraterBore.h"
+#include "KraterCatcher.h"
 #include "KraterGate.h"
 #include "KraterHoist.h"
+#include "KraterLaser.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterPitGameMode.h"
@@ -89,6 +91,8 @@ void AKraterGameState::Enlist(AKraterMachine& Machine, bool bStands)
 	Put(Moles);
 	Put(Gates);
 	Put(Nests);
+	Put(Catchers);
+	Put(Lasers);
 }
 
 TArray<FVector> AKraterGameState::GetFeet() const
@@ -105,6 +109,10 @@ TArray<FVector> AKraterGameState::GetFeet() const
 	for (const AKraterGate* Each : Gates)
 	{
 		Feet.Add(Each->GetStand().Foot);
+	}
+	for (const AKraterLaser* Laser : Lasers)
+	{
+		Feet.Add(Laser->GetStand().Foot);
 	}
 	return Feet;
 }

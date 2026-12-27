@@ -8,7 +8,7 @@ class UKraterTuning;
 /** What can be improved: the machines at their seller, the others at the workbench. A save keeps them by their place here, so a new one goes to the end. */
 namespace EKraterUpgrade
 {
-	enum Type : int32 { Tool, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Pump, Charger, Gate, Nest, Count };
+	enum Type : int32 { Tool, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Pump, Charger, Gate, Nest, Catcher, Laser, Count };
 }
 
 inline constexpr int32 KraterToolCount = 10;
@@ -24,10 +24,10 @@ struct FKraterUpgrades
 	GENERATED_BODY()
 
 	UPROPERTY(SaveGame)
-	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 	/** Whether it is a machine's, and sold where those are. */
-	static bool IsForMachine(int32 Kind) { return (Kind >= EKraterUpgrade::Hoist && Kind <= EKraterUpgrade::Mole) || Kind == EKraterUpgrade::Gate || Kind == EKraterUpgrade::Nest; }
+	static bool IsForMachine(int32 Kind) { return (Kind >= EKraterUpgrade::Hoist && Kind <= EKraterUpgrade::Mole) || (Kind >= EKraterUpgrade::Gate && Kind <= EKraterUpgrade::Laser); }
 
 	/** The last level there is of this kind. */
 	static int32 Top(int32 Kind, const UKraterTuning& Tuning);
@@ -35,7 +35,7 @@ struct FKraterUpgrades
 	/** Money for going up from this level, or nothing at the top. */
 	static TOptional<double> Price(int32 Kind, int32 From, const UKraterTuning& Tuning);
 
-	/** What a level gives: a bite's radius in metres, the bag's kilos, the jetpack's metres a second, how many times its worth a load is sold for, the kilos a hoist lifts, the kilos a belt takes each second, the metres a shaker breaks up around it, the kilos an automatic drill or a mole holds, the units of fuel in a full tank, the metres an ore scanner sees, the units of fuel a pump gives each second, the seconds a head lamp shines with the battery of a charging station, the openings a gate fills up each minute, or the kilos that all drones of a nest carry at once. */
+	/** What a level gives: a bite's radius in metres, the bag's kilos, the jetpack's metres a second, how many times its worth a load is sold for, the kilos a hoist lifts, the kilos a belt takes each second, the metres a shaker breaks up around it, the kilos an automatic drill or a mole holds, the units of fuel in a full tank, the metres an ore scanner sees, the units of fuel a pump gives each second, the seconds a head lamp shines with the battery of a charging station, the openings a gate fills up each minute, the kilos that all drones of a nest carry at once, the money before the furnace that a catcher brings in a minute, or the kilos an orbital laser cuts each second. */
 	static double Give(int32 Kind, int32 At, const UKraterTuning& Tuning);
 
 	/** Hardest layer a tool breaks. */

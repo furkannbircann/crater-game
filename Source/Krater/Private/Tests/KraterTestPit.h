@@ -8,6 +8,8 @@
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterMole.h"
+#include "KraterCatcher.h"
+#include "KraterLaser.h"
 #include "KraterNest.h"
 #include "KraterSave.h"
 #include "KraterShaker.h"
@@ -88,6 +90,8 @@ namespace KraterTest
 		}
 		case EKraterMachine::Gate: Build(Crew.Gates, World, FKraterStand::On(Field, FVector(0, 14, 1), FKraterGateWork::Bulk())); return true;
 		case EKraterMachine::Nest: Build(Crew.Nests, World, FKraterSite().PlaceNest(FVector(-34, 8, 0), FVector(-34, 0, 0)).Stand); return true;
+		case EKraterMachine::Catcher: Build(Crew.Catchers, World, FKraterSite().PlaceCatcher(FVector(-34, -7, 0), FVector(-34, 0, 0)).Stand); return true;
+		case EKraterMachine::Laser: Build(Crew.Lasers, World, FKraterStand::On(Field, FVector(-12, -12, 1), FKraterLaserWork::Bulk())); return true;
 		default: return false;
 		}
 	}
@@ -135,6 +139,8 @@ namespace KraterTest
 			All.Append(Crew().Moles);
 			All.Append(Crew().Gates);
 			All.Append(Crew().Nests);
+			All.Append(Crew().Catchers);
+			All.Append(Crew().Lasers);
 			TArray<FKraterRecord> Records;
 			for (const UObject* Object : All)
 			{

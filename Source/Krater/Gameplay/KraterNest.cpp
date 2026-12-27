@@ -1,5 +1,6 @@
 #include "KraterNest.h"
 #include "KraterBore.h"
+#include "KraterCatcher.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
@@ -126,11 +127,6 @@ FKraterDronePower AKraterNest::GetPower() const
 	return FKraterDronePower::At(Crew().Upgrades.Level[EKraterUpgrade::Nest], *GetDefault<UKraterTuning>());
 }
 
-double AKraterNest::GetClock() const
-{
-	return Crew().GetServerWorldTimeSeconds() + (IsTold() ? ShownAhead.Get() : Ahead);
-}
-
 int32 AKraterNest::GetAway() const
 {
 	int32 Count = 0;
@@ -203,6 +199,10 @@ TArray<FKraterDroneSource> AKraterNest::FindSources() const
 	{
 		AddHopper(*Mole, Mole->GetSpot().Along, Mole->GetHopper(), Mole->GetHopperCap());
 	}
+	for (AKraterCatcher* Catcher : All.Catchers)
+	{
+		Add(*Catcher, Catcher->GetHover(), Catcher->GetBin(), *Catcher->GetStore(), Catcher->GetPower().Cap, Catcher->GetWork().State == FKraterCatcherWork::Full);
+	}
 	return Sources;
 }
 
@@ -249,20 +249,11 @@ void AKraterNest::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const float Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	if (IsTold())
+	Wind(DeltaSeconds);
+	if (!IsTold() && Work.IsDue(GetClock(), Tune))
 	{
-		ShownAhead.Show(Ahead, DeltaSeconds);
-	}
-	else
-	{
-		const double World = GetWorld()->GetTimeSeconds();
-		Ahead += World == Worked ? DeltaSeconds : 0; // again in the same moment: it is being hurried
-		Worked = World;
-		if (Work.IsDue(GetClock(), Tune))
-		{
-			TArray<FKraterDroneSource> Sources = FindSources();
-			Work.Run(GetClock(), GetPower(), GetPlaces(), Sources, [this](const FKraterLoad& Load) { if (Furnace) { Furnace->Burn(Load); } }, Tune);
-		}
+		TArray<FKraterDroneSource> Sources = FindSources();
+		Work.Run(GetClock(), GetPower(), GetPlaces(), Sources, [this](const FKraterLoad& Load) { if (Furnace) { Furnace->Burn(Load); } }, Tune);
 	}
 	const double Clock = GetClock();
 	for (int32 N = 0; N < FKraterNestWork::Most; N++)

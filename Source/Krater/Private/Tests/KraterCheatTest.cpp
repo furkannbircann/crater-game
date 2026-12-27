@@ -135,6 +135,8 @@ bool FKraterCheatSpeedTest::RunTest(const FString& Parameters)
 			case EKraterMachine::Mole: Way[Machine] = FMath::Abs(Crew.Moles[0]->GetWork().Driven); break;
 			case EKraterMachine::Gate: Way[Machine] = Crew.Gate.Stored; break;
 			case EKraterMachine::Nest: Way[Machine] = FVector::Dist(Crew.Nests[0]->GetDronePlace(0), Crew.Nests[0]->GetActorLocation()) / 100; break;
+			case EKraterMachine::Catcher: Way[Machine] = GetDefault<UKraterTuning>()->CatchTime - Crew.Catchers[0]->GetWait(); break;
+			case EKraterMachine::Laser: Way[Machine] = 500 - FVector::Dist2D(Crew.Lasers[0]->GetSatellitePlace(), Crew.Lasers[0]->GetActorLocation()) / 100; break;
 			default: AddError(TEXT("There is a machine that this test does not know: does it hurry?"));
 			}
 		}

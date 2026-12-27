@@ -20,6 +20,11 @@ TConstArrayView<FKraterBeamLook> FKraterBeamLook::All()
 	return Looks;
 }
 
+FKraterBeamLook FKraterBeamLook::Orbit()
+{
+	return { .Colour = FColor(0xff, 0x8c, 0x12), .Heart = FColor(0xff, 0xf3, 0xd0), .Core = 15, .Halo = 60, .Width = 185, .Rings = 9, .Lamp = 90, .Scale = 6, .Pace = 0.13 };
+}
+
 /** A number from 0 to 1 that is always the same for the same three. */
 static double Chance(int32 A, int32 B, int32 C)
 {
@@ -57,7 +62,7 @@ void FKraterBeamLook::Trace(const FVector& From, const FVector& To, double Time,
 		{
 			const double Along = double(K) / Knots;
 			const FVector Next = At(Along, Chance(Flash, N, K) * UE_DOUBLE_TWO_PI, K == Knots ? 0 : Width * (0.35 + 0.65 * Chance(Flash, N, K + 50)) * Open(Along));
-			Out.Add({ Last, Next, 0.6 });
+			Out.Add({ Last, Next, 0.6 * Scale });
 			Last = Next;
 		}
 	}
@@ -68,8 +73,8 @@ void FKraterBeamLook::Trace(const FVector& From, const FVector& To, double Time,
 		for (int32 K = 1; K <= CrawlKnots; K++)
 		{
 			Angle += (Chance(Flash, N, 210 + K) - 0.5) * 1.8;
-			const FVector Next = Last + Round(Angle) * (6 + 9 * Chance(Flash, N, 220 + K)) - Ahead * 5 * Chance(Flash, N, 230 + K);
-			Out.Add({ Last, Next, 0.65 - 0.13 * K });
+			const FVector Next = Last + Round(Angle) * (6 + 9 * Chance(Flash, N, 220 + K)) * Scale - Ahead * 5 * Scale * Chance(Flash, N, 230 + K);
+			Out.Add({ Last, Next, (0.65 - 0.13 * K) * Scale });
 			Last = Next;
 		}
 	}
@@ -83,8 +88,8 @@ void FKraterBeamLook::Trace(const FVector& From, const FVector& To, double Time,
 	}
 	for (int32 N = 0; N < Rings; N++)
 	{
-		const double Along = 1 - FMath::Frac(double(N) / Rings + Time * 1.5);
-		Ring(FMath::Lerp(From, To, Along), Side, Up, (3 + Width * 1.5) * Open(Along), 14, Time * 6, 0.7);
+		const double Along = 1 - FMath::Frac(double(N) / Rings + Time * 1.5 * Pace);
+		Ring(FMath::Lerp(From, To, Along), Side, Up, (3 + Width * 1.5) * Open(Along), Scale > 1 ? 30 : 14, Time * 6 * Pace, 0.7 * Scale);
 	}
 	if (Hole > 0) // the disc leans, and its three rings turn at speeds of their own
 	{
@@ -96,7 +101,7 @@ void FKraterBeamLook::Trace(const FVector& From, const FVector& To, double Time,
 	}
 	for (int32 N = 0; N < Sparks; N++)
 	{
-		const double Life = Time * (Rings > 0 ? 1.4 : 2.9) + double(N) / Sparks, Age = FMath::Frac(Life);
+		const double Life = Time * Pace * (Rings > 0 ? 1.4 : 2.9) + double(N) / Sparks, Age = FMath::Frac(Life);
 		const int32 Turn = FMath::FloorToInt32(FMath::Fmod(Life, 100000.0));
 		const double Angle = Chance(N, Turn, 1) * UE_DOUBLE_TWO_PI, Luck = Chance(N, Turn, 2);
 		const auto Place = [&](double When)
@@ -112,7 +117,7 @@ void FKraterBeamLook::Trace(const FVector& From, const FVector& To, double Time,
 			return To + (Round(Angle) * (0.35 + 0.65 * Luck) - Ahead * (0.5 + 0.5 * Chance(N, Turn, 3))) * 48 * When - FVector(0, 0, 38 * When * When);
 		};
 		const double Tail = Rings > 0 ? 0.015 : Hole > 0 ? 0.13 : 0.16;
-		Out.Add({ Place(FMath::Max(0.0, Age - Tail)), Place(Age), Rings > 0 ? 0.9 + 0.8 * Luck : 0.85 * (Hole > 0 ? 0.4 + Age : 1.1 - Age) });
+		Out.Add({ Place(FMath::Max(0.0, Age - Tail)), Place(Age), Rings > 0 ? (0.9 + 0.8 * Luck) * Scale : 0.85 * (Hole > 0 ? 0.4 + Age : 1.1 - Age) });
 	}
 	checkSlow(Out.Num() <= MostStrokes);
 }
@@ -162,7 +167,12 @@ UStaticMeshComponent* UKraterBeam::AddPiece(UStaticMesh* Mesh, UMaterialInterfac
 void UKraterBeam::Dress(int32 Cutter)
 {
 	const TConstArrayView<FKraterBeamLook> All = FKraterBeamLook::All();
-	Look = All[FMath::Clamp(Cutter, 0, All.Num() - 1)];
+	Dress(All[FMath::Clamp(Cutter, 0, All.Num() - 1)]);
+}
+
+void UKraterBeam::Dress(const FKraterBeamLook& NewLook)
+{
+	Look = NewLook;
 	if (!Core)
 	{
 		Core = AddPiece(Rod, Solid);
@@ -179,7 +189,6 @@ void UKraterBeam::Dress(int32 Cutter)
 		Lines->AddInstances(Places, false);
 		Lamp = Free(NewObject<UPointLightComponent>(GetOwner()), this);
 		Lamp->SetIntensityUnits(ELightUnits::Candelas);
-		Lamp->SetAttenuationRadius(650.f);
 		Lamp->SetCastShadows(false);
 		Lamp->RegisterComponent();
 	}
@@ -216,6 +225,7 @@ void UKraterBeam::Dress(int32 Cutter)
 	Haze(Flare, false, 2.2f, 2.6f);
 	Haze(Muzzle, false, 1.6f, 2.6f);
 	Lamp->SetLightColor(Colour);
+	Lamp->SetAttenuationRadius(650 * Look.Scale);
 }
 
 void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float DeltaSeconds)
@@ -251,11 +261,11 @@ void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float D
 	const auto Set = [&](USceneComponent* Ball, const FVector& Place, double Radius) { Ball->SetWorldTransform(FTransform(Along, Place, FVector(Radius / 50))); };
 	Lay(Core, Look.Core * Beat);
 	Lay(Halo, Look.Halo * Beat);
-	HaloPaint->SetScalarParameterValue(TEXT("Waves"), Way.Size() / 38);
+	HaloPaint->SetScalarParameterValue(TEXT("Waves"), Way.Size() / (38 * Look.Scale));
 	Set(Flare, End, Look.Halo * 2.6 * Beat);
 	Set(Muzzle, From, Look.Halo * 0.9 * Beat);
 	Set(Hole, End, FMath::Max(0.1, Look.Hole * Beat));
-	Lamp->SetWorldLocation(End - Way.GetClampedToMaxSize(90) * 0.8); // off the ground, or it burns a white spot into it
+	Lamp->SetWorldLocation(End - Way.GetClampedToMaxSize(90 * Look.Scale) * 0.8); // off the ground, or it burns a white spot into it
 	Lamp->SetIntensity(Look.Lamp * Beat);
 
 	Look.Trace(From, End, Time, Strokes);

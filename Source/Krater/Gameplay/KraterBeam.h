@@ -41,12 +41,17 @@ struct FKraterBeamLook
 	double Hole = 0;
 	/** Light it throws on the ground, in candelas. Too much, and the layers lose their colours. */
 	float Lamp = 0;
+	/** How much thicker than on a hand tool its strokes are and how much farther its light on the ground reaches, and how fast its rings go up. */
+	double Scale = 1;
+	double Pace = 1;
 
 	/** The most strokes one beam is drawn with. */
 	static constexpr int32 MostStrokes = 220;
 
 	/** The look of each cutter, from the first to the last. */
 	static TConstArrayView<FKraterBeamLook> All();
+	/** The heart of the beam that comes from the satellite. */
+	static FKraterBeamLook Orbit();
 
 	/** Draws everything but the straight beam as strokes. The same moment always gives the same strokes. */
 	void Trace(const FVector& From, const FVector& To, double Time, TArray<FKraterStroke>& Out) const;
@@ -64,6 +69,7 @@ public:
 
 	/** Takes on the look of a cutter, counted from 0. */
 	void Dress(int32 Cutter);
+	void Dress(const FKraterBeamLook& NewLook);
 
 	/** Draws the beam while the tool cuts, and lets it die down after. */
 	void Fire(bool bOn, const FVector& From, const FVector& To, float DeltaSeconds);

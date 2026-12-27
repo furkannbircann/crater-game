@@ -12,8 +12,10 @@
 #include "KraterGameState.generated.h"
 
 class AKraterBore;
+class AKraterCatcher;
 class AKraterGate;
 class AKraterHoist;
+class AKraterLaser;
 class AKraterMachine;
 class AKraterMole;
 class AKraterNest;
@@ -113,6 +115,12 @@ public:
 	/** The drones' nests that stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterNest>> Nests;
+	/** The asteroid catchers that stand. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AKraterCatcher>> Catchers;
+	/** The posts of the orbital lasers that stand. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AKraterLaser>> Lasers;
 	/** What the gate has stored. It fills up only while the gate stands. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterGateWork Gate;

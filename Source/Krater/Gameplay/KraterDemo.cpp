@@ -1,6 +1,7 @@
 #include "KraterDemo.h"
 #include "Krater.h"
 #include "KraterBuilder.h"
+#include "KraterCatcher.h"
 #include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterField.h"
@@ -9,6 +10,7 @@
 #include "KraterGround.h"
 #include "KraterBore.h"
 #include "KraterHoist.h"
+#include "KraterLaser.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterParty.h"
@@ -353,6 +355,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterNest")))
 	{
 		PlayNest();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSky")))
+	{
+		PlaySky();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
@@ -1505,6 +1512,222 @@ void AKraterDemo::PlayNest()
 	}
 }
 
+void AKraterDemo::PlaySky()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterGround& Ground = *Digger->GetGround();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterCatcher* Catcher = Crew.Catchers.IsEmpty() ? nullptr : Crew.Catchers[0].Get();
+	AKraterLaser* Laser = Crew.Lasers.IsEmpty() ? nullptr : Crew.Lasers[0].Get();
+	APlayerController& Player = *GetWorld()->GetFirstPlayerController();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Film = [this](const FVector& From, const FVector& To) { Lens->SetActorLocationAndRotation(From, (To - From).Rotation()); };
+	const auto SetHour = [&Crew](float Hour) { Crew.DayStart = FKraterDay::Until(Hour, *GetDefault<UKraterTuning>()) - Crew.GetServerWorldTimeSeconds(); };
+	const auto Hurry = [&](double Until) // the next stone falls in so many seconds
+	{
+		Catcher->Tick(0);
+		Catcher->Tick(FMath::Max(0.0, Catcher->GetWait() - Tune.CatchFall - Until));
+	};
+	const auto Buy = [this](int32 Down) // from the list, with the lock before it
+	{
+		TArray<FKey> Keys;
+		Keys.Init(EKeys::Down, Down);
+		Keys.Append({ EKeys::Enter, EKeys::Enter, EKeys::Enter });
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press(Keys, 1.6f);
+		if (StepTime > 5.6f)
+		{
+			Keys.Add(EKeys::E);
+			Press(Keys, 5.6f - 0.25f * (Keys.Num() - 1));
+		}
+	};
+	const FVector At(-3400, 800, 0), Hole(900, 300, 0);
+	const FVector Bin = Catcher ? Catcher->GetBin() * 100 : At, Post = Laser ? Laser->GetActorLocation() : Hole;
+	const uint8 Does = Laser ? Laser->GetWork().State : 0;
+	switch (Step)
+	{
+	case 0: // the seller, with time for the shaders
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1:
+		Buy(7);
+		ShootAt(3.4f, TEXT("catcher-listed"));
+		ShootAt(4.7f, TEXT("catcher-bought"));
+		if (StepTime > 6.5f)
+		{
+			Check(TEXT("a catcher bought for 450 000, and in the hand"), Crew.Money == 2300000 && Digger->GetBuilder().GetInHand() == EKraterMachine::Catcher);
+			Next(TEXT("bought"));
+			Put(FVector(-3400, 50, 110));
+		}
+		break;
+	case 2:
+		LookAt(At + FVector(0, 0, 60));
+		ShootAt(2, TEXT("catcher-preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2.6f && StepTime < 2.8f);
+		if (StepTime > 3.4f)
+		{
+			Check(TEXT("it stands"), Catcher && Crew.Stock.Held[EKraterMachine::Catcher] == 0);
+			Next(TEXT("built"));
+			if (!Catcher) { Step = Over; return; }
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(70);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			Put(Bin + FVector(170, 60, 0));
+		}
+		break;
+	case 3: // it waits, and says how long
+		LookAt(Catcher->GetActorLocation() + FVector(0, 0, 200));
+		ShootAt(1.5f, TEXT("catcher-waits"));
+		if (StepTime > 2)
+		{
+			Next(TEXT("waits"));
+			Hurry(1);
+			Put(FVector(-2950, 250, 110));
+		}
+		break;
+	case 4: // a stone, as the player sees it, and from beside
+	case 5: // and by night
+	{
+		const double Wait = Catcher->GetWait();
+		const uint8 Now = Catcher->GetWork().State;
+		if (Step == 4) { LookAt(Now == FKraterCatcherWork::Falls ? Catcher->GetStonePlace() : Catcher->GetActorLocation() + FVector(0, 0, 330)); }
+		else { Film(FVector(-2750, 150, 260), Catcher->GetActorLocation() + FVector(0, 0, 700)); }
+		if (Now == FKraterCatcherWork::Falls && Wait < 4.2) { ShootAt(0.1f, Step == 4 ? TEXT("stone-far") : TEXT("night-far")); }
+		if (Now == FKraterCatcherWork::Falls && Wait < 1.6 && Poured == 0) { Poured = StepTime; }
+		if (Poured > 0 && BagWas == 0) { ShootAt(Poured + 0.01f, Step == 4 ? TEXT("stone-near") : TEXT("night-near")); }
+		if (Now == FKraterCatcherWork::Grinds && BagWas == 0) { BagWas = StepTime; }
+		if (BagWas > 0) { ShootAt(BagWas + 0.15f, Step == 4 ? TEXT("stone-caught") : TEXT("night-caught")); }
+		if (BagWas > 0 && StepTime > BagWas + 1) { ShootAt(BagWas + 1.7f, Step == 4 ? TEXT("stone-ground") : TEXT("night-ground")); }
+		if ((BagWas > 0 && StepTime > BagWas + Tune.CatchGrind + 0.5f) || StepTime > 20)
+		{
+			Check(TEXT("the stone is in the bin"), FMath::IsNearlyEqual(Catcher->GetWork().Hopper.Kg, Tune.CatchKg * (Step - 3), 1));
+			BagWas = Poured = 0;
+			const bool bDay = Step == 4;
+			Next(bDay ? TEXT("a stone") : TEXT("a stone at night"));
+			SetHour(bDay ? 1 : 13);
+			Player.SetViewTarget(bDay ? static_cast<AActor*>(Lens) : Digger);
+			Hurry(1);
+			if (!bDay)
+			{
+				Hurry(-Tune.CatchFall + 0.1);
+				Put(Bin + FVector(170, 60, 0));
+			}
+		}
+		break;
+	}
+	case 6: // the third one fills it, and E empties it
+		LookAt(Bin);
+		if (Catcher->GetWork().State == FKraterCatcherWork::Full && BagWas == 0) { BagWas = StepTime; }
+		if (BagWas > 0) { ShootAt(BagWas + 1, TEXT("catcher-full")); }
+		if (BagWas > 0 && StepTime > BagWas + 1.6f) { Press({ EKeys::E }, BagWas + 1.7f); }
+		if ((BagWas > 0 && StepTime > BagWas + 2.6f) || StepTime > 20)
+		{
+			Check(TEXT("it was full, and the bag has some of it"), BagWas > 0 && Digger->GetBag().Kg > 0 && Catcher->GetWork().State != FKraterCatcherWork::Full);
+			BagWas = 0;
+			Next(TEXT("emptied"));
+			Put(FVector(1260, -3240, 110));
+		}
+		break;
+	case 7:
+		if (StepTime < 0.4f) { Look(-90, 0); }
+		Buy(8);
+		ShootAt(3.65f, TEXT("laser-listed"));
+		if (StepTime > 6.5f)
+		{
+			Check(TEXT("a laser bought for 2 300 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Laser);
+			Next(TEXT("bought"));
+			Put(Hole + FVector(-620, -100, 110));
+		}
+		break;
+	case 8:
+		LookAt(Hole);
+		ShootAt(2, TEXT("laser-preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2.6f && StepTime < 2.8f);
+		if (StepTime > 3.2f)
+		{
+			Check(TEXT("its post stands"), Laser && Crew.Stock.Held[EKraterMachine::Laser] == 0);
+			Next(TEXT("built"));
+			if (!Laser) { Step = Over; return; }
+		}
+		break;
+	case 9: // the satellite comes, aims and burns
+		if (Does == FKraterLaserWork::Comes) { LookAt(Laser->GetSatellitePlace()); }
+		else if (BagWas > 0 && StepTime > BagWas + 4.6f) { LookAt(Laser->GetSatellitePlace()); }
+		else { LookAt(Post + FVector(0, 0, 150)); }
+		ShootAt(1.2f, TEXT("satellite"));
+		ShootAt(3.7f, TEXT("satellite-up"));
+		if (BagWas > 0 && StepTime > BagWas + 4.5f) { ShootAt(BagWas + 5.4f, TEXT("laser-sky")); }
+		if (Does == FKraterLaserWork::Aims && BagWas == 0) { BagWas = StepTime; }
+		if (BagWas > 0) { ShootAt(BagWas + 0.9f, TEXT("laser-aims")); }
+		if (BagWas > 0 && StepTime > BagWas + 2) { ShootAt(BagWas + 4, TEXT("laser-burns")); }
+		if ((BagWas > 0 && StepTime > BagWas + 6) || StepTime > 20)
+		{
+			Check(TEXT("it cuts, and is paid"), Does == FKraterLaserWork::Cuts && Crew.Money > 0);
+			BagWas = 0;
+			Next(TEXT("burns"));
+			Player.SetViewTarget(Lens);
+		}
+		break;
+	case 10: // the whole beam, by day
+	case 11: // and by night
+		Film(FVector(-1500, -1700, 420), Hole + FVector(0, 0, 900));
+		ShootAt(1.5f, Step == 10 ? TEXT("laser-far") : TEXT("night-laser"));
+		if (StepTime > 3)
+		{
+			Next(Step == 10 ? TEXT("far") : TEXT("night"));
+			SetHour(Step == 11 ? 1 : 13);
+			if (Step == 12)
+			{
+				for (int32 N = 0; N < 1500; N++) { Laser->Tick(0.1f); } // two and a half minutes in one moment
+				Put(Hole + FVector(-430, -60, 110));
+			}
+		}
+		break;
+	case 12: // down its shaft
+		Film(Hole + FVector(-420, 0, 480), FVector(Hole.X, Hole.Y, FMath::Max(Post.Z, -900)));
+		ShootAt(2, TEXT("laser-shaft"));
+		if (StepTime > 3)
+		{
+			Check(TEXT("the shaft is deep"), Post.Z < -1200);
+			Next(TEXT("shaft"));
+			Player.SetViewTarget(Digger);
+		}
+		break;
+	case 13: // somebody in the circle
+		if (StepTime < 1.4f) { Put(Hole + FVector(-330, 0, 200)); }
+		LookAt(Hole + FVector(0, 0, 100));
+		ShootAt(1.2f, TEXT("laser-waits"));
+		if (StepTime > 1 && Does == FKraterLaserWork::Waits) { BagWas = 1; }
+		if (StepTime > 1.4f && Poured == 0) { Put(Hole + FVector(-480, -60, 110)); Poured = 1; }
+		if (StepTime > 5)
+		{
+			Check(TEXT("it has waited, and goes on"), BagWas > 0 && Does == FKraterLaserWork::Cuts);
+			Next(TEXT("waited"));
+		}
+		break;
+	case 14:
+		if (StepTime < 0.6f) { LookAt(Hole); }
+		Press({ EKeys::X }, 0.5f);
+		ShootAt(1.4f, TEXT("laser-gone"));
+		if (StepTime > 2)
+		{
+			Check(TEXT("taken down from the edge"), !Laser && Crew.Stock.Held[EKraterMachine::Laser] == 1);
+			Next(TEXT("taken down"));
+			Step = Over;
+		}
+		break;
+	default:
+		Step = Over;
+	}
+}
+
 void AKraterDemo::PlayGate()
 {
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
@@ -2434,8 +2657,8 @@ void AKraterDemo::PlayMole()
 
 namespace
 {
-	/** The first shaker among the parts of the crowd, and how many parts there are. */
-	constexpr int32 CrowdShakers = 14, CrowdParts = CrowdShakers + 4;
+	/** The first shaker and the first laser among the parts of the crowd, and how many parts there are. */
+	constexpr int32 CrowdShakers = 14, CrowdLasers = CrowdShakers + 4, CrowdParts = CrowdLasers + 2;
 	/** In the pit, in metres: a drill with a shaker on it, another shaker, and between them the place to dig from. The same is there a quarter of the way round. */
 	/** Half of the crowd's belts are left out, so that its drones have to fly. */
 	const bool bDrones = FParse::Param(FCommandLine::Get(), TEXT("KraterDrones"));
@@ -2495,7 +2718,8 @@ void AKraterDemo::PlayCrowd()
 			Feet += FString::Printf(TEXT(" %.1f"), Bore->GetStand().Foot.Z);
 		}
 		for (const AKraterShaker* Shaker : Crew->Shakers) { Struck += Field.IsLoose(Shaker->GetWorkPlace() - FVector(0, 0, 0.6)); }
-		int32 Away = 0, Alone = 0;
+		int32 Away = 0, Alone = 0, Burn = 0;
+		for (const AKraterLaser* Laser : Crew->Lasers) { Burn += Laser->GetWork().State == FKraterLaserWork::Cuts; }
 		for (const AKraterNest* Nest : Crew->Nests) { Away += Nest->GetAway(); }
 		for (const AKraterBore* Bore : Crew->Bores) { Alone += AKraterNest::SeesTo(*Crew, *Bore); }
 		for (const AKraterMole* Mole : Crew->Moles) { Dig += Mole->GetWork().State == FKraterMoleWork::Digs || Mole->GetWork().State == FKraterMoleWork::Goes; }
@@ -2504,7 +2728,7 @@ void AKraterDemo::PlayCrowd()
 		const auto IsAll = [&Tune](int32 Machine, int32 Count) { return Count == Tune.MachinePrice[Machine].Top; };
 		const bool bCarried = bDrones ? Away >= 6 : IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0;
 		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && bCarried
-			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && IsAll(EKraterMachine::Nest, Crew->Nests.Num()) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
+			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && IsAll(EKraterMachine::Nest, Crew->Nests.Num()) && IsAll(EKraterMachine::Catcher, Crew->Catchers.Num()) && IsAll(EKraterMachine::Laser, Burn) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
 		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
 	}
 }
@@ -2811,12 +3035,15 @@ void AKraterDemo::PlayKept()
 			for (const FKraterDrone& Drone : Nest->GetWork().Drones) { InTheAir += Drone.Load.Kg; }
 		}
 		for (const AKraterMole* Mole : Crew->Moles) { Tunnels += FString::Printf(TEXT(" %d"), Mole->GetWork().Nodes.Num()); }
+		FString Sky;
+		for (const AKraterCatcher* Catcher : Crew->Catchers) { Sky += FString::Printf(TEXT(" a catcher with %.0f kg,"), Catcher->GetWork().Hopper.Kg); }
+		for (const AKraterLaser* Laser : Crew->Lasers) { Sky += FString::Printf(TEXT(" a laser at %.1f m,"), Laser->GetStand().Foot.Z); }
 		int32 Dug = 0;
 		for (const FKraterCrystal& Crystal : Field.GetCrystals()) { Dug += Crystal.bDug; }
 		const TArray<uint8> Ground = Field.Pack();
-		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | money %.0f, %.2f o'clock, at %s looking %s, bag %.1f kg, %d hoists, %d shakers, %d drills, %d moles with tunnels of%s steps, %d and %d piles on the belts, %d crystals dug, gate %s with %.1f openings, %d nests with %d drones away and %.0f kg in the air, ground %d bytes %08x"),
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s | money %.0f, %.2f o'clock, at %s looking %s, bag %.1f kg, %d hoists, %d shakers, %d drills, %d moles with tunnels of%s steps, %d and %d piles on the belts, %d crystals dug, gate %s with %.1f openings, %d nests with %d drones away and %.0f kg in the air,%s ground %d bytes %08x"),
 			When, Crew->Money, Crew->GetDay().Hour, *Digger->GetActorLocation().ToCompactString(), *Digger->GetControlRotation().ToCompactString(), Digger->GetBag().Kg,
-			Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(), *Tunnels, Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Dug, Crew->Stock.bOpen[EKraterMachine::Gate] ? TEXT("bought") : TEXT("locked"), Crew->Gate.Stored, Crew->Nests.Num(), Away, InTheAir, Ground.Num(), FCrc::MemCrc32(Ground.GetData(), Ground.Num()));
+			Crew->Hoists.Num(), Crew->Shakers.Num(), Crew->Bores.Num(), Crew->Moles.Num(), *Tunnels, Crew->Belt.Lines[0].Piles.Num(), Crew->Belt.Lines[1].Piles.Num(), Dug, Crew->Stock.bOpen[EKraterMachine::Gate] ? TEXT("bought") : TEXT("locked"), Crew->Gate.Stored, Crew->Nests.Num(), Away, InTheAir, *Sky, Ground.Num(), FCrc::MemCrc32(Ground.GetData(), Ground.Num()));
 	};
 	if (Step == 0 && !Pressed && !Crew->Hoists.IsEmpty())
 	{
@@ -2951,6 +3178,15 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 			Site.Nests.Add(Pad.Stand.Foot);
 			Problem = Problem ? Problem : Pad.Problem;
 		}
+		for (const FVector& Place : { FVector(-34, -14, 0), FVector(34, 1, 0), FVector(34, -8, 0) })
+		{
+			const FKraterPlan Pad = Site.PlaceCatcher(Place, Feet);
+			AKraterCatcher* Catcher = GetWorld()->SpawnActor<AKraterCatcher>();
+			Catcher->Start(Pad.Stand);
+			Crew->Catchers.Add(Catcher);
+			Site.Catchers.Add(Pad.Stand.Foot);
+			Problem = Problem ? Problem : Pad.Problem;
+		}
 		for (const double Along : { 47, 88, 130, 209, 184, 155 })
 		{
 			if (bDrones && FKraterBelts::SideOf(Along) == 1) { continue; }
@@ -2968,6 +3204,29 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 	case CrowdShakers: case CrowdShakers + 1: // on the decks of those two
 		AddShaker(Site.Bores[Nth - CrowdShakers + 6]);
 		break;
+	case CrowdLasers: case CrowdLasers + 1: // where the ground is highest among the places that the others leave free
+	{
+		for (const AKraterGate* Gate : Crew->Gates) { Site.Gates.Add(Gate->GetStand().Foot); }
+		for (const AKraterLaser* Laser : Crew->Lasers) { Site.Lasers.Add(Laser->GetStand().Foot); }
+		FKraterPlan Best;
+		Best.Problem = TEXT("no room for a laser");
+		for (double X = -19; X <= 19; X++)
+		{
+			for (double Y = -19; Y <= 19; Y++)
+			{
+				const FVector2D Place(X, Y);
+				if (FVector2D::Distance(Place, DigFrom) < 7 || FVector2D::Distance(Place, DigFrom.GetRotated(90)) < 7) { continue; }
+				const FKraterPlan Plan = Site.PlaceLaser(Field, FVector(Place, Field.TopAt(X, Y)), Feet);
+				if (!Plan.Problem && (Best.Problem || Plan.Stand.Foot.Z > Best.Stand.Foot.Z)) { Best = Plan; }
+			}
+		}
+		Problem = Best.Problem;
+		if (Problem) { break; }
+		AKraterLaser* Laser = GetWorld()->SpawnActor<AKraterLaser>();
+		Laser->Start(Best.Stand);
+		Crew->Lasers.Add(Laser);
+		break;
+	}
 	default: // and near where the digging will be
 		AddShaker(Shelf(Nth == CrowdShakers + 2 ? NearDig : NearDig.GetRotated(90)));
 	}

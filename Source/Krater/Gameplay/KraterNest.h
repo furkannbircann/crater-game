@@ -95,8 +95,6 @@ protected:
 
 private:
 	AKraterGameState& Crew() const;
-	/** Seconds by the clock of its drones: the one that all games share, and what it has hurried ahead of that. */
-	double GetClock() const;
 	FKraterNestWork::FPlaces GetPlaces() const;
 	/** The machines whose loads wait for a drone. */
 	TArray<FKraterDroneSource> FindSources() const;
@@ -105,14 +103,8 @@ private:
 
 	UPROPERTY(SaveGame, Replicated)
 	FKraterNestWork Work;
-	/** How far its clock is ahead of the shared one. */
-	UPROPERTY(Transient, Replicated)
-	double Ahead = 0;
-	TKraterEase<double> ShownAhead;
 	/** What its drones did a moment ago. */
 	FKraterNestWork Known;
-	/** The moment of the world it has worked last. */
-	double Worked = -1;
 
 	UPROPERTY(Transient)
 	FKraterDroneModel Models[FKraterNestWork::Most];

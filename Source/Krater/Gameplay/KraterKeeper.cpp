@@ -1,5 +1,6 @@
 #include "KraterKeeper.h"
 #include "KraterBore.h"
+#include "KraterCatcher.h"
 #include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
@@ -7,6 +8,7 @@
 #include "KraterGround.h"
 #include "KraterGuest.h"
 #include "KraterHoist.h"
+#include "KraterLaser.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterShaker.h"
@@ -199,6 +201,16 @@ void AKraterKeeper::Resume()
 			Nest->Start(Nest->GetStand());
 			Crew.Nests.Add(Nest);
 		}
+		else if (AKraterCatcher* Catcher = Cast<AKraterCatcher>(Object))
+		{
+			Catcher->Start(Catcher->GetStand());
+			Crew.Catchers.Add(Catcher);
+		}
+		else if (AKraterLaser* Laser = Cast<AKraterLaser>(Object))
+		{
+			Laser->Start(Laser->GetStand());
+			Crew.Lasers.Add(Laser);
+		}
 	}
 	Save = FKraterSave();
 	if (Crew.Deepest < 0)
@@ -246,6 +258,8 @@ TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 	All.Append(Crew.Moles);
 	All.Append(Crew.Gates);
 	All.Append(Crew.Nests);
+	All.Append(Crew.Catchers);
+	All.Append(Crew.Lasers);
 	TArray<FKraterCopy> Copies;
 	for (const UObject* Object : All)
 	{

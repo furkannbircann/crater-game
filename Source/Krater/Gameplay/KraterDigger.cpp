@@ -1,4 +1,5 @@
 #include "KraterDigger.h"
+#include "KraterCatcher.h"
 #include "KraterDust.h"
 #include "KraterBench.h"
 #include "KraterBore.h"
@@ -10,6 +11,7 @@
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterHUD.h"
+#include "KraterLaser.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterMovement.h"
@@ -305,6 +307,8 @@ void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVecto
 	case EKraterMachine::Bore: ClientTell(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
 	case EKraterMachine::Gate: ClientTell(TEXT("Geçit kuruldu: öbür ucu kampta, yakıt pompasının yanında. E: aç"), false); break;
 	case EKraterMachine::Nest: ClientTell(TEXT("Dron yuvası kuruldu: vincin uzanmadığı matkapların ve bantsız haznelerin yükünü fırına uçurur"), false); break;
+	case EKraterMachine::Catcher: ClientTell(TEXT("Asteroit yakalayıcı kuruldu: gökten taş çeker, haznesini dronlar ya da sen boşaltırsın"), false); break;
+	case EKraterMachine::Laser: ClientTell(TEXT("Yörünge lazeri kuruldu: uydu geliyor, dairenin dışına çık"), false); break;
 	case EKraterMachine::Mole: ClientTell(OnBelt(Crew().Moles.Last()->GetSpot().Along) ? TEXT("Köstebek bandın üstüne kuruldu. F: kazacağı yeri göster") : TEXT("Köstebek kuruldu. F: kazacağı yeri göster"), false); break;
 	default: ClientTell(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Kovalı vinç bandın üstüne kuruldu: yeni bant gerekmez") : TEXT("Kovalı vinç kuruldu: kovasının yanında kaz"), false);
 	}
@@ -1074,6 +1078,10 @@ void AKraterDigger::Use()
 	{
 		TakeFrom(*Bore);
 	}
+	else if (AKraterCatcher* Catcher = GetCatcherInReach())
+	{
+		TakeFrom(*Catcher);
+	}
 }
 
 void AKraterDigger::StepUp(EKraterShop To)
@@ -1215,7 +1223,9 @@ void AKraterDigger::TakeDown()
 	Machine = Machine ? Machine : GetHopperInReach();
 	Machine = Machine ? Machine : GetMoleInReach();
 	Machine = Machine ? Machine : GetNestInReach();
+	Machine = Machine ? Machine : GetCatcherInReach();
 	Machine = Machine ? Machine : GetRigInReach();
+	Machine = Machine ? Machine : GetLaserInReach(); // last: it is reached from farther than the others
 	if (Machine && !Builder->IsBuilding())
 	{
 		ServerTakeDown(Machine);
@@ -1308,6 +1318,18 @@ AKraterMole* AKraterDigger::GetMoleInReach() const
 AKraterNest* AKraterDigger::GetNestInReach() const
 {
 	const TObjectPtr<AKraterNest>* Found = Crew().Nests.FindByPredicate([this](const AKraterNest* Nest) { return Nest->IsInReach(GetActorLocation()); });
+	return Found ? Found->Get() : nullptr;
+}
+
+AKraterCatcher* AKraterDigger::GetCatcherInReach() const
+{
+	const TObjectPtr<AKraterCatcher>* Found = Crew().Catchers.FindByPredicate([this](const AKraterCatcher* Catcher) { return Catcher->IsInReach(GetActorLocation()); });
+	return Found ? Found->Get() : nullptr;
+}
+
+AKraterLaser* AKraterDigger::GetLaserInReach() const
+{
+	const TObjectPtr<AKraterLaser>* Found = Crew().Lasers.FindByPredicate([this](const AKraterLaser* Laser) { return Laser->IsInReach(GetActorLocation()); });
 	return Found ? Found->Get() : nullptr;
 }
 

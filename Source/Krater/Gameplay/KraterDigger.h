@@ -11,12 +11,14 @@
 
 class AKraterBench;
 class AKraterBore;
+class AKraterCatcher;
 class AKraterFurnace;
 class AKraterGate;
 class AKraterGameState;
 class AKraterGearShop;
 class AKraterGround;
 class AKraterHoist;
+class AKraterLaser;
 class AKraterMachine;
 class AKraterMole;
 class AKraterNest;
@@ -191,6 +193,9 @@ public:
 	AKraterGate* GetGateInSight() const;
 	/** The drones' nest that can be taken down from here. */
 	AKraterNest* GetNestInReach() const;
+	/** The asteroid catcher whose bin can be reached from here, and the orbital laser whose post can be. */
+	AKraterCatcher* GetCatcherInReach() const;
+	AKraterLaser* GetLaserInReach() const;
 	/** Dazzles the player for a moment, as somebody who comes out of a gate. */
 	void Dazzle();
 	/** At the end of every fade of the picture the engine sets the volume to full, unless somebody listens for it: this does, and keeps what the player has set. */

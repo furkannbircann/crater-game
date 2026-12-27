@@ -1,11 +1,13 @@
 #include "KraterBuilder.h"
 #include "KraterBelt.h"
 #include "KraterBore.h"
+#include "KraterCatcher.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterHoist.h"
 #include "KraterLamps.h"
+#include "KraterLaser.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterShaker.h"
@@ -182,7 +184,15 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 	{
 		Site.Nests.Add(Nest->GetStand().Foot);
 	}
-	if (InHand == EKraterMachine::Gate || InHand == EKraterMachine::Nest)
+	for (const AKraterCatcher* Catcher : Crew.Catchers)
+	{
+		Site.Catchers.Add(Catcher->GetStand().Foot);
+	}
+	for (const AKraterLaser* Laser : Crew.Lasers)
+	{
+		Site.Lasers.Add(Laser->GetStand().Foot);
+	}
+	if (InHand == EKraterMachine::Gate || InHand == EKraterMachine::Nest || InHand == EKraterMachine::Catcher || InHand == EKraterMachine::Laser)
 	{
 		if (!bOnGround)
 		{
@@ -190,18 +200,18 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 			Hide();
 			return;
 		}
-		const bool bGate = InHand == EKraterMachine::Gate;
-		const FKraterPlan Plan = bGate ? Site.PlaceGate(Ground.GetField(), Hit, Feet, *GetDefault<UKraterTuning>()) : Site.PlaceNest(Hit, Feet);
-		Problem = Plan.Problem;
-		if (bGate)
+		const auto Try = [this](auto* Machine, const FKraterPlan& Plan)
 		{
-			Show<AKraterGate>()->Preview(Plan.Stand, Problem.IsEmpty());
-		}
-		else
+			Problem = Plan.Problem;
+			Machine->Preview(Plan.Stand, Problem.IsEmpty());
+		};
+		switch (InHand)
 		{
-			Show<AKraterNest>()->Preview(Plan.Stand, Problem.IsEmpty());
+		case EKraterMachine::Gate: Try(Show<AKraterGate>(), Site.PlaceGate(Ground.GetField(), Hit, Feet, *GetDefault<UKraterTuning>())); return;
+		case EKraterMachine::Nest: Try(Show<AKraterNest>(), Site.PlaceNest(Hit, Feet)); return;
+		case EKraterMachine::Catcher: Try(Show<AKraterCatcher>(), Site.PlaceCatcher(Hit, Feet)); return;
+		default: Try(Show<AKraterLaser>(), Site.PlaceLaser(Ground.GetField(), Hit, Feet)); return;
 		}
-		return;
 	}
 	if (InHand == EKraterMachine::Shaker || InHand == EKraterMachine::Bore)
 	{
@@ -307,6 +317,18 @@ void UKraterBuilder::Build()
 		AKraterNest* Nest = GetWorld()->SpawnActor<AKraterNest>();
 		Nest->Start(CastChecked<AKraterNest>(Shown)->GetStand());
 		Crew.Nests.Add(Nest);
+	}
+	else if (InHand == EKraterMachine::Catcher)
+	{
+		AKraterCatcher* Catcher = GetWorld()->SpawnActor<AKraterCatcher>();
+		Catcher->Start(CastChecked<AKraterCatcher>(Shown)->GetStand());
+		Crew.Catchers.Add(Catcher);
+	}
+	else if (InHand == EKraterMachine::Laser)
+	{
+		AKraterLaser* Laser = GetWorld()->SpawnActor<AKraterLaser>();
+		Laser->Start(CastChecked<AKraterLaser>(Shown)->GetStand());
+		Crew.Lasers.Add(Laser);
 	}
 	else
 	{

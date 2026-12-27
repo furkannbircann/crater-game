@@ -16,13 +16,13 @@ from scipy.io import wavfile
 
 from make_sounds import RATE, finish, high_pass, loudness, low_pass, put, seconds
 
-SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS, TRACKS, PASSING = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964", "1498", "1341", "1880", "2149", "2151"
+SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS, TRACKS, PASSING, BURNER = "1305", "1084", "1022", "0510", "0184", "0708", "0339", "0964", "1498", "1341", "1880", "2149", "2151", "0930"
 tapes = {}
 
 
 def load(folder):
     warnings.filterwarnings("ignore", category=wavfile.WavFileWarning) # the files carry notes that are not sound
-    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS, TRACKS, PASSING):
+    for name in (SHOVEL, SHOVEL_ON_STONE, STONES, STEPS, DRILL, WINCH, COIN, WRENCH, SHUTTER, FIRE, CRICKETS, TRACKS, PASSING, BURNER):
         rate, x = wavfile.read(folder / f"{name}.wav")
         x = x.reshape(len(x), -1).mean(axis=1) / np.iinfo(x.dtype).max
         tapes[name] = signal.resample_poly(x, 160, 147) if rate == 44100 else x
@@ -83,6 +83,27 @@ def endless(tape, at, long, times=1.0, blend=0.6):
 NIGHT = 250  # the second where nothing calls out for a while
 
 
+def beam():
+    """A blowtorch, slowed down to the size of a beam that burns a shaft, over its own roar at a third of the speed."""
+    flame, roar = (slow(tapes[BURNER][seconds(9):seconds(9 + 14 / times)], times)[:seconds(13)] for times in (1.5, 3))
+    roar = low_pass(roar, 420)
+    tapes["beam"] = low_pass(flame, 6000) + roar * 1.1 * flame.std() / roar.std()
+    return endless("beam", 0, 10)
+
+
+def fall():
+    """The same flame, twice as big, coming nearer and nearer until it is there after three seconds: far off, only its low part is heard."""
+    long, near = 3.6, 3.0
+    t = np.arange(seconds(long)) / RATE
+    gain = 5 / np.hypot((near - t) / near * 60, 5)  # it passes 5 m away, from 60 m
+    out = np.zeros(len(t))
+    for times, at, loud in ((1.7, 10, 1), (3.2, 16, 1.6)):
+        flame = slow(tapes[BURNER][seconds(at):seconds(at + 6 / times)], times)[:len(t)]
+        for low, high, fades in ((40, 300, 0.6), (300, 1200, 1.0), (1200, 5000, 1.6)):
+            out += loud * gain ** fades * signal.sosfilt(signal.butter(2, (low, high), "bandpass", fs=RATE, output="sos"), low_pass(flame, 500) if times > 2 else flame)
+    return out * np.clip((long - t) / 0.45, 0, 1) ** 1.5 * np.clip(t / 0.3, 0, 1)
+
+
 def make():
     digs = (16.2, 19.95, 32.35, 35.8, 38.8, 42.2)
     for n, at in enumerate(digs, 1):
@@ -118,6 +139,8 @@ def make():
     # A digger on its tracks: driving away, under the same one from beside its tracks
     tapes["mole"] = sum(gain * x / x.std() for gain, x in ((1, tapes[PASSING][seconds(63):seconds(75)]), (0.35, tapes[TRACKS][seconds(34):seconds(46)])))
     yield "Mole", endless("mole", 0, 11)
+    yield "OrbitBeam", beam()
+    yield "StoneFall", fall()
     yield "Night", low_pass(high_pass(endless(CRICKETS, NIGHT, 24, 1, 2), 180), 5200)  # a meadow in the evening, its crickets moved farther away
 
 
@@ -128,7 +151,7 @@ def main(folder, out, *only):
     for name, x in make():
         if only and name not in only:
             continue
-        runs = name in ("Drill", "Grind", "Winch", "Mole", "Night")
+        runs = name in ("Drill", "Grind", "Winch", "Mole", "OrbitBeam", "Night")
         if not runs: # rounds off the tips, which would keep the rest of the sound quiet
             x = np.tanh(1.8 * x / np.abs(x).max())
         x = finish(name, x, runs)

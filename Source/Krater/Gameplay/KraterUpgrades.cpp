@@ -1,8 +1,10 @@
 #include "KraterUpgrades.h"
 #include "KraterBeltWork.h"
 #include "KraterBoreWork.h"
+#include "KraterCatcherWork.h"
 #include "KraterGateWork.h"
 #include "KraterHoistWork.h"
+#include "KraterLaserWork.h"
 #include "KraterMoleWork.h"
 #include "KraterNestWork.h"
 #include "KraterScan.h"
@@ -43,6 +45,8 @@ double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)
 	case EKraterUpgrade::Mole: return FKraterMolePower::At(At, Tuning).Cap;
 	case EKraterUpgrade::Gate: return 60 / FKraterGateWork::GetSeconds(At, Tuning);
 	case EKraterUpgrade::Nest: return FKraterDronePower::At(At, Tuning).Count * FKraterDronePower::At(At, Tuning).Cap;
+	case EKraterUpgrade::Catcher: return FKraterCatcherPower::At(At, Tuning).Value * 60 / FKraterCatcherPower::At(At, Tuning).Time;
+	case EKraterUpgrade::Laser: return FKraterLaserPower::At(At, Tuning).Rate;
 	default: return FKraterHoistPower::At(At, Tuning).Cap;
 	}
 }

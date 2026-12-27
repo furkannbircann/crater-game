@@ -154,6 +154,16 @@ float s = pow(f, Soft);
 float wave = pow(0.5 + 0.5 * sin(6.2831853 * (P.z * 0.01 * Waves - T * Speed)), 3);
 return float4(Colour.rgb * s * (1 + wave * 1.5 * saturate(Waves)), saturate(s * Dim));
 """, {"Colour": (1, 0.1, 0.05, 1)}, {"Long": 1.0, "Soft": 2.0, "Dim": 0.4, "Waves": 0.0, "Speed": 0.0}, True)
+# A pillar of light, or the tail of a falling stone, on a cylinder or cone a metre tall. Streaks run up it, Size of them over its length and Flow a second;
+# Break is how much of it they eat away, and Fade how soon it is gone towards its upper end.
+material("M_SkyLight", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + """
+float t = saturate(P.z * 0.01 + 0.5);
+float2 d = P.xy / max(length(P.xy), 0.001);
+float z = t * Size - T * Flow;
+float n = lerp(Noise.Cloud(float2(d.x * 2.2, z)), Noise.Cloud(float2(d.y * 2.2 + 9, z + 5)), d.x * d.x);
+float s = pow(f, Soft) * pow(1 - t, Fade) * lerp(1, saturate((n - 0.27) * 2.6), Break);
+return float4(Colour.rgb * s, saturate(s * Dim));
+""", {"Colour": (1, 0.5, 0.1, 1)}, {"Long": 1.0, "Soft": 1.6, "Dim": 0.4, "Size": 6.0, "Flow": 1.0, "Break": 0.6, "Fade": 1.0}, True)
 # Fire on an upright sheet a metre wide and tall: tongues that lick up and tear off. Seed keeps sheets behind each other apart.
 material("M_Fire", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, """
 struct FFlicker

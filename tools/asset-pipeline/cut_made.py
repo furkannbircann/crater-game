@@ -6,7 +6,7 @@ The takes were made by OpenAI's Sound plugin in Codex, from prompts written for 
 since the same prompt never gives the same sound twice. Strike has a recording of two falling steel bars laid over it (BigSoundBank 1776,
 CC0, 1.5 times as slow), for the ring of the steel that the take lacks, and Bore has an electric cement mixer (BigSoundBank 0947, CC0,
 without what is above 2600 Hz) laid over it, for the crunching stones. SandStep is the step of the player's robot. Tread
-was it before, and sounded like a wooden floor. Refuel was made after a recording of a petrol pump (BigSoundBank 0524, CC0).
+was it before, and sounded like a wooden floor. OrbitAim swells from very quiet, so it is heard from farther down. Refuel was made after a recording of a petrol pump (BigSoundBank 0524, CC0).
 A game on Steam has to declare such sounds in its content survey.
 Writes S_Made<name>.wav files for import_sounds.py, as loud as the ones of make_sounds.py and cut_sounds.py.
 """
@@ -20,22 +20,23 @@ from scipy.io import wavfile
 import cut_sounds
 from make_sounds import RATE, finish, loudness, seconds
 
-# How many versions to cut out of a take, and how long each may last in seconds
+# How many versions to cut out of a take, how long each may last in seconds, and from how many decibels under the loudest on it is heard, if not 22
 ONCE = {
     "Clank": (5, 0.8), "Land": (1, 1.2), "Pour": (3, 2.4), "Crystal": (1, 1.8), "Coin": (1, 1.4), "Sale": (1, 1.4),
     "Tread": (8, 0.45), "SandStep": (8, 0.45), "No": (1, 0.8), "Click": (1, 0.25), "Dump": (1, 3.4), "Build": (1, 1.5), "Strike": (1, 2.5), "Depart": (1, 2.0),
     "Reserve": (1, 0.6), "PowerDown": (1, 2.2), "Refuel": (1, 2.0),
     "Scan": (1, 2.2), "LampOn": (1, 0.8), "LampOff": (1, 0.8), "Plug": (1, 0.6), "Switch": (1, 0.4), "LampLow": (1, 1.5),
     "GateOpen": (1, 1.7), "GatePass": (1, 1.0), "DroneDraw": (1, 2.0), "DroneDrop": (1, 2.0),
+    "StoneCatch": (1, 1.6), "StoneCrush": (1, 3.2), "OrbitAim": (1, 2.2, 45),
 }
 LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight", "DroneFly")
 
 
-def events(x, count, long):
+def events(x, count, long, under=22):
     """The pieces of a take between its silences: the ones that are most like the others in loudness, each up to this long."""
     step = seconds(0.01)
     level = 20 * np.log10(np.sqrt(np.convolve(x ** 2, np.ones(step) / step, "same")) + 1e-6)
-    on = level > level.max() - 22
+    on = level > level.max() - under
     starts, last = [], -RATE
     for at in np.flatnonzero(on):
         if at - last > seconds(0.28):
@@ -65,8 +66,8 @@ def make(name, file):
         cut_sounds.tapes[name] = x
         yield name, finish(name, cut_sounds.endless(name, 0.5, len(x) / RATE - 1.9), True)
         return
-    count, long = ONCE[name]
-    for n, piece in enumerate(events(x, count, long), 1):
+    count = ONCE[name][0]
+    for n, piece in enumerate(events(x, *ONCE[name]), 1):
         if name != "SandStep":  # sand is all tips: rounded off, it sounds torn
             piece = np.tanh(1.8 * piece / np.abs(piece).max())  # rounds off the tips, which would keep the rest of the sound quiet
         yield name + (str(n) if count > 1 else ""), finish(name, piece, False)

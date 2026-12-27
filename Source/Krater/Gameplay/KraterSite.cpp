@@ -2,6 +2,7 @@
 #include "KraterBoreWork.h"
 #include "KraterGateWork.h"
 #include "KraterHoistWork.h"
+#include "KraterLaserWork.h"
 #include "KraterShakerWork.h"
 #include "KraterTuning.h"
 
@@ -9,6 +10,10 @@ namespace
 {
 	// How near two machines may stand, in metres. A drill's arm goes all the way round it.
 	constexpr double ShakerToShaker = 2.5, ShakerToBucket = 1.7, BoreToShaker = 2.9, BoreToBucket = 2.7, BoreToBore = 3.6, GateToShaker = 2.2, GateToBucket = 2.2, GateToBore = 3.4, GateToGate = 3;
+	/** How many metres to every side of its middle a machine needs to be clear of an orbital laser's shaft. */
+	constexpr double ShakerWide = 1.3, BoreWide = 2.4, GateWide = 1.4, BucketWide = 1.2;
+	/** Half of a nest and of an asteroid catcher. */
+	constexpr double NestHalf = 2.3, CatcherHalf = 2.6;
 	/** A machine that is looked at this far beside is meant all the same. */
 	constexpr double Meant = 1.2;
 
@@ -37,7 +42,11 @@ FKraterPlan FKraterSite::PlaceShaker(const FKraterField& Field, const FVector& A
 	{
 		return Plan;
 	}
-	if (AnyNear(Shakers, Plan.Stand.Foot, ShakerToShaker))
+	if (IsBurnt(FVector2D(Plan.Stand.Foot), ShakerWide))
+	{
+		Plan.Problem = TEXT("Lazerin ışını buraya iniyor");
+	}
+	else if (AnyNear(Shakers, Plan.Stand.Foot, ShakerToShaker))
 	{
 		Plan.Problem = TEXT("Başka bir sarsıcıya çok yakın");
 	}
@@ -90,7 +99,11 @@ FKraterPlan FKraterSite::PlaceBore(const FKraterField& Field, const FVector& Aim
 		}
 		return Rest;
 	};
-	if (AnyNear(Bores, Plan.Stand.Foot, BoreToBore))
+	if (IsBurnt(FVector2D(Plan.Stand.Foot), BoreWide))
+	{
+		Plan.Problem = TEXT("Lazerin ışını buraya iniyor");
+	}
+	else if (AnyNear(Bores, Plan.Stand.Foot, BoreToBore))
 	{
 		Plan.Problem = TEXT("Başka bir otomatik matkaba çok yakın");
 	}
@@ -125,6 +138,10 @@ FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim
 	{
 		Plan.Problem = TEXT("Geçidin halkası duvara değiyor: çevresini aç");
 	}
+	else if (IsBurnt(FVector2D(Foot), GateWide))
+	{
+		Plan.Problem = TEXT("Lazerin ışını buraya iniyor");
+	}
 	else if (AnyNear(Shakers, Foot, GateToShaker))
 	{
 		Plan.Problem = TEXT("Sarsıcıya çok yakın");
@@ -144,10 +161,25 @@ FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim
 	return Plan;
 }
 
+bool FKraterSite::IsBurnt(const FVector2D& Place, double Metres) const
+{
+	return Lasers.ContainsByPredicate([&](const FVector& Post) { return FVector2D::Distance(FVector2D(Post), Place) < FKraterLaserWork::Shaft + Metres; });
+}
+
 FKraterPlan FKraterSite::PlaceNest(const FVector& Aim, const FVector& Player) const
 {
-	/** Half of a nest, how far behind the belts its middle is at least, and where the crater floor begins to rise. In metres. */
-	constexpr double Half = 2.3, Behind = KraterRing::Half + 4.5, Flat = 42;
+	return PlaceBehind(Aim, Player, NestHalf);
+}
+
+FKraterPlan FKraterSite::PlaceCatcher(const FVector& Aim, const FVector& Player) const
+{
+	return PlaceBehind(Aim, Player, CatcherHalf);
+}
+
+FKraterPlan FKraterSite::PlaceBehind(const FVector& Aim, const FVector& Player, double Half) const
+{
+	/** How far behind the belts its middle is at least, and where the crater floor begins to rise. In metres. */
+	constexpr double Behind = KraterRing::Half + 4.5, Flat = 42;
 	/** The camp's side of the pit: the shops, the furnace and the way between them. */
 	const FBox2D Camp(FVector2D(-14, -Flat), FVector2D(20, 0));
 	const FVector2D At(Aim);
@@ -155,16 +187,38 @@ FKraterPlan FKraterSite::PlaceNest(const FVector& Aim, const FVector& Player) co
 	Plan.Stand.Foot = FVector(At, 0);
 	const FVector2D Out = FMath::Abs(At.X) > FMath::Abs(At.Y) ? FVector2D(At.X, 0) : FVector2D(0, At.Y);
 	Plan.Stand.Face = FMath::RadiansToDegrees(FMath::Atan2(-Out.Y, -Out.X));
-	Plan.Problem = At.GetAbsMax() < Behind ? TEXT("Dron yuvası çukurun dışına, bandın arkasına kurulur")
+	Plan.Problem = At.GetAbsMax() < Behind ? TEXT("Çukurun dışına, bandın arkasına kurulur")
 		: Camp.IsInside(At) ? TEXT("Kampa çok yakın: çukurun başka yanına kur")
 		: At.Size() + Half > Flat ? TEXT("Zemin burada çok eğik: çukura yaklaş")
-		: AnyNear(Nests, Plan.Stand.Foot, Half * 2 + 0.4) ? TEXT("Başka bir dron yuvasına çok yakın")
+		: AnyNear(Nests, Plan.Stand.Foot, Half + NestHalf + 0.4) ? TEXT("Dron yuvasına çok yakın")
+		: AnyNear(Catchers, Plan.Stand.Foot, Half + CatcherHalf + 0.4) ? TEXT("Asteroit yakalayıcıya çok yakın")
 		: Plan.Stand.IsNear(FVector2D(Player), Half + 0.6) ? TEXT("Biraz geri çekil") : nullptr;
+	return Plan;
+}
+
+FKraterPlan FKraterSite::PlaceLaser(const FKraterField& Field, const FVector& Aim, const FVector& Player) const
+{
+	const FKraterBulk Bulk = FKraterLaserWork::Bulk();
+	FKraterPlan Plan;
+	Plan.Stand = FKraterStand::On(Field, Aim, Bulk);
+	const FVector2D Post(Plan.Stand.Foot);
+	const auto Burns = [&Post](const TArray<FVector>& Feet, double Metres) { return Feet.ContainsByPredicate([&](const FVector& Foot) { return FVector2D::Distance(FVector2D(Foot), Post) < FKraterLaserWork::Shaft + Metres; }); };
+	Plan.Problem = Post.GetAbsMax() > FKraterField::Edge - FKraterLaserWork::Shaft ? TEXT("Işın çukurun kenarını yakar: ortaya doğru kur")
+		: Burns(Shakers, ShakerWide) ? TEXT("Sarsıcı ışının altında kalır")
+		: Burns(Bores, BoreWide) ? TEXT("Otomatik matkap ışının altında kalır")
+		: Burns(Gates, GateWide) ? TEXT("Geçit ışının altında kalır")
+		: Burns(Lasers, FKraterLaserWork::Shaft + 0.2) ? TEXT("Başka bir lazerin kuyusuna çok yakın")
+		: Buckets.ContainsByPredicate([&](const FVector2D& Bucket) { return FVector2D::Distance(Bucket, Post) < FKraterLaserWork::Shaft + BucketWide; }) ? TEXT("Vincin kovası ışının altına iniyor")
+		: Plan.Stand.Problem(Field, Player, Bulk);
 	return Plan;
 }
 
 const TCHAR* FKraterSite::BucketProblem(const FVector2D& Bucket) const
 {
+	if (IsBurnt(Bucket, BucketWide))
+	{
+		return TEXT("Kova lazerin ışınına iner");
+	}
 	if (Shakers.ContainsByPredicate([&](const FVector& Foot) { return FVector2D::Distance(FVector2D(Foot), Bucket) < ShakerToBucket; }))
 	{
 		return TEXT("Kova sarsıcının üstüne iner");

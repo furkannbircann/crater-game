@@ -25,8 +25,8 @@ struct FKraterSite
 	/** The feet of the shakers and the automatic drills, and the places where buckets come down. */
 	TArray<FVector> Shakers, Bores;
 	TArray<FVector2D> Buckets;
-	/** The feet of the gates, and of the drones' nests. */
-	TArray<FVector> Gates, Nests;
+	/** The feet of the gates, of the drones' nests, of the asteroid catchers, and the posts of the orbital lasers. */
+	TArray<FVector> Gates, Nests, Catchers, Lasers;
 
 	/** Aim is where the player looks, Seen the drill that is in the way of that look, or INDEX_NONE. */
 	FKraterPlan PlaceShaker(const FKraterField& Field, const FVector& Aim, const FVector& Player, int32 Seen = INDEX_NONE) const;
@@ -36,9 +36,19 @@ struct FKraterSite
 	FKraterPlan PlaceGate(const FKraterField& Field, const FVector& Aim, const FVector& Player, const UKraterTuning& Tuning) const;
 	/** A nest stands on the crater floor, behind the belts, and looks at the pit. */
 	FKraterPlan PlaceNest(const FVector& Aim, const FVector& Player) const;
+	/** An asteroid catcher stands where a nest can too. */
+	FKraterPlan PlaceCatcher(const FVector& Aim, const FVector& Player) const;
+	/** The post of an orbital laser stands in the pit, with nothing of the others in its circle, however deep. */
+	FKraterPlan PlaceLaser(const FKraterField& Field, const FVector& Aim, const FVector& Player) const;
 	/** Why no bucket can come down here, or null when one can. */
 	const TCHAR* BucketProblem(const FVector2D& Bucket) const;
 
 	/** Whether something that stands or hangs here is right over a drill's deck. */
 	static bool IsOver(const FVector& Bore, const FVector2D& Place) { return FVector2D::Distance(FVector2D(Bore), Place) < 0.4; }
+
+private:
+	/** A place behind the belts for a machine of this half width. */
+	FKraterPlan PlaceBehind(const FVector& Aim, const FVector& Player, double Half) const;
+	/** Whether a machine that takes this many metres to every side of its middle comes into the circle of a laser. */
+	bool IsBurnt(const FVector2D& Place, double Metres) const;
 };

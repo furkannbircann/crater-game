@@ -48,13 +48,13 @@ namespace
 	}
 
 	/** Metres under the crater floor where the player of these tests hangs, in a hollow in the clay. */
-	constexpr double Down = 12;
+	constexpr double HollowDepth = 12;
 
 	/** Lets a player into such a hollow, with this much in the tank and 40 kilos in the bag. */
 	AKraterDigger& JoinBelow(FPit& Pit, float Full)
 	{
 		AKraterDigger& Digger = Pit.Join();
-		const FVector Hollow(0, 0, -Down);
+		const FVector Hollow(0, 0, -HollowDepth);
 		Pit.Ground().Dig({ Hollow, 3, EKraterLayer::VoidGlass });
 		Digger.SetActorLocation(Hollow * 100);
 		FKraterFuel Fuel;
@@ -187,7 +187,7 @@ bool FKraterFuelHomeTest::RunTest(const FString& Parameters)
 		Pit.Run(0.1);
 	}
 	TestTrue(TEXT("it is out"), Digger.GetFuel().IsOut());
-	TestTrue(TEXT("still in the hollow"), Digger.GetDepth() > Down - 3);
+	TestTrue(TEXT("still in the hollow"), Digger.GetDepth() > HollowDepth - 3);
 	const uint64 Ground = Pit.Ground().GetField().Hash();
 	const double Kg = Digger.GetBag().Kg, Value = Digger.GetBag().Value;
 	Digger.SetDigging(true); // whoever holds the button down

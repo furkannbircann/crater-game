@@ -8,6 +8,35 @@
 
 class AKraterGround;
 
+/** A number or a place that the host's game tells now and then. Shown like this it goes evenly from one telling to the next, a little behind, and never jumps. */
+template <typename T>
+struct TKraterEase
+{
+	/** How often a second a machine is told about. */
+	static constexpr float Tellings = 10;
+
+	/** Takes what was told last, and gives what to show this many seconds later. */
+	T Show(const T& Told, double Seconds)
+	{
+		if (!bAny || Told != To)
+		{
+			From = bAny ? Get() : Told;
+			To = Told;
+			Since = 0;
+			bAny = true;
+		}
+		Since += Seconds;
+		return Get();
+	}
+	/** What was shown last. */
+	T Get() const { return FMath::Lerp(From, To, FMath::Min(1.0, Since * Tellings / 1.5)); } // longer than from telling to telling, for those that come late
+
+private:
+	T From = T(0), To = T(0);
+	double Since = 0;
+	bool bAny = false;
+};
+
 /**
  * A machine of the crew. The host's game works it, and tells the friends' games ten times a second where it stands and what it does. Theirs show that:
  * they change neither the ground nor a load, and write nothing into what they are told, or it would stay wrong until the host's changes again.
@@ -20,9 +49,8 @@ class AKraterMachine : public AActor
 
 public:
 	AKraterMachine();
-
-	/** How often a second the friends' games hear of a machine. */
-	static constexpr float Tellings = 10;
+	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 
 	/** Which EKraterMachine it is. */
 	virtual int32 GetKind() const PURE_VIRTUAL(AKraterMachine::GetKind, return INDEX_NONE;);
@@ -40,33 +68,19 @@ protected:
 	void Go();
 	/** Whether this is the host's machine, in a friend's game. */
 	bool IsTold() const { return !HasAuthority(); }
+	/** Moves its clock on, first thing in every Tick, for a machine that goes by it: such a one tells what it does and since when, and every game works out the rest. */
+	void Wind(float DeltaSeconds);
+	/** Seconds by its clock: the one that all games share, and what it has hurried ahead of that. */
+	double GetClock() const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
-};
-
-/** A number or a place that the host's game tells now and then. Shown like this it goes evenly from one telling to the next, a little behind, and never jumps. */
-template <typename T>
-struct TKraterEase
-{
-	/** Takes what was told last, and gives what to show this many seconds later. */
-	T Show(const T& Told, double Seconds)
-	{
-		if (!bAny || Told != To)
-		{
-			From = bAny ? Get() : Told;
-			To = Told;
-			Since = 0;
-			bAny = true;
-		}
-		Since += Seconds;
-		return Get();
-	}
-	/** What was shown last. */
-	T Get() const { return FMath::Lerp(From, To, FMath::Min(1.0, Since * AKraterMachine::Tellings / 1.5)); } // longer than from telling to telling, for those that come late
 
 private:
-	T From = T(0), To = T(0);
-	double Since = 0;
-	bool bAny = false;
+	/** How far its clock is ahead of the shared one. */
+	UPROPERTY(Transient, Replicated)
+	double Hurried = 0;
+	TKraterEase<double> ShownHurried;
+	/** The moment of the world it has worked last. */
+	double Worked = -1;
 };

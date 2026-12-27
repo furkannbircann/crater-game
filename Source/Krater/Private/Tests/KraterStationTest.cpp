@@ -19,9 +19,9 @@ using KraterTest::FPit;
 namespace
 {
 	/** In front of the furnace, where one stop is enough for all three. */
-	const FVector Middle(0, -2420, 90);
+	const FVector ByFurnace(0, -2420, 90);
 	/** On the crater floor, away from the camp. */
-	const FVector Afar(0, -1500, 90);
+	const FVector OnCraterFloor(0, -1500, 90);
 
 	const AKraterStation& StationOf(const FPit& Pit, int32 Kind)
 	{
@@ -111,7 +111,7 @@ bool FKraterStationStopTest::RunTest(const FString& Parameters)
 {
 	FPit Pit;
 	AKraterDigger& Digger = Pit.Join();
-	Digger.SetActorLocation(Middle);
+	Digger.SetActorLocation(ByFurnace);
 	Drain(Digger, 0.5f);
 	FKraterLoad Bag;
 	Bag.Kg = 40;
@@ -146,7 +146,7 @@ bool FKraterStationLeaveTest::RunTest(const FString& Parameters)
 	const float Had = Digger.GetFuel().Full;
 	TestTrue(TEXT("the tank fills"), Digger.IsFilling(EKraterStation::Fuel) && Had > 0.1f && Had < 1);
 	TestTrue(TEXT("the other station is too far"), !Digger.IsFilling(EKraterStation::Charge) && Digger.GetBattery().Full == 0.1f);
-	Digger.SetActorLocation(Afar);
+	Digger.SetActorLocation(OnCraterFloor);
 	Pit.Run(1);
 	TestTrue(TEXT("away from it no more"), !Digger.IsFilling(EKraterStation::Fuel) && Digger.GetFuel().Full <= Had + 0.02f);
 	Digger.SetActorLocation(Beside(Pit, EKraterStation::Fuel));
@@ -179,7 +179,7 @@ bool FKraterStationHoseTest::RunTest(const FString& Parameters)
 		return Shown;
 	};
 	One.SetActorLocation(Beside(Pit, EKraterStation::Fuel));
-	Two.SetActorLocation(Middle);
+	Two.SetActorLocation(ByFurnace);
 	Drain(One, 0);
 	Drain(Two, 0);
 	Pit.Run(0.5);
@@ -190,7 +190,7 @@ bool FKraterStationHoseTest::RunTest(const FString& Parameters)
 	Two.Use();
 	Pit.Run(1);
 	TestTrue(TEXT("each has one"), Count() == 2 && IsAt(One.GetPort(EKraterStation::Fuel).GetLocation()) && IsAt(Two.GetPort(EKraterStation::Fuel).GetLocation()));
-	One.SetActorLocation(Afar);
+	One.SetActorLocation(OnCraterFloor);
 	Pit.Run(1);
 	TestTrue(TEXT("the first is back, and the other one still in use"), IsAt(Pump.GetHook().GetLocation()) && IsAt(Two.GetPort(EKraterStation::Fuel).GetLocation()));
 	Two.GetController()->Destroy();
@@ -205,7 +205,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterStationGlassTest, "Krater.Station.TheGla
 bool FKraterStationGlassTest::RunTest(const FString& Parameters)
 {
 	FPit Pit;
-	AKraterDigger& Digger = *Pit.GetTestWorld()->SpawnActor<AKraterDigger>(Afar, FRotator::ZeroRotator); // nobody's own, so it is seen as a robot
+	AKraterDigger& Digger = *Pit.GetTestWorld()->SpawnActor<AKraterDigger>(OnCraterFloor, FRotator::ZeroRotator); // nobody's own, so it is seen as a robot
 	Pit.Run(0.2);
 	const UKraterRobot* Robot = Digger.FindComponentByClass<UKraterRobot>();
 	const int32 Slot = Robot->GetMaterialSlotNames().Find(TEXT("M_RobotMinerLamp"));
@@ -240,13 +240,13 @@ bool FKraterStationPlaceTest::RunTest(const FString& Parameters)
 	FPit Pit;
 	AKraterDigger& Digger = Pit.Join();
 	Digger.GoHome();
-	TArray<FVector> Places = { Digger.GetActorLocation(), Middle };
+	TArray<FVector> Places = { Digger.GetActorLocation(), ByFurnace };
 	for (TActorIterator<APlayerStart> It(Pit.GetTestWorld()); It; ++It)
 	{
 		Places.Add(It->GetActorLocation());
 	}
 	TestTrue(TEXT("there are starts"), Places.Num() > 4);
-	Digger.SetActorLocation(Afar);
+	Digger.SetActorLocation(OnCraterFloor);
 	const FCollisionShape Shape = FCollisionShape::MakeCapsule(GetDefault<UKraterTuning>()->BodyRadius * 100, 88);
 	for (const FVector& Place : Places)
 	{

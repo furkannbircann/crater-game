@@ -6,6 +6,8 @@
 #include "KraterBoreWork.h"
 #include "KraterGateWork.h"
 #include "KraterMoleWork.h"
+#include "KraterCatcherWork.h"
+#include "KraterLaserWork.h"
 #include "KraterNestWork.h"
 #include "KraterScan.h"
 #include "KraterShakerWork.h"
@@ -52,6 +54,8 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		Things.Add(Machine(EKraterMachine::Mole, EKraterUpgrade::Mole, LOCTEXT("Mole", "Köstebek"), LOCTEXT("MoleDoes", "Gösterdiğin yere tünel kazar, oradaki kristalleri toplar, dolunca istasyonuna döner. Tünelinden sen de inebilirsin."), EKraterFigure::Mole));
 		Things.Add(Machine(EKraterMachine::Gate, EKraterUpgrade::Gate, LOCTEXT("Gate", "Geçit"), LOCTEXT("GateDoes", "Bir ucunu çukurun dibine kurarsın, öbür ucu kampta belirir. E ile açılır, açıkken herkes çantasıyla içinden geçer."), EKraterFigure::Gate));
 		Things.Add(Machine(EKraterMachine::Nest, EKraterUpgrade::Nest, LOCTEXT("Nest", "Dron yuvası"), LOCTEXT("NestDoes", "Dronları, vincin uzanmadığı matkapların ve bantsız haznelerin yükünü fırına uçurur. Üstü kapalı matkaba inemezler. Bandın arkasına kurulur."), EKraterFigure::Nest));
+		Things.Add(Machine(EKraterMachine::Catcher, EKraterUpgrade::Catcher, LOCTEXT("Catcher", "Asteroit yakalayıcı"), LOCTEXT("CatcherDoes", "Gökten geçen taşı çeker, pençeleriyle yakalar, öğütür. Zemin bitirmez. Haznesini dronlar ya da sen boşaltırsın. Bandın arkasına kurulur."), EKraterFigure::Catcher));
+		Things.Add(Machine(EKraterMachine::Laser, EKraterUpgrade::Laser, LOCTEXT("Laser", "Yörünge lazeri"), LOCTEXT("LaserDoes", "Direği çukura kurarsın, uydu gökten 6 m geniş bir kuyu açar. Çıkan toprak ışınla gider ve satılır: taşımak gerekmez. Söküp başka yere kurmak bedava."), EKraterFigure::Laser));
 	}
 	else
 	{
@@ -493,6 +497,21 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level) const
 			{ LOCTEXT("NestHas", "Dron"), FText::AsNumber(Power.Count) },
 			{ LOCTEXT("DroneHolds", "Taşır"), FText::Format(LOCTEXT("Kilos", "{0} kg"), Amount(Power.Cap)) },
 			{ LOCTEXT("DroneFlies", "Hız"), FText::Format(LOCTEXT("Speed", "{0} m/sn"), Decimal(Power.Speed)) } };
+	}
+	case EKraterUpgrade::Catcher:
+	{
+		const FKraterCatcherPower Power = FKraterCatcherPower::At(Level, Tune);
+		return {
+			{ LOCTEXT("CatcherTakes", "Taş"), FText::Format(LOCTEXT("EverySeconds", "{0} sn'de bir"), FText::AsNumber(FMath::RoundToInt32(Power.Time))) },
+			{ LOCTEXT("CatcherGives", "Değeri"), Amount(Power.Value) },
+			{ LOCTEXT("CatcherHolds", "Hazne"), FText::Format(LOCTEXT("Kilos", "{0} kg"), Amount(Power.Cap)) } };
+	}
+	case EKraterUpgrade::Laser:
+	{
+		const FKraterLaserPower Power = FKraterLaserPower::At(Level, Tune);
+		return {
+			{ LOCTEXT("LaserCuts", "Kazma"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Decimal(Power.Rate)) },
+			{ LOCTEXT("LaserBreaks", "Kırar"), FText::FromString(KraterLayerNames[Power.MaxLayer]) } };
 	}
 	case EKraterUpgrade::Belt: return { { LOCTEXT("BeltTakes", "Taşır"), FText::Format(LOCTEXT("Flow", "{0} kg/sn"), Amount(Gives)) } };
 	default: return { { LOCTEXT("FurnacePays", "Satış"), FText::Format(LOCTEXT("Times", "×{0}"), Decimal(Gives)) } };
