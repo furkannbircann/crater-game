@@ -1910,12 +1910,13 @@ void AKraterDemo::PlayMoon()
 	};
 	static const FLook Looks[] = { { TEXT("none"), 0, 13, 0 }, { TEXT("first-bag"), 0.1f, 13, 0 }, { TEXT("ten-tons"), 10, 13, 0 }, { TEXT("hundred-tons"), 100, 13, 1 }, { TEXT("full-noon"), 420, 13, 0 },
 		{ TEXT("full-evening"), 420, 19, 1 }, { TEXT("full-night"), 420, 22, 1 }, { TEXT("full-late"), 420, 3, 1 }, { TEXT("full-dawn"), 420, 7, 1 }, { TEXT("near-noon"), 420, 13, 2 }, { TEXT("near-evening"), 420, 18, 2 }, { TEXT("near-night"), 420, 1, 2 }, { TEXT("near-mixed"), 420, 18, 2 },
-		{ TEXT("sale-noon"), 30, 13, 3 }, { TEXT("sale-camp"), 30, 17, 4 }, { TEXT("sale-far"), 30, 17, 1 }, { TEXT("sale-night"), 30, 23, 4 } };
+		{ TEXT("sale-noon"), 30, 13, 3 }, { TEXT("sale-camp"), 30, 17, 4 }, { TEXT("sale-far"), 30, 17, 1 }, { TEXT("sale-night"), 30, 23, 4 },
+		{ TEXT("seed-noon"), 100, 13, 5 }, { TEXT("seed-night"), 100, 22, 5 }, { TEXT("heart-far-night"), 420, 23, 1 }, { TEXT("heart-far-noon"), 420, 13, 1 }, { TEXT("heart-near-noon"), 420, 13, 2 }, { TEXT("heart-near-evening"), 420, 18, 2 }, { TEXT("heart-near-night"), 420, 1, 2 } };
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FLook& Now = Looks[Step];
-	const bool bSale = Step > 12; // a bag goes into the fire there
-	const FVector Eye = Now.From == 4 ? FVector(-500, -1500, 110) : Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
+	const bool bSale = Step > 12 && Step < 17, bSeed = Now.From == 5; // a bag goes into the fire there, or the core is put on its stand
+	const FVector Eye = bSeed ? FVector(430, -2170, 110) : Now.From == 4 ? FVector(-500, -1500, 110) : Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
 	if (StepTime < 0.1f)
 	{
 		Crew.DayStart = FKraterDay::Until(Now.Hour, Tune) - Crew.GetServerWorldTimeSeconds();
@@ -1976,8 +1977,18 @@ void AKraterDemo::PlayMoon()
 		ShootAt(3.3f, *FString::Printf(TEXT("%s-2"), Now.Name));
 		ShootAt(4.6f, *FString::Printf(TEXT("%s-3"), Now.Name));
 	}
-	const float Long = Step == 0 ? 6 : bSale ? 6 : 4;
-	if (!bSale) { ShootAt(Long - 0.5f, Now.Name); }
+	if (bSeed)
+	{
+		Crew.Core.State = StepTime < 0.8f ? FKraterCoreWork::Hidden : FKraterCoreWork::Stands;
+		Look(-72, 6);
+		int32 Nth = 0;
+		for (const float At : { 4.f, 7.f, 8.f, 9.f, 10.4f, 11.5f, 15.4f })
+		{
+			ShootAt(At, *FString::Printf(TEXT("%s-%d"), Now.Name, ++Nth));
+		}
+	}
+	const float Long = bSeed ? 16 : Step == 0 ? 6 : bSale ? 6 : 4;
+	if (!bSale && !bSeed) { ShootAt(Long - 0.5f, Now.Name); }
 	if (StepTime > Long)
 	{
 		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %.2f degrees"), Now.Name, CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(this, AKraterMoon::StaticClass()))->GetWidth());

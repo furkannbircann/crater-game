@@ -16,8 +16,8 @@ struct FKraterRise
 	bool Feed(const FKraterLoad& Load);
 	/** The layer whose colour the next puff has, for a number from 0 to 1. What was sold last is the most likely one. */
 	int32 Pick(float Luck);
-	/** Where a puff is at this share of its way, from 0 to 1. It climbs first, and then turns towards the moon. */
-	static FVector PlaceAt(const FVector& Chimney, const FVector& Moon, float Share);
+	/** Where a puff is at this share of its way, from 0 to 1. It climbs first, by this many centimetres, and then turns towards the moon. */
+	static FVector PlaceAt(const FVector& Chimney, const FVector& Moon, float Share, double Climb = 900);
 
 private:
 	float Mix[UE_ARRAY_COUNT(FKraterLoad::Ground)] = {};

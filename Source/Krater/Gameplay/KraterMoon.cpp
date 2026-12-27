@@ -1,4 +1,5 @@
 #include "KraterMoon.h"
+#include "KraterCore.h"
 #include "KraterField.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
@@ -32,7 +33,7 @@ AKraterMoon::AKraterMoon()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Flat(TEXT("/Engine/BasicShapes/Plane.Plane"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Look(TEXT("/Game/Krater/Effects/M_MoonFace.M_MoonFace"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Look(TEXT("/Game/Krater/Effects/M_MoonHeart.M_MoonHeart"));
 	Sheet = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Sheet"));
 	RootComponent = Sheet;
 	Sheet->SetStaticMesh(Flat.Object);
@@ -87,6 +88,9 @@ void AKraterMoon::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	Core = Core ? Core.Get() : Cast<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()));
+	const float Burns = Core && Core->GetFlight() == 1 ? 1 : 0;
+	Heart = bKnown ? FMath::FInterpConstantTo(Heart, Burns, DeltaSeconds, 0.3f) : Burns;
 	const float To = Tune.MoonWide * Crew.Moon.GetSize(Tune);
 	Width = bKnown ? FMath::FInterpTo(Width, To, DeltaSeconds, 1.5f) : To;
 	bKnown = true;
@@ -108,4 +112,5 @@ void AKraterMoon::Tick(float DeltaSeconds)
 	const FKraterDay Day = Crew.GetDay();
 	Paint->SetVectorParameterValue(TEXT("Sun"), FLinearColor(ToFace(-FRotator(-Day.Height, Day.Heading, 0).Vector())));
 	Paint->SetScalarParameterValue(TEXT("Day"), Day.Light);
+	Paint->SetScalarParameterValue(TEXT("Heart"), FMath::SmoothStep(0.f, 1.f, Heart) * FMath::Lerp(0.8f, 0.3f, Day.Light) * (0.88f + 0.12f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.9f))); // it breathes, and leaves the rock its colours
 }

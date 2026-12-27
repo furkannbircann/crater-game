@@ -8,6 +8,7 @@
 class AKraterDigger;
 class AKraterGameState;
 class AKraterGround;
+class UKraterDust;
 class UKraterSpeaker;
 class UMaterialInterface;
 class UPointLightComponent;
@@ -46,6 +47,8 @@ public:
 	static FTransform GetHandle(int32 Hand);
 	/** How far it is open, from 0 to 1. */
 	float GetOpen() const { return Open; }
+	/** How far the seed of light has flown from the stand into the moon, from 0 to 1. Implements docs/superpowers/specs/2026-12-27-moon-design.md, "Tohum ve ayın kalbi". */
+	float GetFlight() const;
 	/** The small world in it, and the robots that dig there now: as many as there are players. */
 	const FKraterTinyPit& GetTiny() const { return Tiny; }
 	int32 CountTinyRobots() const { return Diggers.Num(); }
@@ -61,6 +64,8 @@ private:
 	void Follow(float DeltaSeconds);
 	/** Opens and shuts it, and turns the seal. */
 	void Show(float DeltaSeconds);
+	/** Lets the seed fly into the moon once the core has stood open for a while. */
+	void Send(float DeltaSeconds);
 	/** Reads the pit for the small world when it is time to: at first, when the seal breaks and every morning. */
 	void Copy();
 	void AddRobot(int32 Design);
@@ -81,6 +86,9 @@ private:
 	/** The light over the world inside. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Seed;
+	/** What the seed leaves behind it on its way to the moon. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterDust> Wake;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Stand;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -119,6 +127,8 @@ private:
 	/** Seconds that the player of this game has looked at the freed core, and whether it has opened for them. */
 	float Seen = 0;
 	bool bFreed = false;
+	/** Seconds that it has been open on the stand. */
+	float Rested = 0, WakeTime = 0;
 	/** What this game showed a moment ago, and how high the shell is drawn over the ground of the field, in metres. */
 	int32 Was = INDEX_NONE;
 	double Height = 0, Fallen = 0;

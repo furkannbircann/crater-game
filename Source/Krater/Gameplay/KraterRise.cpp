@@ -34,9 +34,9 @@ int32 FKraterRise::Pick(float Luck)
 	return Found;
 }
 
-FVector FKraterRise::PlaceAt(const FVector& Chimney, const FVector& Moon, float Share)
+FVector FKraterRise::PlaceAt(const FVector& Chimney, const FVector& Moon, float Share, double Climb)
 {
 	const FVector Way = Moon - Chimney;
 	const double Far = Way.Size(), Along = 100 * (FMath::Pow(Far / 100, double(Share)) - 1); // so many times farther in every moment: seen from the camp, it is never too fast nor too slow
-	return Chimney + Way / Far * Along + FVector(0, 0, 900 * (1 - FMath::Exp(-4 * Share)));
+	return Chimney + Way / Far * Along + FVector(0, 0, Climb * (1 - FMath::Exp(-4 * Share)));
 }

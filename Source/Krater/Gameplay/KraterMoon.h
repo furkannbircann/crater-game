@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "KraterMoon.generated.h"
 
+class AKraterCore;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class UTexture2D;
@@ -25,6 +26,8 @@ public:
 	static FVector GetMiddle();
 	/** How wide it is in the sky now, in degrees. */
 	float GetWidth() const { return Width; }
+	/** How bright the light in it is, from 0 to 1. It burns from when the seed has come out of the core. */
+	float GetHeart() const { return Heart; }
 	/** The way to the sun as the moon's face sees it: to the right, up, and towards the crater. */
 	static FVector ToFace(const FVector& Way);
 
@@ -41,10 +44,13 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> Paint;
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Chart;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterCore> Core;
 	/** The kilos that the chart shows, and the seconds until it may be painted again. */
 	double Painted = -1;
 	float Wait = 0;
 	float Width = 0;
+	float Heart = 0;
 	/** The first moon that is seen has its size at once. */
 	bool bKnown = false;
 };

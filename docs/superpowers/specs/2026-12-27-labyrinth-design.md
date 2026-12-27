@@ -32,7 +32,7 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 2. **E** ile labirente girilir. Kalbe varınca mühür kırılır, çekirdek madalyon gibi açılır.
 3. Taşırken iki el doludur, kazılmaz; biraz yavaşlanır, yakıt 1,4 kat hızlı biter. Işınlanma geçidinden geçmez. Yakıt biterse çekirdek düştüğü yerde kalır.
 4. Kampta fırının yanındaki ayağa konur. İçindeki çukur, kazılan şeklin üstten görünüşüdür ve her sabah güncellenir.
-5. Işık tohumu, ay yapılana kadar minik dünyanın üstünde bekler.
+5. Çekirdek ayağına konunca ışık tohumu aya uçar: `2026-12-27-moon-design.md`, "Tohum ve ayın kalbi".
 
 ## Minik dünya
 - Çukurun üstten yüksekliği 113 x 113 noktada okunur (`FKraterTinyPit`), çekirdeğin kâsesine gerçek toprağın boyasıyla çizilir. Yan tüneller görünmez.

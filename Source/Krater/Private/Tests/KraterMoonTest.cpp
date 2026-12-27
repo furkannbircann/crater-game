@@ -5,6 +5,7 @@
 #include "KraterTestPit.h"
 #include "KraterFurnace.h"
 #include "KraterMazeShape.h"
+#include "KraterCore.h"
 #include "KraterMoon.h"
 #include "KraterMoonWork.h"
 #include "KraterRise.h"
@@ -213,6 +214,42 @@ bool FKraterMoonRiseTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("always on"), Far > Last);
 		Last = Far;
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonSeedTest, "Krater.Moon.TheSeedOfTheCoreFliesIntoItAndLightsIt", KraterTest::Kind)
+bool FKraterMoonSeedTest::RunTest(const FString& Parameters)
+{
+	const KraterTest::FTrial Trial;
+	const auto Find = [](const FPit& Pit, auto*& Found) { Found = CastChecked<std::remove_reference_t<decltype(*Found)>>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), std::remove_reference_t<decltype(*Found)>::StaticClass())); };
+	AKraterCore* Core = nullptr;
+	AKraterMoon* Moon = nullptr;
+	{
+		FPit Pit;
+		Pit.Join();
+		Find(Pit, Core);
+		Find(Pit, Moon);
+		Pit.Crew().Sell(LoadOf(EKraterLayer::Dust, 100));
+		Pit.Run(1);
+		TestTrue(TEXT("nothing flies while the core is far down"), Core->GetFlight() == 0 && Moon->GetHeart() == 0);
+		Pit.Crew().Core.State = FKraterCoreWork::Stands;
+		Pit.Run(3);
+		TestTrue(TEXT("it waits until the lid is open and its words are read"), Core->GetOpen() == 1 && Core->GetFlight() == 0);
+		Pit.Run(5);
+		TestTrue(TEXT("it is on its way, and the moon is still dark"), Core->GetFlight() > 0 && Core->GetFlight() < 1 && Moon->GetHeart() == 0);
+		Pit.Run(9);
+		TestTrue(TEXT("it lights the moon when it is there"), Core->GetFlight() == 1 && Moon->GetHeart() == 1);
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+	}
+	FPit Pit;
+	Pit.Join();
+	Find(Pit, Core);
+	Find(Pit, Moon);
+	Pit.Run(0.3);
+	TestTrue(TEXT("a dig that is opened again has its light at once"), Core->GetFlight() == 1 && Moon->GetHeart() == 1);
+	Pit.EndPlayInTestWorld();
+	Pit.ForwardErrorMessages(this);
 	return true;
 }
 

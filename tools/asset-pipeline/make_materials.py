@@ -406,8 +406,8 @@ else
 }
 return float4(Colour.rgb * s, saturate(cover));
 """, {"Colour": (0.6, 0.4, 0.2, 1)}, {"Long": 0.0, "Kind": 0.0, "Shut": 1.0}, True, sheet=True)
-# The moon of all sold ground, on a flat sheet Room times as wide as it is. Bands gives the colour at each share of its volume, from the bottom up. Sun is the way to the sun: right, up, and to the eye.
-material("M_MoonFace", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE.replace("} Noise;", """	// How high the ground lies: dents with a rim, in three sizes, on rough rock
+# The moon of all sold ground, on a flat sheet Room times as wide as it is. Bands gives the colour at each share of its volume, from the bottom up. Sun is the way to the sun: right, up, and to the eye. Heart is the light deep in it, which shines through the rock, most of all where a dent has made it thin.
+material("M_MoonHeart", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE.replace("} Noise;", """	// How high the ground lies: dents with a rim, in three sizes, on rough rock
 	float Land(float2 p)
 	{
 		float land = Cloud(p * 5) * 0.030 + Cloud(p * 17 + 4) * 0.010;
@@ -444,7 +444,10 @@ float share = (2 + 3 * wave - wave * wave * wave) * 0.25;
 float3 rock = Bands.SampleLevel(BandsSampler, float2(0.5, share), 0).rgb * (0.72 + 0.56 * Noise.Cloud(m * 9 + 2)) * (1 + here * 3);
 float lit = saturate(dot(b, Sun.xyz) * 1.25 + 0.04) * smoothstep(-0.12, 0.16, dot(n, Sun.xyz));
 float3 light = rock * (lit * lerp(Night, Noon, Day) * float3(1, 0.95, 0.88) + Dim * lerp(float3(0.75, 0.85, 1.2), 1, Day));
+float heart = Heart * exp(-r * r * 2.6) * lerp(1.6, 9, Day) * (0.35 + 1.1 * Noise.Cloud(m * 3 + 8)) * lerp(0.6, 2.2, saturate(-here * 14));
+light += heart * lerp(float3(1, 0.36, 0.07), float3(1, 0.72, 0.34), exp(-r * r * 5));
 float veil = Day * Haze * (1 - 0.65 * lit);
 float glow = pow(saturate((Room - r) / (Room - 1)), 3) * (1 - disc) * saturate(0.35 + dot(q / max(r, 0.01), Sun.xy) * 0.6 + Sun.z * 0.35) * (1 - Day * 0.8) * Halo;
-return float4(light * disc * (1 - veil * 0.5) + glow * float3(0.9, 0.75, 0.6), disc * (1 - veil));
-""", {"Sun": (0.5, 0.5, 0.7, 0)}, {"Long": 0.0, "Room": 1.6, "Day": 0.0, "Night": 2.2, "Noon": 5.0, "Dim": 0.10, "Haze": 0.62, "Halo": 0.10}, True, chart="Bands", use_translucency_vertex_fog=False)
+float warm = Heart * pow(saturate((Room - r) / (Room - 1)), 3) * (1 - disc) * lerp(0.10, 0.5, Day);
+return float4(light * disc * (1 - veil * 0.5) + glow * float3(0.9, 0.75, 0.6) + warm * float3(1, 0.5, 0.18), disc * (1 - veil));
+""", {"Sun": (0.5, 0.5, 0.7, 0)}, {"Long": 0.0, "Room": 1.6, "Day": 0.0, "Night": 2.2, "Noon": 5.0, "Dim": 0.10, "Haze": 0.62, "Halo": 0.10, "Heart": 0.0}, True, chart="Bands", use_translucency_vertex_fog=False)

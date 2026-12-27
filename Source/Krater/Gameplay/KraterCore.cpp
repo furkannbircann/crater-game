@@ -1,11 +1,14 @@
 #include "KraterCore.h"
 #include "KraterDay.h"
 #include "KraterDigger.h"
+#include "KraterDust.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterMazeShape.h"
+#include "KraterMoon.h"
+#include "KraterRise.h"
 #include "KraterRobot.h"
 #include "KraterShapes.h"
 #include "KraterSpeaker.h"
@@ -35,6 +38,8 @@ namespace
 	constexpr double LidSwing = 108;
 	constexpr float LidTime = 2.4f, LookTime = 1.2f;
 	constexpr double LookNear = 700;
+	/** Seconds that the seed stays over the small world on the stand, and that it flies to the moon. */
+	constexpr float SeedStays = 2.5f, SeedFlies = 6;
 	/** Rows of the small world that are read in a frame, and the size of its furnace. */
 	constexpr int32 RowsAtOnce = 2;
 	constexpr double OvenSize = 0.011;
@@ -72,6 +77,9 @@ AKraterCore::AKraterCore()
 	Furnace = Add(TEXT("Furnace"), Oven.Object, Shell);
 	Furnace->SetRelativeScale3D(FVector(OvenSize));
 	Seed->SetCastShadow(false);
+	Wake = CreateDefaultSubobject<UKraterDust>(TEXT("Wake"));
+	Wake->SetupAttachment(RootComponent);
+	Wake->bShines = true;
 	Lamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lamp"));
 	Lamp->SetupAttachment(Shell);
 	Lamp->SetIntensityUnits(ELightUnits::Candelas);
@@ -135,6 +143,15 @@ FVector AKraterCore::GetMiddle() const
 	const FKraterCoreWork& Work = Crew().Core;
 	const FVector Foot = Ground ? Ground->GetActorTransform().TransformPosition(Work.Place * 100) : FVector::ZeroVector;
 	return Work.State == FKraterCoreWork::Stands ? GetSeat() : Foot + FVector(0, 0, 100 * (Work.State == FKraterCoreWork::Waits ? HangHigh : FootLow));
+}
+
+float AKraterCore::GetFlight() const
+{
+	if (Was == INDEX_NONE) // a dig that is opened again
+	{
+		return Crew().Core.State == FKraterCoreWork::Stands ? 1 : 0;
+	}
+	return FMath::Clamp((Rested - SeedStays) / SeedFlies, 0.f, 1.f);
 }
 
 bool AKraterCore::IsInReach(const FVector& World) const
@@ -292,6 +309,7 @@ void AKraterCore::Show(float DeltaSeconds)
 	const float Beat = GetWorld()->GetTimeSeconds();
 	Seed->SetRelativeLocation(FVector(0, 0, FMath::Lerp(-2.f, 24.f, Share) + 1.5f * FMath::Sin(Beat * 1.7f)));
 	Seed->SetRelativeScale3D(FVector(0.07 * Share + 0.01));
+	Send(DeltaSeconds);
 	Lamp->SetIntensity(Bowl->IsVisible() ? FMath::Lerp(5.f, 6.f, Share) : 0);
 	Lamp->SetRelativeLocation(FVector(0, 0, FMath::Lerp(30.f, 80.f, Share))); // so far over the sand that it does not turn white
 	for (int32 N = 0; N < Hoops.Num(); N++)
@@ -308,6 +326,41 @@ void AKraterCore::Show(float DeltaSeconds)
 	}
 	Speaker->Run(EKraterSound::MazeHeart, !Bowl->IsVisible() || Work.State == FKraterCoreWork::Carried ? 0 : bHangs ? 0.8f : 0.2f);
 	Speaker->Run(EKraterSound::TinyPick, Bowl->IsVisible() && Diggers.ContainsByPredicate([](const FKraterTinyDigger& One) { return One.bDigs; }) ? Share : 0);
+}
+
+void AKraterCore::Send(float DeltaSeconds)
+{
+	if (Crew().Core.State != FKraterCoreWork::Stands)
+	{
+		Rested = 0; // the cheat takes it from the stand
+		return;
+	}
+	const float Before = GetFlight();
+	Rested = Was == INDEX_NONE ? SeedStays + SeedFlies : Rested + (Open == 1 ? DeltaSeconds : 0);
+	const float Flight = GetFlight();
+	if (Before == 0 && Flight > 0 && Flight < 1)
+	{
+		Speaker->Play(EKraterSound::SeedFly);
+	}
+	if (Before < 1 && Flight == 1)
+	{
+		Speaker->Play(EKraterSound::MoonKindle);
+	}
+	if (Flight == 1)
+	{
+		Seed->SetVisibility(false);
+	}
+	else if (Flight > 0)
+	{
+		const FVector From = Seed->GetComponentLocation(), Place = FKraterRise::PlaceAt(From, AKraterMoon::GetMiddle(), FMath::Pow(Flight, 1.6f), 250); // so low that it stays before the eyes
+		const double Size = 8 + 0.012 * FVector::Dist(From, Place); // far away it would be too small to be seen
+		Seed->SetWorldLocation(Place);
+		Seed->SetRelativeScale3D(FVector(Size / 100));
+		for (WakeTime += DeltaSeconds; WakeTime > 0; WakeTime -= 0.02f)
+		{
+			Wake->Spray.Add({ Place, FVector::ZeroVector, FLinearColor(4, 2.1f, 0.7f), float(Size * 1.5), float(Size * 0.5), 0.8f, 1.6f });
+		}
+	}
 }
 
 void AKraterCore::Tell(const TCHAR* Line) const

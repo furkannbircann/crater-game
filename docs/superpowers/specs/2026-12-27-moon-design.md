@@ -48,9 +48,16 @@ Kural `FKraterRise` içindedir, `AKraterFurnace` çizer.
 - Lazer uydudan satar, fırından geçmez: onun izi yoktur.
 - **Ses:** `S_MadeDustRise`. Astra, bacadaki rüzgârın gerçek kaydını ([BigSoundBank 0155](https://bigsoundbank.com/whistling-of-the-wind-2-s0155.html), CC0) örnek alarak yaptı. Alevin sesi onu örtmesin diye 0,7 saniye sonra başlar. Bacadan en az 5 saniye toz çıkmadıysa çalar; böylece bant onu durmadan çaldırmaz.
 
+## Tohum ve ayın kalbi
+- Çekirdek ayağına konup kapağı açılınca "Yavaş." yazar. Tohum 2,5 saniye daha minik dünyanın üstünde bekler, sonra altın bir kuyrukla 6 saniyede aya uçar (`AKraterCore::Send`). Yayı alçaktır, oyuncunun gözünün önünden çıkmaz.
+- Vardığında ayın içinde sıcak bir ışık yanar, yavaşça soluk alır ve sönmez (`M_MoonHeart`). Gündüz kısıktır, yoksa katmanların renklerini yıkardı.
+- Minik dünya, robotları ve lambası ayakta kalır.
+- Kayda yeni bir alan eklenmedi: çekirdek ayağındaysa ay yanar. Böyle bir kayıt açılınca ya da böyle bir oyuna sonradan girilince uçuş tekrarlanmaz.
+- **Sesler:** `S_MadeSeedFly` ve `S_MadeMoonKindle`, Astra yaptı. İkisi de ayaktan duyulur.
+
 ## Adımlar
 1. **Bitti.** Kurallar, kayıt ve co-op.
-2. **Bitti.** Gökteki görünüşü: gündüz, gece, evreler. `AKraterMoon`, kratere dönük düz bir yüzeye çizilen küredir (`M_MoonFace`); kenarı her boyda yuvarlaktır. Yeri `MoonHigh`, `MoonHeading` ve `MoonWide` ile ayarlanır. Akşam dolun, gece yarım, sabaha doğru hilal olur.
+2. **Bitti.** Gökteki görünüşü: gündüz, gece, evreler. `AKraterMoon`, kratere dönük düz bir yüzeye çizilen küredir (şimdi `M_MoonHeart`); kenarı her boyda yuvarlaktır. Yeri `MoonHigh`, `MoonHeading` ve `MoonWide` ile ayarlanır. Akşam dolun, gece yarım, sabaha doğru hilal olur.
 3. **Bitti.** Satışın toz izi ve sesi.
-4. Tohumun aya uçuşu ve ayın içindeki ışık.
+4. **Bitti.** Tohumun aya uçuşu ve ayın içindeki ışık.
 5. Hile düğmesi, iki oyunlu tur ve hız ölçümü.
