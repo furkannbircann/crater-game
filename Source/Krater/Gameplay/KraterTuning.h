@@ -761,6 +761,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;
 
+	/** Kilos of ground that one press adds to the moon. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
+	float CheatMoon = 100000.f;
+
 	/** How many times faster the machines run. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1, ClampMax = 40))
 	int32 CheatSpeed = 10;

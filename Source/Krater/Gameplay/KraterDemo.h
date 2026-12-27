@@ -17,7 +17,7 @@ class AKraterDigger;
  * With -KraterCrew three more players stand in its camp, so that four small robots dig in the core.
  * -KraterCoop shows that crowd, and to each player the robot of the other, in two games at once: one is started with /Engine/Maps/Entry?listen, the other with the address 127.0.0.1 some seconds later.
  * -KraterCoop with -KraterCamp lets the friend shop, build, send a mole and take a hoist down in the host's dig, with -ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000.
- * -KraterCoop with -KraterCore takes both to the core, through a part of the star labyrinth and back, lets the friend carry it to its stand, and shows both the small world: each game says what went wrong.
+ * -KraterCoop with -KraterCore takes both to the core, through a part of the star labyrinth and back, lets the friend carry it to its stand, shows both the small world, the seed that flies into the moon and the dust of what the friend sells: each game says what went wrong.
  * -KraterCoop with -KraterReturn: the host has that crowd, the friend digs, and with -KraterCut their line breaks. Started again without it they come back, and go along to a new dig and to the old one, until the host leaves.
  * The host needs a -KraterSave=<name> that is not there yet, and both need a -GameUserSettingsINI=<file>, the friend the same one both times: it says who they are.
  * -KraterRobot films a player as the others see it: walking, turning, flying, and digging with three tools. -KraterDesign=<number> puts on another design.

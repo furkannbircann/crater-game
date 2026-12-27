@@ -42,6 +42,8 @@ private:
 	void Jump(int32 Layer) const;
 	/** Hangs the core in its room, freed, wherever it was before, and puts the player before it. */
 	void ShowCore() const;
+	/** Adds a lot of every layer to the moon, and puts the player before the stand with the core in the hands. */
+	void GrowMoon() const;
 	/** Lets every machine work on, as often as it takes to make them that much faster. */
 	void Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) const;
 

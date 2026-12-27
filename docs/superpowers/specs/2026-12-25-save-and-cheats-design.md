@@ -71,7 +71,8 @@ Oyunda `hile` yazınca açılır, `E` kapatır.
 | Hızlı makineler (10x) | Bütün seviyeler en üste | Bazalt |
 | | Saati 6 saat ileri al | Meteor demiri |
 | | Baştan başla | Boşluk camı |
-| | Önceki kazıya dön | |
+| | Önceki kazıya dön | Yıldız labirenti |
+| | Ay | Çekirdek |
 
 - Aç / kapat hileleri kaydedilmez.
 - İlk hile ve "Baştan başla" kazının kopyasını saklar (`Krater.clean.sav`), "Önceki kazıya dön" onu geri getirir. Bu iki düğme ancak ikinci basışta çalışır.
@@ -82,7 +83,8 @@ Oyunda `hile` yazınca açılır, `E` kapatır.
 - Hızlı makineler zamanı uzatmaz: makineler her karede 10 kez çalıştırılır. Uzun bir adım, makinelerin kendi 0,1 saniyelik sınırına takılırdı. Bu yüzden pahalıdır: en dolu kampta (22 makine, son seviye) kare ortanca 12 ms'den 27 ms'ye çıkar.
 - Işınlanma katmanın üst sınırının 3 m altında küçük bir oyuk açar. Orası daha önce kazılmışsa çevresinde zemini duran en yakın yeri seçer.
 - Sözcük tuşun harfinden duyulur, `I`, `ı`, `i` ve `İ` kabul edilir. Son harf olan `E` oyuna gitmez, yoksa oyuncunun önündeki tezgâh açılırdı.
-- Prototipteki yakıt, çatlak, mühür, ay, yıldız ve ekip hileleri kendi özellikleriyle gelir.
+- "Ay" aya 100 ton toprak ekler ve çekirdeği, ayağının önünde, oyuncunun eline verir.
+- Prototipteki çatlak, yıldız ve ekip hileleri kendi özellikleriyle gelir.
 - `Krater Baslat.bat` artık para sormaz.
 
 ## Yapım sırası

@@ -41,6 +41,8 @@ namespace EKraterCheat
 		/** Buying costs nothing, the bag never fills, the tank stays full, the tool breaks everything, the machines hurry. */
 		Money, Bag, Fuel, Tool, Speed, Toggles,
 		GiveMoney = Toggles, OpenLocks, GiveMachines, RaiseLevels, SkipHours, StartOver, GoBack,
+		/** More ground for the moon, and the core in the hands before its stand. */
+		Moon,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
 		/** Into the star labyrinth, and on where the crew left it. */

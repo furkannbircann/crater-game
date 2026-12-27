@@ -958,7 +958,7 @@ void AKraterDemo::PlayCheats()
 	switch (Step)
 	{
 	case 0: // the tour begins again with every level: what it finds there says which one this is
-		Step = Crew.Money == Mark ? 8 : Aside ? 11 : 1;
+		Step = Crew.Money == Mark ? 9 : Aside ? 12 : 1;
 		break;
 	case 1: // before the workbench, which E would open
 		if (StepTime < 4)
@@ -1031,7 +1031,21 @@ void AKraterDemo::PlayCheats()
 			Next(TEXT("core"));
 		}
 		break;
-	case 7: // back to the dig before all this
+	case 7: // a big moon, and the seed that flies into it
+		Press(Word, 0.5f);
+		ShootAt(2.3f, TEXT("moon button"));
+		Click(Once, Row(7), 2.8f, 4);
+		if (Pressed == 5 && StepTime > 3.8f) { Pressed = 6; Check(TEXT("the core is in the hands"), Digger->IsCarrying() && Crew.Moon.GetKg() > 0.99 * GetDefault<UKraterTuning>()->CheatMoon); }
+		Hold(EKeys::E, StepTime > 4.2f && StepTime < 4.4f);
+		ShootAt(11, TEXT("seed flies"));
+		ShootAt(18, TEXT("moon is lit"));
+		if (StepTime > 19)
+		{
+			Check(TEXT("the seed is in the moon"), CastChecked<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()))->GetFlight() == 1);
+			Next(TEXT("moon"));
+		}
+		break;
+	case 8: // back to the dig before all this
 		Press(Word, 0.5f);
 		Click(Once, Row(6), 2.5f, 4);
 		ShootAt(3.5f, TEXT("asks to go back"));
@@ -1042,7 +1056,7 @@ void AKraterDemo::PlayCheats()
 			Step = Over;
 		}
 		break;
-	case 8: // that dig
+	case 9: // that dig
 		Press(Word, 5);
 		ShootAt(7, TEXT("back"));
 		if (StepTime > 8)
@@ -1055,7 +1069,7 @@ void AKraterDemo::PlayCheats()
 			Next(TEXT("the dig before"));
 		}
 		break;
-	case 9:
+	case 10:
 		Press({ EKeys::E }, 0.5f);
 		if (StepTime > 1.5f)
 		{
@@ -1063,7 +1077,7 @@ void AKraterDemo::PlayCheats()
 			Next(TEXT("closed"));
 		}
 		break;
-	case 10: // and a new one
+	case 11: // and a new one
 		Press(Word, 0.5f);
 		Click(Once, Row(5), 2, 4);
 		Click(Once, Row(5), 3, 5);
@@ -1073,7 +1087,7 @@ void AKraterDemo::PlayCheats()
 			Step = Over;
 		}
 		break;
-	case 11:
+	case 12:
 		ShootAt(5, TEXT("new"));
 		if (StepTime > 6)
 		{
@@ -3460,8 +3474,8 @@ void AKraterDemo::PlayCoreTogether()
 	const AKraterMaze& Maze = *Digger->GetMaze();
 	const auto Check = [bHost](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %s: %s"), bHost ? TEXT("host") : TEXT("friend"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
 	constexpr double AllAreIn = 26; // on the crew's clock, which is the same in both
-	static constexpr const TCHAR* Names[] = { TEXT("before-the-core"), TEXT("first-ring"), TEXT("switch"), TEXT("it-opens"), TEXT("friend-takes-it"), TEXT("to-the-stand"), TEXT("small-world") };
-	static constexpr float Longs[] = { 7, 7, 7, 11, 5, 9, 7 };
+	static constexpr const TCHAR* Names[] = { TEXT("before-the-core"), TEXT("first-ring"), TEXT("switch"), TEXT("it-opens"), TEXT("friend-takes-it"), TEXT("to-the-stand"), TEXT("small-world"), TEXT("moon-is-lit"), TEXT("friend-sells") };
+	static constexpr float Longs[] = { 7, 7, 7, 11, 5, 9, 7, 6, 8 };
 	AKraterDigger* Other = nullptr;
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Other = *It != Digger ? *It : Other; }
 	const FVector Seat = AKraterCore::GetSeat();
@@ -3483,6 +3497,9 @@ void AKraterDemo::PlayCoreTogether()
 				const double Turn = N * 2.4, Far = 2.2 * FMath::Sqrt(double(N));
 				Digger->GetGround()->Dig({ FVector(-5 + Far * FMath::Cos(Turn), 3 + Far * FMath::Sin(Turn), -0.32 * (26 - N)), 4, EKraterLayer::VoidGlass });
 			}
+			FKraterLoad Sold;
+			for (int32 Layer = EKraterLayer::Dust; Layer <= EKraterLayer::VoidGlass; Layer++) { Sold.Ground[Layer] = 20000; }
+			Crew.Moon.Add(Sold, *GetDefault<UKraterTuning>());
 			Put(FVector(170, 0, -5800));
 		}
 		if (Crew.GetServerWorldTimeSeconds() > AllAreIn) { Next(TEXT("all are in")); }
@@ -3528,6 +3545,16 @@ void AKraterDemo::PlayCoreTogether()
 			Digger->PutAt(Seat + FVector(70, 105, 0), FRotator(0, -90, 0));
 			Other->PutAt(Seat + FVector(-70, 105, 0), FRotator(0, -90, 0));
 			break;
+		case 8:
+		{
+			FKraterLoad Bag;
+			Bag.Kg = 100;
+			Bag.Ground[EKraterLayer::Clay] = Bag.Ground[EKraterLayer::Basalt] = 50;
+			Other->SetBag(Bag);
+			Other->PutAt(FVector(0, -2390, 110), FRotator(16, -68, 0));
+			Digger->PutAt(FVector(-500, -1500, 110), FRotator(16, -68, 0));
+			break;
+		}
 		default:;
 		}
 	}
@@ -3587,9 +3614,22 @@ void AKraterDemo::PlayCoreTogether()
 		ShootAt(bHost ? 2.2f : 4.9f, Names[Now]);
 		bRight = Work.State == FKraterCoreWork::Stands;
 		break;
+	case 7: // the seed is there
+		Look(-60, 12);
+		ShootAt(5, Names[Now]);
+		bRight = Core.GetFlight() == 1 && CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(this, AKraterMoon::StaticClass()))->GetHeart() == 1;
+		break;
+	case 8: // and the dust of what the friend sells goes the same way
+		Look(-68, 16);
+		if (!bHost) { Uses(1.5f); }
+		ShootAt(4.4f, Names[Now]);
+		bRight = (bHost ? Other : Digger.Get())->GetBag().Kg == 0;
+		break;
 	default:
-		LookAt(Seat);
+		if (StepTime < 3.2f) { LookAt(Seat); }
+		else { Look(-60, 12); }
 		ShootAt(3, Names[Now]);
+		ShootAt(5.2f, TEXT("seed-flies"));
 		bRight = Core.GetOpen() == 1 && Core.GetTiny().IsThere() && Core.CountTinyRobots() == 2;
 	}
 	double Until = AllAreIn;

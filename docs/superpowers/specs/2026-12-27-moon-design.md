@@ -60,4 +60,19 @@ Kural `FKraterRise` içindedir, `AKraterFurnace` çizer.
 2. **Bitti.** Gökteki görünüşü: gündüz, gece, evreler. `AKraterMoon`, kratere dönük düz bir yüzeye çizilen küredir (şimdi `M_MoonHeart`); kenarı her boyda yuvarlaktır. Yeri `MoonHigh`, `MoonHeading` ve `MoonWide` ile ayarlanır. Akşam dolun, gece yarım, sabaha doğru hilal olur.
 3. **Bitti.** Satışın toz izi ve sesi.
 4. **Bitti.** Tohumun aya uçuşu ve ayın içindeki ışık.
-5. Hile düğmesi, iki oyunlu tur ve hız ölçümü.
+5. **Bitti.** Hile düğmesi, iki oyunlu tur ve hız ölçümü.
+
+## Denemek
+- `hile` yaz, "Ay" düğmesine bas: aya 100 ton toprak eklenir (`CheatMoon`), çekirdek elinde, ayağının önünde durursun. E ile koyunca uçuş baştan oynar. İstendiği kadar basılır.
+- İki oyunlu tur (`-KraterCoop -KraterCore`): tohumun uçuşu, yanan ay ve arkadaşın sattığı toprağın izi iki ekranda da görülür.
+
+## Hız (RX 6600 XT, 1920 x 1080, editörün motoruyla)
+
+| Nerede | Ortanca | Karelerin %99'u |
+|---|---|---|
+| En dolu kamp, çekirdek ayağında (3 koşu) | 12,8 / 12,4 / 12,4 ms | 22,3 / 18,4 / 19,5 ms |
+| Ay turu (2 koşu) | 9,8 / 10,2 ms | 17,1 / 13,6 ms |
+
+- En dolu kamp aydan önce 12,3 ve 19,8 ms idi: ortancada ölçülebilir bir yavaşlama yok. İlk koşu ötekilerden yavaştı.
+- En dolu kampta ay küçüktür. Dolunay ay turunda ölçüldü.
+- Ay turunun ilk koşusunda uçuş ve sonrasında 54 ms'ye varan tek tük takılmalar oldu. İkinci koşuda 25 ms'yi geçen kare uçuşta hiç olmadı. Nedeni aranmadı.

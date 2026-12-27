@@ -298,6 +298,35 @@ bool FKraterCheatCoreTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCheatMoonTest, "Krater.Cheat.TheMoonGrowsAndTheSeedFliesAsOftenAsOneLikes", KraterTest::Kind)
+bool FKraterCheatMoonTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	AKraterDigger& Digger = Pit.Join();
+	const AKraterCore& Core = *CastChecked<AKraterCore>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterCore::StaticClass()));
+	const double Money = Crew.Money;
+	for (int32 Time = 1; Time <= 2; Time++)
+	{
+		if (Time == 2)
+		{
+			Digger.EnterMaze();
+		}
+		TestTrue(TEXT("pressed"), CheatsOf(Digger).Use(EKraterCheat::Moon));
+		Pit.Run(0.2);
+		TestTrue(TEXT("the moon has grown"), FMath::IsNearlyEqual(Crew.Moon.GetKg(), double(Time) * Tune.CheatMoon, 1.0) && Crew.Moon.Bands.Num() >= EKraterLayer::VoidGlass);
+		TestEqual(TEXT("for no money"), Crew.Money, Money);
+		TestTrue(TEXT("the core is in the hands, before its stand"), Digger.IsCarrying() && Digger.GetCoreInSight() && !Digger.IsInMaze() && Core.GetFlight() == 0);
+		Digger.Use();
+		TestTrue(TEXT("it stands"), Crew.Core.State == FKraterCoreWork::Stands);
+		Pit.Run(13);
+		TestEqual(TEXT("and the seed has flown"), Core.GetFlight(), 1.f);
+	}
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCheatBackTest, "Krater.Cheat.TheDigBeforeTheFirstCheatComesBack", KraterTest::Kind)
 bool FKraterCheatBackTest::RunTest(const FString& Parameters)
 {

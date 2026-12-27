@@ -158,6 +158,7 @@ FText SKraterCheats::GetName(int32 Cheat)
 	case EKraterCheat::SkipHours: return FText::Format(LOCTEXT("SkipHours", "Saati {0} saat ileri al"), FMath::RoundToInt32(Tune.CheatHours));
 	case EKraterCheat::StartOver: return LOCTEXT("StartOver", "Baştan başla");
 	case EKraterCheat::GoBack: return LOCTEXT("GoBack", "Önceki kazıya dön");
+	case EKraterCheat::Moon: return LOCTEXT("Moon", "Ay");
 	case EKraterCheat::Camp: return LOCTEXT("Camp", "Kamp");
 	case EKraterCheat::Maze: return LOCTEXT("Maze", "Yıldız labirenti");
 	case EKraterCheat::Core: return LOCTEXT("Core", "Çekirdek");
@@ -198,6 +199,7 @@ FText SKraterCheats::Describe(int32 Cheat) const
 	case EKraterCheat::SkipHours: return FText::Format(LOCTEXT("SkipHoursDoes", "Şimdi {0}."), FText::FromString(KraterText::Clock(Crew()->GetDay().Hour)));
 	case EKraterCheat::StartOver: return Aside ? LOCTEXT("StartOverAgain", "Yeni bir kazı başlar, önceki kazın durur.") : LOCTEXT("StartOverDoes", "Yeni bir kazı başlar, bu kazın saklanır.");
 	case EKraterCheat::GoBack: return Aside ? FText::Format(LOCTEXT("GoBackDoes", "{0} kaydı geri gelir."), FText::FromString(Aside->ToString(TEXT("%d.%m.%Y %H:%M")))) : LOCTEXT("GoBackTo", "Henüz hile kullanmadın.");
+	case EKraterCheat::Moon: return FText::Format(LOCTEXT("MoonDoes", "{0} ton toprak ekler. Çekirdek elinde: E ile yerine koy."), FMath::RoundToInt32(Tune.CheatMoon / 1000));
 	case EKraterCheat::Camp: return LOCTEXT("CampDoes", "Fırının önü.");
 	case EKraterCheat::Maze: return LOCTEXT("MazeDoes", "Çekirdeğin mühür odası. Çıkınca buraya dönersin.");
 	case EKraterCheat::Core: return LOCTEXT("CoreDoes", "Mührü kırılır, seni odasında bekler.");

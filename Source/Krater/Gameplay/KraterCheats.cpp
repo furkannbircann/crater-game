@@ -2,6 +2,7 @@
 #include "KraterBelt.h"
 #include "KraterBore.h"
 #include "KraterCatcher.h"
+#include "KraterCore.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
@@ -124,6 +125,9 @@ bool UKraterCheats::Use(int32 Cheat)
 			Crew.Upgrades.Level[Kind] = FKraterUpgrades::Top(Kind, Tune);
 		}
 		break;
+	case EKraterCheat::Moon:
+		GrowMoon();
+		break;
 	case EKraterCheat::SkipHours:
 	{
 		const float Hour = Crew.GetDay().Hour;
@@ -213,6 +217,27 @@ void UKraterCheats::ShowCore() const
 	Crew.Core.Find(Ground.GetField(), Middle);
 	Crew.ForceNetUpdate();
 	Digger.PutAt(Ground.GetActorTransform().TransformPosition((Middle + FVector(0, 1.9, 0)) * 100), FRotator(-24, -90, 0)); // before its latch
+}
+
+void UKraterCheats::GrowMoon() const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterDigger& Digger = *GetDigger();
+	if (Digger.GetShop() != EKraterShop::None)
+	{
+		Digger.LeaveShop();
+	}
+	FKraterLoad More;
+	for (int32 Layer = EKraterLayer::Dust; Layer <= EKraterLayer::VoidGlass; Layer++)
+	{
+		More.Ground[Layer] = Tune.CheatMoon / (EKraterLayer::VoidGlass - EKraterLayer::Dust + 1);
+	}
+	Crew.Moon.Add(More, Tune);
+	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Core.Take(&Digger);
+	Crew.ForceNetUpdate();
+	Digger.PutAt(AKraterCore::GetSeat() + FVector(-60, 190, 0), FRotator(6, -68, 0)); // the moon is over the stand from there
 }
 
 void UKraterCheats::Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) const
