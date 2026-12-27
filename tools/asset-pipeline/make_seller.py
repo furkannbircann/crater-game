@@ -1,9 +1,9 @@
-"""Models the machine seller's stand: a shipping container cut open, its clerk, and the grille that keeps the machine on show locked up.
+"""Models the machine seller's stand: a shipping container cut open, its clerk, and shelves with a bay for each machine and a grille before it.
 
 blender -b --factory-startup -P make_seller.py -- <out dir> [look | bake]
 
 Metres. Customers stand on its -Y side, X is to their right and Z is up; it stands on the origin. The clerk stands on the container's floor,
-and the grille's piece and the padlock hang from the middle of their lower edge.
+and the grille's piece and the padlock hang from the middle of their lower edge. A piece of a grille is a metre wide: the game stretches it to its bay.
 """
 import math
 import os
@@ -17,8 +17,11 @@ from krater_model import *
 
 Big.small = 1 / 4
 FLOOR, TOP, SILL = 0.31, 1.04, 0.70  # of the container, of the counter and under the grille
-SHOW = 1.18  # the middle of the window with the machine
-SECTION, GUIDE = 0.28, -1.06  # how tall a piece of the grille is, and where it runs
+SHOW = 1.18  # the middle of the window with the machines
+GUIDE = -1.06  # where the grilles run
+# The shelves: how wide the window is, how many bays each row has from the lowest up, how far apart the rows are, how thick a board is, how tall the box is that a grille winds into, and where the back is
+WIDE, BAYS, PITCH, BOARD, BOX, BACK = 2.70, (4, 3, 3), 0.65, 0.02, 0.09, -0.15
+SECTION = (PITCH - BOARD - BOX) / 7  # how tall a piece of a grille is
 SIDE = (90, 0, 90)  # turns an outline of Y and Z to its place, drawn out along X
 
 
@@ -134,6 +137,9 @@ def front_iron(material):
         for y in (GUIDE - 0.032, GUIDE + 0.032):
             board_of(part, 0.07, 0.010, 1.98, x, y, SILL + 0.98, 0.002)
         board_of(part, 0.010, 0.07, 1.98, x + math.copysign(0.032, x - SHOW), GUIDE, SILL + 0.98, 0.002)
+    # the shelves
+    for row in range(3):
+        board_of(part, WIDE, GUIDE + 0.02, BOARD, SHOW, (BACK + GUIDE) / 2, SILL + row * PITCH - BOARD / 2 - (0 if row else 0.004), 0.003)  # the lowest lies under the sill
     # the awning's bones
     slope = math.degrees(math.atan2(0.30, 0.92))
     for x in (-2.66, -1.45, -0.26):
@@ -172,11 +178,14 @@ def front_orange(material):
     part = Big("Orange", material)
     for x in (-2.155, -1.42, -0.69):  # under the counter
         part.solid(plate(box(-0.335, 0.335, -0.255, 0.255, 0.03), 0.030, 0.010), (x, -1.110, 0.635), FRONT)
-    # the grille's box, the awning, the ring of the plinth
+    # the boxes that the grilles wind into, the one over them all, the awning
+    for row, bays in enumerate(BAYS):
+        wide = WIDE / bays
+        for n in range(bays):
+            part.solid(block((wide - 0.012, 0.11, BOX), 0.010, 3), (SHOW - WIDE / 2 + (n + 0.5) * wide, GUIDE, SILL + (row + 1) * PITCH - BOARD - BOX / 2))
     part.solid(plate(rounded([(-1.29, 2.655, 0.05), (-0.92, 2.655, 0), (-0.92, 2.985, 0), (-1.29, 2.985, 0.10)]), 2.76, 0.006), (SHOW, 0, 0), SIDE)
     slope = math.degrees(math.atan2(0.30, 0.92))
     part.solid(corrugated(2.54, 1.02, 0.030, 0.008), (-1.46, -1.60, 2.815), (90 + slope, 0, 0))
-    part.grid(standing([(0.555, 0.85), (0.555, 0.945), (0.625, 0.945), (0.625, 0.85), (0.555, 0.85)], (SHOW, 0, 0), 72, 0.006), ring=True)
     crate_of(part, -1.80, 0.88, 1.476)
     crate_of(part, -1.02, 0.88, 1.476)
     part.grid(moved(lathe([(-0.15, 0.0001), (-0.15, 0.070), (-0.13, 0.085), (0.10, 0.085), (0.13, 0.070), (0.13, 0.0001)], 32, 0.004), (-1.42, 0.90, 2.160)), ring=True)
@@ -201,6 +210,17 @@ def front_teal(material):
     drum(part, 3.12, 0.66)
     crate_of(part, -1.82, 0.88, 2.076)
     crate_of(part, -0.95, 0.88, 2.076)
+    for row, bays in enumerate(BAYS):  # between the bays, and at both ends
+        for n in range(bays + 1):
+            x = SHOW - WIDE / 2 + n * WIDE / bays
+            board_of(part, 0.018, BACK - GUIDE + 0.05, PITCH - BOARD, x, (BACK + GUIDE - 0.05) / 2, SILL + row * PITCH + (PITCH - BOARD) / 2, 0.004)
+    return part.build()
+
+
+def front_cream(material):
+    """The back of the shelves: pale, so that a machine in the dark still shows its shape."""
+    part = Big("Back", material)
+    board_of(part, WIDE, 0.012, 3 * PITCH, SHOW, BACK + 0.006, SILL + 1.5 * PITCH - BOARD, 0.002)
     return part.build()
 
 
@@ -227,7 +247,6 @@ def front_wood(material):
 
 def front_steel(material):
     part = Big("Steel", material)
-    part.grid(standing([(0.560, 0.0001), (0.630, 0.0001), (0.630, 0.30), (0.622, 0.31), (0.622, 0.34), (0.630, 0.35), (0.630, 0.60), (0.622, 0.61), (0.622, 0.64), (0.630, 0.65), (0.630, 0.858), (0.560, 0.858)], (SHOW, 0, 0), 72, 0.002), 0.2, ring=True)
     # a bell to call the clerk
     part.grid(standing([(TOP + 0.014, 0.0001), (TOP + 0.014, 0.052), (TOP + 0.020, 0.054), (TOP + 0.038, 0.047), (TOP + 0.054, 0.030), (TOP + 0.060, 0.010), (TOP + 0.074, 0.008), (TOP + 0.078, 0.013), (TOP + 0.084, 0.0001)], (-1.32, -1.36, 0), 32, 0.002), 0.4, ring=True)
     # the drawer's pull, the clipboard's clip, the motor's shaft
@@ -258,7 +277,6 @@ def front_steel(material):
 
 def front_dark(material):
     part = Big("Dark", material)
-    part.grid(standing([(FLOOR, 0.0001), (FLOOR, 0.93), (0.44, 0.90), (0.555, 0.90), (0.555, 0.0001)], (SHOW, 0, 0), 72, 0.006), ring=True)
     for n in range(12):  # the register's keys
         down = (n // 4) * 0.036
         part.solid(block((0.050, 0.027, 0.018), 0.005), (-2.22 - 0.105 + (n % 4) * 0.070, -1.253 + down * 0.78, TOP + 0.098 + 0.090 + down * 0.625), (38.7, 0, 0))
@@ -288,13 +306,12 @@ def front_lights(material):
     for z in np.linspace(3.205, 3.915, 5)[1:-1]:
         for x in (-1.945, 1.945):
             part.grid(moved(bulb, (x, -1.250, z), LOOK), ring=True)
-    part.grid(standing([(0.478, 0.880), (0.478, 0.912), (0.500, 0.912), (0.500, 0.880), (0.478, 0.880)], (SHOW, 0, 0), 72, 0.003), ring=True)
     board_of(part, 0.25, 0.006, 0.060, -2.22, -1.052, TOP + 0.418, 0.002)
     return part.build()
 
 
 def front_status(material):
-    """Says whether the grille is locked."""
+    """Says whether anything is still locked."""
     part = Big("Status", material)
     part.grid(moved(lathe([(0.004, 0.0385), (0.020, 0.036), (0.034, 0.022), (0.040, 0.0001)], 20, 0.002), (SHOW + 1.12, -1.262, 2.81), LOOK), ring=True)
     part.grid(standing([(3.12, 0.058), (3.20, 0.052), (3.235, 0.034), (3.245, 0.0001)], (2.42, -0.80, 0), 24, 0.003), ring=True)
@@ -442,13 +459,11 @@ def clerk_eyes(material):
 # ---------------------------------------------------------------- the grille and its lock
 def grille_steel(material):
     part = Big("Grille", material)
-    wide, rows = 2.68, 2
-    high = SECTION / rows
-    for n in range(rows):
-        z = (n + 0.5) * high
-        part.grid(moved(lathe([(-wide / 2, 0.0001), (-wide / 2, 0.0075), (wide / 2, 0.0075), (wide / 2, 0.0001)], 8, 0.001, light=True), (0, 0, z)), 0.4, ring=True)
-        for k in range(15 - n % 2):  # each link holds on to the next rod up
-            part.solid(block((0.024, 0.0190, high + 0.022), 0.003, 1), (-wide / 2 + 0.07 + (k + 0.5 * (n % 2)) * 0.1814, 0, z + high / 2), wear=0.4)
+    for n in range(2):  # seventy of these are drawn, so they are plain
+        z = (n + 0.5) * SECTION / 2
+        part.solid(block((1.0, 0.006, 0.006), 0), (0, 0, z), wear=0.4)
+        for k in range(9 - n):  # each link holds on to the next rod up
+            part.solid(block((0.010, 0.008, SECTION / 2 + 0.006), 0), (-0.48 + (k + 0.5 * n) * 0.12, 0, z + SECTION / 4), wear=0.4)
     return part.build()
 
 
@@ -489,9 +504,9 @@ PAINTS = {
 WARM, STATUS, EYES = ("M_SellerLight", (1.0, 0.78, 0.48), 6.0), ("M_SellerStatus", (1.0, 0.10, 0.05), 6.0), ("M_ClerkLight", (1.0, 0.72, 0.25), 6.0)
 MODELS = {  # what each model is made of, what shines on it, and how wide its picture is
     "Clerk": (((clerk_orange, "orange"), (clerk_cream, "cream"), (clerk_iron, "iron"), (clerk_steel, "steel"), (clerk_dark, "dark"), (clerk_red, "red"), (clerk_wood, "wood"), (clerk_paper, "paper")), ((clerk_eyes, EYES),), 2048),
-    "Grille": (((grille_steel, "steel"),), (), 1024),
+    "BayGrille": (((grille_steel, "steel"),), (), 256),
     "Padlock": (((lock_orange, "orange"), (lock_steel, "steel"), (lock_dark, "dark")), (), 1024),
-    "SellerFront": (((front_iron, "iron"), (front_orange, "orange"), (front_red, "red"), (front_teal, "teal"), (front_warning, "warning"), (front_black, "black"), (front_wood, "wood"), (front_steel, "steel"), (front_dark, "dark"), (front_paper, "paper")), ((front_lights, WARM), (front_status, STATUS)), 4096),
+    "SellerShelves": (((front_cream, "cream"), (front_iron, "iron"), (front_orange, "orange"), (front_red, "red"), (front_teal, "teal"), (front_warning, "warning"), (front_black, "black"), (front_wood, "wood"), (front_steel, "steel"), (front_dark, "dark"), (front_paper, "paper")), ((front_lights, WARM), (front_status, STATUS)), 4096),
     "Seller": (((shell_coat, "teal"), (shell_iron, "iron"), (shell_dark, "dark"), (shell_orange, "orange"), (shell_steel, "steel"), (shell_wood, "wood")), (), 4096)}
 VIEWS = (("front", (0, -6.6, 1.75), (0, 0, 2.05), 32), ("far", (-4.4, -5.6, 1.9), (0, 0, 1.75), 32), ("right", (5.6, -4.2, 2.3), (0.4, 0, 1.6), 32), ("back", (4.6, 5.0, 3.6), (0, 0, 1.7), 32),
     ("counter", (-1.35, -3.0, 1.75), (-1.45, 0, 1.60), 30), ("clerk", (-1.45, -1.75, 1.85), (-1.62, -0.2, 1.72), 34), ("desk", (-1.75, -2.35, 1.80), (-1.75, -1.1, 1.10), 32), ("show", (1.2, -3.2, 1.75), (1.2, 0, 1.55), 30),
@@ -526,12 +541,12 @@ if arguments()[1] == "look":
             place(body + shining, (-1.65, -0.20, FLOOR))
         elif name == "Padlock":
             place(body, (SHOW, GUIDE, SILL))
-        elif name == "Grille":
-            place(body, (SHOW, GUIDE, SILL))
+        elif name == "BayGrille":
+            place(body, (SHOW - WIDE / 3, GUIDE, SILL + PITCH))
             for n in range(1, 7):
                 more = body[0].copy()
                 bpy.context.collection.objects.link(more)
-                place([more], (SHOW, GUIDE, SILL + n * SECTION))
+                place([more], (SHOW - WIDE / 3, GUIDE, SILL + PITCH + n * SECTION))
     machine("Seller", parts, plain, paints.values(), VIEWS, LAMP)
 else:
     for name in os.environ.get("ONLY", " ".join(MODELS)).split():

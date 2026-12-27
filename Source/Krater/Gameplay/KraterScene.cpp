@@ -37,6 +37,13 @@ AKraterScene::AKraterScene()
 	Flags->SetWorldPositionOffsetDisableDistance(4500);
 	AddAll(TEXT("Rocks"), Rock.Object, RockSkin.Object, PlaceRocks(false));
 	AddAll(TEXT("Spires"), Spire.Object, SpireSkin.Object, PlaceRocks(true));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Stone(TEXT("/Game/Krater/Machines/SM_CraterStone.SM_CraterStone"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Sandstone(TEXT("/Game/Krater/Effects/M_StoneSand.M_StoneSand")), Basalt(TEXT("/Game/Krater/Effects/M_StoneBasalt.M_StoneBasalt")), Salt(TEXT("/Game/Krater/Effects/M_StoneSalt.M_StoneSalt")), Copper(TEXT("/Game/Krater/Effects/M_StoneCopper.M_StoneCopper"));
+	UMaterialInterface* const StoneSkins[StoneKinds] = { Sandstone.Object, Basalt.Object, Salt.Object, Copper.Object };
+	for (int32 Kind = 0; Kind < StoneKinds; Kind++)
+	{
+		AddAll(*FString::Printf(TEXT("Stones%d"), Kind), Stone.Object, StoneSkins[Kind], PlaceStones(Kind));
+	}
 
 	const auto Put = [this](const TCHAR* Name, UStaticMesh* Model, const FVector& Place, const FRotator& Turn)
 	{
@@ -112,6 +119,30 @@ TArray<FTransform> AKraterScene::PlaceRocks(bool bSpires)
 			const double Size = bSpires ? Random.FRandRange(0.7f, 1.35f) : Piece == 0 ? Random.FRandRange(0.9f, 1.9f) : Random.FRandRange(0.15f, 0.5f), Wide = Size * (bSpires ? 3.3 : 2.1);
 			const double Aside = Piece == 0 ? 0 : Random.FRandRange(-0.09f, 0.09f), Far = Border + 0.5 + Wide + Out + (Piece == 0 ? 0 : Random.FRandRange(-1.f, 4.f) * Out / 14);
 			Places.Add(FTransform(FRotator(0, Random.FRandRange(0.f, 360.f), 0), OnWall(Far, Turn + Aside, Wide), FVector(Size, Size, Size * Random.FRandRange(0.8f, 1.15f))));
+		}
+	}
+	return Places;
+}
+
+TArray<FTransform> AKraterScene::PlaceStones(int32 Kind)
+{
+	constexpr int32 Heaps = 18, InHeap = 8;
+	const double Border = GetDefault<UKraterTuning>()->BorderRadius;
+	FRandomStream Random(100 + Kind);
+	TArray<FTransform> Places;
+	for (int32 Heap = 0; Heap < Heaps; Heap++)
+	{
+		const double Turn = UE_DOUBLE_TWO_PI * (Heap + Random.FRandRange(-0.5f, 0.5f) + 0.25 * Kind) / Heaps, Out = 26 * FMath::Square(Random.FRand());
+		for (int32 N = 0; N < InHeap; N++) // one big one, and smaller ones that rolled away from it
+		{
+			const double Size = N == 0 ? Random.FRandRange(0.45f, 1.3f) : Random.FRandRange(0.10f, 0.42f), Away = N == 0 ? 0 : Random.FRandRange(-4.f, 4.f);
+			const double Far = Border + 0.4 + 1.5 * Size + Out + (N == 0 ? 0 : Random.FRandRange(0.f, 5.f)), At = Turn + Away / Far;
+			const double X = Far * FMath::Cos(At), Y = Far * FMath::Sin(At);
+			constexpr double E = 1.5; // the slope is drawn with straight pieces about this long, which cut off its humps
+			const double West = FKraterField::CraterHeight(X - E, Y), East = FKraterField::CraterHeight(X + E, Y), South = FKraterField::CraterHeight(X, Y - E), North = FKraterField::CraterHeight(X, Y + E);
+			const double High = FMath::Min(FKraterField::CraterHeight(X, Y), (West + East + South + North) / 4) - 0.12 * Size;
+			const FQuat Lie = FQuat::FindBetweenNormals(FVector::UpVector, FVector(West - East, South - North, 2 * E).GetSafeNormal()) * FRotator(Random.FRandRange(-20.f, 20.f), Random.FRandRange(0.f, 360.f), Random.FRandRange(-20.f, 20.f)).Quaternion();
+			Places.Add(FTransform(Lie, FVector(X, Y, High) * 100, FVector(Size, Size * Random.FRandRange(0.7f, 1.2f), Size * Random.FRandRange(0.5f, 1.f))));
 		}
 	}
 	return Places;

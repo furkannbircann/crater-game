@@ -228,9 +228,9 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 	switch (Work.State)
 	{
 	case FKraterCoreWork::Carried:
-		return Digger.IsCarrying() ? Line(TEXT("Çekirdeği kampa taşı: fırının sağındaki ayağa koy")) : TOptional<FKraterKeyLine>();
+		return Digger.IsCarrying() ? Line(TEXT("Çekirdeği kampa taşı: fırının solundaki ayağa koy")) : TOptional<FKraterKeyLine>();
 	case FKraterCoreWork::Lies:
-		return Line(Work.Place.Z < -1 ? FString::Printf(TEXT("Çekirdek %.0f m derinde yatıyor: kampa taşı"), -Work.Place.Z) : FString(TEXT("Çekirdek yerde yatıyor: fırının sağındaki ayağa koy")));
+		return Line(Work.Place.Z < -1 ? FString::Printf(TEXT("Çekirdek %.0f m derinde yatıyor: kampa taşı"), -Work.Place.Z) : FString(TEXT("Çekirdek yerde yatıyor: fırının solundaki ayağa koy")));
 	case FKraterCoreWork::Waits:
 		return Line(Crew.Maze.IsSealBroken() ? TEXT("Mühür kırıldı: çekirdeği al") : TEXT("Çekirdek mühürlü: yanına git ve labirente gir"));
 	case FKraterCoreWork::Hidden:

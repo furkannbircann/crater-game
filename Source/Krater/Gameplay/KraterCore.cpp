@@ -32,8 +32,8 @@ namespace
 	constexpr double HingeBack = 0.372, FootLow = 0.366;
 	/** As in make_scene.py: the radius and the height of each step of the altar, and the middle of the shell over the ground under it. */
 	constexpr double AltarSteps[][2] = { { 2.30, 0.16 }, { 1.90, 0.32 }, { 1.50, 0.48 } }, SeatHigh = 1.63;
-	/** Where the altar is in the camp, in centimetres: at its right end, in the open, where nothing else is as tall. */
-	const FVector StandPlace(1750, -3100, 0);
+	/** Where the altar is in the camp, in centimetres: behind the gear shop, as the machine seller's stand in a mirror. */
+	const FVector StandPlace(-1260, -3500, 0);
 	/** How high the shell's middle hangs over the floor of its room, and how fast it falls, in metres and metres a second. */
 	constexpr double HangHigh = 1.3, FallSpeed = 7;
 	/** Degrees that the lid swings, the seconds that takes, and how near and how long somebody looks before it does for the first time. */

@@ -1943,7 +1943,7 @@ void AKraterDemo::PlayMoon()
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FLook& Now = Looks[Step];
 	const bool bSale = Step > 12 && Step < 17, bSeed = Now.From == 5; // a bag goes into the fire there, or the core is put on its stand
-	const FVector Eye = bSeed ? FVector(430, -2170, 110) : Now.From == 4 ? FVector(-500, -1500, 110) : Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
+	const FVector Eye = bSeed ? FVector(-1520, -2020, 110) : Now.From == 4 ? FVector(-500, -1500, 110) : Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
 	if (StepTime < 0.1f)
 	{
 		Crew.DayStart = FKraterDay::Until(Now.Hour, Tune) - Crew.GetServerWorldTimeSeconds();
@@ -2779,9 +2779,10 @@ void AKraterDemo::PlayView()
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const struct { const TCHAR* Name; FVector From; double Yaw, Pitch; float Hour; } Views[] = {
+		{ TEXT("shelves-locked"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-winding"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-some"), FVector(1330, -3190, 110), -78, 0, 11 }, { TEXT("shelves-all-winding"), FVector(1260, -2950, 110), -90, 6, 11 }, { TEXT("shelves-open"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-near"), FVector(1378, -3230, 110), -90, -8, 11 },
 		{ TEXT("camp"), FVector(0, -1100, 160), -90, 4, 11 }, { TEXT("camp-side"), FVector(-1700, -1700, 260), -40, 2, 11 }, { TEXT("behind-furnace"), FVector(700, -2300, 700), -115, -12, 11 },
-		{ TEXT("core-stand"), FVector(1690, -2400, 110), -90, 6, 11 }, { TEXT("start"), FVector(0, -2180, 110), 90, 2, 11 }, { TEXT("sky-east"), FVector(0, 0, 110), 0, 22, 9 }, { TEXT("sky-west"), FVector(0, 0, 110), 180, 22, 13 },
-		{ TEXT("sky-noon"), FVector(0, 0, 110), 60, 45, 13 }, { TEXT("edge"), FVector(1500, 1500, 110), 45, -6, 13 }, { TEXT("high"), FVector(-2600, 2600, 1500), -45, -18, 13 }, { TEXT("yard"), FVector(-560, -3820, 130), 40, -4, 11 }, { TEXT("evening"), FVector(1200, -1200, 110), 165, 10, 19 }, { TEXT("altar-night"), FVector(1500, -2350, 110), -72, 8, 1 }, { TEXT("night"), FVector(1200, -1200, 160), 165, 6, 1 } };
+		{ TEXT("core-stand"), FVector(-1320, -2800, 110), -90, 6, 11 }, { TEXT("mountain"), FVector(-3300, 1500, 110), 155, 8, 11 }, { TEXT("mountain-near"), FVector(3000, 3100, 110), 45, 6, 13 }, { TEXT("start"), FVector(0, -2180, 110), 90, 2, 11 }, { TEXT("sky-east"), FVector(0, 0, 110), 0, 22, 9 }, { TEXT("sky-west"), FVector(0, 0, 110), 180, 22, 13 },
+		{ TEXT("sky-noon"), FVector(0, 0, 110), 60, 45, 13 }, { TEXT("edge"), FVector(1500, 1500, 110), 45, -6, 13 }, { TEXT("high"), FVector(-2600, 2600, 1500), -45, -18, 13 }, { TEXT("yard"), FVector(-560, -3820, 130), 40, -4, 11 }, { TEXT("evening"), FVector(1200, -1200, 110), 165, 10, 19 }, { TEXT("altar-night"), FVector(-1510, -2750, 110), -72, 8, 1 }, { TEXT("night"), FVector(1200, -1200, 160), 165, 6, 1 } };
 	constexpr int32 Count = UE_ARRAY_COUNT(Views);
 	if (Step < Count)
 	{
@@ -2790,6 +2791,8 @@ void AKraterDemo::PlayView()
 		Put(View.From);
 		Look(View.Yaw, View.Pitch);
 		const float Wait = Step == 0 ? 6 : 2;
+		if (Step == 1) { for (const int32 Machine : { EKraterMachine::Hoist, EKraterMachine::Bore, EKraterMachine::Gate }) { Crew.Stock.bOpen[Machine] = true; } }
+		if (Step == 3) { for (uint8& bOpen : Crew.Stock.bOpen) { bOpen = true; } }
 		ShootAt(Wait, View.Name);
 		if (StepTime > Wait + 0.8f) { Next(View.Name); }
 		return;

@@ -2,7 +2,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-#include "KraterTestGround.h"
+#include "KraterTestPit.h"
+#include "ProceduralMeshComponent.h"
 
 namespace
 {
@@ -273,6 +274,48 @@ bool FKraterGroundReplayTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("something was dug"), Volume > 50);
 	TestTrue(TEXT("both fields are the same to the last bit"), First.GetDensity() == Second.GetDensity());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundPatternTest, "Krater.Ground.DiggingBelowLeavesTheSurfacesPatternInPlace", KraterTest::Kind)
+bool FKraterGroundPatternTest::RunTest(const FString& Parameters)
+{
+	KraterTest::FPit Pit;
+	// Where the grain lies on each corner of the untouched surface
+	const auto Read = [&Pit]
+	{
+		TMap<FIntVector, FVector2D> Laid;
+		TArray<UProceduralMeshComponent*> Meshes;
+		Pit.Ground().GetComponents(Meshes);
+		for (UProceduralMeshComponent* Mesh : Meshes)
+		{
+			const FProcMeshSection* Section = Mesh->GetProcMeshSection(0);
+			for (int32 N = 0; Section && N < Section->ProcVertexBuffer.Num(); N++)
+			{
+				const FProcMeshVertex& Corner = Section->ProcVertexBuffer[N];
+				const FVector At = Corner.Position / 100;
+				if (Corner.Normal.Z > 0.9 && At.Z > -1 && At.X > 0.6 && At.X < 7.4 && At.Y > 0.6 && At.Y < 7.4) // all of it in one chunk
+				{
+					Laid.Add(KeyOf(At), Corner.UV1);
+				}
+			}
+		}
+		return Laid;
+	};
+	const TMap<FIntVector, FVector2D> Before = Read();
+	TestTrue(TEXT("there is a surface"), Before.Num() > 50);
+	for (double Along = 1; Along < 7; Along += 0.5) // a mole's tunnel, well under it
+	{
+		Pit.Ground().Dig({ FVector(Along, 4, -5), 1.3f, EKraterLayer::VoidGlass });
+		const TMap<FIntVector, FVector2D> After = Read();
+		int32 Moved = 0;
+		for (const TPair<FIntVector, FVector2D>& Corner : Before)
+		{
+			const FVector2D* Now = After.Find(Corner.Key);
+			Moved += !Now || !Now->Equals(Corner.Value, 0.001);
+		}
+		TestEqual(FString::Printf(TEXT("corners of the surface whose pattern has moved, with the tunnel at %.1f m"), Along), Moved, 0);
+	}
 	return true;
 }
 

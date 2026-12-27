@@ -355,15 +355,33 @@ GRIT = """
 float3 near = Texture2DSample(Grit, GritSampler, U * 2.7).rgb, wide = Texture2DSample(Grit, GritSampler, float2(U.y, -U.x) * 0.83 + 0.37).rgb;
 float close = saturate(1.25 - Far / 2600);
 """
-material("M_GritSoil", unreal.BlendMode.BLEND_OPAQUE, SOIL_COLOUR.replace("return float4(ground, 0.95);", GRIT + """
+GRITTY = """
 float high = near.b * 0.6 + wide.b * 0.4;
 float stone = smoothstep(0.45, 0.80, max(near.b, wide.b)) * close;
 ground *= lerp(1, 0.55 + 0.95 * high, Fleck * close);
 ground = lerp(ground, dot(ground, float3(0.3, 0.6, 0.1)) * float3(1.12, 1.0, 0.92), 0.28 * stone * Fleck);
 return float4(ground, 0.95 - 0.30 * stone);
-"""), {}, {"Long": 0.0, "Fleck": 1.0, "Steep": 1.0}, lit=True, laid=("Layers", "Grain"), chart="Grit", bumps=SOIL_BUMPS.replace("float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));", GRIT + """
+"""
+GRIT_BUMPS = SOIL_BUMPS.replace("float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));", GRIT + """
 float3 way = normalize(float3(Grain.xy * 0.45 + ((near.xy * 2 - 1) * 1.0 + (wide.xy * 2 - 1) * 0.9) * Steep * close, Grain.z));
-"""))
+""")
+material("M_GritSoil", unreal.BlendMode.BLEND_OPAQUE, SOIL_COLOUR.replace("return float4(ground, 0.95);", GRIT + GRITTY), {}, {"Long": 0.0, "Fleck": 1.0, "Steep": 1.0}, lit=True, laid=("Layers", "Grain"), chart="Grit", bumps=GRIT_BUMPS)
+
+# The ground that is never dug: the crater's floor and its mountains. The bands of the mountains are broken by dark rock, pale salt, green copper and rust, or they would be one colour all round.
+material("M_MountainSoil", unreal.BlendMode.BLEND_OPAQUE, NOISE + SOIL_COLOUR.replace("return float4(ground, 0.95);", """
+float up = smoothstep(80, 520, P.z);
+[branch] if (up > 0.001)
+{
+	float2 s = P.xy * 0.01 + P.z * float2(0.013, -0.011);
+	float rough = Noise.Cloud(s * 1.7), wide = Noise.Cloud(s * 0.085 + 3);
+	float rust = smoothstep(0.50, 0.66, Noise.Cloud(s * 0.13 + 71)), dark = smoothstep(0.53, 0.60, wide + (rough - 0.5) * 0.22);
+	float salt = smoothstep(0.60, 0.67, Noise.Cloud(float2(s.x * 0.10, s.y * 0.10 + P.z * 0.004) + 31) + (rough - 0.5) * 0.25), green = smoothstep(0.645, 0.70, Noise.Cloud(s * 0.16 + 113) + (rough - 0.5) * 0.18);
+	ground = lerp(ground, float3(0.30, 0.065, 0.028) * (0.6 + 0.8 * rough), 0.65 * rust * up);
+	ground = lerp(ground, float3(0.62, 0.47, 0.34) * (0.7 + 0.6 * rough), 0.75 * salt * up);
+	ground = lerp(ground, float3(0.085, 0.215, 0.165) * (0.6 + 0.8 * rough), 0.7 * green * up);
+	ground = lerp(ground, float3(0.075, 0.050, 0.055) * (0.5 + rough), 0.85 * dark * up);
+}
+""" + GRIT + GRITTY), {}, {"Long": 0.0, "Fleck": 1.0, "Steep": 1.0}, lit=True, laid=("Layers", "Grain"), chart="Grit", bumps=GRIT_BUMPS)
 
 # The light in the ring of a teleport gate, on a flat round piece a metre across: it opens from the middle and turns, the faster the nearer to the middle.
 material("M_GateLight", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + """
@@ -535,3 +553,9 @@ return float4(light * smoothstep(-0.01, 0.05, d.z), saturate(cover) * smoothstep
 # What stands in the crater many times over: the paints that come with a model are not made for that.
 for name, model in (("M_RockSkin", "CraterRock"), ("M_SpireSkin", "CraterSpire"), ("M_PennantPole", "BorderFlag")):
     material(name, unreal.BlendMode.BLEND_OPAQUE, "return float4(Skin.rgb, 1);", {}, {"Long": 0.0}, lit=True, skin=(f"/Game/Krater/Machines/T_{model}_Color", f"/Game/Krater/Machines/T_{model}_Normal"))
+# The grilles of the seller's shelves, and the small stones on the mountains: one model in four kinds of rock.
+for name, model, code in (("M_BayGrilleSkin", "BayGrille", "return float4(Skin.rgb, 1);"), ("M_StoneSand", "CraterStone", "return float4(Skin.rgb, 1);"),
+    ("M_StoneBasalt", "CraterStone", "return float4(lerp(float3(0.030, 0.024, 0.030), float3(0.150, 0.115, 0.115), saturate(dot(Skin.rgb, float3(1.2, 1.2, 1.2)))), 1);"),
+    ("M_StoneSalt", "CraterStone", "return float4(lerp(float3(0.36, 0.25, 0.18), float3(0.80, 0.70, 0.58), saturate(dot(Skin.rgb, float3(1.2, 1.2, 1.2)))), 1);"),
+    ("M_StoneCopper", "CraterStone", "float k = saturate(dot(Skin.rgb, float3(1.4, 1.4, 1.4))); return float4(lerp(float3(0.16, 0.070, 0.040), float3(0.125, 0.190, 0.115), smoothstep(0.25, 0.75, k)) * (0.6 + 0.6 * k), 1);")):
+    material(name, unreal.BlendMode.BLEND_OPAQUE, code, {}, {"Long": 0.0}, lit=True, skin=(f"/Game/Krater/Machines/T_{model}_Color", f"/Game/Krater/Machines/T_{model}_Normal"))

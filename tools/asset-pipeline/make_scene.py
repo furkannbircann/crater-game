@@ -1,7 +1,7 @@
 """Models what makes the crater a place: the altar for the core, the flags round the claim, the yard behind the furnace, the rocks, and an old digger
 that somebody left here long ago.
 
-blender -b --factory-startup -P make_scene.py -- <out dir> [look | bake]        MODEL=CoreAltar|BorderFlag|Yard|CraterRock|CraterSpire|OldDigger makes only that one
+blender -b --factory-startup -P make_scene.py -- <out dir> [look | bake]        MODEL=CoreAltar|BorderFlag|Yard|CraterRock|CraterSpire|CraterStone|OldDigger makes only that one
 
 Metres. The front looks along -Y, X is to the right of who stands before it, Z is up and the ground is at 0. KraterCore.cpp has the height of the altar's seat
 and its steps, and KraterScene.cpp where everything stands and what is solid in the yard.
@@ -252,15 +252,15 @@ def yard_light(material):
 
 
 # ---------------------------------------------------------------- rocks of the crater
-def stone(name, seed, wide, tall, waist):
+def stone(name, seed, wide, tall, waist, rows=44, sides=40):
     """A rock of layers, some harder than others, broken flat at its sides. Waist gives its radius from the ground up."""
     def make(material):
         part = Big(name, material)
         rng = np.random.default_rng(seed)
-        z, a = np.linspace(0, 1, 44)[:, None], (np.arange(40) / 40 * 2 * math.pi)[None]
+        z, a = np.linspace(0, 1, rows)[:, None], (np.arange(sides) / sides * 2 * math.pi)[None]
         r = np.interp(z, np.linspace(0, 1, len(waist)), waist)
         layer = sum(np.sin(z * f + p) * s for f, p, s in zip((17, 31, 58), rng.uniform(0, 6, 3), (0.050, 0.038, 0.016)))
-        side = np.full((44, 40), 9.0)
+        side = np.full((rows, sides), 9.0)
         for turn, far in zip(np.arange(9) / 9 * 2 * math.pi + rng.uniform(-0.25, 0.25, 9), rng.uniform(0.82, 1.03, 9)):
             c = np.cos(a - turn)
             side = np.minimum(side, np.where(c > 0.1, far / np.maximum(c, 0.1), 9))
@@ -367,6 +367,7 @@ MODELS = {
         (("yard_front", (1.5, -8.5, 3.0), (0, 0.4, 0.8), 34), ("yard_right", (6.5, 1.0, 2.6), (0, 0.4, 0.7), 32), ("yard_back", (-1.5, 8.5, 3.0), (0, 0.4, 0.8), 34)), (1.6, -1.0, 2.8)),
     "CraterRock": (((stone("Rock", 3, 1.7, 1.9, (1.0, 0.98, 0.92, 0.90, 0.74, 0.60)), "rock"),), (), 1 / 6, 1024, (("rock_front", (2.0, -6.0, 1.6), (0, 0, 0.6), 38),), (2, -4, 4)),
     "CraterSpire": (((stone("Rock", 11, 2.7, 6.6, (1.0, 0.90, 0.84, 0.66, 0.62, 0.64, 0.45, 0.43, 0.30, 0.18)), "rock"),), (), 1 / 12, 1024, (("spire_front", (3.0, -12.0, 3.0), (0, 0, 2.6), 38),), (3, -6, 7)),
+    "CraterStone": (((stone("Rock", 23, 1.0, 1.3, (0.80, 0.98, 1.0, 0.92, 0.70, 0.42), 9, 12), "rock"),), (), 1 / 4, 512, (("stone_front", (1.2, -3.6, 1.2), (0, 0, 0.4), 38),), (1.5, -3, 3)),
     "OldDigger": (((digger_rust, "rust"), (digger_orange, "worn"), (digger_dark, "dark")), (), 1 / 16, 2048,
         (("digger_front", (4.0, -19.0, 4.0), (3.4, 0, 2.0), 34), ("digger_near", (-7.0, -9.0, 2.0), (1.0, 0, 2.6), 34)), (3, -8, 9)),
 }

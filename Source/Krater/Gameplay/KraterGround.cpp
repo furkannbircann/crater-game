@@ -202,6 +202,8 @@ AKraterGround::AKraterGround()
 	Dust->IsSolid = [this](const FVector& Place) { return Field.Sample(ToField(Place)) > 0; };
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/Game/Krater/Effects/M_GritSoil.M_GritSoil"));
 	BaseMaterial = Lit.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mountain(TEXT("/Game/Krater/Effects/M_MountainSoil.M_MountainSoil"));
+	MountainMaterial = Mountain.Object;
 }
 
 void AKraterGround::PostInitializeComponents()
@@ -217,18 +219,23 @@ void AKraterGround::BeginPlay()
 {
 	Super::BeginPlay();
 	const double Start = FPlatformTime::Seconds();
-	BaseMaterial->EnsureIsComplete(); // or the editor would draw a grey crater, while it still readies the shaders
-	UMaterialInstanceDynamic* Painted = UMaterialInstanceDynamic::Create(BaseMaterial, this);
-	Painted->SetTextureParameterValue(TEXT("Layers"), PaintLayers());
-	Painted->SetTextureParameterValue(TEXT("Grain"), PaintGrain());
-	Painted->SetTextureParameterValue(TEXT("Grit"), PaintGrit());
-	Painted->SetScalarParameterValue(TEXT("Fleck"), 0.7f);
-	Painted->SetScalarParameterValue(TEXT("Steep"), 1.5f);
-	GroundMaterial = Painted;
+	UTexture2D* const Bands = PaintLayers(), * const Grain = PaintGrain(), * const Grit = PaintGrit();
+	const auto Paint = [&](UMaterialInterface* Base)
+	{
+		Base->EnsureIsComplete(); // or the editor would draw a grey crater, while it still readies the shaders
+		UMaterialInstanceDynamic* Painted = UMaterialInstanceDynamic::Create(Base, this);
+		Painted->SetTextureParameterValue(TEXT("Layers"), Bands);
+		Painted->SetTextureParameterValue(TEXT("Grain"), Grain);
+		Painted->SetTextureParameterValue(TEXT("Grit"), Grit);
+		Painted->SetScalarParameterValue(TEXT("Fleck"), 0.7f);
+		Painted->SetScalarParameterValue(TEXT("Steep"), 1.5f);
+		return Painted;
+	};
+	GroundMaterial = Paint(BaseMaterial);
 
 	Meshes.SetNum(FKraterField::NumChunks);
 	Redraw();
-	BuildCrater();
+	BuildCrater(Paint(MountainMaterial));
 	CrystalMesh = UKraterShapes::MakeCrystal(this);
 	for (const TCHAR* Colour : CrystalColours)
 	{
@@ -402,7 +409,7 @@ UProceduralMeshComponent* AKraterGround::AddMesh()
 	return Mesh;
 }
 
-void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface) const
+void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface, const FVector& Middle) const
 {
 	// Each triangle takes its grain from the side it faces most, so walls do not smear it. Vertices between two sides are doubled.
 	FKraterChunkMesh Laid;
@@ -411,7 +418,7 @@ void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh&
 	TArray<FColor> Looseness;
 	TArray<int32> Copies;
 	Copies.Init(INDEX_NONE, Surface.Vertices.Num() * 3);
-	const FVector Near = (Surface.Vertices[0] / (GrainMetres * 100)).GridSnap(1); // the mesh keeps few digits of a texture position
+	const FVector Near = (Middle / GrainMetres).GridSnap(1); // the mesh keeps few digits of a texture position
 	for (int32 T = 0; T < Surface.Triangles.Num(); T += 3)
 	{
 		const FVector Facing = (Surface.Normals[Surface.Triangles[T]] + Surface.Normals[Surface.Triangles[T + 1]] + Surface.Normals[Surface.Triangles[T + 2]]).GetAbs();
@@ -465,14 +472,14 @@ void AKraterGround::Redraw(bool bSolidAtOnce)
 			Mesh = AddMesh();
 		}
 		Mesh->bUseAsyncCooking = bReady && !bSolidAtOnce;
-		Show(Mesh, Built[N]);
+		Show(Mesh, Built[N], FKraterField::MiddleOf(Chunks[N]));
 	}
 	LastRedrawChunks = bReady ? Chunks.Num() : 0;
 	LastRedrawMs = bReady ? (FPlatformTime::Seconds() - Start) * 1000 : 0;
 }
 
 /** The crater floor and walls around the claim: never dug, so it is drawn once. */
-void AKraterGround::BuildCrater()
+void AKraterGround::BuildCrater(UMaterialInterface* Paint)
 {
 	TArray<double> Lines;
 	for (double X = FKraterField::Rim; X < 140; X += X < 40 ? 4 : X < 96 ? 2 : 6)
@@ -512,5 +519,7 @@ void AKraterGround::BuildCrater()
 			}
 		}
 	}
-	Show(AddMesh(), Crater);
+	UProceduralMeshComponent* Mesh = AddMesh();
+	Mesh->SetMaterial(0, Paint);
+	Show(Mesh, Crater, FVector::ZeroVector);
 }

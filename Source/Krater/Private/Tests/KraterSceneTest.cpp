@@ -2,6 +2,7 @@
 #include "KraterCore.h"
 #include "KraterMovement.h"
 #include "KraterScene.h"
+#include "KraterVendor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -95,6 +96,72 @@ bool FKraterSceneAltarTest::RunTest(const FString& Parameters)
 	}
 	const FVector Off = Digger.GetActorLocation() - Seat;
 	TestTrue(FString::Printf(TEXT("stands before it, at %s"), *Off.ToString()), Off.Size2D() < 110 && Off.Y > 20 && Off.Z > -40);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSceneMirrorTest, "Krater.Scene.TheAltarMirrorsTheSeller", KraterTest::Kind)
+bool FKraterSceneMirrorTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	const FVector Seat = AKraterCore::GetSeat(), Seller = UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterVendor::StaticClass())->GetActorLocation();
+	TestTrue(TEXT("as far on the other side of the furnace, and as far back"), FMath::IsNearlyEqual(Seat.X, -Seller.X, 1) && FMath::IsNearlyEqual(Seat.Y, Seller.Y, 1));
+	const FVector Player(0, 30, 1);
+	for (const double Off : { -4.8, -2.4, 0.0, 2.4 })
+	{
+		TestNotNull(FString::Printf(TEXT("no nest %.1f m beside it"), Off), FKraterSite().PlaceNest(FVector(Seat.X / 100 + Off, -33, 0), Player).Problem);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSceneStonesTest, "Krater.Scene.StonesLieOnTheMountains", KraterTest::Kind)
+bool FKraterSceneStonesTest::RunTest(const FString& Parameters)
+{
+	const double Border = GetDefault<UKraterTuning>()->BorderRadius;
+	int32 All = 0;
+	for (int32 Kind = 0; Kind < AKraterScene::StoneKinds; Kind++)
+	{
+		const TArray<FTransform> Stones = AKraterScene::PlaceStones(Kind);
+		All += Stones.Num();
+		for (const FTransform& Stone : Stones)
+		{
+			const FVector At = Stone.GetLocation() / 100;
+			const double Size = Stone.GetScale3D().X, Over = At.Z - FKraterField::CraterHeight(At.X, At.Y);
+			if (At.Size2D() - Size < Border || Over > 0.02 || Over < -0.5 * Size - 0.25)
+			{
+				AddError(FString::Printf(TEXT("a stone of kind %d, %.2f m big, lies %.1f m out and %.2f m over the ground"), Kind, Size, At.Size2D(), Over));
+				return false;
+			}
+		}
+	}
+	TestTrue(FString::Printf(TEXT("%d stones"), All), All > 300);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSceneShelvesTest, "Krater.Scene.TheSellersShelvesOpenOneByOne", KraterTest::Kind)
+bool FKraterSceneShelvesTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	const auto Of = [](const FPit& From) { return CastChecked<AKraterVendor>(UGameplayStatics::GetActorOfClass(From.GetTestWorld(), AKraterVendor::StaticClass())); };
+	const AKraterVendor& Seller = *Of(Pit);
+	for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
+	{
+		FBox Room;
+		const FBox Is = Seller.GetShown(Machine, Room);
+		TestTrue(FString::Printf(TEXT("%s fits: %s in %s"), KraterMachineNames[Machine], *Is.ToString(), *Room.ToString()), Is.IsValid && Room.ExpandBy(0.5).IsInside(Is) && Is.GetSize().GetMax() > 25);
+	}
+	Pit.Run(3);
+	Pit.Crew().Stock.bOpen[EKraterMachine::Bore] = true;
+	Pit.Run(1);
+	TestTrue(TEXT("its shutter goes up"), Seller.GetOpened(EKraterMachine::Bore) > 0.1 && Seller.GetOpened(EKraterMachine::Bore) < 0.9);
+	Pit.Run(3);
+	for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
+	{
+		TestEqual(FString(KraterMachineNames[Machine]), Seller.GetOpened(Machine), Machine == EKraterMachine::Bore ? 1.f : 0.f);
+	}
+	FPit Kept;
+	Kept.Crew().Stock.bOpen[EKraterMachine::Mole] = true;
+	Kept.Run(0.2);
+	TestEqual(TEXT("what a save has opened is open from the start"), Of(Kept)->GetOpened(EKraterMachine::Mole), 1.f);
 	return true;
 }
 

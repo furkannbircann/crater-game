@@ -76,9 +76,9 @@ protected:
 
 private:
 	void Redraw(bool bSolidAtOnce = false);
-	void BuildCrater();
-	/** Gives a mesh its surface, with the fine grain of the soil laid over it. */
-	void Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface) const;
+	void BuildCrater(UMaterialInterface* Paint);
+	/** Gives a mesh its surface, with the fine grain of the soil laid over it from its middle, in metres. That has to stay the same however the surface changes, or the grain would jump. */
+	void Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface, const FVector& Middle) const;
 	UProceduralMeshComponent* AddMesh();
 	/** Draws the crystals in a space that the digging has come close to. */
 	void ShowCrystals(const FBox& Space);
@@ -91,6 +91,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> GroundMaterial;
+	/** The same for the ground that is never dug: its mountains are of more than one rock. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MountainMaterial;
 
 	/** One for each chunk, empty until the chunk has a surface. */
 	UPROPERTY(Transient)

@@ -207,8 +207,8 @@ FKraterPlan FKraterSite::PlaceBehind(const FVector& Aim, const FVector& Player, 
 {
 	/** How far behind the belts its middle is at least, and where the crater floor begins to rise. In metres. */
 	constexpr double Behind = KraterRing::Half + 4.5, Flat = 42;
-	/** The camp's side of the pit: the shops, the furnace and the way between them. */
-	const FBox2D Camp(FVector2D(-14, -Flat), FVector2D(20, 0));
+	/** The camp's side of the pit: the shops, the furnace, the core's altar and the way between them. */
+	const FBox2D Camp(FVector2D(-18, -Flat), FVector2D(20, 0));
 	const FVector2D At(Aim);
 	FKraterPlan Plan;
 	Plan.Stand.Foot = FVector(At, 0);

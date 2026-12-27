@@ -183,6 +183,8 @@ public:
 
 	/** Works out the surface of one chunk. Only reads, so chunks can be built side by side. */
 	void BuildChunk(int32 Chunk, FKraterChunkMesh& Out) const;
+	/** The middle of a chunk, in metres. */
+	static FVector MiddleOf(int32 Chunk) { return PointAt(Chunk % ChunksXY * ChunkCells, Chunk / ChunksXY % ChunksXY * ChunkCells, Chunk / (ChunksXY * ChunksXY) * ChunkCells) + FVector(ChunkCells * Cell / 2); }
 
 	/** The chunks changed since the last call. */
 	TArray<int32> TakeDirty();
