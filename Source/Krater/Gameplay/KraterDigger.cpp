@@ -4,6 +4,7 @@
 #include "KraterBench.h"
 #include "KraterBore.h"
 #include "KraterBuilder.h"
+#include "KraterCore.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
@@ -114,6 +115,7 @@ void AKraterDigger::BeginPlay()
 	Vendor = Cast<AKraterVendor>(UGameplayStatics::GetActorOfClass(this, AKraterVendor::StaticClass()));
 	GearShop = Cast<AKraterGearShop>(UGameplayStatics::GetActorOfClass(this, AKraterGearShop::StaticClass()));
 	Maze = Cast<AKraterMaze>(UGameplayStatics::GetActorOfClass(this, AKraterMaze::StaticClass()));
+	Core = Cast<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()));
 	for (TActorIterator<AKraterStation> It(GetWorld()); It; ++It)
 	{
 		Stations[It->GetKind()] = *It;
@@ -525,7 +527,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 			Legs.Doing = Doing;
 		}
 		Sight = FMath::RInterpTo(Sight, GetController() ? GetControlRotation() : GetBaseAimRotation(), DeltaSeconds, 18);
-		Tool->SetHiddenInGame(Legs.Does(EKraterDoing::Away), true);
+		Tool->SetHiddenInGame(Legs.Does(EKraterDoing::Away) || IsCarrying(), true);
 	}
 	if (HasAuthority())
 	{
@@ -554,7 +556,8 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Robot->Motion.Pitch = FRotator::NormalizeAxis(Sight.Pitch); // a controller counts from 0 to 360
 	Robot->Motion.Velocity = GetVelocity();
 	Robot->Motion.bFlies = Legs.IsFalling();
-	Robot->Motion.bHolds = !Legs.Does(EKraterDoing::Away);
+	const bool bCarries = IsCarrying();
+	Robot->Motion.bHolds = bCarries || !Legs.Does(EKraterDoing::Away);
 	Robot->Jet = JetRun;
 	Robot->Lamp = Light;
 	if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
@@ -563,7 +566,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	}
 	for (int32 Hand = 0; Hand < 2; Hand++)
 	{
-		Robot->Handles[Hand] = Tool->GetHandle(Hand);
+		Robot->Handles[Hand] = bCarries ? AKraterCore::GetHandle(Hand) : Tool->GetHandle(Hand);
 	}
 }
 
@@ -590,7 +593,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		BoughtTime -= DeltaSeconds;
 		BoughtMachine = BoughtTime > 0 && !Builder->IsBuilding() ? BoughtMachine : INDEX_NONE;
 	}
-	if (IsInMaze())
+	if (IsInMaze() || IsCarrying())
 	{
 		Builder->PutAway();
 		SetDigging(false);
@@ -612,7 +615,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		ServerAskTunnels(Builder->GetGuided(), Builder->GetGuided()->GetWork().Nodes.Num());
 	}
 	const APlayerController* Player = Cast<APlayerController>(GetController());
-	const bool bLeaning = Shop != EKraterShop::None || IsInMaze() || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
+	const bool bLeaning = Shop != EKraterShop::None || IsInMaze() || IsCarrying() || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
 	const bool bEmpty = Builder->IsBuilding() || Away >= 1;
 	GetLegs().Set(EKraterDoing::Away, bEmpty);
@@ -639,7 +642,7 @@ void AKraterDigger::Burn(float DeltaSeconds)
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const bool bWasOut = Fuel.IsOut();
 	Battery.Step(GetDepth(), Crew().Give(EKraterUpgrade::Charger), Tune, DeltaSeconds);
-	if (Fuel.Step(GetDepth(), GetLegs().IsJetting(), Crew().Give(EKraterUpgrade::Tank), Tune, DeltaSeconds))
+	if (Fuel.Step(GetDepth(), GetLegs().IsJetting(), GetTank(), Tune, DeltaSeconds))
 	{
 		Bag.Take(Bag.Kg * Tune.FuelLost);
 		GoHome();
@@ -850,7 +853,7 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
 	FVector Hit;
 	bCutting = false;
-	if (!Ground || Fuel.IsOut() || !Ground->Aim(Eye, Way, Tune.Reach, Hit))
+	if (!Ground || Fuel.IsOut() || IsCarrying() || !Ground->Aim(Eye, Way, Tune.Reach, Hit))
 	{
 		return false;
 	}
@@ -1038,7 +1041,12 @@ AKraterGameState& AKraterDigger::Crew() const
 
 float AKraterDigger::GetWayHome() const
 {
-	return Crew().bCheat[EKraterCheat::Fuel] ? 0 : FKraterFuel::WayHome(GetDepth(), Crew().Give(EKraterUpgrade::Tank), Crew().Give(EKraterUpgrade::Jet), *GetDefault<UKraterTuning>());
+	return Crew().bCheat[EKraterCheat::Fuel] ? 0 : FKraterFuel::WayHome(GetDepth(), GetTank(), Crew().Give(EKraterUpgrade::Jet), *GetDefault<UKraterTuning>());
+}
+
+double AKraterDigger::GetTank() const
+{
+	return Crew().Give(EKraterUpgrade::Tank) / (IsCarrying() ? GetDefault<UKraterTuning>()->CoreFuel : 1);
 }
 
 void AKraterDigger::GoHome()
@@ -1093,10 +1101,13 @@ void AKraterDigger::ServerMaze_Implementation(EKraterMazeWish Wish)
 	const TOptional<FKraterMazeShape::FSpot> Spot = Maze->Find(GetActorLocation());
 	if (Wish == EKraterMazeWish::Enter)
 	{
-		CameFrom = FTransform(GetControlRotation(), GetActorLocation());
-		GoToRing(Crew().Maze.Done);
+		if (Crew().Core.State == FKraterCoreWork::Waits && Core && Core->IsInReach(GetActorLocation()))
+		{
+			EnterMaze();
+		}
+		return;
 	}
-	else if (Wish == EKraterMazeWish::Restart)
+	if (Wish == EKraterMazeWish::Restart)
 	{
 		if (Spot)
 		{
@@ -1113,6 +1124,87 @@ void AKraterDigger::ServerMaze_Implementation(EKraterMazeWish Wish)
 		GoHome();
 	}
 	ClientDazzle();
+}
+
+void AKraterDigger::EnterMaze()
+{
+	if (!Maze || Fuel.IsOut() || IsInMaze())
+	{
+		return;
+	}
+	LetCoreGo();
+	CameFrom = FTransform(GetControlRotation(), GetActorLocation());
+	GoToRing(Crew().Maze.Done);
+	ClientDazzle();
+}
+
+bool AKraterDigger::IsCarrying() const
+{
+	const AKraterGameState* State = GetWorld() ? GetWorld()->GetGameState<AKraterGameState>() : nullptr;
+	return State && State->Core.IsCarriedBy(this);
+}
+
+USceneComponent* AKraterDigger::GetCoreGrip() const
+{
+	return IsLocallyControlled() ? static_cast<USceneComponent*>(Camera) : Worn != INDEX_NONE ? Robot->Holder.Get() : nullptr;
+}
+
+AKraterCore* AKraterDigger::GetCoreInSight() const
+{
+	if (!Core || IsInMaze())
+	{
+		return nullptr;
+	}
+	if (IsCarrying())
+	{
+		return Core->IsStandInReach(GetActorLocation()) ? Core : nullptr;
+	}
+	const FVector Way = Core->GetMiddle() - Camera->GetComponentLocation();
+	return Core->IsInReach(GetActorLocation()) && (Way.Size2D() < 60 || (Way.GetSafeNormal() | Sight.Vector()) > 0.6) ? Core : nullptr;
+}
+
+void AKraterDigger::LetCoreGo()
+{
+	if (IsCarrying())
+	{
+		Crew().Core.PutDown(Ground->GetField(), GetFeet(), FRotator(0, Sight.Yaw, 0).Vector());
+		MulticastPlay(uint8(EKraterSound::CoreDown), 1, 1);
+		Crew().ForceNetUpdate();
+	}
+}
+
+void AKraterDigger::ServerCore_Implementation(bool bTake)
+{
+	FKraterCoreWork& Work = Crew().Core;
+	if (!Core || !Ground || Fuel.IsOut())
+	{
+		return;
+	}
+	if (!bTake)
+	{
+		if (IsCarrying() && Core->IsStandInReach(GetActorLocation()))
+		{
+			Work.State = FKraterCoreWork::Stands;
+			Work.Carrier = nullptr;
+			MulticastPlay(uint8(EKraterSound::CoreDown), 1, 1);
+			ClientTell(TEXT("Çekirdek yerine kondu"), false);
+			Crew().ForceNetUpdate();
+		}
+		else
+		{
+			LetCoreGo();
+		}
+		return;
+	}
+	const TCHAR* Problem = Work.State == FKraterCoreWork::Carried ? IsCarrying() ? TEXT("") : TEXT("Çekirdeği az önce arkadaşın aldı")
+		: !Core->IsInReach(GetActorLocation()) ? TEXT("Daha yakına gel")
+		: !Work.CanTake(Crew().Maze.IsSealBroken()) ? TEXT("Çekirdek mühürlü: önce yıldız labirentini geç") : TEXT("");
+	if (!*Problem && Work.State != FKraterCoreWork::Carried)
+	{
+		Work.Take(this);
+		MulticastPlay(uint8(EKraterSound::CoreLift), 1, 1);
+	}
+	Settle(Problem);
 }
 
 void AKraterDigger::ClientDazzle_Implementation()
@@ -1159,6 +1251,23 @@ void AKraterDigger::Use()
 		else if (IsAtMazeExit())
 		{
 			ServerMaze(EKraterMazeWish::Leave);
+		}
+		return;
+	}
+	if (IsCarrying())
+	{
+		ServerCore(false);
+		return;
+	}
+	if (GetCoreInSight())
+	{
+		if (Crew().Core.CanTake(Crew().Maze.IsSealBroken()))
+		{
+			ServerCore(true);
+		}
+		else
+		{
+			ServerMaze(EKraterMazeWish::Enter);
 		}
 		return;
 	}
@@ -1341,6 +1450,10 @@ void AKraterDigger::TakeDown()
 	if (IsInMaze())
 	{
 		ServerMaze(EKraterMazeWish::Restart);
+		return;
+	}
+	if (IsCarrying())
+	{
 		return;
 	}
 	const bool bFree = !Builder->IsBuilding() || Builder->GetGear() != INDEX_NONE;

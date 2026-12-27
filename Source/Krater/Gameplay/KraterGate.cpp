@@ -196,6 +196,11 @@ void AKraterGate::Watch()
 
 void AKraterGate::Pass(AKraterDigger& Digger, int32 From)
 {
+	if (Digger.IsCarrying())
+	{
+		Digger.ClientTell(TEXT("Çekirdek geçitten geçmez: onu kendin taşı"), true);
+		return;
+	}
 	FVector Feet = GetEnd(InCamp).TransformPosition(FVector(0, 150, 0));
 	double Face = CampFace;
 	if (From == InCamp)

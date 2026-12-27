@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "KraterBeltWork.h"
+#include "KraterCoreWork.h"
 #include "KraterDay.h"
 #include "KraterGateWork.h"
 #include "KraterMazeWork.h"
@@ -128,8 +129,11 @@ public:
 	UPROPERTY(SaveGame, Replicated)
 	FKraterGateWork Gate;
 	/** How far the crew is in the star labyrinth. */
-	UPROPERTY(Replicated)
+	UPROPERTY(SaveGame, Replicated)
 	FKraterMazeWork Maze;
+	/** Where the core is that the labyrinth seals. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterCoreWork Core;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

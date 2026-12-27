@@ -9,6 +9,7 @@
 #include "KraterGameState.h"
 #include "KraterGate.h"
 #include "KraterGround.h"
+#include "KraterCore.h"
 #include "KraterMaze.h"
 #include "KraterHoist.h"
 #include "KraterLaser.h"
@@ -218,6 +219,28 @@ TArray<FKraterKeyLine> AKraterHUD::AskHere(const AKraterDigger& Digger) const
 	return Keys;
 }
 
+TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, const AKraterGameState& Crew) const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FKraterCoreWork& Work = Crew.Core;
+	const auto Line = [](const FString& Text) { return FKraterKeyLine{ FString(), Text }; };
+	switch (Work.State)
+	{
+	case FKraterCoreWork::Carried:
+		return Digger.IsCarrying() ? Line(TEXT("Çekirdeği kampa taşı: fırının sağındaki ayağa koy")) : TOptional<FKraterKeyLine>();
+	case FKraterCoreWork::Lies:
+		return Line(Work.Place.Z < -1 ? FString::Printf(TEXT("Çekirdek %.0f m derinde yatıyor: kampa taşı"), -Work.Place.Z) : FString(TEXT("Çekirdek yerde yatıyor: fırının sağındaki ayağa koy")));
+	case FKraterCoreWork::Waits:
+		return Line(Crew.Maze.IsSealBroken() ? TEXT("Mühür kırıldı: çekirdeği al") : TEXT("Çekirdek mühürlü: yanına git ve labirente gir"));
+	case FKraterCoreWork::Hidden:
+		if (FKraterUpgrades::Breaks(Crew.Upgrades.Level[EKraterUpgrade::Tool], Tune) >= EKraterLayer::VoidGlass && Digger.GetLayer() == EKraterLayer::VoidGlass)
+		{
+			return Line(FString::Printf(TEXT("Çukurun ortasında, %.0f m derinde bir şey uğulduyor"), Tune.CoreDepth));
+		}
+	default: return {};
+	}
+}
+
 FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) const
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -414,9 +437,10 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	bool bReady = false;
 	FKraterKeyLine Next;
+	const TOptional<FKraterKeyLine> OfCore = GoalOfCore(Digger, Crew);
 	if (!Builder.IsBuilding())
 	{
-		Next = bAsksFuel ? FKraterKeyLine{ FString(), TEXT("Yakıtın az: fırının solundaki pompadan doldur") } : bAsksCharge ? FKraterKeyLine{ FString(), TEXT("Kafa fenerinin pili az: fırının sağındaki istasyonda şarj et") } : Goal(Crew, bReady);
+		Next = bAsksFuel ? FKraterKeyLine{ FString(), TEXT("Yakıtın az: fırının solundaki pompadan doldur") } : bAsksCharge ? FKraterKeyLine{ FString(), TEXT("Kafa fenerinin pili az: fırının sağındaki istasyonda şarj et") } : OfCore ? *OfCore : Goal(Crew, bReady);
 	}
 	else
 	{
@@ -449,6 +473,18 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 			return { { TEXT("E"), TEXT("Çukura dön") } };
 		}
 		return { Digger.IsAtMazeExit() ? FKraterKeyLine{ TEXT("E"), TEXT("Çukura dön") } : FKraterKeyLine{ TEXT("X"), TEXT("Halkanın başı") }, { TEXT("Q"), TEXT("Yolu göster") } };
+	}
+	if (Digger.IsCarrying())
+	{
+		if (Digger.GetGateInSight())
+		{
+			return { { TEXT("E"), TEXT("Yere bırak") }, { None, TEXT("Çekirdek geçitten geçmez") } };
+		}
+		return { { TEXT("E"), Digger.GetCoreInSight() ? TEXT("Çekirdeği ayağa koy") : TEXT("Yere bırak") } };
+	}
+	if (Digger.GetCoreInSight())
+	{
+		return { { TEXT("E"), Crew.Core.CanTake(Crew.Maze.IsSealBroken()) ? TEXT("Çekirdeği al") : TEXT("Yıldız labirentine gir") } };
 	}
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	if (Builder.IsBuilding())

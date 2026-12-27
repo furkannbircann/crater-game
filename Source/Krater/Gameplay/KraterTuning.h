@@ -701,6 +701,34 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth", meta = (ClampMin = 0))
 	float MazeWait = 14;
 
+	/** Metres: how deep the core lies, how far its room reaches from its middle, and how far beside the middle of the pit the room is when a machine stands nearer to that than the last number. */
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 10, ClampMax = 59))
+	float CoreDepth = 58;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 2, ClampMax = 5))
+	float CoreRoom = 3;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0, ClampMax = 15))
+	float CoreAside = 8;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0))
+	float CoreClear = 4.5f;
+
+	/** Metres from the middle of the pit at that depth from which somebody makes the room be there. */
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 6))
+	float CoreNear = 16;
+
+	/** Metres from which it can be picked up, entered, and put on its stand. */
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 1))
+	float CoreReach = 2.6f;
+
+	/** What a carrier's speed is multiplied with, and what they burn. */
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0.2, ClampMax = 1))
+	float CoreSpeed = 0.8f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 1))
+	float CoreFuel = 1.4f;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

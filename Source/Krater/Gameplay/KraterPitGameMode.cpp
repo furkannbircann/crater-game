@@ -2,6 +2,7 @@
 #include "KraterBelt.h"
 #include "KraterBench.h"
 #include "KraterCheats.h"
+#include "KraterCore.h"
 #include "KraterDemo.h"
 #include "KraterDigger.h"
 #include "KraterFurnace.h"
@@ -56,6 +57,7 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterBelt>();
 	World.SpawnActor<AKraterLamps>();
 	World.SpawnActor<AKraterMaze>();
+	World.SpawnActor<AKraterCore>();
 	if (World.GetNetMode() != NM_Client) // the dig belongs to the host
 	{
 		World.SpawnActor<AKraterKeeper>()->Open(*Ground);

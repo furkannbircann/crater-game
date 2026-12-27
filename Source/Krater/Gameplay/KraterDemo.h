@@ -28,6 +28,7 @@ class AKraterDigger;
  * -KraterNest buys the drones' nest, builds it behind the belt, follows a drone to a drill and to the furnace, looks at a drill with a roof, sends three drones by day and by night, and takes the nest down with them in the air, with StartMoney=65000: it says what went wrong.
  * -KraterSky buys the asteroid catcher and the orbital laser, follows a stone into the claws and into the bin by day and by night, watches the beam burn its shaft, steps into it, and takes the laser down, with StartMoney=2750000: it says what went wrong.
  * -KraterMaze goes into the star labyrinth, has the way shown, walks all six rings to the heart on its own feet, sees the seal break, and comes out where it went in: it says what went wrong.
+ * -KraterCore digs to the core far down, goes into the labyrinth there and comes back when the seal is broken, sees it open, carries it, puts it down and takes it to its stand, and films a robot that carries it: it says what went wrong.
  * -KraterMenu goes through the start menu, its settings, the menu of Escape and all other screens, and shows the gauges at the edge, far down, while building and with an empty tank: it says what went wrong.
  * -KraterSound also writes what was heard in each step, as raw 32-bit floats, and tries the volume keys, which changes the volume that is kept.
  */
@@ -87,6 +88,7 @@ private:
 	void PlayNest();
 	void PlaySky();
 	void PlayMaze();
+	void PlayCore();
 	void PlayFriends();
 	void PlayMenu();
 	void PlayWork();

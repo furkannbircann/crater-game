@@ -1,4 +1,5 @@
 #include "KraterMovement.h"
+#include "KraterDigger.h"
 #include "KraterMazeShape.h"
 #include "KraterGameState.h"
 #include "KraterTuning.h"
@@ -58,7 +59,9 @@ bool UKraterMovement::IsJetting() const
 
 float UKraterMovement::GetMaxSpeed() const
 {
-	return Super::GetMaxSpeed() * (Does(EKraterDoing::Runs) ? GetDefault<UKraterTuning>()->RunFactor : 1.f);
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const AKraterDigger* Digger = Cast<AKraterDigger>(CharacterOwner);
+	return Super::GetMaxSpeed() * (Does(EKraterDoing::Runs) ? Tune.RunFactor : 1.f) * (Digger && Digger->IsCarrying() ? Tune.CoreSpeed : 1.f);
 }
 
 void UKraterMovement::PhysFalling(float DeltaSeconds, int32 Iterations)

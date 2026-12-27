@@ -1,0 +1,241 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "KraterTestPit.h"
+#include "KraterCore.h"
+#include "KraterCoreWork.h"
+#include "KraterMaze.h"
+#include "KraterMovement.h"
+#include "KraterTuning.h"
+
+using KraterTest::FPit;
+using EState = FKraterCoreWork::EState;
+
+// The core of the world: docs/superpowers/specs/2026-12-27-labyrinth-design.md, "Çekirdek: kurallar"
+namespace
+{
+	/** Lets a player in who hangs beside the core, so that its room is there. */
+	AKraterDigger& JoinAtCore(FPit& Pit)
+	{
+		AKraterDigger& Digger = Pit.Join();
+		Digger.SetActorLocation(FVector(180, 0, -5800));
+		Pit.Run(0.2);
+		return Digger;
+	}
+
+	AKraterCore& CoreOf(const FPit& Pit) { return *CastChecked<AKraterCore>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterCore::StaticClass())); }
+	/** Puts a player's middle this far beside the core, in centimetres. */
+	void GoTo(AKraterDigger& Digger, const FPit& Pit, double Aside) { Digger.SetActorLocation(CoreOf(Pit).GetMiddle() + FVector(Aside, 0, 20)); }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCoreRoomTest, "Krater.Core.TheRoomIsClosedAndKeepsAwayFromMachines", KraterTest::Kind)
+bool FKraterCoreRoomTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FVector Middle = FKraterCoreWork::ChooseRoom({}, Tune);
+	TestEqual(TEXT("in the middle of the pit"), Middle, FVector(0, 0, -Tune.CoreDepth));
+	const FVector Aside = FKraterCoreWork::ChooseRoom({ FVector(1, 1, -40) }, Tune);
+	TestTrue(TEXT("away from a machine"), FVector::Dist2D(Aside, FVector(1, 1, 0)) >= Tune.CoreClear);
+	const FVector Crowded = FKraterCoreWork::ChooseRoom({ FVector(0, 0, -20), FVector(8, 1, -20), FVector(-8, 1, -20), FVector(0, 8.5, -20), FVector(0, -11, -20) }, Tune);
+	TestEqual(TEXT("as far from them as there is"), Crowded, FVector(0, -Tune.CoreAside, -Tune.CoreDepth));
+
+	FKraterField Field = KraterTest::MakeGround();
+	TestEqual(TEXT("it lies in void glass"), Field.LayerAt(Middle), int32(EKraterLayer::VoidGlass));
+	Field.Dig(FKraterCoreWork::CutRoom(Middle, Tune));
+	FKraterCoreWork Work;
+	Work.Find(Field, Middle);
+	TestTrue(TEXT("there is room for a player beside the core"), Field.Sample(Middle + FVector(2, 0, 0)) < 0 && Field.Sample(Middle + FVector(0, -2, 0)) < 0);
+	TestTrue(TEXT("and none beyond it"), Field.Sample(Middle + FVector(0, 0, Tune.CoreRoom + 1)) > 0 && Field.Sample(Middle + FVector(Tune.CoreRoom + 1, 0, 0)) > 0);
+	TestTrue(TEXT("its floor is over the bedrock"), Work.Place.Z < Middle.Z - 2 && Work.Place.Z >= -FKraterField::BedDepth);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCoreRulesTest, "Krater.Core.ItIsSealedFirstAndFallsWithTheGround", KraterTest::Kind)
+bool FKraterCoreRulesTest::RunTest(const FString& Parameters)
+{
+	FKraterField Field = KraterTest::MakeGround();
+	FKraterCoreWork Work;
+	TestFalse(TEXT("nobody takes what nobody has found"), Work.CanTake(true));
+	Work.State = EState::Waits;
+	TestTrue(TEXT("only once the seal is broken"), !Work.CanTake(false) && Work.CanTake(true));
+	Work.Take(nullptr);
+	TestFalse(TEXT("not out of a hand"), Work.CanTake(true));
+
+	const FVector Feet(3, 3, Field.TopAt(3, 3));
+	Work.PutDown(Field, Feet, FVector(1, 0, 0));
+	TestTrue(TEXT("before the feet, on the ground"), Work.Place.X > 3.5 && FMath::Abs(Field.Sample(Work.Place)) < 0.1);
+	TestTrue(TEXT("from there it can always be taken"), Work.CanTake(false));
+	TestFalse(TEXT("it lies still"), Work.Settle(Field));
+	Field.Dig({ Work.Place - FVector(0, 0, 1), 2, EKraterLayer::VoidGlass });
+	const double Was = Work.Place.Z;
+	TestTrue(TEXT("it falls when the ground goes"), Work.Settle(Field) && Work.Place.Z < Was - 1.5 && FMath::Abs(Field.Sample(Work.Place)) < 0.1);
+	TestFalse(TEXT("once"), Work.Settle(Field));
+
+	const FVector Cave(-6, 0, -20);
+	Field.Dig({ Cave, 1.4f, EKraterLayer::VoidGlass });
+	const FVector Floor(Cave.X, Cave.Y, Field.TopAt(Cave.X, Cave.Y, Cave.Z));
+	Work.PutDown(Field, Floor + FVector(0.7, 0, 0.2), FVector(1, 0, 0));
+	TestTrue(TEXT("never into a wall"), Field.Sample(Work.Place + FVector(0, 0, 0.3)) < 0);
+	Work.State = EState::Stands;
+	TestTrue(TEXT("the stand keeps it"), !Work.CanTake(true) && !Work.Settle(Field));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCoreCarryTest, "Krater.Core.APlayerFreesItAndCarriesItToTheStand", KraterTest::Kind)
+bool FKraterCoreCarryTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FPit Pit;
+	FKraterCoreWork& Work = Pit.Crew().Core;
+	AKraterDigger& Digger = Pit.Join();
+	Pit.Run(0.3);
+	TestEqual(TEXT("from the camp there is nothing"), int32(Work.State), int32(EState::Hidden));
+	Digger.SetActorLocation(FVector(180, 0, -5800));
+	Pit.Run(0.2);
+	TestEqual(TEXT("near it is there"), int32(Work.State), int32(EState::Waits));
+
+	Digger.ServerCore(true);
+	TestEqual(TEXT("sealed"), int32(Work.State), int32(EState::Waits));
+	GoTo(Digger, Pit, 900);
+	Digger.ServerMaze(EKraterMazeWish::Enter);
+	TestFalse(TEXT("too far to go in"), Digger.IsInMaze());
+	GoTo(Digger, Pit, 150);
+	Digger.ServerMaze(EKraterMazeWish::Enter);
+	TestTrue(TEXT("in"), Digger.IsInMaze());
+	Pit.Crew().Maze.Done = FKraterMaze::Rings;
+	Digger.ServerMaze(EKraterMazeWish::Leave);
+	TestTrue(TEXT("and back beside it"), CoreOf(Pit).IsInReach(Digger.GetActorLocation()));
+
+	const float Speed = Digger.GetLegs().GetMaxSpeed(), Home = Digger.GetWayHome();
+	Digger.ServerCore(true);
+	TestTrue(TEXT("taken"), Digger.IsCarrying());
+	TestTrue(TEXT("slower"), FMath::IsNearlyEqual(Digger.GetLegs().GetMaxSpeed(), Speed * Tune.CoreSpeed, 0.1f));
+	TestTrue(TEXT("the way home takes more"), Digger.GetWayHome() > Home || Home >= 1);
+	const TArray<float> Before = Pit.Ground().GetField().GetDensity();
+	Digger.ServerBite(Digger.GetPawnViewLocation(), FVector(0, 0, -1));
+	TestTrue(TEXT("both hands are full"), Pit.Ground().GetField().GetDensity() == Before);
+
+	const auto Burnt = [&]
+	{
+		Digger.SetFuel({});
+		Pit.Run(4);
+		return 1.0 - Digger.GetFuel().Full;
+	};
+	const double Heavy = Burnt();
+	Digger.ServerCore(false);
+	TestTrue(TEXT("put down"), !Digger.IsCarrying() && Work.State == EState::Lies);
+	TestTrue(FString::Printf(TEXT("%.2f times the fuel"), Heavy / Burnt()), FMath::IsNearlyEqual(Heavy / Burnt(), double(Tune.CoreFuel), 0.03));
+
+	GoTo(Digger, Pit, 100);
+	Digger.ServerCore(true);
+	FKraterFuel Dry;
+	Dry.Full = 0.0001f;
+	Digger.SetFuel(Dry);
+	Pit.Run(0.5);
+	TestTrue(TEXT("who runs dry leaves it there"), Digger.GetFuel().IsOut() && !Digger.IsCarrying() && Work.State == EState::Lies && Work.Place.Z < -50);
+	Pit.Run(Tune.FuelSleep + 0.5);
+	Digger.SetFuel({});
+
+	AKraterDigger& Friend = Pit.Join();
+	GoTo(Friend, Pit, 100);
+	Friend.ServerCore(true);
+	TestTrue(TEXT("somebody else takes it"), Friend.IsCarrying());
+	GoTo(Digger, Pit, 100);
+	Digger.ServerCore(true);
+	TestTrue(TEXT("not out of their hands"), Friend.IsCarrying() && !Digger.IsCarrying());
+	Friend.SetActorLocation(FVector(1500, 1500, 400));
+	Pit.Run(0.3);
+	Friend.Destroy();
+	Pit.Run(0.3);
+	TestTrue(TEXT("who leaves lets it fall"), Work.State == EState::Lies && FMath::Abs(Work.Place.X - 15) < 1 && FMath::Abs(Pit.Ground().GetField().Sample(Work.Place)) < 0.2);
+
+	GoTo(Digger, Pit, 100);
+	Digger.ServerCore(true);
+	Digger.SetActorLocation(AKraterCore::GetSeat() + FVector(0, 130, 0));
+	Pit.Run(0.2);
+	TestTrue(TEXT("the stand is seen"), Digger.GetCoreInSight() != nullptr);
+	Digger.Use();
+	TestTrue(TEXT("it stands"), Work.State == EState::Stands && !Digger.IsCarrying());
+	Digger.ServerCore(true);
+	TestFalse(TEXT("for good"), Digger.IsCarrying());
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCoreGateTest, "Krater.Core.TheGateLetsNoCoreThrough", KraterTest::Kind)
+bool FKraterCoreGateTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	const FVector Hall(0, 14, -56);
+	Pit.Ground().Dig({ Hall, 6, EKraterLayer::VoidGlass });
+	AKraterGate* Gate = Pit.Build(Pit.Crew().Gates, FKraterStand::On(Pit.Ground().GetField(), Hall, FKraterGateWork::Bulk()));
+	AKraterDigger& Digger = Pit.Join();
+	const auto Walk = [&]
+	{
+		Gate->Open();
+		for (const double Along : { 80, 30, -30 })
+		{
+			Digger.SetActorLocation(Gate->GetEnd(AKraterGate::InPit).TransformPosition(FVector(0, Along, 105)));
+			Pit.Run(0.1);
+		}
+	};
+	Pit.Crew().Core.Take(&Digger);
+	Walk();
+	TestTrue(TEXT("with the core one stays here"), Digger.IsCarrying() && Digger.GetDepth() > 40);
+	Digger.LetCoreGo();
+	Digger.SetActorLocation(Gate->GetEnd(AKraterGate::InPit).TransformPosition(FVector(0, 300, 105)));
+	Pit.Run(0.1);
+	Walk();
+	TestTrue(TEXT("without it one is in the camp"), Digger.GetDepth() < 1);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCoreOldTest, "Krater.Core.AnOldDigHasItToo", KraterTest::Kind)
+bool FKraterCoreOldTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	for (double Z = -50; Z > -61; Z -= 2) // the ground there has long gone, and a shaker stands in the middle
+	{
+		Pit.Ground().Dig({ FVector(0, 0, Z), 7, EKraterLayer::VoidGlass });
+	}
+	Pit.Build(Pit.Crew().Shakers, FKraterStand::On(Pit.Ground().GetField(), FVector(0, 0, -52), {}));
+	JoinAtCore(Pit);
+	const FKraterCoreWork& Work = Pit.Crew().Core;
+	TestEqual(TEXT("it is there"), int32(Work.State), int32(EState::Waits));
+	TestTrue(TEXT("beside the machine"), Work.Place.Size2D() >= GetDefault<UKraterTuning>()->CoreClear);
+	TestTrue(TEXT("over the floor"), Pit.Ground().GetField().Sample(Work.Place + FVector(0, 0, 1.3)) < 0 && Work.Place.Z >= -FKraterField::BedDepth);
+	const TArray<float> Before = Pit.Ground().GetField().GetDensity();
+	Pit.Run(1);
+	TestTrue(TEXT("one room, once"), Pit.Ground().GetField().GetDensity() == Before);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCoreSaveTest, "Krater.Core.ASaveHasItWhereItWas", KraterTest::Kind)
+bool FKraterCoreSaveTest::RunTest(const FString& Parameters)
+{
+	const KraterTest::FTrial Trial;
+	FVector Place;
+	{
+		FPit Pit;
+		AKraterDigger& Digger = JoinAtCore(Pit);
+		Pit.Crew().Maze.Done = FKraterMaze::Rings;
+		Pit.Crew().Maze.Seen[2] = 5;
+		Digger.ServerCore(true);
+		Pit.Run(0.2);
+		TestTrue(TEXT("in a hand when the game ends"), Digger.IsCarrying());
+		Place = Pit.Crew().Core.Place;
+		Pit.ForwardErrorMessages(this);
+	}
+	FPit Pit;
+	Pit.Run(0.3);
+	const FKraterCoreWork& Work = Pit.Crew().Core;
+	TestTrue(TEXT("it lies there"), Work.State == EState::Lies && FVector::Dist2D(Work.Place, Place) < 0.1 && Work.Place.Z < -50);
+	TestTrue(TEXT("the seal stays broken"), Pit.Crew().Maze.IsSealBroken() && Pit.Crew().Maze.Seen[2] == 5);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+#endif

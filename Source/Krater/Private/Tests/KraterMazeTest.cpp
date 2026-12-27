@@ -328,6 +328,8 @@ bool FKraterMazeVisitTest::RunTest(const FString& Parameters)
 	Digger.ServerMaze(EKraterMazeWish::Leave);
 	TestTrue(TEXT("who is not in cannot leave"), Digger.GetActorLocation().Equals(Pithole, 1) && !Digger.IsInMaze());
 	Digger.ServerMaze(EKraterMazeWish::Enter);
+	TestFalse(TEXT("nobody comes in from anywhere but the core"), Digger.IsInMaze());
+	Digger.EnterMaze();
 	TestTrue(TEXT("in, at the start of the first ring"), Digger.IsInMaze() && IsAt(0, Built.GetMaze().Ring[0].Start) && Digger.IsAtMazeExit());
 	TestTrue(TEXT("a save keeps the place in the pit"), Digger.GetSpotToKeep().GetLocation().Equals(Pithole, 1));
 
@@ -375,7 +377,7 @@ bool FKraterMazeVisitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("under the heart"), Built.IsAtHeart(Digger.GetActorLocation()) && Digger.IsAtMazeExit());
 	Digger.Use();
 	TestTrue(TEXT("out, to where one came from"), Digger.GetActorLocation().Equals(Pithole, 60) && !Digger.IsInMaze());
-	Digger.ServerMaze(EKraterMazeWish::Enter);
+	Digger.EnterMaze();
 	TestTrue(TEXT("and in again under the heart"), Built.IsAtHeart(Digger.GetActorLocation()));
 	Pit.ForwardErrorMessages(this);
 	return true;

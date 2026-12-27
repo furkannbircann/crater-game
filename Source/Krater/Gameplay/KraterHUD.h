@@ -57,6 +57,8 @@ private:
 	void AddCheats(AKraterDigger* Digger);
 	/** What to do next, and whether it can be done now. */
 	FKraterKeyLine Goal(const AKraterGameState& Crew, bool& bOutReady) const;
+	/** What there is to do with the core of the world, which goes before that, or nothing. */
+	TOptional<FKraterKeyLine> GoalOfCore(const AKraterDigger& Digger, const AKraterGameState& Crew) const;
 	/** What the keys do where the player stands and looks. */
 	TArray<FKraterKeyLine> Ask(const AKraterDigger& Digger, const AKraterGameState& Crew) const;
 	/** What the E key does in the camp, for the place that is looked at, and what fills up meanwhile. Empty away from all of them. */

@@ -138,7 +138,7 @@ bool UKraterCheats::Use(int32 Cheat)
 			{
 				Digger->LeaveShop();
 			}
-			Digger->ServerMaze(EKraterMazeWish::Enter);
+			Digger->EnterMaze();
 			break;
 		}
 		if (Cheat >= EKraterCheat::Camp)

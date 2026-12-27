@@ -11,6 +11,7 @@
 #include "KraterBore.h"
 #include "KraterHoist.h"
 #include "KraterLaser.h"
+#include "KraterCore.h"
 #include "KraterMaze.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
@@ -35,6 +36,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -361,6 +363,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSky")))
 	{
 		PlaySky();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCore")))
+	{
+		PlayCore();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMaze")))
@@ -1862,6 +1869,129 @@ void AKraterDemo::PlayMaze()
 			Next(TEXT("out"));
 			Step = Over;
 		}
+		break;
+	default:
+		Step = Over;
+	}
+}
+
+void AKraterDemo::PlayCore()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FKraterCoreWork& Work = Crew.Core;
+	const AKraterCore& Core = *CastChecked<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()));
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const FVector Seat = AKraterCore::GetSeat();
+	switch (Step)
+	{
+	case 0: // the empty stand, with time for the shaders
+		Put(FVector(520, -2130, 110));
+		LookAt(Seat);
+		ShootAt(5, TEXT("stand"));
+		if (StepTime > 5.5f)
+		{
+			Crew.Upgrades.Level[EKraterUpgrade::Tool] = FKraterUpgrades::Top(EKraterUpgrade::Tool, *GetDefault<UKraterTuning>());
+			Crew.Upgrades.Level[EKraterUpgrade::Tank] = FKraterUpgrades::Top(EKraterUpgrade::Tank, *GetDefault<UKraterTuning>());
+			Crew.Upgrades.Level[EKraterUpgrade::Bag] = FKraterUpgrades::Top(EKraterUpgrade::Bag, *GetDefault<UKraterTuning>());
+			Next(TEXT("camp"));
+			Digger->GetGround()->Dig({ FVector(9, 0, -57), 4, EKraterLayer::VoidGlass }, true);
+			Put(FVector(900, 0, -5700));
+		}
+		break;
+	case 1: // through the last glass, with the tool
+		if (Pressed == 0 && StepTime > 1.5f) { Pressed = 1; Check(TEXT("the room is there"), Work.State == FKraterCoreWork::Waits); }
+		{
+			const bool bDigs = StepTime > 2 && !Core.IsInReach(Digger->GetActorLocation());
+			const FRotator View = (Core.GetMiddle() - Digger->GetPawnViewLocation()).Rotation();
+			Look(View.Yaw + (bDigs ? 28 * FMath::Sin(StepTime * 5) : 0), View.Pitch + (bDigs ? 50 * FMath::Sin(StepTime * 9) : 0)); // wide and high enough to walk through
+		}
+		ShootAt(1.2f, TEXT("goal"));
+		Hold(EKeys::LeftMouseButton, StepTime > 2 && StepTime < 13 && !Core.IsInReach(Digger->GetActorLocation()));
+		if (StepTime > 2.5f && !Core.IsInReach(Digger->GetActorLocation())) { Walk(Core.GetMiddle()); }
+		ShootAt(4.2f, TEXT("glass"));
+		if ((StepTime > 7 && Core.IsInReach(Digger->GetActorLocation())) || StepTime > 14)
+		{
+			Hold(EKeys::LeftMouseButton, false);
+			Check(TEXT("dug to it"), Core.IsInReach(Digger->GetActorLocation()));
+			Next(TEXT("dug"));
+		}
+		break;
+	case 2: // sealed, and in
+		if (StepTime < 0.2f) { Put(Core.GetMiddle() + FVector(170, 50, 110)); } // over the floor, which rises to the sides
+		LookAt(Core.GetMiddle());
+		ShootAt(1.5f, TEXT("sealed"));
+		Hold(EKeys::E, StepTime > 2 && StepTime < 2.2f);
+		if (StepTime > 4)
+		{
+			Check(TEXT("E leads into the labyrinth"), Digger->IsInMaze());
+			Crew.Maze.Done = FKraterMaze::Rings;
+			Digger->GoToRing(FKraterMaze::Rings);
+			Next(TEXT("in"));
+		}
+		break;
+	case 3: // out, and it opens
+		Hold(EKeys::E, StepTime > 1 && StepTime < 1.2f);
+		if (StepTime > 1.3f) { LookAt(Core.GetMiddle()); }
+		ShootAt(4, TEXT("opens"));
+		ShootAt(6.5f, TEXT("open"));
+		if (StepTime > 7.5f) { Check(TEXT("it is open"), !Digger->IsInMaze() && Core.GetOpen() == 1); Next(TEXT("open")); }
+		break;
+	case 4: // into the hands, down and up again
+		if (StepTime < 1.5f || (StepTime > 4 && StepTime < 7)) { LookAt(Core.GetMiddle()); }
+		else { Look(20, -8); }
+		Hold(EKeys::E, (StepTime > 0.5f && StepTime < 0.7f) || (StepTime > 3.5f && StepTime < 3.7f) || (StepTime > 6 && StepTime < 6.2f));
+		ShootAt(3, TEXT("carried"));
+		ShootAt(5.5f, TEXT("lies"));
+		if (Pressed == 0 && StepTime > 3.3f) { Pressed = 1; Check(TEXT("taken"), Digger->IsCarrying()); }
+		if (Pressed == 1 && StepTime > 5.8f) { Pressed = 2; Check(TEXT("put down"), Work.State == FKraterCoreWork::Lies); }
+		if (StepTime > 7.5f)
+		{
+			Check(TEXT("taken again"), Digger->IsCarrying());
+			Next(TEXT("in the hands"));
+			Put(Seat + FVector(-120, 520, 0));
+		}
+		break;
+	case 5: // to the stand
+		LookAt(Seat);
+		ShootAt(1.2f, TEXT("camp"));
+		if (StepTime > 1.6f && FVector::Dist2D(Digger->GetActorLocation(), Seat) > 170) { Walk(Seat); }
+		ShootAt(4.6f, TEXT("before-the-stand"));
+		Hold(EKeys::E, StepTime > 5 && StepTime < 5.2f);
+		ShootAt(8.5f, TEXT("on-the-stand"));
+		if (StepTime > 9)
+		{
+			Check(TEXT("it stands"), Work.State == FKraterCoreWork::Stands && Core.GetOpen() == 1);
+			Next(TEXT("stands"));
+		}
+		break;
+	case 6: // as the others see somebody who carries it
+		if (!Actor)
+		{
+			Put(FVector(-900, -1400, 110));
+			Actor = GetWorld()->SpawnActor<AKraterDigger>(FVector(900, -2000, 110), FRotator(0, 180, 0));
+			Actor->GetLegs().bRunPhysicsWithNoController = true;
+			Actor->GetLegs().SetDefaultMovementMode();
+			Crew.Core.Take(Actor);
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(50);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		if (StepTime > 2.5f && StepTime < 4.5f) { Actor->AddMovementInput(FVector(-1, 0, 0)); }
+		{
+			const FVector Body = Actor->GetActorLocation();
+			const FVector From = Body + (StepTime < 1.8f ? FVector(-330, 190, 60) : StepTime < 4.6f ? FVector(-60, 380, 40) : FVector(-250, -260, 110));
+			Lens->SetActorLocationAndRotation(From, (Body - From).Rotation());
+		}
+		ShootAt(1.6f, TEXT("robot-front"));
+		ShootAt(3.8f, TEXT("robot-walks"));
+		ShootAt(5.4f, TEXT("robot-side"));
+		if (StepTime > 6) { Check(TEXT("the other robot carries it"), Actor->IsCarrying()); Next(TEXT("robot")); Step = Over; }
 		break;
 	default:
 		Step = Over;

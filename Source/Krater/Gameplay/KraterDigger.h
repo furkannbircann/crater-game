@@ -13,6 +13,7 @@
 class AKraterBench;
 class AKraterBore;
 class AKraterCatcher;
+class AKraterCore;
 class AKraterFurnace;
 class AKraterGate;
 class AKraterGameState;
@@ -155,6 +156,24 @@ public:
 	/** The switch in a cell of a ring of the star labyrinth. */
 	UFUNCTION(Server, Reliable)
 	void ServerPress(int32 Ring, int32 Cell);
+	/** Takes this player into the star labyrinth, from wherever they are. Only for the host's game: a player asks for it at the core. */
+	void EnterMaze();
+	/** That the core be picked up, or put on its stand or down here. */
+	UFUNCTION(Server, Reliable)
+	void ServerCore(bool bTake);
+	/** Puts the core down here, if this player carries it. Only for the host's game. */
+	void LetCoreGo();
+	/** Whether both hands are full with the core. */
+	bool IsCarrying() const;
+	/** What the core hangs on while this player carries it: their eyes, or for the others the robot's shoulders. Null until the robot is there. */
+	USceneComponent* GetCoreGrip() const;
+	/** The core, when it can be reached from here and is looked at, or when it is carried and its stand can be reached. */
+	AKraterCore* GetCoreInSight() const;
+	/** Tells the player whose hands these are something, from the host's game. */
+	UFUNCTION(Client, Reliable)
+	void ClientTell(const FString& Line, bool bBad);
+	/** Where the feet are, in the field's metres. */
+	FVector GetFeet() const;
 	/** Whether this player is in the star labyrinth: nothing burns there, and nothing can be dug or built. */
 	bool IsInMaze() const;
 	const AKraterMaze* GetMaze() const { return Maze; }
@@ -287,9 +306,6 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 private:
-	/** Tells the player whose hands these are something, from the host's game. */
-	UFUNCTION(Client, Reliable)
-	void ClientTell(const FString& Line, bool bBad);
 	/** This player has just gone into the star labyrinth, or out of it. */
 	UFUNCTION(Client, Reliable)
 	void ClientDazzle();
@@ -336,8 +352,8 @@ private:
 	void TakeFrom(AKraterMachine& Machine);
 	/** Takes the machine that was bought last into the hand, once this game has heard of it. */
 	void TakeBought();
-	/** Where the feet are, in the field's metres. */
-	FVector GetFeet() const;
+	/** Units in a full tank. Whoever carries the core burns more, as if it were smaller. */
+	double GetTank() const;
 	/** The crew's money and levels. */
 	AKraterGameState& Crew() const;
 	void OnMove(const FInputActionValue& Value);
@@ -390,6 +406,8 @@ private:
 	TObjectPtr<AKraterGearShop> GearShop;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterMaze> Maze;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterCore> Core;
 	/** By their EKraterStation. */
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterStation> Stations[EKraterStation::Count];

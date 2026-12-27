@@ -28,7 +28,7 @@ ONCE = {
     "Scan": (1, 2.2), "LampOn": (1, 0.8), "LampOff": (1, 0.8), "Plug": (1, 0.6), "Switch": (1, 0.4), "LampLow": (1, 1.5),
     "GateOpen": (1, 1.7), "GatePass": (1, 1.0), "DroneDraw": (1, 2.0), "DroneDrop": (1, 2.0),
     "StoneCatch": (1, 1.6), "StoneCrush": (1, 3.2), "OrbitAim": (1, 2.2, 45),
-    "GlassStep": (8, 0.35), "MazeTile": (1, 1.2, 40), "MazeSwitch": (1, 1.8, 30), "MazeDoor": (1, 2.4, 40), "MazeSeal": (1, 4.5, 45),
+    "GlassStep": (8, 0.35), "MazeTile": (1, 1.2, 40), "MazeSwitch": (1, 1.8, 30), "MazeDoor": (1, 2.4, 40), "MazeSeal": (1, 4.5, 45), "CoreOpen": (1, 4.0, 45), "CoreLift": (1, 1.8, 40), "CoreDown": (1, 1.8, 40),
 }
 LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight", "DroneFly", "MazeAir", "MazeHeart")
 

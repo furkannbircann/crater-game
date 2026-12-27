@@ -39,7 +39,7 @@ Labirente herkes girebilir, ilerleme ortaktır. Çekirdeği bir kişi taşır, b
 
 ## Yapım sırası
 1. **Bitti.** Labirentin kuralları, üretimi ve çözülebilirlik denetimi, testleriyle.
-2. **Bitti.** Labirentin görünüşü, sesleri, giriş ve çıkış. Kendi göğü var: güneş ve sis bütün dünyaya ortaktır. Q'nun gösterdiği yol, karoların üstünde altın bir çizgidir. 3. adıma kadar tek giriş hile ekranındaki düğmedir.
-3. Çekirdek odası, açılma, taşıma. Eski kazılarda odanın yerinde makine ya da boşluk olabilir.
+2. **Bitti.** Labirentin görünüşü, sesleri, giriş ve çıkış. Kendi göğü var: güneş ve sis bütün dünyaya ortaktır. Q'nun gösterdiği yol, karoların üstünde altın bir çizgidir. Asıl giriş 3. adımda gelen çekirdektir; hile ekranındaki düğme de kalır.
+3. **Bitti.** Çekirdek odası, açılma, taşıma. Oda, biri 16 m yaklaşınca oyulur; böylece eski kazılarda da vardır. Yeri çukurun ortasıdır; 4,5 m yakınında makine varsa 8 m yana kayar. Altı kazılırsa çekirdek düşer. Ayağa konan çekirdek bir daha alınmaz. Labirentin ilerlemesi ve çekirdeğin yeri kaydedilir: kayıt bunun için şimdiden 9. sürüm oldu. Elde taşınırken kaydedilen çekirdek, açılışta yerde yatar.
 4. Kamptaki minik dünya.
-5. Co-op, kayıt (9. sürüm), hile düğmesi, tur ve hız ölçümü.
+5. Co-op denemesi, hile düğmesi ve hız ölçümü.
