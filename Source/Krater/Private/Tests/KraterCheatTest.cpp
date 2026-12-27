@@ -4,6 +4,7 @@
 
 #include "KraterTestPit.h"
 #include "KraterCheats.h"
+#include "KraterCore.h"
 #include "KraterDay.h"
 #include "HAL/PlatformFileManager.h"
 
@@ -265,6 +266,34 @@ bool FKraterCheatJumpTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("home"), Cheats.Use(EKraterCheat::Camp));
 		TestTrue(TEXT("beside the furnace"), Digger.GetFurnaceInReach() && Digger.GetDepth() < 0.1f);
 	}
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCheatCoreTest, "Krater.Cheat.TheFreedCoreWaitsInItsRoomAsOftenAsOneLikes", KraterTest::Kind)
+bool FKraterCheatCoreTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	AKraterDigger& Digger = Pit.Join();
+	Pit.Build(Crew.Shakers, FKraterStand::On(Pit.Ground().GetField(), FVector(0, 0, 1), {})); // the room keeps away from it
+	const auto Check = [&](const TCHAR* When)
+	{
+		TestTrue(When, CheatsOf(Digger).Use(EKraterCheat::Core));
+		Pit.Run(0.2);
+		TestTrue(TEXT("the core hangs there, and its seal is broken"), Crew.Core.State == FKraterCoreWork::Waits && Crew.Maze.IsSealBroken());
+		TestTrue(TEXT("beside the machine"), Crew.Core.Place.Size2D() >= GetDefault<UKraterTuning>()->CoreClear);
+		TestTrue(TEXT("the player looks at it from near"), Digger.GetCoreInSight() != nullptr && !Digger.IsInMaze());
+		TestTrue(TEXT("there is room for the body"), Pit.Ground().GetField().Sample(Pit.Ground().ToField(Digger.GetActorLocation())) < -0.4);
+		Digger.Use();
+		TestTrue(TEXT("and takes it"), Digger.IsCarrying());
+	};
+	Check(TEXT("from the camp"));
+	Check(TEXT("with the core in the hands"));
+	Crew.Core.State = FKraterCoreWork::Stands;
+	Crew.Core.Carrier = nullptr;
+	Digger.EnterMaze();
+	Check(TEXT("out of the labyrinth, with the core on its stand"));
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

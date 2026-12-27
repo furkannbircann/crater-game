@@ -1,6 +1,6 @@
 """Plays a tour of the game a few times and shows what its frames cost, step by step.
 
-    python tools/perf/measure.py tour|crowd|drones [runs]     plays it, 3 times unless told otherwise
+    python tools/perf/measure.py tour|crowd|drones|crew|maze|core [runs]     plays it, 3 times unless told otherwise
     python tools/perf/measure.py check                 tries the reader on a small made-up profile
 
 The game plays off the screen at 1080p and too quiet to hear. It has to be alone: another game, the editor or a build beside it spoils the numbers.
@@ -17,7 +17,7 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[2]
-TOURS = {'tour': ['-ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000'], 'crowd': ['-KraterCrowd'], 'drones': ['-KraterCrowd', '-KraterDrones']}
+TOURS = {'tour': ['-ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000'], 'crowd': ['-KraterCrowd'], 'drones': ['-KraterCrowd', '-KraterDrones'], 'crew': ['-KraterCrowd', '-KraterCrew'], 'maze': ['-KraterMaze'], 'core': ['-KraterCore']}
 SLOW, HITCH = 16.7, 25  # ms: a frame that misses 60 a second, and one that is felt
 PARTS = {'game': 'GameThreadTime', 'render': 'RenderThreadTime', 'rhi': 'RHIThreadTime', 'gpu': 'GPUTime', 'draws': 'RHI/DrawCalls'}
 

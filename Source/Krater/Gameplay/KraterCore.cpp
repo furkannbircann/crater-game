@@ -268,6 +268,7 @@ void AKraterCore::Show(float DeltaSeconds)
 {
 	const FKraterCoreWork& Work = Crew().Core;
 	const bool bHangs = Work.State == FKraterCoreWork::Waits, bBroken = Crew().Maze.IsSealBroken();
+	bFreed &= bHangs; // the cheat hangs it there again
 	if (bHangs && bBroken && !bFreed) // it opens before the eyes of whoever comes back from the labyrinth
 	{
 		const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0);

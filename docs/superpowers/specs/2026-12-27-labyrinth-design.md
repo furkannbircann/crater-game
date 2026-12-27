@@ -51,4 +51,15 @@ Labirente herkes girebilir, ilerleme ortaktır. Çekirdeği bir kişi taşır, b
 2. **Bitti.** Labirentin görünüşü, sesleri, giriş ve çıkış. Kendi göğü var: güneş ve sis bütün dünyaya ortaktır. Q'nun gösterdiği yol, karoların üstünde altın bir çizgidir. Asıl giriş 3. adımda gelen çekirdektir; hile ekranındaki düğme de kalır.
 3. **Bitti.** Çekirdek odası, açılma, taşıma. Oda, biri 16 m yaklaşınca oyulur; böylece eski kazılarda da vardır. Yeri çukurun ortasıdır; 4,5 m yakınında makine varsa 8 m yana kayar. Altı kazılırsa çekirdek düşer. Ayağa konan çekirdek bir daha alınmaz. Labirentin ilerlemesi ve çekirdeğin yeri kaydedilir: kayıt bunun için şimdiden 9. sürüm oldu. Elde taşınırken kaydedilen çekirdek, açılışta yerde yatar.
 4. **Bitti.** Kamptaki minik dünya.
-5. Co-op denemesi, hile düğmesi ve hız ölçümü.
+5. **Bitti.** Co-op denemesi, hile düğmesi ve hız ölçümü. Hile ekranındaki "Çekirdek" mührü kırar ve oyuncuyu çekirdeğin önüne götürür; çekirdek başka yerdeyse odasına geri asılır. X, halkanın başına 2 metreden yakın duran arkadaşı yerinden oynatmıyordu: düzeltildi.
+
+## Hız (RX 6600 XT, 1920 x 1080, editörün motoruyla)
+
+| Nerede | Ortanca | Karelerin %99'u |
+|---|---|---|
+| En dolu kamp, çekirdek ayağında | 12,3 ms | 19,8 ms |
+| Aynı kamp, dört oyuncu ve dört minik robotla | 13,7 ms | 19,7 ms |
+| Yıldız labirenti | 7,6 ms | 10,6 ms |
+
+- Minik dünya, tek oyuncuyla ortancayı değiştirmedi.
+- **Açık kusur:** labirentin ilk iki halkasında, turda her seferinde aynı yerlerde, 30-110 ms'lik yaklaşık on takılma var. O anda ekran kartının önceki kareyi bitirmesi bekleniyor (`WaitingForGPU`), kartın kendi ölçtüğü iş ise 5-7 ms. Donanım ışın izleme, doku akışı, ayrılmış bellek ve Lumen tek tek kapatıldı, geçmedi. Gölgelendirici derlemesi değil. Neden bulunamadı; optimizasyonun 3. adımına kaldı.

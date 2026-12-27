@@ -480,7 +480,7 @@ void AKraterMaze::Show(float DeltaSeconds)
 			}
 			if (bNew)
 			{
-				Floor.MarkRenderStateDirty();
+				Floor.MarkRenderInstancesDirty(); // only the tiles that change, not the whole floor
 			}
 		}
 	}

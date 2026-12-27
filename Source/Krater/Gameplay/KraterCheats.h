@@ -40,6 +40,8 @@ private:
 	AKraterKeeper* GetKeeper() const;
 	/** Puts the player into a small hollow in the ground of a layer, or in front of the furnace for the topmost one. */
 	void Jump(int32 Layer) const;
+	/** Hangs the core in its room, freed, wherever it was before, and puts the player before it. */
+	void ShowCore() const;
 	/** Lets every machine work on, as often as it takes to make them that much faster. */
 	void Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) const;
 

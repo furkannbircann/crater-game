@@ -1072,6 +1072,10 @@ void AKraterDigger::PutAt(const FVector& Place, const FRotator& Way)
 	}
 	if (APlayerController* Player = Cast<APlayerController>(GetController()))
 	{
+		if (!Player->IsLocalController())
+		{
+			GetLegs().GetPredictionData_Server_Character()->bForceClientUpdate = true; // or a friend who was near this place would be believed that they are still there
+		}
 		Player->ClientSetRotation(Way);
 	}
 }

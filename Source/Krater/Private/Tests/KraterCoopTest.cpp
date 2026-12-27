@@ -84,6 +84,8 @@ bool FKraterCoopTempoTest::RunTest(const FString& Parameters)
 #include "KraterBelt.h"
 #include "KraterBuilder.h"
 #include "KraterCheats.h"
+#include "KraterCore.h"
+#include "KraterMaze.h"
 #include "KraterFuel.h"
 #include "KraterFurnace.h"
 #include "KraterGuest.h"
@@ -1223,6 +1225,180 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		.ThenClient(0, [](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(TEXT("The friend reads how long it takes"), 0, [](FGame& Friend) { return Friend.Digger()->GetNotice().StartsWith(TEXT("Geçit doluyor: 4")); })
 		.ThenServer([this](FGame& Game) { ASSERT_THAT(IsFalse(Game.Crew().Gates[0]->IsOpen())); });
+	}
+
+	static AKraterCore& CoreOf(const FGame& Game) { return *CastChecked<AKraterCore>(UGameplayStatics::GetActorOfClass(Game.World, AKraterCore::StaticClass())); }
+	/** Where the shell of the core is drawn in a game, and whether it is drawn at all. */
+	static TOptional<FVector> FindShell(const FGame& Game)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Parts(&CoreOf(Game));
+		for (const UStaticMeshComponent* Part : Parts)
+		{
+			if (Part->GetFName() == TEXT("Bowl") && Part->IsVisible())
+			{
+				return Part->GetComponentLocation();
+			}
+		}
+		return {};
+	}
+
+	/** The host has found the core, and both stand beside it, one on each side, and look at it. */
+	void GoToCore(bool bBroken)
+	{
+		static const FVector HostAt(130, 0, -5830), FriendAt(-130, 0, -5830), Middle(0, 0, -5850);
+		ThenAllAreIn().ThenServer(TEXT("The host comes near the core"), [bBroken](FGame& Game)
+		{
+			Game.Crew().Maze.Done = bBroken ? FKraterMaze::Rings : 0;
+			Game.Digger()->SetActorLocation(HostAt, false, nullptr, ETeleportType::TeleportPhysics);
+			Game.Digger()->GetController()->SetControlRotation(Toward(HostAt, Middle));
+		})
+		.UntilServer(TEXT("Its room is there"), [](FGame& Game) { return Game.Crew().Core.State == FKraterCoreWork::Waits; })
+		.UntilClient(TEXT("In the friend's game too"), 0, [](FGame& Friend) { return Friend.Crew().Core.State == FKraterCoreWork::Waits && Friend.Ground().GetField().Sample(FVector(0, 0, -58)) < 0; });
+		PutFriend(FriendAt, Toward(FriendAt, Middle));
+		Network.ThenServer([](FGame& Game) { Game.Digger()->SetActorLocation(HostAt, false, nullptr, ETeleportType::TeleportPhysics); })
+		.UntilClient(TEXT("The friend sees the core"), 0, [](FGame& Friend) { return Friend.Digger()->GetCoreInSight() && FindShell(Friend); });
+	}
+
+	TEST_METHOD(TwoWalkTheStarLabyrinthTogether)
+	{
+		/** The place of a cell in the world, for somebody's middle. */
+		static const auto CellOf = [](const FGame& Game, int32 Ring, int32 Cell) { return FKraterMazeShape::ToWorld(Game.Digger()->GetMaze()->GetShape().GetCell({ Ring, Cell }) + FVector(0, 0, 0.95)); };
+		static const auto RingOf = [](const FGame& Game, int32 Ring) -> const FKraterMazeRing& { return Game.Digger()->GetMaze()->GetMaze().Ring[Ring]; };
+		static const auto StartOf = [](const FGame& Game) { return Game.Digger()->GetMaze()->GetStart(1).GetLocation(); };
+		/** Whether the first turquoise wall of the second ring stops somebody in this game. */
+		static const auto IsShut = [](const FGame& Game)
+		{
+			const FKraterMazeRing& Mine = RingOf(Game, 1);
+			const int32 First = Mine.Round.IndexOfByKey(FKraterMazeRing::Turquoise), At = First != INDEX_NONE ? First : Mine.Round.IndexOfByKey(FKraterMazeRing::Pink);
+			const int32 Lane = At / Mine.Count;
+			FHitResult Hit;
+			const bool bHit = Game.World->LineTraceSingleByObjectType(Hit, CellOf(Game, 1, At), CellOf(Game, 1, Lane * Mine.Count + (At + 1) % Mine.Count), ECC_WorldStatic); // whoever stands there is no wall
+			return At == First ? bHit : !bHit;
+		};
+		GoToCore(false);
+		Network.ThenClient(TEXT("The friend goes in"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->IsInMaze(); })
+		.ThenServer(TEXT("The host goes after them"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(Game.Digger(false)->IsInMaze() && !Game.Digger()->IsInMaze()));
+			Game.Digger()->Use();
+			ASSERT_THAT(IsTrue(Game.Digger()->IsInMaze()));
+			Until = 0;
+		})
+		.UntilServer([this](FGame& Game) { return Wait(Game, 1); })
+		.ThenServer(TEXT("Both stand on the first ring, beside each other"), [this](FGame& Game)
+		{
+			const FVector One = Game.Digger()->GetActorLocation();
+			Place = Game.Digger(false)->GetActorLocation();
+			ASSERT_THAT(IsTrue(FVector::Dist2D(One, Place) >= GetDefault<UKraterTuning>()->BodyRadius * 200 - 1 && FMath::Abs(One.Z - Place.Z) < 30, One.ToString() + TEXT(" and ") + Place.ToString()));
+		})
+		.ThenClient(TEXT("So it is in the friend's game"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsTrue(FVector::Dist(Friend.Digger()->GetActorLocation(), Place) < 20 && Friend.Digger(false)->IsInMaze()));
+			ASSERT_THAT(IsFalse(IsShut(Friend)));
+		})
+		.ThenServer(TEXT("The host reaches the first door"), [](FGame& Game) { Game.Digger()->SetActorLocation(CellOf(Game, 0, RingOf(Game, 0).Door), false, nullptr, ETeleportType::TeleportPhysics); })
+		.UntilClient(TEXT("It is open for the friend, and the host's cell is lit"), 0, [](FGame& Friend) { return Friend.Crew().Maze.Done == 1 && Friend.Crew().Maze.HasSeen(0, RingOf(Friend, 0).Door); });
+		const FKraterMaze Plan = FKraterMaze::Make(*GetDefault<UKraterTuning>()); // the same in every game
+		PutFriend(FKraterMazeShape::ToWorld(FKraterMazeShape(Plan, *GetDefault<UKraterTuning>()).GetCell({ 1, Plan.Ring[1].Switches[0] }) + FVector(0, 0, 0.95)), FRotator::ZeroRotator);
+		Network.ThenClient(TEXT("The friend presses a switch of the second ring"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetSwitchInReach().IsSet()));
+			Friend.Digger()->Use();
+		})
+		.UntilServer(TEXT("The walls turn over in the host's game"), [](FGame& Game) { return Game.Crew().Maze.IsFlipped(1) && IsShut(Game); })
+		.UntilClient(TEXT("And in the friend's"), 0, [](FGame& Friend) { return Friend.Crew().Maze.IsFlipped(1) && IsShut(Friend); })
+		.ThenServer(TEXT("The host turns them back"), [this](FGame& Game)
+		{
+			Game.Digger()->SetActorLocation(CellOf(Game, 1, RingOf(Game, 1).Switches[0]), false, nullptr, ETeleportType::TeleportPhysics);
+			Game.Digger()->Use();
+			ASSERT_THAT(IsFalse(Game.Crew().Maze.IsFlipped(1)));
+		})
+		.UntilClient(0, [](FGame& Friend) { return !Friend.Crew().Maze.IsFlipped(1) && !IsShut(Friend); })
+		.ThenClient(TEXT("The friend goes back to the start of the ring"), 0, [](FGame& Friend) { Friend.Digger()->TakeDown(); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->IsAtMazeExit(); })
+		.ThenClient(0, [this](FGame& Friend) { Until = 0; })
+		.UntilClient(TEXT("They stand near by, where a wall may have shut before them"), 0, [this](FGame& Friend)
+		{
+			if (FVector::Dist2D(Friend.Digger()->GetActorLocation(), StartOf(Friend)) < 100) // what the host said last may still take them back
+			{
+				Friend.Digger()->SetActorLocation(StartOf(Friend) + FVector(0, 0, 95) + (CellOf(Friend, 1, RingOf(Friend, 1).Start + 1) - StartOf(Friend)).GetSafeNormal2D() * 130, false, nullptr, ETeleportType::TeleportPhysics);
+				Until = 0;
+			}
+			return Wait(Friend, 0.5);
+		})
+		.ThenClient(TEXT("From there too"), 0, [](FGame& Friend) { Friend.Digger()->TakeDown(); })
+		.UntilClient(TEXT("They stand at the start"), 0, [](FGame& Friend) { return FVector::Dist2D(Friend.Digger()->GetActorLocation(), StartOf(Friend)) < 30; })
+		.ThenServer(TEXT("The crew breaks the seal"), [](FGame& Game) { Game.Crew().Maze.Done = FKraterMaze::Rings; })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Maze.IsSealBroken(); })
+		.ThenClient(TEXT("The friend leaves alone"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilClient(TEXT("They are beside the core, and it opens for them"), 0, [](FGame& Friend) { return !Friend.Digger()->IsInMaze() && CoreOf(Friend).IsInReach(Friend.Digger()->GetActorLocation()) && CoreOf(Friend).GetOpen() == 1; })
+		.ThenServer(TEXT("The host is still in, and has not seen it"), [this](FGame& Game) { ASSERT_THAT(IsTrue(Game.Digger()->IsInMaze() && !Game.Digger(false)->IsInMaze() && CoreOf(Game).GetOpen() == 0)); });
+	}
+
+	TEST_METHOD(TwoWantTheCoreAndItGoesFromHandToHand)
+	{
+		GoToCore(true);
+		Network.ThenServer(TEXT("The host takes it, and the line is slow"), [this](FGame& Game)
+		{
+			BeSlow(Game, 200);
+			Game.Digger()->Use();
+			ASSERT_THAT(IsTrue(Game.Digger()->IsCarrying()));
+		})
+		.ThenClient(TEXT("So does the friend, who still sees it hang"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsTrue(Friend.Crew().Core.State == FKraterCoreWork::Waits));
+			Friend.Digger()->Use();
+		});
+		UntilTheyRead(TEXT("Çekirdeği az önce arkadaşın aldı"))
+		.UntilClient(TEXT("They see it in the hands of the host"), 0, [](FGame& Friend)
+		{
+			const TOptional<FVector> Shell = FindShell(Friend);
+			return Friend.Digger(false)->IsCarrying() && Shell && FVector::Dist(*Shell, Friend.Digger(false)->GetActorLocation()) < 130;
+		})
+		.ThenServer(TEXT("The host puts it down"), [this](FGame& Game)
+		{
+			BeSlow(Game, 0);
+			Game.Digger()->Use();
+			ASSERT_THAT(IsTrue(Game.Crew().Core.State == FKraterCoreWork::Lies));
+		})
+		.UntilClient(0, [](FGame& Friend)
+		{
+			Friend.Digger()->GetController()->SetControlRotation(Toward(Friend.Digger()->GetActorLocation(), CoreOf(Friend).GetMiddle()));
+			return Friend.Crew().Core.State == FKraterCoreWork::Lies && Friend.Digger()->GetCoreInSight();
+		})
+		.ThenClient(TEXT("The friend takes it up"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->IsCarrying(); });
+		static const FVector ByStand = AKraterCore::GetSeat() + FVector(0, 150, 0);
+		PutFriend(ByStand, Toward(ByStand, AKraterCore::GetSeat()));
+		Network.ThenServer(TEXT("The host, who is far down, knows where it is"), [this](FGame& Game)
+		{
+			const TOptional<FVector> Shell = FindShell(Game);
+			ASSERT_THAT(IsTrue(Game.Digger(false)->IsCarrying() && Shell && FVector::Dist(*Shell, Game.Digger(false)->GetActorLocation()) < 130));
+		})
+		.ThenClient(TEXT("The friend puts it on its stand"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilClient(TEXT("There it is open, with a small robot for each of them"), 0, [](FGame& Friend)
+		{
+			const AKraterCore& Core = CoreOf(Friend);
+			return Friend.Crew().Core.State == FKraterCoreWork::Stands && Core.GetOpen() == 1 && Core.GetTiny().IsThere() && Core.CountTinyRobots() == 2;
+		})
+		.UntilServer(TEXT("In the host's game too"), [](FGame& Game) { return CoreOf(Game).GetOpen() == 1 && CoreOf(Game).GetTiny().IsThere() && CoreOf(Game).CountTinyRobots() == 2; })
+		.ThenServer(TEXT("Both see the same small world"), [this](FGame& Game) { Place.Z = CoreOf(Game).GetTiny().HeightAt(0, 0); })
+		.ThenClient(0, [this](FGame& Friend) { ASSERT_THAT(IsNear(Place.Z, CoreOf(Friend).GetTiny().HeightAt(0, 0), 0.01)); });
+	}
+
+	TEST_METHOD(AFriendWhoLeavesWithTheCoreLetsItFall)
+	{
+		GoToCore(true);
+		Network.ThenClient(TEXT("The friend takes it"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->IsCarrying(); });
+		PutFriend(FVector(300, -2300, 110), FRotator::ZeroRotator);
+		Network.ThenClient(TEXT("And leaves"), 0, [](FGame& Friend) { GEngine->HandleDisconnect(Friend.World, Friend.World->GetNetDriver()); })
+		.UntilServer(TEXT("It lies where they were"), [](FGame& Game)
+		{
+			const FKraterCoreWork& Work = Game.Crew().Core;
+			return !Game.Digger(false) && Work.State == FKraterCoreWork::Lies && FVector::Dist2D(Work.Place * 100, FVector(300, -2300, 0)) < 200 && Work.Place.Z > -2;
+		});
 	}
 
 	TEST_METHOD(TwoCannotTakeDownTheSameMachine)

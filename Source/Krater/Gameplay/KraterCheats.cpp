@@ -141,6 +141,11 @@ bool UKraterCheats::Use(int32 Cheat)
 			Digger->EnterMaze();
 			break;
 		}
+		if (Cheat == EKraterCheat::Core)
+		{
+			ShowCore();
+			break;
+		}
 		if (Cheat >= EKraterCheat::Camp)
 		{
 			Jump(EKraterLayer::Dust + Cheat - EKraterCheat::Camp);
@@ -189,6 +194,25 @@ void UKraterCheats::Jump(int32 Layer) const
 	Ground.Dig({ To, Tune.CheatHollow / FMath::Max(Hard, 0.1f), EKraterLayer::VoidGlass }, true);
 	Digger.GetCharacterMovement()->StopMovementImmediately();
 	Digger.SetActorLocation(Ground.GetActorTransform().TransformPosition(To * 100), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void UKraterCheats::ShowCore() const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterDigger& Digger = *GetDigger();
+	AKraterGround& Ground = *Digger.GetGround();
+	if (Digger.GetShop() != EKraterShop::None)
+	{
+		Digger.LeaveShop();
+	}
+	const FVector Middle = FKraterCoreWork::ChooseRoom(Crew.GetFeet(), Tune);
+	Ground.Dig(FKraterCoreWork::CutRoom(Middle, Tune), true);
+	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Core = {};
+	Crew.Core.Find(Ground.GetField(), Middle);
+	Crew.ForceNetUpdate();
+	Digger.PutAt(Ground.GetActorTransform().TransformPosition((Middle + FVector(0, 1.9, 0)) * 100), FRotator(-24, -90, 0)); // before its latch
 }
 
 void UKraterCheats::Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) const

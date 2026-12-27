@@ -307,6 +307,11 @@ void AKraterDemo::Play()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")))
 	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("KraterCore")))
+		{
+			PlayCoreTogether();
+			return;
+		}
 		PlayCoop();
 		return;
 	}
@@ -936,7 +941,7 @@ void AKraterDemo::PlayCheats()
 #if UE_WITH_CHEAT_MANAGER
 	constexpr double Mark = 300; // the money by which the dig before the cheats is known
 	constexpr float Once = 0.5f; // where that column is across the view
-	const auto Row = [](int32 Nth) { return 0.293f + 0.0796f * Nth; };
+	const auto Row = [](int32 Nth) { return 0.2532f + 0.0796f * Nth; };
 	const TArray<FKey> Word = { EKeys::H, EKeys::I, EKeys::L, EKeys::E };
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
@@ -945,7 +950,7 @@ void AKraterDemo::PlayCheats()
 	switch (Step)
 	{
 	case 0: // the tour begins again with every level: what it finds there says which one this is
-		Step = Crew.Money == Mark ? 7 : Aside ? 10 : 1;
+		Step = Crew.Money == Mark ? 8 : Aside ? 11 : 1;
 		break;
 	case 1: // before the workbench, which E would open
 		if (StepTime < 4)
@@ -1008,7 +1013,17 @@ void AKraterDemo::PlayCheats()
 			Next(TEXT("jump and dig"));
 		}
 		break;
-	case 6: // back to the dig before all this
+	case 6: // down to the core, which opens
+		Press({ EKeys::H, EKeys::I, EKeys::L, EKeys::E, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter }, 0.5f);
+		ShootAt(3.4f, TEXT("core button"));
+		ShootAt(9, TEXT("core"));
+		if (StepTime > 10)
+		{
+			Check(TEXT("the core is there, and opens"), Digger->GetCoreInSight() && Digger->GetCoreInSight()->GetOpen() == 1);
+			Next(TEXT("core"));
+		}
+		break;
+	case 7: // back to the dig before all this
 		Press(Word, 0.5f);
 		Click(Once, Row(6), 2.5f, 4);
 		ShootAt(3.5f, TEXT("asks to go back"));
@@ -1019,7 +1034,7 @@ void AKraterDemo::PlayCheats()
 			Step = Over;
 		}
 		break;
-	case 7: // that dig
+	case 8: // that dig
 		Press(Word, 5);
 		ShootAt(7, TEXT("back"));
 		if (StepTime > 8)
@@ -1032,7 +1047,7 @@ void AKraterDemo::PlayCheats()
 			Next(TEXT("the dig before"));
 		}
 		break;
-	case 8:
+	case 9:
 		Press({ EKeys::E }, 0.5f);
 		if (StepTime > 1.5f)
 		{
@@ -1040,7 +1055,7 @@ void AKraterDemo::PlayCheats()
 			Next(TEXT("closed"));
 		}
 		break;
-	case 9: // and a new one
+	case 10: // and a new one
 		Press(Word, 0.5f);
 		Click(Once, Row(5), 2, 4);
 		Click(Once, Row(5), 3, 5);
@@ -1050,7 +1065,7 @@ void AKraterDemo::PlayCheats()
 			Step = Over;
 		}
 		break;
-	case 10:
+	case 11:
 		ShootAt(5, TEXT("new"));
 		if (StepTime > 6)
 		{
@@ -2981,6 +2996,15 @@ void AKraterDemo::PlayCrowd()
 	const bool bNight = Step > 3;
 	if (StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(bNight ? 1 : 13, Tune) - Crew->GetServerWorldTimeSeconds(); }
 	if (StepTime < 0.1f && !Crew->Gates.IsEmpty()) { Crew->Gates[0]->Open(); }
+	if (Step == 0 && !Actor && FParse::Param(FCommandLine::Get(), TEXT("KraterCrew")))
+	{
+		for (int32 N = 0; N < 3; N++)
+		{
+			Actor = GetWorld()->SpawnActor<AKraterDigger>(FVector(380 + 150 * N, -2300, 110), FRotator(0, -90, 0));
+			Actor->GetLegs().bRunPhysicsWithNoController = true;
+			Actor->GetLegs().SetDefaultMovementMode();
+		}
+	}
 	switch (Step == 0 && StepTime > 8 ? 1 : Step % 3) // the first look at all of them does not count
 	{
 	case 1: // over a corner of the pit, as by the jetpack, with all of it in view
@@ -3319,6 +3343,157 @@ void AKraterDemo::PlayCamp()
 	}
 }
 
+/** Both are put where the next thing happens by the host's game, as the labyrinth does it, and then use their own keys. */
+void AKraterDemo::PlayCoreTogether()
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const bool bHost = Crew.HasAuthority();
+	const FKraterCoreWork& Work = Crew.Core;
+	const AKraterCore& Core = *CastChecked<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()));
+	const AKraterMaze& Maze = *Digger->GetMaze();
+	const auto Check = [bHost](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %s: %s"), bHost ? TEXT("host") : TEXT("friend"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	constexpr double AllAreIn = 26; // on the crew's clock, which is the same in both
+	static constexpr const TCHAR* Names[] = { TEXT("before-the-core"), TEXT("first-ring"), TEXT("switch"), TEXT("it-opens"), TEXT("friend-takes-it"), TEXT("to-the-stand"), TEXT("small-world") };
+	static constexpr float Longs[] = { 7, 7, 7, 11, 5, 9, 7 };
+	AKraterDigger* Other = nullptr;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Other = *It != Digger ? *It : Other; }
+	const FVector Seat = AKraterCore::GetSeat();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	if (Step == 0)
+	{
+		Look(90, -20);
+		if (bHost && Pressed == 0 && StepTime > 2) // its room, and a pit to see in it
+		{
+			Pressed = 1;
+			Crew.DayStart = FKraterDay::Until(13, *GetDefault<UKraterTuning>()) - Crew.GetServerWorldTimeSeconds();
+			Crew.Upgrades.Level[EKraterUpgrade::Tank] = FKraterUpgrades::Top(EKraterUpgrade::Tank, *GetDefault<UKraterTuning>()); // or one of them runs dry down there
+			for (int32 N = 0; N < 26; N++)
+			{
+				const double Turn = N * 2.4, Far = 2.2 * FMath::Sqrt(double(N));
+				Digger->GetGround()->Dig({ FVector(-5 + Far * FMath::Cos(Turn), 3 + Far * FMath::Sin(Turn), -0.32 * (26 - N)), 4, EKraterLayer::VoidGlass });
+			}
+			Put(FVector(170, 0, -5800));
+		}
+		if (Crew.GetServerWorldTimeSeconds() > AllAreIn) { Next(TEXT("all are in")); }
+		return;
+	}
+	const int32 Now = Step - 1;
+	if (Now >= UE_ARRAY_COUNT(Names)) // the friend leaves first
+	{
+		if (!bHost || StepTime > 3) { Step = Over; }
+		return;
+	}
+	if (!Other)
+	{
+		Check(TEXT("the other is there"), false);
+		Step = Over;
+		return;
+	}
+	if (bHost && Pressed == 0)
+	{
+		Pressed = 1;
+		const FVector Middle = Core.GetMiddle();
+		switch (Now)
+		{
+		case 0:
+			Digger->PutAt(Middle + FVector(140, 0, 30), FRotator(0, 180, 0));
+			Other->PutAt(Middle + FVector(-60, 130, 30), FRotator::ZeroRotator);
+			break;
+		case 2:
+			Crew.Maze.Done = 1;
+			Digger->GoToRing(1);
+			Other->PutAt(FKraterMazeShape::ToWorld(Maze.GetShape().GetCell({ 1, Maze.GetMaze().Ring[1].Switches[0] }) + FVector(0, 0, 0.95)), FRotator::ZeroRotator);
+			break;
+		case 3:
+			Crew.Maze.Done = FKraterMaze::Rings;
+			Digger->GoToRing(FKraterMaze::Rings);
+			Other->GoToRing(FKraterMaze::Rings);
+			break;
+		case 5:
+			Digger->PutAt(Seat + FVector(260, 330, 0), FRotator(0, -90, 0));
+			Other->PutAt(Seat + FVector(-60, 620, 0), FRotator(0, -90, 0));
+			break;
+		case 6:
+			Digger->PutAt(Seat + FVector(70, 105, 0), FRotator(0, -90, 0));
+			Other->PutAt(Seat + FVector(-70, 105, 0), FRotator(0, -90, 0));
+			break;
+		default:;
+		}
+	}
+	const auto Uses = [this](float At) { Hold(EKeys::E, StepTime > At && StepTime < At + 0.2f); };
+	bool bRight = true;
+	switch (Now)
+	{
+	case 0: // first the friend goes in, then the host
+		if (!Digger->IsInMaze()) { LookAt(StepTime < 2.6f && bHost ? Other->GetActorLocation() : Core.GetMiddle()); }
+		ShootAt(2, Names[Now]);
+		Uses(bHost ? 4.6f : 3.4f);
+		bRight = Digger->IsInMaze() && Other->IsInMaze();
+		break;
+	case 1: // the friend walks ahead, the host looks after them
+		if (bHost) { LookAt(Other->GetActorLocation()); }
+		else if (const TOptional<FKraterMazeShape::FSpot> Spot = Maze.Find(Digger->GetActorLocation()); Spot && StepTime > 1)
+		{
+			const TOptional<FKraterMazeWay> Way = Maze.GetMaze().Ring[Spot->Ring].FindWay(Spot->Cell, Crew.Maze.IsFlipped(Spot->Ring));
+			if (Way && Way->Next.Num() > 1 && StepTime < 3.5f)
+			{
+				const FVector To = FKraterMazeShape::ToWorld(Maze.GetShape().GetCell({ Spot->Ring, Way->Next[1] }));
+				LookAt(To + FVector(0, 0, 110));
+				Walk(To);
+			}
+			else { LookAt(Other->GetActorLocation()); }
+		}
+		ShootAt(bHost ? 2.6f : 5, Names[Now]);
+		bRight = FVector::Dist(Digger->GetActorLocation(), Other->GetActorLocation()) > 300;
+		break;
+	case 2:
+		LookAt(bHost ? Other->GetActorLocation() : Maze.GetSwitch({ 1, Maze.GetMaze().Ring[1].Switches[0] }));
+		ShootAt(1.6f, TEXT("switch-before"));
+		if (!bHost) { Uses(3.2f); }
+		ShootAt(5, TEXT("switch-after"));
+		bRight = Crew.Maze.IsFlipped(1) && Crew.Maze.Done == 1;
+		break;
+	case 3: // out, and it opens before both
+		if (StepTime > 3.4f) { LookAt(Core.GetMiddle()); }
+		Uses(bHost ? 3 : 2.6f);
+		ShootAt(9.4f, Names[Now]);
+		bRight = !Digger->IsInMaze() && !Other->IsInMaze() && Core.GetOpen() == 1;
+		break;
+	case 4:
+		LookAt(!bHost ? Core.GetMiddle() + FVector(0, 0, StepTime > 2 ? 60 : 0) : Other->GetActorLocation());
+		if (!bHost) { Uses(1); }
+		ShootAt(3, Names[Now]);
+		bRight = (bHost ? Other : Digger.Get())->IsCarrying();
+		break;
+	case 5:
+		if (bHost) { LookAt(Other->GetActorLocation()); }
+		else
+		{
+			LookAt(Seat);
+			if (StepTime > 1 && FVector::Dist2D(Digger->GetActorLocation(), Seat) > 170) { Walk(Seat); }
+			Uses(5.5f);
+		}
+		ShootAt(bHost ? 2.2f : 4.9f, Names[Now]);
+		bRight = Work.State == FKraterCoreWork::Stands;
+		break;
+	default:
+		LookAt(Seat);
+		ShootAt(3, Names[Now]);
+		bRight = Core.GetOpen() == 1 && Core.GetTiny().IsThere() && Core.CountTinyRobots() == 2;
+	}
+	double Until = AllAreIn;
+	for (int32 N = 0; N <= Now; N++) { Until += Longs[N]; }
+	if (Crew.GetServerWorldTimeSeconds() > Until)
+	{
+		Check(Names[Now], bRight);
+		Next(Names[Now]);
+	}
+}
+
 /** Leaves a dig in the middle of its work, or shows how it goes on. */
 void AKraterDemo::PlayKept()
 {
@@ -3463,8 +3638,10 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		Problem = Way.Problem == FKraterMoleWay::None ? Spot.Problem(Feet, Others) : TEXT("no way for the mole");
 		break;
 	}
-	case 13: // the gate, the nests, the belts, and enough in the moles' hoppers to keep them full to the end
+	case 13: // the core on its stand, the gate, the nests, the belts, and enough in the moles' hoppers to keep them full to the end
 	{
+		Crew->Maze.Done = FKraterMaze::Rings;
+		Crew->Core.State = FKraterCoreWork::Stands;
 		const FKraterPlan Plan = Site.PlaceGate(Field, Shelf(FreeDrill.GetRotated(180)), Feet, Tune);
 		AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();
 		Gate->Start(Plan.Stand);

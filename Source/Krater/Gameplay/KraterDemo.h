@@ -14,8 +14,10 @@ class AKraterDigger;
  * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker, -KraterBore and -KraterMole play with that machine instead, and -KraterTools digs with every tool.
  * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full. With -KraterDrones the belts of one side are left out, and the drones fly.
  * -KraterKept with -KraterSave=<name> puts up that crowd and leaves. Started again with the same name it touches nothing, and shows what has come back.
+ * With -KraterCrew three more players stand in its camp, so that four small robots dig in the core.
  * -KraterCoop shows that crowd, and to each player the robot of the other, in two games at once: one is started with /Engine/Maps/Entry?listen, the other with the address 127.0.0.1 some seconds later.
  * -KraterCoop with -KraterCamp lets the friend shop, build, send a mole and take a hoist down in the host's dig, with -ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000.
+ * -KraterCoop with -KraterCore takes both to the core, through a part of the star labyrinth and back, lets the friend carry it to its stand, and shows both the small world: each game says what went wrong.
  * -KraterCoop with -KraterReturn: the host has that crowd, the friend digs, and with -KraterCut their line breaks. Started again without it they come back, and go along to a new dig and to the old one, until the host leaves.
  * The host needs a -KraterSave=<name> that is not there yet, and both need a -GameUserSettingsINI=<file>, the friend the same one both times: it says who they are.
  * -KraterRobot films a player as the others see it: walking, turning, flying, and digging with three tools. -KraterDesign=<number> puts on another design.
@@ -75,6 +77,7 @@ private:
 	void PlayKept();
 	void PlayCoop();
 	void PlayCamp();
+	void PlayCoreTogether();
 	void PlayReturn();
 	/** Puts up the crowd piece by piece. */
 	void AddToCrowd(int32 Nth) const;

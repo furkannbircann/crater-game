@@ -43,7 +43,9 @@ namespace EKraterCheat
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
 		/** Into the star labyrinth, and on where the crew left it. */
-		Maze, Count
+		Maze,
+		/** To the core in its room, with its seal broken. */
+		Core, Count
 	};
 }
 
