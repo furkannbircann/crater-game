@@ -86,6 +86,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Aynalar: duvara ya da zemine kurulur, ışığı aynadan aynaya dibe taşır. Buluşmada ışık alan makinenin çatlağı kapanır ve bir sonraki buluşmaya kadar çatlamaz; ışık çekirdek odasına inince her buluşmada bütün makineler ışık alır *(guessed)*
 - [x] Bot ekip: boş rolleri botlar oynar, her biri kendi rolünün işini yapar, arada kazar ve taşır (thin stand-in)
 - [ ] Uzaylı saldırısı: oyunun orta seviyelerinde, birden fazla makine kurulunca uzaylı yaratıklar gelir. Bir kısmı makinelere zarar verir; bir türü yalnızca makinelerin içinde toplanan parçaları çalar. Saldırılar oyuncunun aleti ışın seviyesine (Lazer kesici) ulaşınca başlar, yaratıklar lazerle kesilir
+- [ ] Oyunun sonu "Dünya İçinde Dünya": çekirdeğin içinden oyuncunun çukurunun minyatürü çıkar, aya yalnızca ışık tohumu uçar; ışık dibe inince dev bir robot görünür. Ayrıntısı docs/superpowers/specs/2026-12-27-ending-design.md
 
 ## Your systems
 - Kazılabilen voxel zemin · in the slice

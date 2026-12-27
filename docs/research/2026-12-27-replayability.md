@@ -2,6 +2,8 @@
 
 27 Aralık 2026. Araştırma, Claude'un fikirleri, Astra'nın (GPT-6.3-Astra) fikirleri, karşılaştırma ve öneri.
 
+> **Sonradan:** 27 Aralık 2026'da kullanıcı oyunun sonu için "Ödünç Güneş" yerine "Dünya İçinde Dünya"yı seçti: `docs/superpowers/specs/2026-12-27-ending-design.md`.
+
 ## 1. Kısa cevap
 
 **Akış için önerilen paket (üç fikir):**
