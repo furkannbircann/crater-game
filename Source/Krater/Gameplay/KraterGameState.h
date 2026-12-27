@@ -23,6 +23,7 @@ class AKraterMachine;
 class AKraterMole;
 class AKraterNest;
 class AKraterShaker;
+struct FKraterSite;
 
 /** A hopper on the ring, of a hoist or of a mole's station. A belt under it takes its load along. */
 struct FKraterRimHopper
@@ -82,10 +83,14 @@ public:
 
 	/** The hoppers of all hoists and moles that stand. */
 	TArray<FKraterRimHopper> GetHoppers() const;
+	/** Where something stands on the ring: those hoppers, and the other feet of the bridges. */
+	TArray<double> GetRimPlaces() const;
+	/** All that the next machine has to fit in with. */
+	FKraterSite GetSite() const;
 	/** How many of them are not over a belt. */
 	int32 GetHoppersWithoutBelt() const;
 	/** Whether one more belt would be of use: to a hopper that has none, or to one that still waits to be built. */
-	bool HasUseForBelt() const { return Stock.Held[EKraterMachine::Belt] < GetHoppersWithoutBelt() + Stock.Held[EKraterMachine::Hoist] + Stock.Held[EKraterMachine::Mole]; }
+	bool HasUseForBelt() const { return Stock.Held[EKraterMachine::Belt] < GetHoppersWithoutBelt() + Stock.Held[EKraterMachine::Hoist] + Stock.Held[EKraterMachine::Mole] + Stock.Held[EKraterMachine::Bridge]; }
 	/** Where the machines in the pit stand, in the field's metres. */
 	TArray<FVector> GetFeet() const;
 	/** Puts a machine on its list below, or takes it off. */
@@ -109,7 +114,7 @@ public:
 	/** Metres under the crater floor that anybody of the crew has been. */
 	UPROPERTY(SaveGame, Replicated)
 	float Deepest = 0;
-	/** The hoists that stand. */
+	/** The hoists that stand, and the bridge cranes. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterHoist>> Hoists;
 	/** The shakers that stand. */

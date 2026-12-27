@@ -193,7 +193,7 @@ TArray<FKraterDroneSource> AKraterNest::FindSources() const
 	};
 	for (AKraterHoist* Hoist : All.Hoists)
 	{
-		AddHopper(*Hoist, Hoist->GetSpot().Along, Hoist->GetHopper(), All.Give(EKraterUpgrade::Hoist) * GetDefault<UKraterTuning>()->HopperTrips);
+		AddHopper(*Hoist, Hoist->GetSpot().Along, Hoist->GetHopper(), Hoist->GetHopperCap());
 	}
 	for (AKraterMole* Mole : All.Moles)
 	{

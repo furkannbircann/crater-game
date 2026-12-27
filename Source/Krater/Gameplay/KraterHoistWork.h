@@ -57,6 +57,8 @@ struct FKraterHoistPower
 	double Cap = 0, Speed = 0, Catch = 0;
 
 	static FKraterHoistPower At(int32 Level, const UKraterTuning& Tuning);
+	/** The same of a bridge crane. */
+	static FKraterHoistPower Bridge(int32 Level, const UKraterTuning& Tuning);
 };
 
 /**
@@ -64,7 +66,7 @@ struct FKraterHoistPower
  *
  *   Down  the bucket sinks          -> Fill  when it is on the ground
  *   Fill  it takes from bags        -> Up    when it is full, or has waited long enough with something in it
- *   Up    it rises                  -> In    at the top
+ *   Up    it rises                  -> In    at the top, or Out when it came up empty
  *   In    it runs in along the boom -> Out   once it is over the hopper and the hopper has room
  *   Out   it runs out again         -> Down  at the end of the boom
  */
@@ -76,6 +78,8 @@ struct FKraterHoistWork
 	/** The save keeps the number: a new one goes to the end. */
 	enum EState { Down, Fill, Up, In, Out };
 	static constexpr double Top = 3.4;
+	/** How far from the tower's middle the bucket tips, so that it pours into the chute's mouth whichever way the boom is turned, and the share of its way in after which it is there. */
+	static constexpr double PourAt = 2, TipFrom = 0.9;
 
 	UPROPERTY(SaveGame)
 	uint8 State = Down;
@@ -97,6 +101,10 @@ struct FKraterHoistWork
 		bool bEmptied = false;
 	};
 
-	/** Goes on for a moment. Floor is the height of the ground under the bucket, Bags are the ones in reach of it. */
-	FStep Run(double Seconds, double Floor, const FKraterHoistPower& Power, TConstArrayView<FKraterLoad*> Bags, const UKraterTuning& Tuning);
+	/** Goes on for a moment. Floor is the height of the ground under the bucket, Bags are the ones in reach of it. Boom is how far out it goes, if not as far as a hoist does. */
+	FStep Run(double Seconds, double Floor, const FKraterHoistPower& Power, TConstArrayView<FKraterLoad*> Bags, const UKraterTuning& Tuning, TOptional<double> Boom = {});
+	/** How far the bucket is from the tower, on a boom that takes it this far. */
+	double GetOut(double Boom) const { return FMath::Lerp(Boom, PourAt, FMath::Min(1.0, RunIn / TipFrom)); }
+	/** Sends the bucket to another distance from the tower. It goes on from where it is, and comes up first if it is down. */
+	void Retarget(double Boom, double NewBoom);
 };

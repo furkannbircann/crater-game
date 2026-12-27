@@ -8,10 +8,10 @@ class UKraterTuning;
 /** The machines the seller keeps. */
 namespace EKraterMachine
 {
-	enum Type : int32 { Hoist, Belt, Shaker, Bore, Mole, Gate, Nest, Catcher, Laser, Count };
+	enum Type : int32 { Hoist, Belt, Shaker, Bore, Mole, Gate, Nest, Catcher, Laser, Bridge, Count };
 }
 
-inline const TCHAR* const KraterMachineNames[EKraterMachine::Count] = { TEXT("Kovalı vinç"), TEXT("Bant"), TEXT("Sarsıcı"), TEXT("Otomatik matkap"), TEXT("Köstebek"), TEXT("Geçit"), TEXT("Dron yuvası"), TEXT("Asteroit yakalayıcı"), TEXT("Yörünge lazeri") };
+inline const TCHAR* const KraterMachineNames[EKraterMachine::Count] = { TEXT("Kovalı vinç"), TEXT("Bant"), TEXT("Sarsıcı"), TEXT("Otomatik matkap"), TEXT("Köstebek"), TEXT("Geçit"), TEXT("Dron yuvası"), TEXT("Asteroit yakalayıcı"), TEXT("Yörünge lazeri"), TEXT("Raylı köprü vinci") };
 
 /**
  * Which machines the crew has unlocked, how many it owns and how many wait to be built.

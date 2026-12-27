@@ -6,6 +6,16 @@
 class FKraterField;
 class UKraterTuning;
 
+/** Something long that is in the air over the pit, from one end to the other. In metres. */
+struct FKraterBeam
+{
+	FVector2D From, To;
+
+	/** Metres to a place, or to another one where they come nearest. */
+	double Away(const FVector2D& Place) const;
+	double Away(const FKraterBeam& Other) const;
+};
+
 /** Where a machine would stand, and whether it can. */
 struct FKraterPlan
 {
@@ -27,6 +37,8 @@ struct FKraterSite
 	TArray<FVector2D> Buckets;
 	/** The feet of the gates, of the drones' nests, of the asteroid catchers, and the posts of the orbital lasers. */
 	TArray<FVector> Gates, Nests, Catchers, Lasers;
+	/** The booms of the hoists, and the bridges of the bridge cranes. */
+	TArray<FKraterBeam> Booms, Bridges;
 
 	/** Aim is where the player looks, Seen the drill that is in the way of that look, or INDEX_NONE. */
 	FKraterPlan PlaceShaker(const FKraterField& Field, const FVector& Aim, const FVector& Player, int32 Seen = INDEX_NONE) const;
@@ -42,6 +54,10 @@ struct FKraterSite
 	FKraterPlan PlaceLaser(const FKraterField& Field, const FVector& Aim, const FVector& Player) const;
 	/** Why no bucket can come down here, or null when one can. */
 	const TCHAR* BucketProblem(const FVector2D& Bucket) const;
+	/** Why no hoist can have its boom here, or null when one can. */
+	const TCHAR* BoomProblem(const FKraterBeam& Boom) const;
+	/** Why no bridge can go through here, or null when one can. */
+	const TCHAR* BridgeProblem(const FKraterBeam& Bridge) const;
 
 	/** Whether something that stands or hangs here is right over a drill's deck. */
 	static bool IsOver(const FVector& Bore, const FVector2D& Place) { return FVector2D::Distance(FVector2D(Bore), Place) < 0.4; }

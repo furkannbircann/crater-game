@@ -10,6 +10,7 @@
 #include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterBore.h"
+#include "KraterBridge.h"
 #include "KraterHoist.h"
 #include "KraterLaser.h"
 #include "KraterCore.h"
@@ -271,6 +272,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterHoist")))
 	{
 		PlayHoist();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBridge")))
+	{
+		PlayBridge();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBelt")))
@@ -1414,10 +1420,10 @@ void AKraterDemo::PlayNest()
 		break;
 	case 1: // the lock and the nest
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
-		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
-		ShootAt(3.15f, TEXT("listed"));
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
+		ShootAt(3.4f, TEXT("listed"));
 		ShootAt(4.1f, TEXT("bought"));
-		if (StepTime > 4.8f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.5f); }
+		if (StepTime > 4.8f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.25f); }
 		if (StepTime > 5.5f)
 		{
 			Check(TEXT("bought for 65 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Nest);
@@ -1614,8 +1620,8 @@ void AKraterDemo::PlaySky()
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
 	case 1:
-		Buy(7);
-		ShootAt(3.4f, TEXT("catcher-listed"));
+		Buy(8);
+		ShootAt(3.65f, TEXT("catcher-listed"));
 		ShootAt(4.7f, TEXT("catcher-bought"));
 		if (StepTime > 6.5f)
 		{
@@ -1694,8 +1700,8 @@ void AKraterDemo::PlaySky()
 		break;
 	case 7:
 		if (StepTime < 0.4f) { Look(-90, 0); }
-		Buy(8);
-		ShootAt(3.65f, TEXT("laser-listed"));
+		Buy(9);
+		ShootAt(3.9f, TEXT("laser-listed"));
 		if (StepTime > 6.5f)
 		{
 			Check(TEXT("a laser bought for 2 300 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Laser);
@@ -2187,10 +2193,10 @@ void AKraterDemo::PlayGate()
 		break;
 	case 1: // the lock and the gate
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
-		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
-		ShootAt(2.95f, TEXT("listed"));
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
+		ShootAt(3.2f, TEXT("listed"));
 		ShootAt(3.9f, TEXT("bought"));
-		if (StepTime > 4.5f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.4f); }
+		if (StepTime > 4.5f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.15f); }
 		if (StepTime > 5.2f)
 		{
 			Check(TEXT("bought for 40 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Gate);
@@ -2227,7 +2233,7 @@ void AKraterDemo::PlayGate()
 	case 3: // opens it, and up
 		if (StepTime < 3.6f) { LookAt(Before(AKraterGate::InPit, 0, 0, 115)); }
 		ShootAt(1.2f, TEXT("ready"));
-		if (StepTime > 1.4f && StepTime < 1.5f) { Put(Before(AKraterGate::InPit, 0, 260, 110)); }
+		if (StepTime > 1.3f && StepTime < 1.75f) { Put(Before(AKraterGate::InPit, 0, 260, 110)); } // long enough to outlast the stall of the picture
 		Press({ EKeys::E }, 1.8f);
 		ShootAt(2.05f, TEXT("unfolds"));
 		ShootAt(2.9f, TEXT("open"));
@@ -2585,6 +2591,177 @@ void AKraterDemo::PlayHoist()
 		Hold(EKeys::E, StepTime > 0.5f && StepTime < 0.7f);
 		ShootAt(0.9f, TEXT("selling"));
 		if (StepTime > 2.5f) { Next(TEXT("sell")); }
+		break;
+	default:
+		Step = Over;
+	}
+}
+
+/** Buys a bridge crane, builds it across the pit, sends its bucket on and back from the control post, and walks over it. */
+void AKraterDemo::PlayBridge()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	APlayerController& Player = *GetWorld()->GetFirstPlayerController();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterBridge* Bridge = Crew.Hoists.IsEmpty() ? nullptr : Cast<AKraterBridge>(Crew.Hoists[0]);
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Film = [&](const FVector& From, const FVector& To)
+	{
+		Lens->SetActorLocationAndRotation(From, (To - From).Rotation());
+		Player.SetViewTarget(Lens);
+	};
+	const auto SetHour = [&](float Hour) { Crew.DayStart = FKraterDay::Until(Hour, Tune) - Crew.GetServerWorldTimeSeconds(); };
+	const FVector Post = Bridge ? FVector(FKraterBridgeWork::GetPost(Bridge->GetSpot()) * 100, 112) : FVector::ZeroVector;
+	// The post is read from the rim, so what is on its right there is on the left of the bridge
+	const FVector Switch = Bridge ? Post + Bridge->GetActorRotation().RotateVector(FVector(15, 0, 0)) : Post, Button = Post * 2 - Switch;
+	const FVector Behind = Bridge ? FVector(Post.X, Post.Y, 110) + Bridge->GetActorRotation().RotateVector(FVector(0, -85, 0)) : Post;
+	switch (Step)
+	{
+	case 0: // the seller, with time for the shaders
+		Put(FVector(1260, -3240, 110));
+		Look(-90, 0);
+		if (StepTime > 5) { Next(TEXT("at the seller")); }
+		break;
+	case 1:
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 1.6f);
+		ShootAt(2.95f, TEXT("listed"));
+		ShootAt(4, TEXT("bought"));
+		if (StepTime > 5.6f)
+		{
+			Check(TEXT("bought for 8 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Bridge);
+			Next(TEXT("bought"));
+			Put(FVector(0, -2450, 110));
+		}
+		break;
+	case 2: // where it cannot stand, and where it can
+		if (StepTime < 1.5f) { Look(-90, -12); }
+		else
+		{
+			if (StepTime < 1.7f) { Put(FVector(3300, -500, 110)); }
+			LookAt(FVector(2700, -500, 60));
+		}
+		ShootAt(1, TEXT("refused"));
+		ShootAt(2.8f, TEXT("preview"));
+		Hold(EKeys::LeftMouseButton, StepTime > 3.8f && StepTime < 4);
+		if (StepTime > 4.4f)
+		{
+			Check(TEXT("built"), Bridge && !Digger->GetBuilder().IsBuilding());
+			Next(TEXT("built"));
+			if (!Bridge) { Step = Over; return; }
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(75);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+		}
+		break;
+	case 3: // all of it
+		Film(FVector(2600, -2700, 1500), FVector(0, -400, 100));
+		ShootAt(2, TEXT("whole"));
+		if (StepTime > 2.5f)
+		{
+			Next(TEXT("all of it"));
+			Player.SetViewTarget(Digger);
+			Put(Behind);
+			BagWas = Bridge->GetStop();
+		}
+		break;
+	case 4: // three steps on
+		LookAt(Button);
+		ShootAt(1.2f, TEXT("button"));
+		Press({ EKeys::E, EKeys::E, EKeys::E }, 1.8f);
+		ShootAt(2.32f, TEXT("pushed"));
+		if (StepTime > 3.2f)
+		{
+			Check(TEXT("three presses, three steps on"), FMath::IsNearlyEqual(Bridge->GetStop(), BagWas + 3 * Tune.BridgeStep, 0.01));
+			Next(TEXT("on"));
+		}
+		break;
+	case 5: // the switch, and one back
+		LookAt(StepTime < 2.6f ? Switch : Button);
+		ShootAt(0.7f, TEXT("switch"));
+		Hold(EKeys::E, (StepTime > 1.2f && StepTime < 1.4f) || (StepTime > 3.4f && StepTime < 3.6f));
+		ShootAt(2.1f, TEXT("switched"));
+		ShootAt(3, TEXT("button-back"));
+		if (StepTime > 4)
+		{
+			Check(TEXT("the switch is over, and the bucket one step back"), Bridge->IsTurned() && FMath::IsNearlyEqual(Bridge->GetStop(), BagWas + 2 * Tune.BridgeStep, 0.01));
+			Next(TEXT("back"));
+			const FVector2D Bucket = Bridge->GetSpot().Bucket;
+			Put(FVector(Bucket.X * 100 - 230, Bucket.Y * 100, 110));
+		}
+		break;
+	case 6: // dig in the middle of the pit, beside the bucket
+		if (StepTime < 9) { Look(20 + 60 * FMath::Sin(StepTime * 1.7f), -66); }
+		else { LookAt(Bridge->GetBucketPlace() + FVector(0, 0, 60)); }
+		Hold(EKeys::LeftMouseButton, StepTime > 0.5f && StepTime < 9);
+		ShootAt(9.6f, TEXT("bucket"));
+		if (StepTime > 12)
+		{
+			Next(TEXT("dug in the middle"));
+			HopperWas = Bridge->GetHopper().Kg;
+		}
+		break;
+	case 7: // the trolley from below, on its way to the rim
+		Film(FVector(2050, -1100, 260), Bridge->GetBucketPlace() + FVector(0, 0, 150));
+		if (Bridge->GetHopper().Kg > HopperWas + 1 && Poured == 0) { Poured = StepTime; }
+		ShootAt(4, TEXT("trolley"));
+		if (Poured > 0) { ShootAt(FMath::Max(Poured + 0.2f, 6.f), TEXT("pouring")); }
+		if (StepTime > 25 || (Poured > 0 && StepTime > FMath::Max(Poured + 1, 7.f)))
+		{
+			Check(TEXT("the ground of the middle is in the hopper at the rim"), Poured > 0);
+			Poured = 0;
+			Next(TEXT("at the rim"));
+			HopperWas = Crew.Money;
+			const double Along = Bridge->GetSpot().Along;
+			Crew.Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along));
+		}
+		break;
+	case 8: // with a belt the furnace gets it
+		Film(FVector(3300, -1350, 420), FVector(2750, -450, 180));
+		ShootAt(4, TEXT("belt"));
+		if (StepTime > 60 || Crew.Money > HopperWas)
+		{
+			Check(TEXT("the belt takes it to the furnace, which pays"), Crew.Money > HopperWas);
+			Next(TEXT("sold"));
+			Player.SetViewTarget(Digger);
+			Put(FVector(2300, Bridge->GetActorLocation().Y, 760));
+		}
+		break;
+	case 9: // over the pit on foot
+		Look(180, -14);
+		Hold(EKeys::W, StepTime > 1 && StepTime < 7);
+		ShootAt(4, TEXT("deck"));
+		if (StepTime > 7.2f)
+		{
+			Check(TEXT("walked far over the pit on it"), Digger->GetActorLocation().Z > 700 && Digger->GetActorLocation().X < 600);
+			Next(TEXT("walked over it"));
+			SetHour(1);
+		}
+		break;
+	case 10:
+		Film(FVector(2500, -2300, 900), FVector(400, -400, 250));
+		ShootAt(3, TEXT("night"));
+		if (StepTime > 3.6f)
+		{
+			Next(TEXT("by night"));
+			SetHour(13);
+			Player.SetViewTarget(Digger);
+			Put(Behind);
+		}
+		break;
+	case 11: // X at the post
+		LookAt(Button);
+		Hold(EKeys::X, StepTime > 1 && StepTime < 1.2f);
+		if (StepTime > 1.8f)
+		{
+			Check(TEXT("taken down whole"), Crew.Hoists.IsEmpty() && Crew.Stock.Held[EKraterMachine::Bridge] == 1);
+			Next(TEXT("down"));
+		}
 		break;
 	default:
 		Step = Over;
@@ -3119,6 +3296,15 @@ void AKraterDemo::PlayCrowd()
 	const bool bNight = Step > 3;
 	if (StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(bNight ? 1 : 13, Tune) - Crew->GetServerWorldTimeSeconds(); }
 	if (StepTime < 0.1f && !Crew->Gates.IsEmpty()) { Crew->Gates[0]->Open(); }
+	if (Step == 0 && !Pressed && Crew->Hoists.IsEmpty() && FParse::Param(FCommandLine::Get(), TEXT("KraterSpan"))) // both bridge cranes on top of that, whatever they cross
+	{
+		for (const double Y : { -8, 14 })
+		{
+			AKraterBridge* Bridge = GetWorld()->SpawnActor<AKraterBridge>();
+			Bridge->Start(FKraterBridgeWork::Plan(FVector2D(27, Y), Tune, [](const FVector2D&) { return false; }));
+			Crew->Hoists.Add(Bridge);
+		}
+	}
 	if (Step == 0 && !Actor && FParse::Param(FCommandLine::Get(), TEXT("KraterCrew")))
 	{
 		for (int32 N = 0; N < 3; N++)

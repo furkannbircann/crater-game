@@ -3,6 +3,7 @@
 #include "KraterDust.h"
 #include "KraterBench.h"
 #include "KraterBore.h"
+#include "KraterBridge.h"
 #include "KraterBuilder.h"
 #include "KraterCore.h"
 #include "KraterFurnace.h"
@@ -311,6 +312,7 @@ void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVecto
 	case EKraterMachine::Shaker: ClientTell(TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz"), false); break;
 	case EKraterMachine::Bore: ClientTell(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
 	case EKraterMachine::Gate: ClientTell(TEXT("Geçit kuruldu: öbür ucu kampta, yakıt pompasının yanında. E: aç"), false); break;
+	case EKraterMachine::Bridge: ClientTell(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Köprü vinci bandın üstüne kuruldu. Kovası kumanda direğinden ilerler") : TEXT("Köprü vinci kuruldu. Kovası kumanda direğinden ilerler"), false); break;
 	case EKraterMachine::Nest: ClientTell(TEXT("Dron yuvası kuruldu: vincin uzanmadığı matkapların ve bantsız haznelerin yükünü fırına uçurur"), false); break;
 	case EKraterMachine::Catcher: ClientTell(TEXT("Asteroit yakalayıcı kuruldu: gökten taş çeker, haznesini dronlar ya da sen boşaltırsın"), false); break;
 	case EKraterMachine::Laser: ClientTell(TEXT("Yörünge lazeri kuruldu: uydu geliyor, dairenin dışına çık"), false); break;
@@ -615,7 +617,8 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		ServerAskTunnels(Builder->GetGuided(), Builder->GetGuided()->GetWork().Nodes.Num());
 	}
 	const APlayerController* Player = Cast<APlayerController>(GetController());
-	const bool bLeaning = Shop != EKraterShop::None || IsInMaze() || IsCarrying() || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
+	const AKraterBridge* Post = GetPostInReach();
+	const bool bLeaning = Shop != EKraterShop::None || IsInMaze() || IsCarrying() || (Post && Post->IsPanelAimed(Camera->GetComponentLocation(), Sight.Vector())) || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
 	const bool bEmpty = Builder->IsBuilding() || Away >= 1;
 	GetLegs().Set(EKraterDoing::Away, bEmpty);
@@ -1309,7 +1312,11 @@ void AKraterDigger::Use()
 		}
 		return;
 	}
-	if (AKraterHoist* Hoist = GetHopperInReach())
+	if (AKraterBridge* Bridge = GetPostInReach())
+	{
+		ServerMoveBridge(Bridge, Bridge->IsSwitchAimed(Camera->GetComponentLocation(), Sight.Vector()));
+	}
+	else if (AKraterHoist* Hoist = GetHopperInReach())
 	{
 		TakeFrom(*Hoist);
 	}
@@ -1447,7 +1454,7 @@ void AKraterDigger::TakeBought()
 	// A belt goes to a hopper: the machine that was bought with it has to stand first
 	const bool bWaits = BoughtMachine == EKraterMachine::Belt && Crew().GetHoppersWithoutBelt() == 0;
 	const int32* Held = Crew().Stock.Held;
-	const int32 First = bWaits && Held[EKraterMachine::Hoist] > 0 ? int32(EKraterMachine::Hoist) : bWaits && Held[EKraterMachine::Mole] > 0 ? int32(EKraterMachine::Mole) : BoughtMachine;
+	const int32 First = bWaits && Held[EKraterMachine::Hoist] > 0 ? int32(EKraterMachine::Hoist) : bWaits && Held[EKraterMachine::Bridge] > 0 ? int32(EKraterMachine::Bridge) : bWaits && Held[EKraterMachine::Mole] > 0 ? int32(EKraterMachine::Mole) : BoughtMachine;
 	if (Held[First] > 0)
 	{
 		Builder->Take(First);
@@ -1472,6 +1479,7 @@ void AKraterDigger::TakeDown()
 		return;
 	}
 	AKraterMachine* Machine = GetGateInSight();
+	Machine = Machine ? Machine : GetPostInReach();
 	Machine = Machine ? Machine : GetHopperInReach();
 	Machine = Machine ? Machine : GetMoleInReach();
 	Machine = Machine ? Machine : GetNestInReach();
@@ -1559,6 +1567,36 @@ AKraterHoist* AKraterDigger::GetHopperInReach() const
 {
 	const TObjectPtr<AKraterHoist>* Found = Crew().Hoists.FindByPredicate([this](const AKraterHoist* Hoist) { return Hoist->IsInReach(GetActorLocation()); });
 	return Found ? Found->Get() : nullptr;
+}
+
+AKraterBridge* AKraterDigger::GetPostInReach() const
+{
+	for (AKraterHoist* Hoist : Crew().Hoists)
+	{
+		if (AKraterBridge* Bridge = Cast<AKraterBridge>(Hoist); Bridge && Bridge->IsAtPost(GetActorLocation()))
+		{
+			return Bridge;
+		}
+	}
+	return nullptr;
+}
+
+void AKraterDigger::ServerMoveBridge_Implementation(AKraterBridge* Bridge, bool bTurn)
+{
+	if (!CanReach(Bridge))
+	{
+		return;
+	}
+	if (bTurn)
+	{
+		Bridge->Turn();
+	}
+	else if (!Bridge->Advance())
+	{
+		ClientTell(TEXT("Bu yönde durak kalmadı: anahtarı çevir"), true);
+		return;
+	}
+	MulticastPlay(uint8(EKraterSound::BridgeStep), bTurn ? 0.7f : 1, bTurn ? 1.15f : 1);
 }
 
 AKraterMole* AKraterDigger::GetMoleInReach() const

@@ -12,6 +12,8 @@ namespace
 	constexpr double ShakerToShaker = 2.5, ShakerToBucket = 1.7, BoreToShaker = 2.9, BoreToBucket = 2.7, BoreToBore = 3.6, GateToShaker = 2.2, GateToBucket = 2.2, GateToBore = 3.4, GateToGate = 3;
 	/** How many metres to every side of its middle a machine needs to be clear of an orbital laser's shaft. */
 	constexpr double ShakerWide = 1.3, BoreWide = 2.4, GateWide = 1.4, BucketWide = 1.2;
+	/** How many metres to both sides a bridge takes, and how far from its middle another boom or bridge has to stay. */
+	constexpr double BridgeWide = 1, BridgeToBoom = 2;
 	/** Half of a nest and of an asteroid catcher. */
 	constexpr double NestHalf = 2.3, CatcherHalf = 2.6;
 	/** A machine that is looked at this far beside is meant all the same. */
@@ -21,6 +23,31 @@ namespace
 	{
 		return Feet.ContainsByPredicate([&](const FVector& Other) { return FVector::Dist2D(Other, Foot) < Metres && FMath::Abs(Other.Z - Foot.Z) < 5; });
 	}
+}
+
+double FKraterBeam::Away(const FVector2D& Place) const
+{
+	return FMath::PointDistToSegment(FVector(Place, 0), FVector(From, 0), FVector(To, 0));
+}
+
+double FKraterBeam::Away(const FKraterBeam& Other) const
+{
+	FVector Here, There;
+	FMath::SegmentDistToSegmentSafe(FVector(From, 0), FVector(To, 0), FVector(Other.From, 0), FVector(Other.To, 0), Here, There);
+	return FVector::Distance(Here, There);
+}
+
+const TCHAR* FKraterSite::BoomProblem(const FKraterBeam& Boom) const
+{
+	return Bridges.ContainsByPredicate([&](const FKraterBeam& Bridge) { return Bridge.Away(Boom) < BridgeToBoom; }) ? TEXT("Vincin kolu köprüye çarpar") : nullptr;
+}
+
+const TCHAR* FKraterSite::BridgeProblem(const FKraterBeam& Bridge) const
+{
+	const auto Meets = [&](const TArray<FKraterBeam>& Others) { return Others.ContainsByPredicate([&](const FKraterBeam& Other) { return Bridge.Away(Other) < BridgeToBoom; }); };
+	return Meets(Booms) ? TEXT("Köprü bir vincin koluna çarpar")
+		: Meets(Bridges) ? TEXT("Köprü öbür köprüye çarpar")
+		: Lasers.ContainsByPredicate([&](const FVector& Post) { return Bridge.Away(FVector2D(Post)) < FKraterLaserWork::Shaft + BridgeWide; }) ? TEXT("Lazerin ışını köprüyü yakar") : nullptr;
 }
 
 FKraterPlan FKraterSite::PlaceShaker(const FKraterField& Field, const FVector& Aim, const FVector& Player, int32 Seen) const
@@ -209,6 +236,7 @@ FKraterPlan FKraterSite::PlaceLaser(const FKraterField& Field, const FVector& Ai
 		: Burns(Gates, GateWide) ? TEXT("Geçit ışının altında kalır")
 		: Burns(Lasers, FKraterLaserWork::Shaft + 0.2) ? TEXT("Başka bir lazerin kuyusuna çok yakın")
 		: Buckets.ContainsByPredicate([&](const FVector2D& Bucket) { return FVector2D::Distance(Bucket, Post) < FKraterLaserWork::Shaft + BucketWide; }) ? TEXT("Vincin kovası ışının altına iniyor")
+		: Bridges.ContainsByPredicate([&](const FKraterBeam& Bridge) { return Bridge.Away(Post) < FKraterLaserWork::Shaft + BridgeWide; }) ? TEXT("Köprü ışının altında kalır")
 		: Plan.Stand.Problem(Field, Player, Bulk);
 	return Plan;
 }

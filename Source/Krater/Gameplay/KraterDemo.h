@@ -14,6 +14,7 @@ class AKraterDigger;
  * -KraterLast=<step> stops it early. -KraterHoist, -KraterBelt, -KraterShaker, -KraterBore and -KraterMole play with that machine instead, and -KraterTools digs with every tool.
  * -KraterCrowd puts up every machine the crew may own, at its last level: what the game costs when it is full. With -KraterDrones the belts of one side are left out, and the drones fly.
  * -KraterKept with -KraterSave=<name> puts up that crowd and leaves. Started again with the same name it touches nothing, and shows what has come back.
+ * With -KraterSpan both bridge cranes stand across it.
  * With -KraterCrew three more players stand in its camp, so that four small robots dig in the core.
  * -KraterCoop shows that crowd, and to each player the robot of the other, in two games at once: one is started with /Engine/Maps/Entry?listen, the other with the address 127.0.0.1 some seconds later.
  * -KraterCoop with -KraterCamp lets the friend shop, build, send a mole and take a hoist down in the host's dig, with -ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000.
@@ -28,6 +29,7 @@ class AKraterDigger;
  * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
  * -KraterGate buys the gate, stands it in a hall far down, goes through it and back, finds it empty, films another player who passes, and takes it down, with StartMoney=40000: it says what went wrong.
  * -KraterNest buys the drones' nest, builds it behind the belt, follows a drone to a drill and to the furnace, looks at a drill with a roof, sends three drones by day and by night, and takes the nest down with them in the air, with StartMoney=65000: it says what went wrong.
+ * -KraterBridge buys the bridge crane, builds it across the pit, sends its bucket on and back from the control post, digs in the middle, follows the ground to the rim and the furnace, and walks over it, with StartMoney=8000: it says what went wrong.
  * -KraterSky buys the asteroid catcher and the orbital laser, follows a stone into the claws and into the bin by day and by night, watches the beam burn its shaft, steps into it, and takes the laser down, with StartMoney=2750000: it says what went wrong.
  * -KraterMaze goes into the star labyrinth, has the way shown, walks all six rings to the heart on its own feet, sees the seal break, and comes out where it went in: it says what went wrong.
  * -KraterCore digs to the core far down, goes into the labyrinth there and comes back when the seal is broken, sees it open, carries it, puts it down and takes it to its stand, looks at the small world in it, and films a robot that carries it: it says what went wrong.
@@ -70,6 +72,7 @@ private:
 	void Record(const FString& Name) const;
 	void PlayHoist();
 	void PlayBelt();
+	void PlayBridge();
 	void PlayShaker();
 	void PlayBore();
 	void PlayMole();

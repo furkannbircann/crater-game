@@ -2,6 +2,7 @@
 
 #include "KraterTestGround.h"
 #include "KraterBore.h"
+#include "KraterBridge.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
@@ -70,6 +71,22 @@ namespace KraterTest
 		return Among.Last();
 	}
 
+	/** Puts up a bridge crane across the pit where the others leave room for it, five metres from its middle. */
+	inline AKraterBridge* BuildBridge(UWorld& World)
+	{
+		AKraterBridge* Bridge = World.SpawnActor<AKraterBridge>();
+		Bridge->Start(FKraterBridgeWork::Plan(FVector2D(27, -5), *GetDefault<UKraterTuning>(), [](const FVector2D&) { return false; }));
+		CrewOf(World).Hoists.Add(Bridge);
+		return Bridge;
+	}
+
+	/** The crew's first bridge crane, or null. */
+	inline AKraterBridge* BridgeOf(const AKraterGameState& Crew)
+	{
+		const TObjectPtr<AKraterHoist>* Found = Crew.Hoists.FindByPredicate([](const AKraterHoist* Hoist) { return Hoist->IsA<AKraterBridge>(); });
+		return Found ? Cast<AKraterBridge>(Found->Get()) : nullptr;
+	}
+
 	/** Puts up one of an EKraterMachine and sets it to work, each where the others leave room for it. False when this does not know the machine. */
 	inline bool BuildOne(UWorld& World, int32 Machine)
 	{
@@ -92,6 +109,7 @@ namespace KraterTest
 		case EKraterMachine::Nest: Build(Crew.Nests, World, FKraterSite().PlaceNest(FVector(-34, 8, 0), FVector(-34, 0, 0)).Stand); return true;
 		case EKraterMachine::Catcher: Build(Crew.Catchers, World, FKraterSite().PlaceCatcher(FVector(-34, -7, 0), FVector(-34, 0, 0)).Stand); return true;
 		case EKraterMachine::Laser: Build(Crew.Lasers, World, FKraterStand::On(Field, FVector(-12, -12, 1), FKraterLaserWork::Bulk())); return true;
+		case EKraterMachine::Bridge: BuildBridge(World); return true;
 		default: return false;
 		}
 	}

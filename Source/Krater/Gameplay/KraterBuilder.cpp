@@ -1,6 +1,7 @@
 #include "KraterBuilder.h"
 #include "KraterBelt.h"
 #include "KraterBore.h"
+#include "KraterBridge.h"
 #include "KraterCatcher.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
@@ -163,35 +164,7 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 		Show<AKraterBelt>()->Preview(Half, Crew.Belt.Lines[Half].GetReach(), FKraterBelts::WayOf(BeltTo));
 		return;
 	}
-	FKraterSite Site;
-	for (const AKraterShaker* Shaker : Crew.Shakers)
-	{
-		Site.Shakers.Add(Shaker->GetStand().Foot);
-	}
-	for (const AKraterBore* Bore : Crew.Bores)
-	{
-		Site.Bores.Add(Bore->GetStand().Foot);
-	}
-	for (const AKraterHoist* Hoist : Crew.Hoists)
-	{
-		Site.Buckets.Add(Hoist->GetSpot().Bucket);
-	}
-	for (const AKraterGate* Gate : Crew.Gates)
-	{
-		Site.Gates.Add(Gate->GetStand().Foot);
-	}
-	for (const AKraterNest* Nest : Crew.Nests)
-	{
-		Site.Nests.Add(Nest->GetStand().Foot);
-	}
-	for (const AKraterCatcher* Catcher : Crew.Catchers)
-	{
-		Site.Catchers.Add(Catcher->GetStand().Foot);
-	}
-	for (const AKraterLaser* Laser : Crew.Lasers)
-	{
-		Site.Lasers.Add(Laser->GetStand().Foot);
-	}
+	const FKraterSite Site = Crew.GetSite();
 	if (InHand == EKraterMachine::Gate || InHand == EKraterMachine::Nest || InHand == EKraterMachine::Catcher || InHand == EKraterMachine::Laser)
 	{
 		if (!bOnGround)
@@ -237,11 +210,7 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 		}
 		return;
 	}
-	TArray<double> Others;
-	for (const FKraterRimHopper& Hopper : Crew.GetHoppers())
-	{
-		Others.Add(Hopper.Along);
-	}
+	const TArray<double> Others = Crew.GetRimPlaces();
 	const auto Tell = [&](double Along) { Note = Crew.Belt.Serves(Along) ? TEXT("Bandın üstü: buraya yeni bant gerekmez") : Crew.Stock.Owned[EKraterMachine::Belt] > 0 ? TEXT("Burada bant yok: bu makineye bant gerekir") : TEXT(""); };
 	if (InHand == EKraterMachine::Mole)
 	{
@@ -251,11 +220,31 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 		Show<AKraterMole>()->Preview(Spot, Problem.IsEmpty());
 		return;
 	}
+	if (InHand == EKraterMachine::Bridge)
+	{
+		const FKraterHoistSpot Spot = FKraterBridgeWork::Plan(FVector2D(Hit), *GetDefault<UKraterTuning>(), [&Site](const FVector2D& Place) { return Site.BucketProblem(Place) != nullptr; });
+		Problem = FKraterBridgeWork::Problem(Spot, Feet, Others);
+		if (Problem.IsEmpty())
+		{
+			Problem = Site.BridgeProblem({ Spot.Stand, FKraterBridgeWork::GetFarFoot(Spot) });
+		}
+		if (Problem.IsEmpty())
+		{
+			Problem = Site.BucketProblem(Spot.Bucket);
+		}
+		Tell(Spot.Along);
+		Show<AKraterBridge>()->Preview(Spot, Problem.IsEmpty());
+		return;
+	}
 	const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(Hit), Side, *GetDefault<UKraterTuning>());
 	Problem = Spot.Problem(Feet, Others);
 	if (Problem.IsEmpty())
 	{
 		Problem = Site.BucketProblem(Spot.Bucket);
+	}
+	if (Problem.IsEmpty())
+	{
+		Problem = Site.BoomProblem({ Spot.Stand, Spot.Bucket });
 	}
 	Tell(Spot.Along);
 	Show<AKraterHoist>()->Preview(Spot, Problem.IsEmpty());
@@ -332,7 +321,7 @@ void UKraterBuilder::Build()
 	}
 	else
 	{
-		AKraterHoist* Hoist = GetWorld()->SpawnActor<AKraterHoist>();
+		AKraterHoist* Hoist = GetWorld()->SpawnActor<AKraterHoist>(InHand == EKraterMachine::Bridge ? AKraterBridge::StaticClass() : AKraterHoist::StaticClass());
 		Hoist->Start(CastChecked<AKraterHoist>(Shown)->GetSpot());
 		Crew.Hoists.Add(Hoist);
 	}

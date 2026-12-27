@@ -90,10 +90,24 @@ FKraterHoistPower FKraterHoistPower::At(int32 Level, const UKraterTuning& Tuning
 	return { Tuning.HoistCap * FMath::Pow(double(Tuning.HoistCapStep), Level - 1), Tuning.HoistSpeed * FMath::Pow(double(Tuning.HoistSpeedStep), Level - 1), double(Tuning.HoistCatch + (Level - 1) * Tuning.HoistCatchStep) };
 }
 
-FKraterHoistWork::FStep FKraterHoistWork::Run(double Seconds, double Floor, const FKraterHoistPower& Power, TConstArrayView<FKraterLoad*> Bags, const UKraterTuning& Tuning)
+FKraterHoistPower FKraterHoistPower::Bridge(int32 Level, const UKraterTuning& Tuning)
+{
+	return { Tuning.BridgeCap * FMath::Pow(double(Tuning.BridgeCapStep), Level - 1), Tuning.BridgeSpeed * FMath::Pow(double(Tuning.BridgeSpeedStep), Level - 1), double(Tuning.BridgeCatch + (Level - 1) * Tuning.BridgeCatchStep) };
+}
+
+void FKraterHoistWork::Retarget(double Boom, double NewBoom)
+{
+	if (RunIn < TipFrom) // otherwise it is over the chute, wherever it came from
+	{
+		RunIn = TipFrom * (NewBoom - GetOut(Boom)) / (NewBoom - PourAt);
+	}
+	State = State == Down || State == Fill ? uint8(Up) : State;
+}
+
+FKraterHoistWork::FStep FKraterHoistWork::Run(double Seconds, double Floor, const FKraterHoistPower& Power, TConstArrayView<FKraterLoad*> Bags, const UKraterTuning& Tuning, TOptional<double> Boom)
 {
 	FStep Step;
-	const double Way = Power.Speed * Seconds;
+	const double Way = Power.Speed * Seconds, Share = Way / Boom.Get(Tuning.HoistBoom);
 	switch (State)
 	{
 	case Down:
@@ -128,11 +142,11 @@ FKraterHoistWork::FStep FKraterHoistWork::Run(double Seconds, double Floor, cons
 		Height = FMath::Min(Top, Height + Way);
 		if (Height >= Top)
 		{
-			State = In;
+			State = Load.Kg > 0 ? In : Out;
 		}
 		break;
 	case In:
-		RunIn = FMath::Min(1.0, RunIn + Way / Tuning.HoistBoom);
+		RunIn = FMath::Min(1.0, RunIn + Share);
 		if (RunIn >= 1 && Hopper.Kg < Power.Cap * Tuning.HopperTrips)
 		{
 			Hopper.Add(Load);
@@ -142,8 +156,8 @@ FKraterHoistWork::FStep FKraterHoistWork::Run(double Seconds, double Floor, cons
 		}
 		break;
 	case Out:
-		RunIn = FMath::Max(0.0, RunIn - Way / Tuning.HoistBoom);
-		if (RunIn <= 0)
+		RunIn -= FMath::Clamp(RunIn, -Share, Share); // below zero when it was sent farther in than it stood
+		if (RunIn == 0)
 		{
 			State = Down;
 		}

@@ -8,7 +8,7 @@ class UKraterTuning;
 /** What can be improved: the machines at their seller, the others at the workbench. A save keeps them by their place here, so a new one goes to the end. */
 namespace EKraterUpgrade
 {
-	enum Type : int32 { Tool, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Pump, Charger, Gate, Nest, Catcher, Laser, Count };
+	enum Type : int32 { Tool, Bag, Jet, Furnace, Hoist, Belt, Shaker, Bore, Mole, Tank, Scanner, Pump, Charger, Gate, Nest, Catcher, Laser, Bridge, Count };
 }
 
 inline constexpr int32 KraterToolCount = 10;
@@ -24,10 +24,10 @@ struct FKraterUpgrades
 	GENERATED_BODY()
 
 	UPROPERTY(SaveGame)
-	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+	int32 Level[EKraterUpgrade::Count] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 	/** Whether it is a machine's, and sold where those are. */
-	static bool IsForMachine(int32 Kind) { return (Kind >= EKraterUpgrade::Hoist && Kind <= EKraterUpgrade::Mole) || (Kind >= EKraterUpgrade::Gate && Kind <= EKraterUpgrade::Laser); }
+	static bool IsForMachine(int32 Kind) { return (Kind >= EKraterUpgrade::Hoist && Kind <= EKraterUpgrade::Mole) || (Kind >= EKraterUpgrade::Gate && Kind <= EKraterUpgrade::Bridge); }
 
 	/** The last level there is of this kind. */
 	static int32 Top(int32 Kind, const UKraterTuning& Tuning);

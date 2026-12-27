@@ -16,14 +16,10 @@ namespace
 	enum EPiece { Tower, HeadPiece, Jib, Tip, TrolleyPiece, HookPiece, BucketPiece, DrumPiece, Mound };
 
 	// Where make_hoist.py put things, in metres
-	constexpr double BoomRoot = 0.9, JibLength = 1.25, BoomTop = 5.95, Overhang = 0.45;
+	constexpr double BoomRoot = 0.9, JibLength = 1.25, SpanLength = 2.5, BoomTop = 5.95, Overhang = 0.45;
 	constexpr double Trunnion = 0.5, HookSheave = 1.46, TrolleySheave = 5.125;
 	const FVector Winch(0, -0.95, 5.55), Mast(0, -0.05, 6.92);
 	const FVector ChuteMouth(0, 1.1, 3.1), HopperMiddle(0, -1.8, 1.9);
-	/** How far from the tower's middle the bucket tips, so that it pours into the chute's mouth whichever way the boom is turned. */
-	constexpr double PourAt = 2;
-	/** The share of its way in after which it is there and tips. */
-	constexpr double TipFrom = 0.9;
 
 	/** Draws a rope between two places, in metres. */
 	void Span(UStaticMeshComponent* Rope, const FVector& From, const FVector& To)
@@ -34,18 +30,19 @@ namespace
 
 }
 
-FKraterHoistModel FKraterHoistModel::Build(USceneComponent* Root, double L)
+FKraterHoistModel FKraterHoistModel::Build(USceneComponent* Root, double L, TConstArrayView<TObjectPtr<UStaticMesh>> Bridge)
 {
-	const auto Add = [](USceneComponent* Parent, EPiece Piece, const FVector& Place = FVector::ZeroVector)
+	const auto AddMesh = [](USceneComponent* Parent, UStaticMesh* Mesh, const FVector& Place)
 	{
 		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Parent->GetOwner());
 		Part->SetupAttachment(Parent);
-		Part->SetStaticMesh(GetDefault<AKraterHoist>()->Pieces[Piece]);
+		Part->SetStaticMesh(Mesh);
 		Part->SetRelativeLocation(Place * 100);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->RegisterComponent();
 		return Part;
 	};
+	const auto Add = [&AddMesh](USceneComponent* Parent, EPiece Piece, const FVector& Place = FVector::ZeroVector) { return AddMesh(Parent, GetDefault<AKraterHoist>()->Pieces[Piece], Place); };
 	const auto AddRope = [](USceneComponent* Parent)
 	{
 		UStaticMeshComponent* Rope = UKraterShapes::Add(Parent, { FKraterShape::Cylinder, FVector::OneVector, FColor::FromHex("4a4744") });
@@ -60,22 +57,27 @@ FKraterHoistModel FKraterHoistModel::Build(USceneComponent* Root, double L)
 	FKraterHoistModel Model;
 	Light(Add(Root, Tower), 1, TEXT("3dff7a"));
 	Model.Pile = Add(Root, Mound, FVector(HopperMiddle.X, HopperMiddle.Y, 0));
-	Model.Head = Add(Root, HeadPiece);
+	const bool bBridge = !Bridge.IsEmpty();
+	Model.Head = bBridge ? AddMesh(Root, Bridge[0], FVector::ZeroVector) : Add(Root, HeadPiece);
 	Light(Model.Head, 1, TEXT("ffd9a0"));
 	Light(Model.Head, 2, TEXT("ff3a24"));
 	Model.Drum = Add(Model.Head, DrumPiece, Winch);
 
 	// The boom is as many equal pieces as fit, stretched a little to end where it should
-	const double Long = L + Overhang - BoomRoot;
-	const int32 Count = FMath::Max(1, FMath::RoundToInt32(Long / JibLength));
+	const double Long = L + (bBridge ? 0 : Overhang) - BoomRoot, PieceLong = bBridge ? SpanLength : JibLength;
+	const int32 Count = FMath::Max(1, FMath::RoundToInt32(Long / PieceLong));
 	for (int32 N = 0; N < Count; N++)
 	{
-		Add(Model.Head, Jib, FVector(0, BoomRoot + N * Long / Count, 0))->SetRelativeScale3D(FVector(1, Long / Count / JibLength, 1));
+		AddMesh(Model.Head, bBridge ? Bridge[1].Get() : GetDefault<AKraterHoist>()->Pieces[Jib].Get(), FVector(0, BoomRoot + N * Long / Count, 0))->SetRelativeScale3D(FVector(1, Long / Count / PieceLong, 1));
 	}
-	Light(Add(Model.Head, Tip, FVector(0, BoomRoot + Long, 0)), 1, TEXT("ff3a24"));
+	Light(bBridge ? AddMesh(Model.Head, Bridge[2], FVector(0, L, 0)) : Add(Model.Head, Tip, FVector(0, BoomRoot + Long, 0)), 1, TEXT("ff3a24"));
 	const double Tied = BoomRoot + FMath::RoundToDouble(Count * 0.7) * Long / Count;
 	for (const double Side : { -0.03, 0.03 })
 	{
+		if (bBridge)
+		{
+			break; // it rests on both its ends
+		}
 		Span(AddRope(Model.Head), Mast + FVector(Side, 0, 0), FVector(Side, Tied, BoomTop + 0.02));
 	}
 
@@ -132,13 +134,23 @@ AKraterHoist::AKraterHoist()
 void AKraterHoist::BeginPlay()
 {
 	Super::BeginPlay();
-	Model = FKraterHoistModel::Build(RootComponent, GetDefault<UKraterTuning>()->HoistBoom);
+	Model = MakeModel();
 	if (IsTold())
 	{
 		Known = Work;
-		Shown.Show(FVector2D(Work.Height, Work.RunIn), 0);
+		Shown.Show(FVector(Work.Height, Work.RunIn, Work.GetOut(GetBoom())), 0);
 		Start(Spot);
 	}
+}
+
+FKraterHoistModel AKraterHoist::MakeModel()
+{
+	return FKraterHoistModel::Build(RootComponent, GetDefault<UKraterTuning>()->HoistBoom);
+}
+
+double AKraterHoist::GetHopperCap() const
+{
+	return GetPower().Cap * GetDefault<UKraterTuning>()->HopperTrips;
 }
 
 void AKraterHoist::Place(const FKraterHoistSpot& NewSpot)
@@ -245,12 +257,13 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	}
 	const bool bLow = Work.State == FKraterHoistWork::Down || Work.State == FKraterHoistWork::Fill;
 	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
-	FVector2D Was(Work.Height, Work.RunIn), Now;
+	FVector Was(Work.Height, Work.RunIn, Work.GetOut(GetBoom())), Now;
 	FKraterHoistWork::FStep Step;
 	if (IsTold())
 	{
+		const FVector Told = Was;
 		Was = Shown.Get();
-		Now = Shown.Show(FVector2D(Work.Height, Work.RunIn), Seconds);
+		Now = Shown.Show(Told, Seconds);
 		for (int32 N = 0; N < Bags.Num() && Work.Load.Kg > Known.Load.Kg; N++)
 		{
 			if (Bags[N]->Kg > 0)
@@ -263,10 +276,10 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	}
 	else
 	{
-		Step = Work.Run(Seconds, bLow ? GetFloor() : 0, Power, Bags, Tune);
-		Now = FVector2D(Work.Height, Work.RunIn);
+		Step = Work.Run(Seconds, bLow ? GetFloor() : 0, Power, Bags, Tune, GetBoom());
+		Now = FVector(Work.Height, Work.RunIn, Work.GetOut(GetBoom()));
 	}
-	const double Turned = FMath::Abs((Now - Was) | FVector2D(1, Tune.HoistBoom)) / (Power.Speed * Seconds);
+	const double Turned = FMath::Abs(Now.X - Was.X) / (Power.Speed * Seconds) + Roll(FMath::Min(1.0, FMath::Abs(Now.Y - Was.Y) * GetBoom() / (Power.Speed * Seconds)), DeltaSeconds);
 	Winding = FMath::FInterpTo(Winding, float(FMath::Min(1.0, Turned)), DeltaSeconds, 6.f);
 	Speaker->Run(EKraterSound::Winch, Winding, (0.7f + 0.3f * Winding) * FMath::Pow(Power.Speed / Tune.HoistSpeed, 0.3) * (1 - 0.12f * Work.Load.Kg / Power.Cap)); // a full bucket slows it
 
@@ -291,7 +304,7 @@ void AKraterHoist::Tick(float DeltaSeconds)
 			Lumps->Throw(Chute, GetActorTransform().TransformPosition((HopperMiddle + Side) * 100), N * 0.016f + UKraterLumps::Flight, 0);
 		}
 	}
-	const bool bPours = Now.Y > TipFrom && (Work.State == FKraterHoistWork::Out || Work.Hopper.Kg < Power.Cap * Tune.HopperTrips); // it waits upright over a full hopper
+	const bool bPours = Now.Y > FKraterHoistWork::TipFrom && (Work.State == FKraterHoistWork::Out || Work.Hopper.Kg < GetHopperCap()); // it waits upright over a full hopper
 	Tipped = FMath::FInterpConstantTo(Tipped, bPours ? 1.f : 0.f, DeltaSeconds, Power.Speed);
-	Model.Pose(FMath::Lerp(double(Tune.HoistBoom), PourAt, FMath::Min(1.0, Now.Y / TipFrom)), Now.X, Tipped, Work.Load.Kg / Power.Cap, Work.Hopper.Kg / (Power.Cap * Tune.HopperTrips));
+	Model.Pose(Now.Z, Now.X, Tipped, Work.Load.Kg / Power.Cap, Work.Hopper.Kg / GetHopperCap());
 }

@@ -12,6 +12,7 @@
 
 class AKraterBench;
 class AKraterBore;
+class AKraterBridge;
 class AKraterCatcher;
 class AKraterCore;
 class AKraterFurnace;
@@ -148,6 +149,9 @@ public:
 	/** That it opens for everybody. */
 	UFUNCTION(Server, Reliable)
 	void ServerOpen(AKraterGate* Gate);
+	/** That the button on its control post is pushed, or the switch turned. */
+	UFUNCTION(Server, Reliable)
+	void ServerMoveBridge(AKraterBridge* Bridge, bool bTurn);
 	/** That it digs to a place in the field's metres. */
 	UFUNCTION(Server, Reliable)
 	void ServerSend(AKraterMole* Mole, FVector_NetQuantize100 Target);
@@ -248,6 +252,8 @@ public:
 	int32 GetLampInSight() const;
 	/** The hoist whose hopper can be reached from here. */
 	AKraterHoist* GetHopperInReach() const;
+	/** The bridge crane whose control post is in reach, or null. */
+	AKraterBridge* GetPostInReach() const;
 	/** The shaker and the automatic drill that can be reached from here, and the one of them that would be taken down: the nearer one, or the one on top. */
 	AKraterShaker* GetShakerInReach() const;
 	AKraterBore* GetBoreInReach() const;

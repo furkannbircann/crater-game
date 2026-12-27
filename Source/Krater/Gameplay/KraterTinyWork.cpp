@@ -7,7 +7,7 @@ namespace
 	/** Real metres between two places that are read. */
 	constexpr double Gap = 2 * FKraterTinyPit::Span / (FKraterTinyPit::Side - 1);
 	/** Real metres after which the grain of the soil repeats: finer than the real one's, for its grains are small too. */
-	constexpr double GrainMetres = 12;
+	constexpr double TinyGrainMetres = 12;
 
 	/** The real place of one of the places that are read. Those outside the round edge are drawn in to it. */
 	FVector2D RealPlace(int32 I, int32 J)
@@ -86,7 +86,7 @@ FKraterChunkMesh FKraterTinyPit::Draw() const
 	}
 	for (const FVector& P : Mesh.Vertices)
 	{
-		Mesh.Grain.Add(FVector2D(P) / (Across * GrainMetres));
+		Mesh.Grain.Add(FVector2D(P) / (Across * TinyGrainMetres));
 	}
 	return Mesh;
 }

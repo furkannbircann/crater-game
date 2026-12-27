@@ -1,5 +1,6 @@
 #include "KraterGameState.h"
 #include "KraterBore.h"
+#include "KraterBridge.h"
 #include "KraterCatcher.h"
 #include "KraterGate.h"
 #include "KraterHoist.h"
@@ -8,6 +9,7 @@
 #include "KraterNest.h"
 #include "KraterPitGameMode.h"
 #include "KraterShaker.h"
+#include "KraterSite.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 
@@ -66,6 +68,58 @@ TArray<FKraterRimHopper> AKraterGameState::GetHoppers() const
 		All.Add({ Mole->GetSpot().Along, Mole->GetSpot().Hopper, &Mole->GetHopper() });
 	}
 	return All;
+}
+
+TArray<double> AKraterGameState::GetRimPlaces() const
+{
+	TArray<double> Places;
+	for (const FKraterRimHopper& Hopper : GetHoppers())
+	{
+		Places.Add(Hopper.Along);
+	}
+	for (const AKraterHoist* Hoist : Hoists)
+	{
+		if (Hoist->IsA<AKraterBridge>())
+		{
+			Places.Add(FKraterBridgeWork::GetFarAlong(Hoist->GetSpot()));
+		}
+	}
+	return Places;
+}
+
+FKraterSite AKraterGameState::GetSite() const
+{
+	FKraterSite Site;
+	for (const AKraterShaker* Shaker : Shakers)
+	{
+		Site.Shakers.Add(Shaker->GetStand().Foot);
+	}
+	for (const AKraterBore* Bore : Bores)
+	{
+		Site.Bores.Add(Bore->GetStand().Foot);
+	}
+	for (const AKraterHoist* Hoist : Hoists)
+	{
+		Site.Buckets.Add(Hoist->GetSpot().Bucket);
+		(Hoist->IsA<AKraterBridge>() ? Site.Bridges : Site.Booms).Add({ Hoist->GetSpot().Stand, Hoist->GetBoomEnd() });
+	}
+	for (const AKraterGate* Each : Gates)
+	{
+		Site.Gates.Add(Each->GetStand().Foot);
+	}
+	for (const AKraterNest* Nest : Nests)
+	{
+		Site.Nests.Add(Nest->GetStand().Foot);
+	}
+	for (const AKraterCatcher* Catcher : Catchers)
+	{
+		Site.Catchers.Add(Catcher->GetStand().Foot);
+	}
+	for (const AKraterLaser* Laser : Lasers)
+	{
+		Site.Lasers.Add(Laser->GetStand().Foot);
+	}
+	return Site;
 }
 
 int32 AKraterGameState::GetHoppersWithoutBelt() const

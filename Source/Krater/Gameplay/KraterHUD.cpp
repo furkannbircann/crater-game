@@ -1,6 +1,7 @@
 #include "KraterHUD.h"
 #include "KraterBench.h"
 #include "KraterBore.h"
+#include "KraterBridge.h"
 #include "KraterCatcher.h"
 #include "KraterCheats.h"
 #include "KraterDigger.h"
@@ -250,6 +251,7 @@ FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) c
 		{ EKraterMachine::Shaker, TEXT("Sarsıcıyı eline al, çukurun dibine kur"), TEXT("Makine satıcısından sarsıcı al"), TEXT("Zemini gevşeten sarsıcı için {0} para topla") },
 		{ EKraterMachine::Bore, TEXT("Otomatik matkabı eline al, gevşek zemine kur"), TEXT("Makine satıcısından otomatik matkap al"), TEXT("Kendi kazan otomatik matkap için {0} para topla") },
 		{ EKraterMachine::Mole, TEXT("Köstebeği eline al, istasyonunu çukurun kenarına kur"), TEXT("Makine satıcısından köstebek al"), TEXT("Tünel kazan köstebek için {0} para topla") },
+		{ EKraterMachine::Bridge, TEXT("Köprü vincini eline al, çukurun kenarına kur"), TEXT("Makine satıcısından raylı köprü vinci al"), TEXT("Çukurun ortasına uzanan köprü vinci için {0} para topla") },
 		{ EKraterMachine::Gate, TEXT("Geçidi eline al, çukurun dibine kur"), TEXT("Makine satıcısından geçit al"), TEXT("Kampa açılan geçit için {0} para topla") },
 		{ EKraterMachine::Nest, TEXT("Dron yuvasını eline al, bandın arkasına kur"), TEXT("Makine satıcısından dron yuvası al"), TEXT("Yükü fırına uçuran dronlar için {0} para topla") },
 		{ EKraterMachine::Catcher, TEXT("Yakalayıcıyı eline al, bandın arkasına kur"), TEXT("Makine satıcısından asteroit yakalayıcı al"), TEXT("Gökten taş çeken yakalayıcı için {0} para topla") },
@@ -303,7 +305,7 @@ FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) c
 
 void AKraterHUD::FillBelt(FKraterGauges& Now, const AKraterDigger& Digger, const AKraterGameState& Crew)
 {
-	constexpr int32 MachineFigures[EKraterMachine::Count] = { EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole, EKraterFigure::Gate, EKraterFigure::Nest, EKraterFigure::Catcher, EKraterFigure::Laser };
+	constexpr int32 MachineFigures[EKraterMachine::Count] = { EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole, EKraterFigure::Gate, EKraterFigure::Nest, EKraterFigure::Catcher, EKraterFigure::Laser, EKraterFigure::Bridge };
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	const FKraterStock& Stock = Crew.Stock;
 	int32 Machine = Builder.GetInHand(), Machines = 0;
@@ -529,6 +531,12 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 		return { LampOff };
 	}
 	const auto OnBelt = [&](double Along) { return FKraterKeyLine{ None, Crew.Belt.Serves(Along) ? TEXT("Banda bağlı") : TEXT("Bandı yok") }; };
+	if (const AKraterBridge* Bridge = Digger.GetPostInReach())
+	{
+		const bool bBack = Bridge->IsTurned(), bSwitch = Bridge->IsSwitchAimed(Digger.GetPawnViewLocation(), Digger.GetControlRotation().Vector());
+		const TCHAR* Does = bSwitch ? bBack ? TEXT("Anahtarı ileri çevir") : TEXT("Anahtarı geri çevir") : bBack ? TEXT("Kovayı geri götür") : TEXT("Kovayı ileri götür");
+		return { { TEXT("E"), Does }, { None, FString::Printf(TEXT("Kova %.0f m ileride"), Bridge->GetStop()) }, Off };
+	}
 	if (AKraterHoist* Hoist = Digger.GetHopperInReach())
 	{
 		const double Kg = Hoist->GetHopper().Kg;

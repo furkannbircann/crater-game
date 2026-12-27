@@ -37,8 +37,8 @@ struct FKraterHoistModel
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Ropes;
 
-	/** Builds a hoist under a component, without anything to walk against. It looks along Y, with a boom of this many metres. */
-	static FKraterHoistModel Build(USceneComponent* Root, double BoomLength);
+	/** Builds a hoist under a component, without anything to walk against. It looks along Y, with a boom of this many metres. With the pieces of a bridge (what stands on the tower, the girder, the other foot) that goes on to there. */
+	static FKraterHoistModel Build(USceneComponent* Root, double BoomLength, TConstArrayView<TObjectPtr<UStaticMesh>> Bridge = {});
 	/** Hangs the bucket: how far out along the boom, how high, how far tipped, how full it is and how full the hopper is, the last three from 0 to 1. */
 	void Pose(double Out, double Height, double Tipped, double BucketFull, double HopperFull) const;
 };
@@ -70,6 +70,10 @@ public:
 	/** Whether the bucket collects from a machine here once it is down. One right under it is reached at any depth. */
 	bool Covers(const FVector& Place) const;
 	FKraterLoad& GetHopper() { return Work.Hopper; }
+	/** Kilos the hopper holds. */
+	double GetHopperCap() const;
+	/** Where what it carries its bucket on ends, in metres. */
+	virtual FVector2D GetBoomEnd() const { return Spot.Bucket; }
 
 	virtual int32 GetKind() const override { return EKraterMachine::Hoist; }
 	virtual bool IsInReach(const FVector& Place) const override;
@@ -78,11 +82,23 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual FKraterHoistPower GetPower() const;
+	virtual FKraterHoistModel MakeModel();
+	/** Its trolley runs at this share of its full speed. Gives back how much of that is heard from the winch. */
+	virtual float Roll(float Share, float DeltaSeconds) { return Share; }
+
+	UPROPERTY(Transient)
+	FKraterHoistModel Model;
+	UPROPERTY(SaveGame, Replicated)
+	FKraterHoistSpot Spot;
+	UPROPERTY(SaveGame, Replicated)
+	FKraterHoistWork Work;
 
 private:
 	friend FKraterHoistModel;
 
-	FKraterHoistPower GetPower() const;
+	/** How far out its bucket goes. */
+	double GetBoom() const { return FVector2D::Distance(Spot.Stand, Spot.Bucket); }
 	void Place(const FKraterHoistSpot& NewSpot);
 	/** How high the bucket comes to rest, in metres: on the ground, or on the deck of a drill under it. */
 	double GetFloor() const;
@@ -92,21 +108,15 @@ private:
 	/** What a model is built from. */
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> Pieces;
-	UPROPERTY(Transient)
-	FKraterHoistModel Model;
 	/** What a preview shows on top of the hoist: the ring it would collect from, and the line its bucket comes down along. */
 	UPROPERTY(Transient)
 	FKraterSketch Sketch;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Plumb;
 
-	UPROPERTY(SaveGame, Replicated)
-	FKraterHoistSpot Spot;
-	UPROPERTY(SaveGame, Replicated)
-	FKraterHoistWork Work;
-	/** In a friend's game: what was told until the last frame, and the height of the bucket and how far it has run in, as they are shown. */
+	/** In a friend's game: what was told until the last frame, and the height of the bucket, how far it has run in and how far out it is, as they are shown. */
 	FKraterHoistWork Known;
-	TKraterEase<FVector2D> Shown;
+	TKraterEase<FVector> Shown;
 	float LumpTime = 0;
 	/** How fast the winch turns, as a share of its full speed. */
 	float Winding = 0;
