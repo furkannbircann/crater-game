@@ -669,6 +669,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Co-op")
 	TArray<TSoftObjectPtr<USkeletalMesh>> RobotDesigns = { TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Krater/Robots/SKM_RobotMiner.SKM_RobotMiner"))) };
 
+	/** The star labyrinth: how many cells each lane of a ring has, from the outermost ring in, and the fewest presses of a switch that the way through it takes. */
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth")
+	TArray<int32> MazeCells = { 24, 20, 16, 14, 10, 8 };
+
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth")
+	TArray<int32> MazePresses = { 0, 1, 1, 2, 2, 3 };
+
+	/** Which labyrinth it is: another number draws another one. */
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth")
+	int32 MazeSeed = 1;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

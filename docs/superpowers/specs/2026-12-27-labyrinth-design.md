@@ -1,0 +1,45 @@
+# Yıldız labirenti ve çekirdek
+
+**Durum:** 27 Aralık 2026'da onaylandı ("onaylıyorum"). Oyunun sonunun (`2026-12-27-ending-design.md`) ilk üç sahnesidir. Ay, yıldız ve aynalar ayrı adımlardır.
+
+## Ne istiyoruz
+- Çekirdeğe uzaysal bir labirentle ulaşılsın (kullanıcının isteği).
+- Labirent, çekirdekten çıkacak minik dünyayı önceden sezdirsin.
+- Oyuncu kaybolmasın, kilitlenmesin, ceza görmesin.
+
+## Karşılaştırılan yollar
+
+| Yol | Sonucu |
+|---|---|
+| Prototipteki düz, 10 x 10 odalı labirent | En ucuzu; ama hedef görünmez, her oda aynı |
+| Aynayla ışık yöneltme bulmacası | Sondaki aynaları önceden harcar |
+| **İç içe inen altı halka** | **Seçildi:** hedef hep görünür, zorluk halka halka artar |
+
+Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek labirentte ağır gelir](https://www.moddb.com/news/the-making-of-maze), [harita ve uzak görüş yoksa yön kaybolur](https://gamedevdairy.substack.com/p/being-lost-on-purpose-mazes-in-video). Renk tek başına anlam taşımamalı: [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/?p=91).
+
+## Yıldız labirenti: kurallar
+- Uzayda asılı, çukurun ışıktan modeli gibi altı halka: Toz, Kil, Mavi kaya, Bazalt, Meteor demiri, Boşluk camı. Her halka bir öncekinden alçaktır, kalp ortada parlar.
+- Her halka iki şeritlidir. Dış şeritten girilir, iç şeritteki kapıdan bir alt halkaya inilir.
+- Şalter, halkanın turkuaz ve pembe ışık duvarlarını değiştirir: biri açılınca öbürü kapanır. Desenleri de farklıdır. **Her halkanın şalterleri yalnızca o halkayı değiştirir.**
+- Halkalar en az 0, 1, 1, 2, 2 ve 3 basış ister. İlk halkada şalter ve ışık duvarı yoktur.
+- Yürünen karolar ışıklı kalır. **Q**, sıradaki şaltere ya da kapıya giden yolu kısa süre gösterir.
+- **X**, bulunulan halkanın başına götürür. Co-op'ta arkadaşın şaltere basması birini kapalı bir yerde bırakabilir; halkanın başından ise kapıya her durumda yol vardır.
+- Yakıt azalmaz, jetpack çalışmaz. Çıkıp geri gelince bitirilen halkalar açık kalır. Makineler dışarıda çalışmayı sürdürür.
+- Tahmin: yol yaklaşık 530 m, düşünmeyle 8-15 dakika.
+
+## Çekirdek: kurallar
+1. Yaklaşık 58 m derinde, ortaya yakın, mühürlü bir odadadır. Boşluk camını kıran alet gerekir.
+2. **E** ile labirente girilir. Kalbe varınca mühür kırılır, çekirdek madalyon gibi açılır.
+3. Taşırken iki el doludur, kazılmaz; biraz yavaşlanır, yakıt 1,4 kat hızlı biter. Işınlanma geçidinden geçmez. Yakıt biterse çekirdek düştüğü yerde kalır.
+4. Kampta fırının yanındaki ayağa konur. İçindeki çukur, kazılan şeklin üstten görünüşüdür ve her sabah güncellenir.
+5. Işık tohumu, ay yapılana kadar minik dünyanın üstünde bekler.
+
+## Co-op
+Labirente herkes girebilir, ilerleme ortaktır. Çekirdeği bir kişi taşır, bırakırsa başkası alabilir. Minik dünyada oyuncu sayısı kadar robot kazar.
+
+## Yapım sırası
+1. Labirentin kuralları, üretimi ve çözülebilirlik denetimi, testleriyle.
+2. Labirentin görünüşü, sesleri, giriş ve çıkış. Kendi göğüyle başlanır: güneş ve sis bütün dünyaya ortaktır.
+3. Çekirdek odası, açılma, taşıma. Eski kazılarda odanın yerinde makine ya da boşluk olabilir.
+4. Kamptaki minik dünya.
+5. Co-op, kayıt (9. sürüm), hile düğmesi, tur ve hız ölçümü.
