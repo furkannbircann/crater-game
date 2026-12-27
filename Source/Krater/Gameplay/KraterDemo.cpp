@@ -1900,6 +1900,17 @@ void AKraterDemo::PlayCore()
 			Crew.Upgrades.Level[EKraterUpgrade::Bag] = FKraterUpgrades::Top(EKraterUpgrade::Bag, *GetDefault<UKraterTuning>());
 			Next(TEXT("camp"));
 			Digger->GetGround()->Dig({ FVector(9, 0, -57), 4, EKraterLayer::VoidGlass }, true);
+			for (int32 N = 0; N < 26; N++) // a pit as players leave one: a wide one with a shaft in it, and two beside it
+			{
+				const double Turn = N * 2.4, Far = 2.2 * FMath::Sqrt(double(N));
+				Digger->GetGround()->Dig({ FVector(-5 + Far * FMath::Cos(Turn), 3 + Far * FMath::Sin(Turn), -0.32 * (26 - N)), 4, EKraterLayer::VoidGlass });
+				Digger->GetGround()->Dig({ FVector(-5 + Far * FMath::Cos(Turn), 3 + Far * FMath::Sin(Turn), -0.14 * (26 - N)), 4, EKraterLayer::VoidGlass });
+				Digger->GetGround()->Dig({ FVector(-6, 4, -1.5 * N), 3.2f, EKraterLayer::VoidGlass });
+				if (N < 14)
+				{
+					Digger->GetGround()->Dig({ FVector(13, -10 + 0.4 * N, -1.4 * N), 3.5f, EKraterLayer::VoidGlass });
+				}
+			}
 			Put(FVector(900, 0, -5700));
 		}
 		break;
@@ -1969,7 +1980,25 @@ void AKraterDemo::PlayCore()
 			Next(TEXT("stands"));
 		}
 		break;
-	case 6: // as the others see somebody who carries it
+	case 6: // the small world, from nearer than a player's eye
+		if (!Lens)
+		{
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		{
+			const bool bNear = StepTime > 2.6f;
+			Lens->GetCameraComponent()->SetFieldOfView(bNear ? 30 : 50);
+			const FVector From = Seat + (bNear ? FVector(-45, 60, 62) : FVector(25, 62, 62));
+			Lens->SetActorLocationAndRotation(From, (Seat + FVector(0, 0, -8) - From).Rotation());
+		}
+		ShootAt(1.8f, TEXT("small-world"));
+		ShootAt(3.6f, TEXT("small-robot"));
+		ShootAt(4.2f, TEXT("small-robot-2"));
+		if (StepTime > 5) { Check(TEXT("a small robot digs"), Core.GetTiny().IsThere() && Core.CountTinyRobots() == 1); Next(TEXT("small world")); }
+		break;
+	case 7: // as the others see somebody who carries it
 		if (!Actor)
 		{
 			Put(FVector(-900, -1400, 110));
@@ -1977,7 +2006,6 @@ void AKraterDemo::PlayCore()
 			Actor->GetLegs().bRunPhysicsWithNoController = true;
 			Actor->GetLegs().SetDefaultMovementMode();
 			Crew.Core.Take(Actor);
-			Lens = GetWorld()->SpawnActor<ACameraActor>();
 			Lens->GetCameraComponent()->SetFieldOfView(50);
 			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
 			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);

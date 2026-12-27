@@ -984,6 +984,11 @@ AActor* AKraterDigger::GetPlaceInSight() const
 			Best = FMath::Max(Ahead, 0.0);
 		}
 	}
+	const FVector ToCore = AKraterCore::GetSeat() - GetActorLocation(); // whoever looks into the core on its stand asks for nothing beside it
+	if (Crew().Core.State == FKraterCoreWork::Stands && ToCore.Size2D() < GetDefault<UKraterTuning>()->CoreReach * 100 && (ToCore.GetSafeNormal2D() | FRotator(0, Sight.Yaw, 0).Vector()) > Best)
+	{
+		return nullptr;
+	}
 	return Found;
 }
 

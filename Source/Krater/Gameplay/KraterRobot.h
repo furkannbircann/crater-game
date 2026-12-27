@@ -37,6 +37,8 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> Holder;
 	FTransform Handles[2];
+	/** Whether it moves within what it hangs on, at whatever size it has there, and not in the world. Its velocity and the heights are then for a robot of full size. */
+	bool bInside = false;
 	/** How hard the jetpack burns, from 0 to 1. */
 	float Jet = 0;
 	/** How bright its lamp is, from 0 to 1. */

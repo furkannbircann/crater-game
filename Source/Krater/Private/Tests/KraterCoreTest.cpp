@@ -5,6 +5,8 @@
 #include "KraterTestPit.h"
 #include "KraterCore.h"
 #include "KraterCoreWork.h"
+#include "KraterDay.h"
+#include "KraterTinyWork.h"
 #include "KraterMaze.h"
 #include "KraterMovement.h"
 #include "KraterTuning.h"
@@ -159,6 +161,16 @@ bool FKraterCoreCarryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("it stands"), Work.State == EState::Stands && !Digger.IsCarrying());
 	Digger.ServerCore(true);
 	TestFalse(TEXT("for good"), Digger.IsCarrying());
+	Digger.SetActorLocation(AKraterCore::GetSeat() + FVector(-20, 130, 0));
+	const auto LookTo = [&](const FVector& Place)
+	{
+		Digger.GetController()->SetControlRotation((Place - Digger.GetActorLocation()).Rotation());
+		Pit.Run(0.1);
+	};
+	LookTo(AKraterCore::GetSeat());
+	TestTrue(TEXT("who looks into it is offered nothing beside it"), Digger.GetStationInReach(EKraterStation::Charge) && !Digger.GetPlaceInSight());
+	LookTo(Digger.GetStationInReach(EKraterStation::Charge)->GetActorLocation());
+	TestTrue(TEXT("who looks at the charger is"), Digger.GetPlaceInSight() == Digger.GetStationInReach(EKraterStation::Charge));
 	Pit.ForwardErrorMessages(this);
 	return true;
 }
@@ -234,6 +246,138 @@ bool FKraterCoreSaveTest::RunTest(const FString& Parameters)
 	const FKraterCoreWork& Work = Pit.Crew().Core;
 	TestTrue(TEXT("it lies there"), Work.State == EState::Lies && FVector::Dist2D(Work.Place, Place) < 0.1 && Work.Place.Z < -50);
 	TestTrue(TEXT("the seal stays broken"), Pit.Crew().Maze.IsSealBroken() && Pit.Crew().Maze.Seen[2] == 5);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterTinyPitTest, "Krater.Core.TheSmallWorldIsThePlayersPit", KraterTest::Kind)
+bool FKraterTinyPitTest::RunTest(const FString& Parameters)
+{
+	FKraterField Field = KraterTest::MakeGround();
+	FKraterTinyPit Tiny;
+	const auto ReadAll = [&]
+	{
+		Tiny.Begin();
+		int32 Turns = 1;
+		for (; !Tiny.Read(Field, 10); Turns++) {}
+		return Turns;
+	};
+	TestFalse(TEXT("nothing at first"), Tiny.IsThere() || Tiny.IsReading());
+	TestEqual(TEXT("read bit by bit"), ReadAll(), FMath::DivideAndRoundUp(FKraterTinyPit::Side, 10));
+	const FVector2D Hole = FKraterTinyPit::ToTiny(FVector(10, -8, 0));
+	TestTrue(TEXT("flat before anybody digs"), FMath::Abs(Tiny.HeightAt(Hole.X, Hole.Y) - FKraterTinyPit::Level) < 0.5);
+
+	for (double Z = 0; Z > -30; Z -= 2)
+	{
+		Field.Dig({ FVector(10, -8, Z), 4, EKraterLayer::VoidGlass });
+	}
+	Field.Dig({ FVector(-12, 0, -20), 4, EKraterLayer::VoidGlass });
+	Tiny.Begin();
+	Tiny.Read(Field, 10);
+	TestTrue(TEXT("the old one stays until the new one is read"), FMath::Abs(Tiny.HeightAt(Hole.X, Hole.Y) - FKraterTinyPit::Level) < 0.5);
+	ReadAll();
+	TestTrue(TEXT("the shaft is there"), Tiny.RealAt(Hole.X, Hole.Y) < -28 && Tiny.HeightAt(Hole.X, Hole.Y) < FKraterTinyPit::Level - 10);
+	const FVector2D Cave = FKraterTinyPit::ToTiny(FVector(-12, 0, 0)), Other = FKraterTinyPit::ToTiny(FVector(-10, 8, 0));
+	TestTrue(TEXT("a cave is not seen from above"), Tiny.RealAt(Cave.X, Cave.Y) > -1.5);
+	TestTrue(TEXT("nor is there anything where nobody dug"), Tiny.RealAt(Other.X, Other.Y) > -1.5);
+
+	for (double Z = 0; Z > -62; Z -= 2) // as deep as it goes, all along one side
+	{
+		for (double Y = -21; Y <= 21; Y += 3)
+		{
+			Field.Dig({ FVector(21, Y, Z), 3, EKraterLayer::VoidGlass });
+		}
+	}
+	ReadAll();
+	const FKraterChunkMesh Mesh = Tiny.Draw();
+	bool bInside = true, bUp = true;
+	for (const FVector& P : Mesh.Vertices)
+	{
+		bInside &= P.Size() < FKraterTinyPit::Inside + 0.1 && P.Z < -2.8;
+	}
+	for (int32 T = 0; T < Mesh.Triangles.Num(); T += 3)
+	{
+		const FVector& A = Mesh.Vertices[Mesh.Triangles[T]];
+		bUp &= FVector::CrossProduct(Mesh.Vertices[Mesh.Triangles[T + 2]] - A, Mesh.Vertices[Mesh.Triangles[T + 1]] - A).Z > -1e-6;
+	}
+	TestTrue(TEXT("all of it fits in the shell"), bInside);
+	TestTrue(TEXT("and is seen from above"), bUp && Mesh.Triangles.Num() > 10000);
+	TestTrue(TEXT("every vertex has its textures"), Mesh.UVs.Num() == Mesh.Vertices.Num() && Mesh.Grain.Num() == Mesh.Vertices.Num());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterTinyDiggerTest, "Krater.Core.ASmallRobotDigsAllOverThePit", KraterTest::Kind)
+bool FKraterTinyDiggerTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterField Field = KraterTest::MakeGround();
+	for (const FVector& Where : { FVector(10, -8, 0), FVector(-9, 6, 0) })
+	{
+		for (double Z = 0; Z > -30; Z -= 2)
+		{
+			Field.Dig({ Where + FVector(0, 0, Z), 5, EKraterLayer::VoidGlass });
+		}
+	}
+	FKraterTinyPit Tiny;
+	Tiny.Begin();
+	Tiny.Read(Field, FKraterTinyPit::Side);
+	FKraterTinyDigger Robot;
+	FRandomStream Random(7);
+	bool bOver = true, bIn = true, bSmooth = true;
+	int32 Deep = 0, Flies = 0, Digs = 0, Stints = 0;
+	for (int32 N = 0; N < 60 * 60; N++)
+	{
+		const FVector Was = Robot.Place;
+		const bool bDug = Robot.bDigs;
+		Robot.Step(Tiny, Tune, Random, 1 / 60.f);
+		bOver &= Robot.Place.Z >= Tiny.HeightAt(Robot.Place.X, Robot.Place.Y) - 0.01;
+		bIn &= Robot.Place.Size2D() < FKraterTinyPit::Wide * 0.75;
+		bSmooth &= N == 0 || FVector::Dist(Was, Robot.Place) < 2; // centimetres in a frame
+		Deep += Robot.bDigs && Tiny.RealAt(Robot.Place.X, Robot.Place.Y) < -1.5;
+		Digs += Robot.bDigs;
+		Flies += Robot.bFlies;
+		Stints += Robot.bDigs && !bDug;
+	}
+	TestTrue(TEXT("never under the ground"), bOver);
+	TestTrue(TEXT("nor out of the pit"), bIn);
+	TestTrue(TEXT("it does not jump"), bSmooth);
+	TestTrue(FString::Printf(TEXT("it digs where the players did: %d of %d"), Deep, Digs), Digs > 600 && Deep > Digs * 0.7);
+	TestTrue(FString::Printf(TEXT("in many places: %d"), Stints), Stints > 10);
+	TestTrue(TEXT("and flies out of its shafts"), Flies > 60);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterTinyCampTest, "Krater.Core.TheSmallWorldFollowsThePitEveryMorning", KraterTest::Kind)
+bool FKraterTinyCampTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	const auto SetHour = [&](float Hour) { Crew.DayStart = FKraterDay::Until(Hour, Tune) - Crew.GetServerWorldTimeSeconds(); };
+	SetHour(12);
+	Pit.Join();
+	const AKraterCore& Core = CoreOf(Pit);
+	Pit.Run(0.3);
+	TestFalse(TEXT("not before the core is found"), Core.GetTiny().IsThere());
+	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Core.State = EState::Stands;
+	Pit.Run(6);
+	TestTrue(TEXT("there it is"), Core.GetTiny().IsThere() && Core.GetOpen() == 1);
+	TestEqual(TEXT("one robot for one player"), Core.CountTinyRobots(), 1);
+	AKraterDigger& Friend = Pit.Join();
+	Pit.Run(0.2);
+	TestEqual(TEXT("two for two"), Core.CountTinyRobots(), 2);
+	Friend.Destroy();
+	Pit.Run(0.2);
+	TestEqual(TEXT("one again"), Core.CountTinyRobots(), 1);
+
+	Pit.Ground().Dig({ FVector(5, 5, -2), 5, EKraterLayer::VoidGlass });
+	const FVector2D Hole = FKraterTinyPit::ToTiny(FVector(5, 5, 0));
+	Pit.Run(4);
+	TestTrue(TEXT("not at once"), Core.GetTiny().RealAt(Hole.X, Hole.Y) > -2);
+	Crew.DayStart += (Tune.DayMinutes + Tune.NightMinutes) * 60 - FKraterDay::Until(12, Tune) - 1; // just before the next dawn
+	Pit.Run(6);
+	TestTrue(TEXT("in the morning"), Core.GetTiny().RealAt(Hole.X, Hole.Y) < -4);
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

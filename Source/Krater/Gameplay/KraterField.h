@@ -100,6 +100,8 @@ struct FKraterChunkMesh
 	TArray<FVector2D> UVs;
 	/** How loose the ground is at each vertex, from 0 to 1. */
 	TArray<float> Loose;
+	/** Where the grain of the soil lies on each vertex. Empty for the real ground, which is given its grain when it is shown. */
+	TArray<FVector2D> Grain;
 };
 
 /**

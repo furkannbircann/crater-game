@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "KraterTinyWork.h"
 #include "KraterCore.generated.h"
 
 class AKraterDigger;
@@ -10,6 +11,9 @@ class AKraterGround;
 class UKraterSpeaker;
 class UMaterialInterface;
 class UPointLightComponent;
+class UKraterRobot;
+class UKraterTool;
+class UProceduralMeshComponent;
 class USphereComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -42,6 +46,9 @@ public:
 	static FTransform GetHandle(int32 Hand);
 	/** How far it is open, from 0 to 1. */
 	float GetOpen() const { return Open; }
+	/** The small world in it, and the robots that dig there now: as many as there are players. */
+	const FKraterTinyPit& GetTiny() const { return Tiny; }
+	int32 CountTinyRobots() const { return Diggers.Num(); }
 
 protected:
 	virtual void BeginPlay() override;
@@ -54,6 +61,13 @@ private:
 	void Follow(float DeltaSeconds);
 	/** Opens and shuts it, and turns the seal. */
 	void Show(float DeltaSeconds);
+	/** Reads the pit for the small world when it is time to: at first, when the seal breaks and every morning. */
+	void Copy();
+	void AddRobot(int32 Design);
+	/** Lets the small robots dig, while anybody can see them. */
+	void Play(float DeltaSeconds);
+	/** Tells the player of this game something, if they are near enough to see it. */
+	void Tell(const TCHAR* Line) const;
 
 	/** All that moves with the shell. Its own place is the shell's middle. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -79,6 +93,24 @@ private:
 	/** The seal: hoops that turn round it. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Hoops;
+
+	/** The small world, its furnace, and its robots with their shovels. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> Land;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Furnace;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UKraterRobot>> Robots;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UKraterTool>> Shovels;
+	FKraterTinyPit Tiny;
+	TArray<FKraterTinyDigger> Diggers;
+	FRandomStream Random;
+	/** The design that each robot wears, the ground that was read, and what the clock showed a moment ago. */
+	TArray<int32> Worn;
+	int32 Restored = INDEX_NONE;
+	float LastHour = 0;
+	bool bWasBroken = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;

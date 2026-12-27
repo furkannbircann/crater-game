@@ -55,6 +55,10 @@ public:
 	static FLinearColor GetPaint(int32 Layer);
 	/** The colour of the ground with its bands, at a height in metres from the crater floor. */
 	static FLinearColor GetStrata(double Height);
+	/** What the ground is made of. */
+	UMaterialInterface* GetMaterial() const { return GroundMaterial; }
+	/** How often this ground has been put back from a save or from the host's game. */
+	int32 GetRestored() const { return Restored; }
 	UStaticMesh* GetCrystalMesh() const { return CrystalMesh; }
 	UMaterialInterface* GetCrystalPaint(int32 Kind) const { return CrystalPaints[Kind]; }
 	static FLinearColor GetCrystalColour(int32 Kind);
@@ -106,6 +110,7 @@ private:
 
 	FKraterField Field;
 	bool bReady = false;
+	int32 Restored = 0;
 	int32 LastRedrawChunks = 0;
 	double LastRedrawMs = 0;
 };

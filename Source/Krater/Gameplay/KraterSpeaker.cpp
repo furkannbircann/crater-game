@@ -23,7 +23,7 @@ namespace
 		{ TEXT("RealStoneFall"), 1, 2.2f, 0.04f }, { TEXT("MadeStoneCatch"), 1, 2.4f, 0.04f }, { TEXT("MadeStoneCrush"), 1, 1.6f, 0.04f }, { TEXT("MadeOrbitAim"), 1, 2.2f, 0 },
 		{ TEXT("MadeGlassStep"), 8, 0.55f, 0.05f }, { TEXT("MadeMazeTile"), 1, 0.5f, 0.12f }, { TEXT("MadeMazeSwitch"), 1, 1.3f, 0.02f }, { TEXT("MadeMazeDoor"), 1, 1.5f, 0 }, { TEXT("MadeMazeSeal"), 1, 2.f, 0 }, { TEXT("MadeCoreOpen"), 1, 1.8f, 0 }, { TEXT("MadeCoreLift"), 1, 1.4f, 0.03f }, { TEXT("MadeCoreDown"), 1, 1.6f, 0.03f },
 		{ TEXT("MadeDrill"), 1, 2.f }, { TEXT("MadeGateLight"), 1, 1.8f }, { TEXT("MadeDroneFly"), 1, 1.7f }, { TEXT("RealOrbitBeam"), 1, 2.4f }, { TEXT("MadeGrind"), 1, 2.2f }, { TEXT("MadeBore"), 1, 2.6f }, { TEXT("MadeLaser"), 1, 1.8f }, { TEXT("MadeIon"), 1, 2.6f }, { TEXT("MadeGravity"), 1, 2.6f }, { TEXT("MadeSingularity"), 1, 2.9f },
-		{ TEXT("MadeJet"), 1, 2.6f }, { TEXT("MadeWinch"), 1, 2.f }, { TEXT("MadeBelt"), 1, 1.4f }, { TEXT("MadeFuelPump"), 1, 1.5f }, { TEXT("MadeCharger"), 1, 1.8f }, { TEXT("RealMole"), 1, 2.4f }, { TEXT("MadeFire"), 1, 0.9f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("MadeDeep"), 1, 0.9f }, { TEXT("RealNight"), 1, 0.4f }, { TEXT("MadeMazeAir"), 1, 0.3f }, { TEXT("MadeMazeHeart"), 1, 1.4f },
+		{ TEXT("MadeJet"), 1, 2.6f }, { TEXT("MadeWinch"), 1, 2.f }, { TEXT("MadeBelt"), 1, 1.4f }, { TEXT("MadeFuelPump"), 1, 1.5f }, { TEXT("MadeCharger"), 1, 1.8f }, { TEXT("RealMole"), 1, 2.4f }, { TEXT("MadeFire"), 1, 0.9f }, { TEXT("Wind"), 1, 0.45f }, { TEXT("MadeDeep"), 1, 0.9f }, { TEXT("RealNight"), 1, 0.4f }, { TEXT("MadeMazeAir"), 1, 0.3f }, { TEXT("MadeMazeHeart"), 1, 1.4f }, { TEXT("MadeTinyPick"), 1, 0.8f },
 	};
 	static_assert(UE_ARRAY_COUNT(KraterSounds) == int32(EKraterSound::Count));
 }

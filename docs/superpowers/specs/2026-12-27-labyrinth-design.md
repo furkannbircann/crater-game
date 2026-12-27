@@ -34,6 +34,15 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 4. Kampta fırının yanındaki ayağa konur. İçindeki çukur, kazılan şeklin üstten görünüşüdür ve her sabah güncellenir.
 5. Işık tohumu, ay yapılana kadar minik dünyanın üstünde bekler.
 
+## Minik dünya
+- Çukurun üstten yüksekliği 113 x 113 noktada okunur (`FKraterTinyPit`), çekirdeğin kâsesine gerçek toprağın boyasıyla çizilir. Yan tüneller görünmez.
+- Derinlik enine göre yaklaşık 2,3 kat basıktır: yoksa 62 m kâseye sığmaz.
+- Çekirdek bulununca, mühür kırılınca ve her sabah yeniden okunur. İş karelere bölünür, oyun durmaz.
+- Oyuncu sayısı kadar minik robot, oyuncuların seçtiği tasarımla, daha çok kazılmış yerlerde kazar. Yaklaşık 6 cm boyundadır; ölçeğe göre büyüktür, yoksa seçilmez.
+- Kenarda minik ve sönük bir fırın durur.
+- Kapak açılınca "Biri kazıyor.", ayağa konunca "Yavaş." yazar.
+- Ayaktaki çekirdeğe bakana yanındaki şarj istasyonu önerilmez.
+
 ## Co-op
 Labirente herkes girebilir, ilerleme ortaktır. Çekirdeği bir kişi taşır, bırakırsa başkası alabilir. Minik dünyada oyuncu sayısı kadar robot kazar.
 
@@ -41,5 +50,5 @@ Labirente herkes girebilir, ilerleme ortaktır. Çekirdeği bir kişi taşır, b
 1. **Bitti.** Labirentin kuralları, üretimi ve çözülebilirlik denetimi, testleriyle.
 2. **Bitti.** Labirentin görünüşü, sesleri, giriş ve çıkış. Kendi göğü var: güneş ve sis bütün dünyaya ortaktır. Q'nun gösterdiği yol, karoların üstünde altın bir çizgidir. Asıl giriş 3. adımda gelen çekirdektir; hile ekranındaki düğme de kalır.
 3. **Bitti.** Çekirdek odası, açılma, taşıma. Oda, biri 16 m yaklaşınca oyulur; böylece eski kazılarda da vardır. Yeri çukurun ortasıdır; 4,5 m yakınında makine varsa 8 m yana kayar. Altı kazılırsa çekirdek düşer. Ayağa konan çekirdek bir daha alınmaz. Labirentin ilerlemesi ve çekirdeğin yeri kaydedilir: kayıt bunun için şimdiden 9. sürüm oldu. Elde taşınırken kaydedilen çekirdek, açılışta yerde yatar.
-4. Kamptaki minik dünya.
+4. **Bitti.** Kamptaki minik dünya.
 5. Co-op denemesi, hile düğmesi ve hız ölçümü.

@@ -729,6 +729,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 1))
 	float CoreFuel = 1.4f;
 
+	/** The small robots in the core: how tall they are to a real one, how fast they run in metres a second for their size, and how often they strike in a second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0.005, ClampMax = 0.1))
+	float TinySize = 0.034f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0.5))
+	float TinyPace = 5;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0.2))
+	float TinyStrokes = 3;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

@@ -100,8 +100,8 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 		Glass->SetScalarParameterValue(TEXT("Glow"), Lamp);
 		SetMaterial(GlassSlot, Lamp < 1 ? Glass.Get() : nullptr); // at its brightest it is the design's own
 	}
-	Motion.Place = GetComponentLocation();
-	Motion.Yaw = GetComponentRotation().Yaw;
+	Motion.Place = bInside ? GetRelativeLocation() / GetRelativeScale3D().Z : GetComponentLocation();
+	Motion.Yaw = bInside ? GetRelativeRotation().Yaw : GetComponentRotation().Yaw;
 	Gait.Step(Motion, Rest, Height, DeltaSeconds);
 	const FTransform Hangs = Gait.GetHolder(Motion);
 	Holder->SetRelativeTransform(Hangs);

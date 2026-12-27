@@ -184,6 +184,7 @@ void AKraterGround::BeginPlay()
 bool AKraterGround::Restore(const TArray<uint8>& Packed, TConstArrayView<FKraterChange> Since)
 {
 	Field.Reset(*GetDefault<UKraterTuning>());
+	Restored++;
 	const bool bWhole = Field.Unpack(Packed);
 	for (int32 N = 0; bWhole && N < Since.Num(); N++)
 	{

@@ -1,9 +1,9 @@
 """Models the core of the world: a shell that opens like a locket, in two halves, and the stand in the camp that it is carried to.
 
-blender -b --factory-startup -P make_core.py -- <out dir> [look | bake]        MODEL=CoreBowl|CoreLid|CoreStand makes only that one
+blender -b --factory-startup -P make_core.py -- <out dir> [look | bake]        MODEL=CoreShell|CoreLid|CoreStand makes only that one
 
 Metres. Somebody in front of it stands on its -Y side, X is to their right and Z is up. Both halves have the middle of the shell at 0, and
-the hinge is behind it; the ground under the stand is at 0. KraterCore.cpp has these places too: the hinge, and how high the stand holds the shell.
+the hinge is behind it; the ground under the stand is at 0. The bowl is empty: the game puts the small world in. KraterCore.cpp has these places too: the hinge, and how high the stand holds the shell.
 """
 import math
 import os
@@ -84,14 +84,6 @@ def bowl_light(material):
     return part.build()
 
 
-def bowl_sand(material):
-    """The ground inside, with a crater in it."""
-    part = Big("Sand", material)
-    r = SHELL - WALL - 0.002
-    part.grid(standing([(-0.060, 0.0001), (-0.060, 0.120), (-0.030, 0.165), (-0.026, 0.200), (-0.040, 0.240), (-0.034, r)], (0, 0, 0), 72, 0.004), 0.0, ring=True)
-    return part.build()
-
-
 def lid_gold(material):
     part = Big("Gold", material)
     rim(part, 1)
@@ -151,11 +143,10 @@ def stand_light(material):
 
 PAINTS = COATS | {
     "glass": lambda: painted("Shell", (0.035, 0.014, 0.075), gloss=0.10, soil=0.04, chipped=0.15),
-    "gold": lambda: metal("Gold", (0.83, 0.47, 0.13), (0.20, 0.36), soil=0.05),
-    "sand": lambda: painted("Sand", (0.42, 0.13, 0.045), gloss=0.60, soil=0.04, chipped=0.15)}
+    "gold": lambda: metal("Gold", (0.83, 0.47, 0.13), (0.20, 0.36), soil=0.05)}
 WARM = (1.0, 0.66, 0.26)
 MODELS = {
-    "CoreBowl": (((glass(-1), "glass"), (bowl_gold, "gold"), (bowl_steel, "steel"), (bowl_sand, "sand")), ((bowl_light, ("M_CoreLight", WARM, 5.0)),), 1 / 2, 1024, 0.40,
+    "CoreShell": (((glass(-1), "glass"), (bowl_gold, "gold"), (bowl_steel, "steel")), ((bowl_light, ("M_CoreLight", WARM, 5.0)),), 1 / 2, 1024, 0.40,
         (("bowl_front", (0.9, -1.3, 1.25), (0, 0, 0.36), 50), ("bowl_low", (-1.0, 1.3, 0.55), (0, 0, 0.34), 50))),
     "CoreLid": (((glass(1), "glass"), (lid_gold, "gold")), ((lid_light, ("M_CoreLight", WARM, 5.0)),), 1 / 2, 1024, 0.10,
         (("lid_front", (0.9, -1.3, 1.0), (0, 0, 0.24), 50), ("lid_back", (-0.9, 1.3, 0.8), (0, 0, 0.24), 50))),
