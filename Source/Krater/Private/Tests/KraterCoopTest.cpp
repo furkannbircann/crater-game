@@ -1497,8 +1497,9 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	/** The friend's game itself, which goes on while its levels come and go, and the way back to the host's. */
 	UGameInstance* Life = nullptr;
-	FString Address, Name;
-	UWorld* Left = nullptr;
+	FString Address, Name, LastTold;
+	/** Weak, as a new level can get the very address of the old one, and would then be taken for it. */
+	TWeakObjectPtr<UWorld> Left;
 
 	/** The friend has 40 kilos and stands somewhere else than at the start. */
 	void GiveFriend()
@@ -1545,9 +1546,19 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	}
 
 	/** Whether the friend has a body in another level than the last one, and that is the host's. */
-	bool HasNewBody(FGame& Friend) const
+	bool HasNewBody(FGame& Friend)
 	{
 		Friend.World = Life->GetWorld();
+		if (Friend.World)
+		{
+			// Once in some twenty runs the body did not come (2026-12-27), and nothing told why: this does
+			const FString Now = FString::Printf(TEXT("old level %d, line %d, crew %d, body %d, own body %d"), Friend.World == Left, Friend.World->GetNetDriver() != nullptr, Friend.World->GetGameState() != nullptr, Friend.World->GetFirstPlayerController() && Friend.World->GetFirstPlayerController()->GetPawn(), Friend.Digger() != nullptr);
+			if (Now != LastTold)
+			{
+				UE_LOG(LogTemp, Display, TEXT("KraterTest: the friend has: %s"), *Now);
+				LastTold = Now;
+			}
+		}
 		return Friend.World && Friend.World != Left && Friend.World->GetNetDriver() && Friend.World->GetGameState() && Friend.Digger();
 	}
 
@@ -1790,14 +1801,14 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Left = Life->GetWorld();
 			FOnlineSessionSearchResult Found;
 			Found.Session = *Online::GetSessionInterface(HostLife->GetWorld(), TEXT("NULL"))->GetNamedSession(NAME_GameSession);
-			Online::GetSessionInterface(Left, TEXT("NULL"))->TriggerOnSessionUserInviteAcceptedDelegates(true, 0, nullptr, Found);
+			Online::GetSessionInterface(Left.Get(), TEXT("NULL"))->TriggerOnSessionUserInviteAcceptedDelegates(true, 0, nullptr, Found);
 		})
 		.UntilClient(TEXT("The friend is there"), 0, [this](FGame& Friend) { return HasNewBody(Friend); });
 		ThenTheyGoOn();
 		Network.ThenClient(TEXT("The friend goes home"), 0, [this](FGame& Friend)
 		{
 			Left = Friend.World;
-			ASSERT_THAT(IsNotNull(Online::GetSessionInterface(Left, TEXT("NULL"))->GetNamedSession(NAME_GameSession)));
+			ASSERT_THAT(IsNotNull(Online::GetSessionInterface(Left.Get(), TEXT("NULL"))->GetNamedSession(NAME_GameSession)));
 			PartyOf(Life).GoHome();
 		});
 		UntilTheyAreAlone().ThenClient(TEXT("And can be invited again"), 0, [this](FGame& Friend)
@@ -1813,7 +1824,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			Follow(Friend);
 			PartyOf(Life).Use(TEXT("NULL"));
-			Online::GetSessionInterface(Left, TEXT("NULL"))->TriggerOnSessionUserInviteAcceptedDelegates(false, 0, nullptr, FOnlineSessionSearchResult());
+			Online::GetSessionInterface(Left.Get(), TEXT("NULL"))->TriggerOnSessionUserInviteAcceptedDelegates(false, 0, nullptr, FOnlineSessionSearchResult());
 			ASSERT_THAT(IsTrue(Friend.Digger()->GetNotice() == TEXT("Davet açılamadı: oyun kapanmış ya da sürümleriniz farklı")));
 			ASSERT_THAT(IsTrue(Life->GetWorld() == Left, TEXT("they stay where they are")));
 		});
@@ -1822,7 +1833,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	/** The friend's line to the host. */
 	TWeakObjectPtr<UNetConnection> Joint;
 	UGameInstance* HostLife = nullptr;
-	UWorld* HostLeft = nullptr;
+	TWeakObjectPtr<UWorld> HostLeft;
 
 	TEST_METHOD(TheHostWalksInTheFriendsGameToo)
 	{

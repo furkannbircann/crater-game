@@ -96,6 +96,71 @@ void FKraterSketch::Show(AActor* Owner, bool bCanStand, const FKraterField& Fiel
 	}
 }
 
+namespace
+{
+	/** Makes a mesh of its description, for this run of the game alone. */
+	UStaticMesh* MakeMesh(UObject* Owner, const FMeshDescription& Description)
+	{
+		UStaticMesh* Mesh = NewObject<UStaticMesh>(Owner);
+		Mesh->GetStaticMaterials().Add(FStaticMaterial());
+		UStaticMesh::FBuildMeshDescriptionsParams Params;
+		Params.bFastBuild = true;
+		Params.bMarkPackageDirty = false;
+		Params.bCommitMeshDescription = false;
+		Mesh->BuildFromMeshDescriptions({ &Description }, Params);
+		return Mesh;
+	}
+}
+
+UStaticMesh* UKraterShapes::MakeArc(UObject* Owner, double Inner, double Outer, double Turn, double Low, double High, int32 Steps)
+{
+	FMeshDescription Description;
+	FStaticMeshAttributes Attributes(Description);
+	Attributes.Register();
+	const FPolygonGroupID Group = Description.CreatePolygonGroup();
+	struct FCorner { FVector Place, Out; FVector2f Sheet; };
+	const auto Face = [&](const FCorner& A, const FCorner& B, const FCorner& C, const FCorner& D) // four corners that go round it, either way
+	{
+		const bool bTurned = (FVector::CrossProduct(C.Place - A.Place, B.Place - A.Place) | A.Out) < 0;
+		const FCorner* Corners[2][3] = { { &A, bTurned ? &C : &B, bTurned ? &B : &C }, { &A, bTurned ? &D : &C, bTurned ? &C : &D } };
+		for (const auto& Half : Corners)
+		{
+			FVertexInstanceID Made[3];
+			for (int32 N = 0; N < 3; N++)
+			{
+				const FVertexID Vertex = Description.CreateVertex();
+				Attributes.GetVertexPositions()[Vertex] = FVector3f(Half[N]->Place * 100);
+				Made[N] = Description.CreateVertexInstance(Vertex);
+				Attributes.GetVertexInstanceNormals()[Made[N]] = FVector3f(Half[N]->Out);
+				Attributes.GetVertexInstanceTangents()[Made[N]] = FVector3f((B.Place - A.Place).GetSafeNormal());
+				Attributes.GetVertexInstanceBinormalSigns()[Made[N]] = 1;
+				Attributes.GetVertexInstanceUVs().Set(Made[N], 0, Half[N]->Sheet);
+			}
+			Description.CreateTriangle(Group, Made);
+		}
+	};
+	const auto At = [](double Angle, double Radius, double Height) { return FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, Height); };
+	const double Middle = (Inner + Outer) / 2, Wide = Outer - Inner, Tall = High - Low;
+	for (int32 N = 0; N < Steps; N++)
+	{
+		const double A = Turn * N / Steps, B = Turn * (N + 1) / Steps;
+		for (const double Side : { 1.0, -1.0 })
+		{
+			const double R = Side > 0 ? Outer : Inner, Z = Side > 0 ? High : Low;
+			Face({ At(A, R, Low), At(A, Side, 0), FVector2f(A * R, 0) }, { At(B, R, Low), At(B, Side, 0), FVector2f(B * R, 0) }, { At(B, R, High), At(B, Side, 0), FVector2f(B * R, Tall) }, { At(A, R, High), At(A, Side, 0), FVector2f(A * R, Tall) });
+			const FVector Out(0, 0, Side);
+			Face({ At(A, Inner, Z), Out, FVector2f(A * Middle, 0) }, { At(B, Inner, Z), Out, FVector2f(B * Middle, 0) }, { At(B, Outer, Z), Out, FVector2f(B * Middle, Wide) }, { At(A, Outer, Z), Out, FVector2f(A * Middle, Wide) });
+		}
+	}
+	for (const double Side : { -1.0, 1.0 })
+	{
+		const double Angle = Side < 0 ? 0 : Turn;
+		const FVector Out = At(Angle + UE_DOUBLE_HALF_PI, Side, 0);
+		Face({ At(Angle, Inner, Low), Out, FVector2f(0, 0) }, { At(Angle, Outer, Low), Out, FVector2f(Wide, 0) }, { At(Angle, Outer, High), Out, FVector2f(Wide, Tall) }, { At(Angle, Inner, High), Out, FVector2f(0, Tall) });
+	}
+	return MakeMesh(Owner, Description);
+}
+
 UStaticMesh* UKraterShapes::MakeCrystal(UObject* Owner)
 {
 	struct FSpike { FRotator Lean; double Length, Width; };
@@ -145,12 +210,5 @@ UStaticMesh* UKraterShapes::MakeCrystal(UObject* Owner)
 		}
 	}
 
-	UStaticMesh* Mesh = NewObject<UStaticMesh>(Owner);
-	Mesh->GetStaticMaterials().Add(FStaticMaterial());
-	UStaticMesh::FBuildMeshDescriptionsParams Params;
-	Params.bFastBuild = true;
-	Params.bMarkPackageDirty = false;
-	Params.bCommitMeshDescription = false;
-	Mesh->BuildFromMeshDescriptions({ &Description }, Params);
-	return Mesh;
+	return MakeMesh(Owner, Description);
 }

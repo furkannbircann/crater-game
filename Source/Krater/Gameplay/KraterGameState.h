@@ -5,6 +5,7 @@
 #include "KraterBeltWork.h"
 #include "KraterDay.h"
 #include "KraterGateWork.h"
+#include "KraterMazeWork.h"
 #include "KraterGear.h"
 #include "KraterStock.h"
 #include "KraterTuning.h"
@@ -39,7 +40,9 @@ namespace EKraterCheat
 		Money, Bag, Fuel, Tool, Speed, Toggles,
 		GiveMoney = Toggles, OpenLocks, GiveMachines, RaiseLevels, SkipHours, StartOver, GoBack,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
-		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass, Count
+		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
+		/** Into the star labyrinth, and on where the crew left it. */
+		Maze, Count
 	};
 }
 
@@ -124,6 +127,9 @@ public:
 	/** What the gate has stored. It fills up only while the gate stands. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterGateWork Gate;
+	/** How far the crew is in the star labyrinth. */
+	UPROPERTY(Replicated)
+	FKraterMazeWork Maze;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground, the lines through it and the light of the gate, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground, the lines through it the light of the gate, and the glass, light walls and sky of the star labyrinth, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -31,9 +31,10 @@ struct FNoise
 """
 
 
-def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, laid=(), **settings):
+def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, laid=(), glass=None, sheet=False, **settings):
     """each: numbers that every instance has of its own. skin: a colour and a normal texture. lit: shaded by the lights of the place.
     bumps: code that gives a direction on the sheet, for a surface whose colour code gives its roughness as well.
+    glass: a roughness. The colour code is what shines out of a dark surface as smooth as that. sheet: the code knows the place on the sheet (U).
     laid: a colour and a normal texture that the game gives it, on the first and the second sheet of a mesh. Its code also knows the place
     (P), the colour of the corners (C) and how far the eye is (Far)."""
     path = f"{PLACE}/{name}"
@@ -84,7 +85,7 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         nodes["P"] = edit.create_material_expression(m, unreal.MaterialExpressionLocalPosition, -900, 300)
         nodes["C"] = edit.create_material_expression(m, unreal.MaterialExpressionVertexColor, -900, 400)
         nodes["Far"] = edit.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -900, 1900)
-    elif bumps:
+    elif bumps or (sheet and "U" not in nodes):
         nodes["U"] = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 1300)
     if skin:
         for n, (key, texture) in enumerate(zip(("Skin", "Bumps"), skin)):
@@ -131,7 +132,12 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
     for channel, on in zip("rgba", (True, True, True, False)):
         light.set_editor_property(channel, on)
     edit.connect_material_expressions(shade, "", light, "")
-    assert edit.connect_material_property(light, "", unreal.MaterialProperty.MP_BASE_COLOR if lit else unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    assert edit.connect_material_property(light, "", unreal.MaterialProperty.MP_BASE_COLOR if lit and glass is None else unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    if glass is not None:
+        for n, (value, what) in enumerate(((0.012, unreal.MaterialProperty.MP_BASE_COLOR), (glass, unreal.MaterialProperty.MP_ROUGHNESS))):
+            plain = edit.create_material_expression(m, unreal.MaterialExpressionConstant, -150, 500 + n * 100)
+            plain.set_editor_property("r", value)
+            assert edit.connect_material_property(plain, "", what)
     if blend != unreal.BlendMode.BLEND_OPAQUE:
         cover = edit.create_material_expression(m, unreal.MaterialExpressionComponentMask, -150, 350)
         for channel, on in zip("rgba", (False, False, False, True)):
@@ -203,7 +209,7 @@ return float4((Tint.rgb + float3(R, G, B)) * clamp(dot(Skin.rgb, float3(0.3, 0.6
 """, {"Tint": (0, 0, 0, 1)}, {"Long": 0.0}, lit=True, each=("R", "G", "B"),
          skin=("/Game/Krater/Machines/T_SoilClod_Color", "/Game/Krater/Machines/T_SoilClod_Normal"))
 # The night sky on the inside of a ball round the world: three sizes of stars and a band of far ones. Each star keeps clear of the edge of its own square.
-material("M_Stars", unreal.BlendMode.BLEND_ADDITIVE, NOISE + """
+STARS = NOISE + """
 float3 d = normalize(P), a = abs(d);
 float2 q;
 float face;
@@ -237,7 +243,8 @@ for (int k = 0; k < 3; k++)
 	}
 }
 return float4(light * smoothstep(-0.01, 0.22, -V.z) * Show, 1);
-""", {}, {"Long": 0.0, "Show": 1.0, "Band": 0.6, "Size": 1.0}, True, two_sided=True, use_translucency_vertex_fog=False)
+"""
+material("M_Stars", unreal.BlendMode.BLEND_ADDITIVE, STARS, {}, {"Long": 0.0, "Show": 1.0, "Band": 0.6, "Size": 1.0}, True, two_sided=True, use_translucency_vertex_fog=False)
 # The belt's rubber, as metres along it and across. Run is how far it has gone: everything on it comes round again after 16 metres.
 BELT = """
 struct FBelt
@@ -342,3 +349,52 @@ return float4(light * Bright * inside, saturate(inside * (0.82 + 0.18 * arms)));
 
 # A line that is seen through the ground: the tunnels of a mole, and the one it would dig.
 material("M_Through", unreal.BlendMode.BLEND_TRANSLUCENT, "return float4(Colour.rgb * (0.55 + 0.45 * f), Cover);", {"Colour": (0.1, 1.0, 0.6, 1)}, {"Long": 0.0, "Cover": 0.6}, disable_depth_test=True)
+
+# The star labyrinth. Its sky: stars to all sides, below too, and clouds of far light. It is made of the night sky, which has none under the horizon.
+SPACE = STARS.replace("light * smoothstep(-0.01, 0.22, -V.z) * Show", "light + far")
+assert SPACE != STARS
+SPACE = SPACE.replace("return float4(", """
+float c = Noise.Cloud(float2(d.x * 1.7 - d.z * 2.1 + 5, d.y * 1.9 + d.z * 1.4 + 3)), e = Noise.Cloud(float2(d.y * 2.6 + d.z * 1.1 + 12, d.x * 2.2 - d.y * 1.3 + 7));
+float3 far = lerp(float3(0.030, 0.012, 0.085), float3(0.010, 0.040, 0.095), smoothstep(0.35, 0.65, e)) * smoothstep(0.34, 0.80, c) * Clouds;
+return float4(""")
+material("M_Space", unreal.BlendMode.BLEND_ADDITIVE, SPACE, {}, {"Long": 0.0, "Band": 0.9, "Size": 1.0, "Clouds": 1.0}, True, two_sided=True, use_translucency_vertex_fog=False)
+# Its floor: dark glass with a line of light round every cell. One that was walked on stays lit, and light runs along the way that is shown. Size is how long and wide a cell is, in metres.
+material("M_MazeFloor", unreal.BlendMode.BLEND_OPAQUE, """
+float2 rim = min(U, Size.xy - U);
+float side = min(rim.x, rim.y);
+float inner = smoothstep(0.075, 0.09, side) * smoothstep(0.125, 0.11, side);
+float2 mid = abs(U - Size.xy * 0.5);
+float spark = smoothstep(0.10, 0.02, max(mid.x, mid.y));
+float glow = Lit * (0.10 + 0.22 * exp(-side * 3.2) + 0.5 * spark);
+float3 light = Colour.rgb * (inner * lerp(0.35, 1.7, Lit) + glow + 0.006);
+float run = Way > 0.5 ? Guide * (0.25 + 1.6 * pow(0.5 + 0.5 * sin(Way * 0.9 - T * 7), 6)) : 0;
+light += float3(1, 0.93, 0.72) * run * smoothstep(0.12, 0.30, side) * (0.35 + 0.65 * smoothstep(0.55, 0.0, mid.y));
+return float4(light, 1);
+""", {"Colour": (0.6, 0.4, 0.2, 1), "Size": (5, 2.2, 0, 0)}, {"Long": 0.0, "Guide": 0.0}, True, lit=True, each=("Lit", "Way"), glass=0.16, sheet=True)
+# Its walls, which can be seen through. Kind: 0 plain, 1 turquoise with bars that stand, 2 pink with a lattice, 3 the door. Shut goes to 0 as one opens: only its line on the floor is left then.
+material("M_MazeWall", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, """
+float h = P.z * 0.01, x = U.x;
+float top = smoothstep(2.30, 2.36, h), foot = smoothstep(0.10, 0.02, h);
+float s = 0, cover = 0;
+if (Kind < 0.5)
+{
+	s = 0.045 + 0.10 * smoothstep(1.1, 0, h) + top * 1.5 + foot * 0.6;
+	cover = 0.30 + 0.45 * smoothstep(1.25, 0.2, h) + top;
+}
+else
+{
+	float here = Shut * 2.6 - h;
+	float up = smoothstep(-0.02, 0.10, here), edge = exp(-pow((here - 0.03) / 0.06, 2)) * step(0.02, Shut) * step(Shut, 0.98);
+	float bars = smoothstep(0.42, 0.30, abs(frac(x * 3.2) - 0.5) * 2) * (0.75 + 0.25 * sin(h * 5 - T * 3));
+	float2 g = abs(frac(float2(x + h, x - h) * 1.25 + T * 0.05) - 0.5) * 2;
+	float net = max(smoothstep(0.72, 0.86, g.x), smoothstep(0.72, 0.86, g.y));
+	float veil = 0.55 + 0.45 * sin(h * 7 + sin(x * 5 + T) * 1.2 - T * 2);
+	float form = Kind < 1.5 ? bars : Kind < 2.5 ? net : veil * 0.7;
+	s = up * (0.16 + 1.25 * form + top) + edge * 3;
+	cover = up * (0.30 + 0.45 * form);
+	float dash = Kind < 1.5 ? step(frac(x * 3.2), 0.5) : Kind < 2.5 ? step(frac(x * 1.25), 0.82) : 0;
+	s += foot * dash * 0.8;
+	cover += foot * dash * 0.4;
+}
+return float4(Colour.rgb * s, saturate(cover));
+""", {"Colour": (0.6, 0.4, 0.2, 1)}, {"Long": 0.0, "Kind": 0.0, "Shut": 1.0}, True, sheet=True)

@@ -7,6 +7,7 @@
 #include "KraterMoleWork.h"
 #include "KraterOptions.h"
 #include "KraterStationWork.h"
+#include "KraterMazeShape.h"
 #include "KraterDigger.generated.h"
 
 class AKraterBench;
@@ -20,6 +21,7 @@ class AKraterGround;
 class AKraterHoist;
 class AKraterLaser;
 class AKraterMachine;
+class AKraterMaze;
 class AKraterMole;
 class AKraterNest;
 class AKraterRig;
@@ -44,6 +46,10 @@ struct FInputActionValue;
 
 /** The screens a player can be at. The last four have no place of their own and open wherever the player is: the cheats, the friends, the start menu, and the one that Escape opens. */
 enum class EKraterShop : uint8 { None, Bench, Machines, Gear, Cheats, Friends, Front, Menu };
+
+/** What a player asks of the star labyrinth: in, out, and back to the start of the ring they are in. */
+UENUM()
+enum class EKraterMazeWish : uint8 { Enter, Leave, Restart };
 
 /** A stroke of a tool into the ground, as the others are shown it. */
 USTRUCT()
@@ -144,6 +150,22 @@ public:
 	/** That it digs to a place in the field's metres. */
 	UFUNCTION(Server, Reliable)
 	void ServerSend(AKraterMole* Mole, FVector_NetQuantize100 Target);
+	UFUNCTION(Server, Reliable)
+	void ServerMaze(EKraterMazeWish Wish);
+	/** The switch in a cell of a ring of the star labyrinth. */
+	UFUNCTION(Server, Reliable)
+	void ServerPress(int32 Ring, int32 Cell);
+	/** Whether this player is in the star labyrinth: nothing burns there, and nothing can be dug or built. */
+	bool IsInMaze() const;
+	const AKraterMaze* GetMaze() const { return Maze; }
+	/** The switch that the E key would press, by its cell. */
+	TOptional<FKraterMazeShape::FSpot> GetSwitchInReach() const;
+	/** Whether the E key leads out: at the start of a ring, and under the heart. */
+	bool IsAtMazeExit() const;
+	/** Puts the player at the start of a ring of the star labyrinth, or under the heart. Only for the host's game. */
+	void GoToRing(int32 Ring);
+	/** Where a dig that is saved now has the player go on: the place they came into the star labyrinth from, while they are in it. Only for the host's game. */
+	FTransform GetSpotToKeep() const;
 	UKraterMovement& GetLegs() const;
 	const UKraterTool& GetTool() const { return *Tool; }
 	/** What the others see. It has no model in the game of its own player. */
@@ -268,6 +290,9 @@ private:
 	/** Tells the player whose hands these are something, from the host's game. */
 	UFUNCTION(Client, Reliable)
 	void ClientTell(const FString& Line, bool bBad);
+	/** This player has just gone into the star labyrinth, or out of it. */
+	UFUNCTION(Client, Reliable)
+	void ClientDazzle();
 	/** Lets everybody hear an EKraterSound where these hands are. */
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlay(uint8 Sound, float Loudness, float Pitch);
@@ -363,6 +388,8 @@ private:
 	TObjectPtr<AKraterVendor> Vendor;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGearShop> GearShop;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterMaze> Maze;
 	/** By their EKraterStation. */
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterStation> Stations[EKraterStation::Count];
@@ -410,6 +437,9 @@ private:
 	/** The crystal that was told of last, by its place in the field's list. */
 	int32 LastCrystal = INDEX_NONE;
 	int32 LastStamps = 0;
+
+	/** Where the player came into the star labyrinth from, and looked. Only in the host's game. */
+	TOptional<FTransform> CameFrom;
 
 	float LumpTime = 0;
 	float Shaken = 0;

@@ -1,5 +1,7 @@
 #include "KraterSky.h"
 #include "KraterGameState.h"
+#include "KraterMazeShape.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
@@ -8,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -81,6 +84,16 @@ void AKraterSky::BeginPlay()
 void AKraterSky::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const bool bAway = Eyes && FKraterMazeShape::Holds(Eyes->GetCameraLocation()); // the star labyrinth has a sky of its own, and there is only one sun, air and haze for the whole world
+	if (RootComponent->GetVisibleFlag() == bAway)
+	{
+		RootComponent->SetVisibility(!bAway, true);
+	}
+	if (bAway)
+	{
+		return;
+	}
 	const FKraterDay Day = GetWorld()->GetGameStateChecked<AKraterGameState>()->GetDay();
 	Sun->SetVisibility(Day.Height > -9); // it lights the air for a while after it has set
 	Sun->SetRelativeRotation(FRotator(-Day.Height, Day.Heading, 0));

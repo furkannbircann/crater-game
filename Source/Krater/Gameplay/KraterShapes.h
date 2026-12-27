@@ -63,6 +63,9 @@ public:
 	/** A lit material of one colour that can shine by itself, and be seen through. */
 	static UMaterialInterface* Paint(UObject* Owner, const FColor& Colour, float Glow, float Roughness, float Opacity = 1);
 
+	/** A piece of a ring round the middle, in metres: from one radius to another, through a turn in radians from X on, and from one height to another. Its sheet is in metres too: along the ring and across it, or up its sides. */
+	static UStaticMesh* MakeArc(UObject* Owner, double Inner, double Outer, double Turn, double Low, double High, int32 Steps = 8);
+
 	/** A bunch of pointed crystals, about a metre across. */
 	static UStaticMesh* MakeCrystal(UObject* Owner);
 

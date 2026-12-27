@@ -11,6 +11,7 @@
 #include "KraterBore.h"
 #include "KraterHoist.h"
 #include "KraterLaser.h"
+#include "KraterMaze.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterParty.h"
@@ -360,6 +361,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSky")))
 	{
 		PlaySky();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMaze")))
+	{
+		PlayMaze();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterWork")))
@@ -1725,6 +1731,135 @@ void AKraterDemo::PlaySky()
 		{
 			Check(TEXT("taken down from the edge"), !Laser && Crew.Stock.Held[EKraterMachine::Laser] == 1);
 			Next(TEXT("taken down"));
+			Step = Over;
+		}
+		break;
+	default:
+		Step = Over;
+	}
+}
+
+void AKraterDemo::PlayMaze()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const FKraterMazeWork& Work = GetWorld()->GetGameStateChecked<AKraterGameState>()->Maze;
+	const AKraterMaze& Maze = *Digger->GetMaze();
+	const FKraterMazeShape& Shape = Maze.GetShape();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (FKraterMazeShape::ToWorld(Place) - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, FMath::ClampAngle(View.Pitch, -40, 40));
+	};
+	const auto Film = [this](const FVector& From, const FVector& To)
+	{
+		Lens->SetActorLocationAndRotation(FKraterMazeShape::ToWorld(From), (To - From).Rotation());
+	};
+	constexpr int32 First = 3, Heart = First + FKraterMaze::Rings;
+	const TOptional<FKraterMazeShape::FSpot> Spot = Maze.Find(Digger->GetActorLocation());
+	if (Step >= First && Step < Heart) // a ring
+	{
+		const int32 Ring = Step - First;
+		const FKraterMazeRing& Mine = Maze.GetMaze().Ring[Ring];
+		const FString Name = FString::Printf(TEXT("ring-%d"), Ring + 1);
+		if (StepTime < 1.6f)
+		{
+			LookAt(FVector(0, 0, 0));
+			ShootAt(1.2f, *(Name + TEXT("-heart")));
+			return;
+		}
+		if (!Spot || Spot->Ring > Ring)
+		{
+			Digger->SetRunning(false);
+			Check(*FString::Printf(TEXT("through ring %d"), Ring + 1), Work.Done == Ring + 1);
+			Poured = 0;
+			Next(*Name);
+			return;
+		}
+		const TOptional<FKraterMazeWay> Way = Mine.FindWay(Spot->Cell, Work.IsFlipped(Ring));
+		if (!Way || StepTime > 90)
+		{
+			Check(TEXT("there is a way on"), false);
+			Step = Over;
+			return;
+		}
+		if (Way->Next.Num() == 1 && Spot->Cell != Mine.Door) // a switch
+		{
+			Digger->SetRunning(false);
+			LookAt(Shape.GetSwitch(*Spot) + FVector(0, 0, 1.1));
+			if (Poured == 0 && !Digger->GetSwitchInReach())
+			{
+				Walk(Maze.GetSwitch(*Spot));
+				return;
+			}
+			Poured = Poured > 0 ? Poured : StepTime;
+			ShootAt(Poured + 0.35f, *(Name + TEXT("-switch")));
+			Hold(EKeys::E, StepTime > Poured + 0.6f && StepTime < Poured + 0.8f);
+			if (StepTime > Poured + 3) { Check(TEXT("the switch is pressed"), false); Step = Over; }
+			return;
+		}
+		Hold(EKeys::E, false);
+		if (Poured > 0 && StepTime > Poured + 0.75f) { Poured = 0; }
+		FVector To = Shape.GetCell({ Ring, Way->Next.Num() > 1 ? Way->Next[1] : Spot->Cell });
+		if (Spot->Cell == Mine.Door)
+		{
+			const double Turn = Shape.GetDoorTurn(Ring), Edge = Shape.GetEdge(Ring, 2);
+			const FVector Before = FKraterMazeShape::At(Turn, Edge + 0.8, Shape.GetFloor(Ring));
+			const FVector Is = FKraterMazeShape::FromWorld(Digger->GetActorLocation());
+			To = FMath::Abs(FMath::FindDeltaAngleRadians(Turn, FMath::Atan2(Is.Y, Is.X))) * Edge > 0.35 ? Before : FKraterMazeShape::At(Turn, Edge - 1.1, Shape.GetFloor(Ring + 1));
+		}
+		Digger->SetRunning(true);
+		LookAt(To + FVector(0, 0, 1.1));
+		Walk(FKraterMazeShape::ToWorld(To));
+		ShootAt(3.4f, *(Name + TEXT("-lane")));
+		return;
+	}
+	switch (Step)
+	{
+	case 0: // beside the pit, with time for the shaders
+		Look(90, -10);
+		if (StepTime > 5) { Next(TEXT("camp")); }
+		break;
+	case 1:
+		if (Pressed == 0)
+		{
+			Pressed = 1;
+			Shaft = Digger->GetActorLocation();
+#if UE_WITH_CHEAT_MANAGER // not in a shipping build
+			Check(TEXT("the cheat leads in"), CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Maze) && Digger->IsInMaze());
+#endif
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+		}
+		ShootAt(4, TEXT("start"));
+		if (StepTime > 5) { Next(TEXT("in")); }
+		break;
+	case 2: // the way
+		LookAt(Shape.GetCell({ 0, Maze.GetMaze().Ring[0].FindWay(Maze.GetMaze().Ring[0].Start, false)->Next[1] }));
+		Hold(EKeys::Q, StepTime > 0.3f && StepTime < 0.5f);
+		ShootAt(1.2f, TEXT("way"));
+		if (StepTime > 2) { Check(TEXT("the way is shown"), Maze.GetWait() > 0); Next(TEXT("way")); }
+		break;
+	case Heart: // it comes down
+		LookAt(Shape.GetFloor(FKraterMaze::Rings) * FVector::UpVector + FVector(0, 0, StepTime < 5 ? 9 - StepTime : 1.7));
+		ShootAt(1, TEXT("seal"));
+		ShootAt(6.5f, TEXT("heart"));
+		if (StepTime > 7.5f) { Check(TEXT("the seal is broken"), Work.IsSealBroken() && Digger->IsAtMazeExit()); Next(TEXT("heart")); }
+		break;
+	case Heart + 1: // all of it, from outside
+		GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		if (StepTime < 2) { Film(FVector(-37, -14, 21), FVector(0, 0, -4)); }
+		else { Film(FVector(6, -7, 3), FVector(0, 0, -6)); }
+		ShootAt(1.8f, TEXT("whole"));
+		ShootAt(3.5f, TEXT("middle"));
+		if (StepTime > 4) { GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger); Next(TEXT("from outside")); }
+		break;
+	case Heart + 2: // and out
+		Look(90, -10);
+		Hold(EKeys::E, StepTime > 0.5f && StepTime < 0.7f);
+		ShootAt(3, TEXT("out"));
+		if (StepTime > 3.6f)
+		{
+			Check(TEXT("out where it went in"), !Digger->IsInMaze() && FVector::Dist2D(Digger->GetActorLocation(), Shaft) < 60);
+			Next(TEXT("out"));
 			Step = Over;
 		}
 		break;

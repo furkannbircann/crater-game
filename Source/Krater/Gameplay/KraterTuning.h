@@ -680,6 +680,27 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth")
 	int32 MazeSeed = 1;
 
+	/** Metres: how wide a lane is, how far each ring lies under the one round it, and how far the round floor under the heart goes from its middle. */
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth", meta = (ClampMin = 1.6))
+	float MazeLane = 2.2f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth", meta = (ClampMin = 0.5))
+	float MazeDrop = 1.6f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth", meta = (ClampMin = 2))
+	float MazeCore = 3.4f;
+
+	/** Metres from which a switch can be pressed. */
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth", meta = (ClampMin = 1))
+	float MazeReach = 2.4f;
+
+	/** Seconds that the way to the next switch or door is shown, and until it can be shown again. */
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth", meta = (ClampMin = 0))
+	float MazeShow = 6;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Labyrinth", meta = (ClampMin = 0))
+	float MazeWait = 14;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

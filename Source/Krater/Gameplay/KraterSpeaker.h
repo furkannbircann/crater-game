@@ -11,8 +11,8 @@ class USoundWave;
 /** Every sound of the game, from make_sounds.py, cut_sounds.py and cut_made.py in tools/asset-pipeline. The ones from Drill on run until they are stopped. */
 enum class EKraterSound : uint8
 {
-	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare, Depart, Reserve, PowerDown, Refuel, Scan, LampOn, LampOff, Plug, Switch, LampLow, GateOpen, GatePass, DroneDraw, DroneDrop, StoneFall, StoneCatch, StoneCrush, OrbitAim,
-	Drill, GateHum, DroneFly, OrbitBeam, Grind, Bore, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Pump, Charge, Mole, Fire, Wind, Deep, Night,
+	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare, Depart, Reserve, PowerDown, Refuel, Scan, LampOn, LampOff, Plug, Switch, LampLow, GateOpen, GatePass, DroneDraw, DroneDrop, StoneFall, StoneCatch, StoneCrush, OrbitAim, GlassStep, MazeTile, MazeSwitch, MazeDoor, MazeSeal,
+	Drill, GateHum, DroneFly, OrbitBeam, Grind, Bore, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Pump, Charge, Mole, Fire, Wind, Deep, Night, MazeAir, MazeHeart,
 	Count
 };
 

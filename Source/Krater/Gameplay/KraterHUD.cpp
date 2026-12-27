@@ -9,6 +9,7 @@
 #include "KraterGameState.h"
 #include "KraterGate.h"
 #include "KraterGround.h"
+#include "KraterMaze.h"
 #include "KraterHoist.h"
 #include "KraterLaser.h"
 #include "KraterMole.h"
@@ -392,7 +393,7 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 
 	const FKraterFuel& Fuel = Digger.GetFuel();
 	const FKraterBattery& Battery = Digger.GetBattery();
-	const bool bUp = Now.Depth <= Tune.FuelBelow;
+	const bool bMaze = Digger.IsInMaze(), bUp = Now.Depth <= Tune.FuelBelow && !bMaze;
 	const auto Asks = [&](int32 Kind, float Share) { return bUp && Share < Tune.FuelAsk && !Digger.IsFilling(Kind); }; // before the next way down
 	const bool bAsksFuel = Asks(EKraterStation::Fuel, Fuel.Full), bAsksCharge = Asks(EKraterStation::Charge, Battery.Full);
 	Now.Fuel = Fuel.Full;
@@ -421,6 +422,13 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	{
 		Next.Line = !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Builder.GetGear() != INDEX_NONE ? TEXT("Fener için duvara, zemine ya da tavana bak") : Places[Builder.GetInHand()];
 	}
+	if (bMaze)
+	{
+		const TOptional<FKraterMazeShape::FSpot> Spot = Digger.GetMaze()->Find(Digger.GetActorLocation());
+		Next = { FString(), Crew.Maze.IsSealBroken() ? FString(TEXT("Mühür kırıldı")) : FString::Printf(TEXT("Yıldız labirenti: %d / %d kapı açık. Kalbe in"), Crew.Maze.Done, FKraterMaze::Rings) };
+		bReady = false;
+		Now.Layer = Spot ? KraterLayerNames[EKraterLayer::Dust + Spot->Ring] : TEXT("Kalp");
+	}
 	Now.Goal = { Next };
 	Now.bGoalCalls = bReady || (!Builder.IsBuilding() && (bAsksFuel || bAsksCharge));
 	Now.Prompt = Ask(Digger, Crew);
@@ -430,6 +438,18 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 {
 	const TCHAR* Left = TEXT("Sol tık"), * Right = TEXT("Sağ tık"), * Wheel = TEXT("Tekerlek"), * None = TEXT("");
 	const FKraterKeyLine Off = { TEXT("X"), TEXT("Sök") }, Drop = { Right, TEXT("Vazgeç") };
+	if (Digger.IsInMaze())
+	{
+		if (const TOptional<FKraterMazeShape::FSpot> Spot = Digger.GetSwitchInReach())
+		{
+			return { { TEXT("E"), Crew.Maze.IsFlipped(Spot->Ring) ? TEXT("Pembe duvarları aç, turkuazları kapat") : TEXT("Turkuaz duvarları aç, pembeleri kapat") } };
+		}
+		if (!Digger.GetMaze()->Find(Digger.GetActorLocation()))
+		{
+			return { { TEXT("E"), TEXT("Çukura dön") } };
+		}
+		return { Digger.IsAtMazeExit() ? FKraterKeyLine{ TEXT("E"), TEXT("Çukura dön") } : FKraterKeyLine{ TEXT("X"), TEXT("Halkanın başı") }, { TEXT("Q"), TEXT("Yolu göster") } };
+	}
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	if (Builder.IsBuilding())
 	{

@@ -36,7 +36,8 @@ public:
 	uint8 Doing = 0;
 	bool Does(EKraterDoing::Type What) const { return (Doing & What) != 0; }
 	void Set(EKraterDoing::Type What, bool bOn) { Doing = bOn ? Doing | What : Doing & ~What; }
-	bool IsJetting() const { return Does(EKraterDoing::Jets) && IsFalling(); }
+	/** Not in the star labyrinth: nobody flies over its walls. */
+	bool IsJetting() const;
 
 	virtual float GetMaxSpeed() const override;
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;

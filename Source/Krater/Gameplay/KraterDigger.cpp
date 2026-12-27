@@ -12,6 +12,7 @@
 #include "KraterHoist.h"
 #include "KraterHUD.h"
 #include "KraterLaser.h"
+#include "KraterMaze.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterMovement.h"
@@ -93,6 +94,7 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 	Robot->SetupAttachment(GetMesh());
 	Robot->AddTickPrerequisiteActor(this);
 	Robot->AddTickPrerequisiteComponent(GetCharacterMovement());
+	bAlwaysRelevant = true; // the star labyrinth is far beside the pit, and the friends in both still belong together
 	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn; // a friend whose place is taken would wait for a body forever
 }
 
@@ -111,6 +113,7 @@ void AKraterDigger::BeginPlay()
 	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
 	Vendor = Cast<AKraterVendor>(UGameplayStatics::GetActorOfClass(this, AKraterVendor::StaticClass()));
 	GearShop = Cast<AKraterGearShop>(UGameplayStatics::GetActorOfClass(this, AKraterGearShop::StaticClass()));
+	Maze = Cast<AKraterMaze>(UGameplayStatics::GetActorOfClass(this, AKraterMaze::StaticClass()));
 	for (TActorIterator<AKraterStation> It(GetWorld()); It; ++It)
 	{
 		Stations[It->GetKind()] = *It;
@@ -357,6 +360,23 @@ void AKraterDigger::ServerTakeLamp_Implementation(FVector_NetQuantize100 Place)
 
 void AKraterDigger::Scan()
 {
+	if (IsInMaze())
+	{
+		const TOptional<FKraterMazeShape::FSpot> Spot = Maze->Find(GetActorLocation());
+		if (Maze->GetWait() > 0)
+		{
+			Say(FString::Printf(TEXT("Yol %d sn sonra yine gösterilir"), FMath::CeilToInt32(Maze->GetWait())), true);
+		}
+		else if (Spot && Maze->ShowWay(*Spot))
+		{
+			Ears->Play(EKraterSound::Scan);
+		}
+		else if (Spot) // a friend has turned the walls over
+		{
+			Say(TEXT("Buradan yol kalmadı: X ile halkanın başına dön"), true, 4);
+		}
+		return;
+	}
 	if (!Ground || !Scanner->Scan(*Ground, Ground->ToField(Camera->GetComponentLocation())))
 	{
 		Say(FString::Printf(TEXT("Tarayıcı %d sn sonra hazır"), FMath::CeilToInt32(Scanner->GetWait())), true);
@@ -570,6 +590,11 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		BoughtTime -= DeltaSeconds;
 		BoughtMachine = BoughtTime > 0 && !Builder->IsBuilding() ? BoughtMachine : INDEX_NONE;
 	}
+	if (IsInMaze())
+	{
+		Builder->PutAway();
+		SetDigging(false);
+	}
 	const bool bHadAny = Builder->IsBuilding(), bHadMole = Builder->GetGuided() != nullptr, bHadGear = Builder->GetGear() != INDEX_NONE;
 	Builder->Look(Camera->GetComponentLocation(), Sight.Vector(), GetFeet(), *Ground);
 	if (bHadAny && !Builder->IsBuilding())
@@ -587,7 +612,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		ServerAskTunnels(Builder->GetGuided(), Builder->GetGuided()->GetWork().Nodes.Num());
 	}
 	const APlayerController* Player = Cast<APlayerController>(GetController());
-	const bool bLeaning = Shop != EKraterShop::None || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
+	const bool bLeaning = Shop != EKraterShop::None || IsInMaze() || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
 	const bool bEmpty = Builder->IsBuilding() || Away >= 1;
 	GetLegs().Set(EKraterDoing::Away, bEmpty);
@@ -601,7 +626,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 
 void AKraterDigger::Burn(float DeltaSeconds)
 {
-	if (!HasAuthority() || !Ground || Shop == EKraterShop::Front)
+	if (!HasAuthority() || !Ground || Shop == EKraterShop::Front || IsInMaze())
 	{
 		return;
 	}
@@ -723,13 +748,15 @@ void AKraterDigger::Sound(float DeltaSeconds)
 	JetRun = FMath::FInterpTo(JetRun, Legs.IsJetting() ? 1.f : 0.f, DeltaSeconds, 8.f);
 	Ears->Run(EKraterSound::Jet, JetRun, 1 + 0.3f * JetRun);
 
+	const bool bMaze = IsInMaze();
+	const EKraterSound Step = bMaze ? EKraterSound::GlassStep : EKraterSound::Step;
 	const float Speed = Legs.Velocity.Size2D() / 100, Tread = FMath::Clamp(Speed / 5.2f, 0.5f, 1.4f);
 	if (!IsLocallyControlled())
 	{
 		if (LastStamps != Robot->GetGait().Stamps)
 		{
 			LastStamps = Robot->GetGait().Stamps;
-			Ears->Play(EKraterSound::Step, Tread);
+			Ears->Play(Step, Tread);
 		}
 		return;
 	}
@@ -739,15 +766,16 @@ void AKraterDigger::Sound(float DeltaSeconds)
 		if (Stride > 1.1f + 0.19f * Speed) // longer steps when running
 		{
 			Stride = 0;
-			Ears->Play(EKraterSound::Step, Tread);
+			Ears->Play(Step, Tread);
 		}
 	}
 
-	const FKraterAir Air = FKraterAir::At(Shop == EKraterShop::Front ? 0 : GetDepth());
+	const FKraterAir Air = bMaze ? FKraterAir{ 0, 0, 0.35f } : FKraterAir::At(Shop == EKraterShop::Front ? 0 : GetDepth());
 	const float Light = Crew().GetDay().Light;
 	Ears->Run(EKraterSound::Wind, Air.Wind * FMath::Lerp(0.45f, 1.f, Light)); // the air is still at night
 	Ears->Run(EKraterSound::Night, Air.Wind * (1 - Light));
 	Ears->Run(EKraterSound::Deep, Air.Deep);
+	Ears->Run(EKraterSound::MazeAir, bMaze ? 1 : 0);
 	const float NewEcho = FMath::GridSnap(Air.Echo, 0.05f);
 	if (NewEcho != Echo)
 	{
@@ -1040,8 +1068,100 @@ double AKraterDigger::GetBagCap() const
 	return Crew().bCheat[EKraterCheat::Bag] ? UE_BIG_NUMBER : Crew().Give(EKraterUpgrade::Bag);
 }
 
+bool AKraterDigger::IsInMaze() const
+{
+	return Maze && FKraterMazeShape::Holds(GetActorLocation());
+}
+
+void AKraterDigger::GoToRing(int32 Ring)
+{
+	const FTransform Start = Maze->GetStart(Ring);
+	PutAt(Start.GetLocation() + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 3), Start.Rotator());
+}
+
+FTransform AKraterDigger::GetSpotToKeep() const
+{
+	return IsInMaze() && CameFrom ? *CameFrom : FTransform(GetControlRotation(), GetActorLocation());
+}
+
+void AKraterDigger::ServerMaze_Implementation(EKraterMazeWish Wish)
+{
+	if (!Maze || Fuel.IsOut() || (Wish == EKraterMazeWish::Enter) == IsInMaze())
+	{
+		return;
+	}
+	const TOptional<FKraterMazeShape::FSpot> Spot = Maze->Find(GetActorLocation());
+	if (Wish == EKraterMazeWish::Enter)
+	{
+		CameFrom = FTransform(GetControlRotation(), GetActorLocation());
+		GoToRing(Crew().Maze.Done);
+	}
+	else if (Wish == EKraterMazeWish::Restart)
+	{
+		if (Spot)
+		{
+			GoToRing(Spot->Ring);
+		}
+		return;
+	}
+	else if (CameFrom)
+	{
+		PutAt(CameFrom->GetLocation(), CameFrom->Rotator());
+	}
+	else
+	{
+		GoHome();
+	}
+	ClientDazzle();
+}
+
+void AKraterDigger::ClientDazzle_Implementation()
+{
+	Ears->Play(EKraterSound::GatePass);
+	Dazzle();
+}
+
+void AKraterDigger::ServerPress_Implementation(int32 Ring, int32 Cell)
+{
+	if (!IsInMaze() || Ring < 0 || Ring >= FKraterMaze::Rings || !Maze->GetMaze().Ring[Ring].Switches.Contains(Cell))
+	{
+		return;
+	}
+	if (FVector::Dist(Maze->GetSwitch({ Ring, Cell }), GetActorLocation()) > (GetDefault<UKraterTuning>()->MazeReach + GetDefault<UKraterTuning>()->FriendLeash) * 100)
+	{
+		ClientTell(TEXT("Daha yakına gel"), true);
+		return;
+	}
+	Crew().Maze.Press(Maze->GetMaze(), Ring, Cell);
+}
+
+TOptional<FKraterMazeShape::FSpot> AKraterDigger::GetSwitchInReach() const
+{
+	const TOptional<FKraterMazeShape::FSpot> Spot = IsInMaze() ? Maze->Find(GetActorLocation()) : TOptional<FKraterMazeShape::FSpot>();
+	const bool bHas = Spot && Maze->GetMaze().Ring[Spot->Ring].Switches.Contains(Spot->Cell);
+	return bHas && FVector::Dist(Maze->GetSwitch(*Spot), GetActorLocation()) < GetDefault<UKraterTuning>()->MazeReach * 100 ? Spot : TOptional<FKraterMazeShape::FSpot>();
+}
+
+bool AKraterDigger::IsAtMazeExit() const
+{
+	const TOptional<FKraterMazeShape::FSpot> Spot = IsInMaze() ? Maze->Find(GetActorLocation()) : TOptional<FKraterMazeShape::FSpot>();
+	return IsInMaze() && (Spot ? Spot->Cell == Maze->GetMaze().Ring[Spot->Ring].Start : Maze->IsAtHeart(GetActorLocation()));
+}
+
 void AKraterDigger::Use()
 {
+	if (IsInMaze())
+	{
+		if (const TOptional<FKraterMazeShape::FSpot> Spot = GetSwitchInReach())
+		{
+			ServerPress(Spot->Ring, Spot->Cell);
+		}
+		else if (IsAtMazeExit())
+		{
+			ServerMaze(EKraterMazeWish::Leave);
+		}
+		return;
+	}
 	if (AKraterGate* Gate = GetGateInSight())
 	{
 		ServerOpen(Gate);
@@ -1218,6 +1338,11 @@ void AKraterDigger::TakeBought()
 
 void AKraterDigger::TakeDown()
 {
+	if (IsInMaze())
+	{
+		ServerMaze(EKraterMazeWish::Restart);
+		return;
+	}
 	const bool bFree = !Builder->IsBuilding() || Builder->GetGear() != INDEX_NONE;
 	if (const int32 Seen = GetLampInSight(); bFree && Seen != INDEX_NONE)
 	{

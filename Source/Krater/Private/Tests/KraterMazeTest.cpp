@@ -3,7 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterTestPit.h"
-#include "KraterMazeWork.h"
+#include "KraterFuel.h"
+#include "KraterMaze.h"
+#include "KraterMovement.h"
 #include "KraterTuning.h"
 
 // The star labyrinth: docs/superpowers/specs/2026-12-27-labyrinth-design.md
@@ -213,6 +215,169 @@ bool FKraterMazeProgressTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the next door"), Work.Walk(Maze, N, Maze.Ring[N].Door));
 	}
 	TestTrue(TEXT("the seal is broken"), Work.IsSealBroken());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMazePlaceTest, "Krater.Maze.EveryPartIsWhereItBelongs", KraterTest::Kind)
+bool FKraterMazePlaceTest::RunTest(const FString& Parameters)
+{
+	for (int32 Seed = 1; Seed <= Seeds; Seed++)
+	{
+		const FKraterMaze Maze = Draw(Seed);
+		const FKraterMazeShape Shape(Maze, *GetDefault<UKraterTuning>());
+		bool bFound = true, bSwitches = true, bDoors = true;
+		for (int32 Ring = 0; Ring < FKraterMaze::Rings; Ring++)
+		{
+			const FKraterMazeRing& Mine = Maze.Ring[Ring];
+			for (int32 Cell = 0; Cell < 2 * Mine.Count; Cell++)
+			{
+				const FKraterMazeShape::FSpot Spot = { Ring, Cell };
+				bFound &= Shape.Find(Shape.GetCell(Spot)) == Spot;
+				bSwitches &= Shape.Find(Shape.GetSwitch(Spot)) == Spot;
+			}
+			const double Radius = Shape.GetEdge(Ring, 2), Half = FKraterMazeShape::HalfDoor / Radius;
+			for (const double Side : { -Half, 0.0, Half })
+			{
+				const double Turn = Shape.GetDoorTurn(Ring) + Side;
+				bDoors &= Shape.Find(FKraterMazeShape::At(Turn, Radius + 0.1, 0)) == FKraterMazeShape::FSpot{ Ring, Mine.Door };
+				bDoors &= Ring + 1 == FKraterMaze::Rings ? !Shape.Find(FKraterMazeShape::At(Turn, Radius - 0.1, 0)).IsSet()
+					: Shape.Find(FKraterMazeShape::At(Turn, Radius - 0.1, 0)) == FKraterMazeShape::FSpot{ Ring + 1, Maze.Ring[Ring + 1].Start };
+			}
+		}
+		TestTrue(FString::Printf(TEXT("seed %d: every cell is found from its middle"), Seed), bFound);
+		TestTrue(FString::Printf(TEXT("seed %d: a switch is in its own cell"), Seed), bSwitches);
+		TestTrue(FString::Printf(TEXT("seed %d: a door leads from its cell to the start of the next ring"), Seed), bDoors);
+		TestFalse(TEXT("under the heart is no cell"), Shape.Find(FVector(1, 1, 0)).IsSet());
+		TestFalse(TEXT("nor outside"), Shape.Find(FVector(0, Shape.GetEdge(0, 0) + 0.1, 0)).IsSet());
+	}
+	TestFalse(TEXT("the pit is not in it"), FKraterMazeShape::Holds(FVector::ZeroVector));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMazeWallTest, "Krater.Maze.TheWallsStandWhereTheRulesSay", KraterTest::Kind)
+bool FKraterMazeWallTest::RunTest(const FString& Parameters)
+{
+	KraterTest::FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	const AKraterMaze& Built = *Digger.GetMaze();
+	const FKraterMazeShape& Shape = Built.GetShape();
+	const auto IsFree = [&](const FVector& From, const FVector& To) // for a body, over the floor
+	{
+		FHitResult Hit;
+		const FVector Up(0, 0, 0.93);
+		return !Pit.GetTestWorld()->SweepSingleByChannel(Hit, FKraterMazeShape::ToWorld(From + Up), FKraterMazeShape::ToWorld(To + Up), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30, 88), FCollisionQueryParams(NAME_None, false, &Digger));
+	};
+	for (const bool bFlipped : { false, true })
+	{
+		Pit.Crew().Maze.Flipped = bFlipped ? 0xff : 0;
+		Pit.Run(0.2);
+		for (int32 Ring = 0; Ring < FKraterMaze::Rings; Ring++)
+		{
+			const FKraterMazeRing& Mine = Built.GetMaze().Ring[Ring];
+			int32 Wrong = 0;
+			for (int32 Cell = 0; Cell < 2 * Mine.Count; Cell++)
+			{
+				for (const int32 Side : { 0, 2 })
+				{
+					uint8 Between;
+					const int32 Next = Mine.GetNext(Cell, Side, Between);
+					const FVector From = Shape.GetCell({ Ring, Cell }), To = Shape.GetCell({ Ring, Next });
+					bool bFree = true;
+					FVector Last = From;
+					const double Start = FMath::Atan2(From.Y, From.X), Turn = FMath::FindDeltaAngleRadians(Start, FMath::Atan2(To.Y, To.X));
+					for (int32 N = 1; N <= 8; N++) // round the middle, as the lane goes
+					{
+						const FVector Place = FKraterMazeShape::At(Start + Turn * N / 8, FMath::Lerp(From.Size2D(), To.Size2D(), N / 8.0), From.Z);
+						bFree &= IsFree(Last, Place);
+						Last = Place;
+					}
+					Wrong += bFree == FKraterMazeRing::IsShut(Between, bFlipped);
+				}
+			}
+			TestEqual(FString::Printf(TEXT("ring %d, turned over %d: ways that are not as drawn"), Ring, bFlipped), Wrong, 0);
+		}
+	}
+	for (const int32 Done : { 0, int32(FKraterMaze::Rings) })
+	{
+		Pit.Crew().Maze.Done = Done;
+		Pit.Run(0.2);
+		for (int32 Ring = 0; Ring < FKraterMaze::Rings; Ring++)
+		{
+			const double Turn = Shape.GetDoorTurn(Ring), Radius = Shape.GetEdge(Ring, 2);
+			TestEqual(FString::Printf(TEXT("door %d, with %d done"), Ring, Done), IsFree(FKraterMazeShape::At(Turn, Radius + 0.8, Shape.GetFloor(Ring)), FKraterMazeShape::At(Turn, Radius - 0.8, Shape.GetFloor(Ring))), Done > 0);
+			TestTrue(TEXT("there is a floor beyond it"), !IsFree(FKraterMazeShape::At(Turn, Radius - 0.8, Shape.GetFloor(Ring)), FKraterMazeShape::At(Turn, Radius - 0.8, Shape.GetFloor(Ring + 1) - 0.2)));
+		}
+	}
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMazeVisitTest, "Krater.Maze.APlayerGoesInAndThroughAndOut", KraterTest::Kind)
+bool FKraterMazeVisitTest::RunTest(const FString& Parameters)
+{
+	KraterTest::FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	const AKraterMaze& Built = *Digger.GetMaze();
+	const FKraterMazeShape& Shape = Built.GetShape();
+	FKraterMazeWork& Work = Pit.Crew().Maze;
+	const auto GoTo = [&](int32 Ring, int32 Cell) { Digger.SetActorLocation(FKraterMazeShape::ToWorld(Shape.GetCell({ Ring, Cell }) + FVector(0, 0, 0.9))); };
+	const auto IsAt = [&](int32 Ring, int32 Cell) { return Built.Find(Digger.GetActorLocation()) == FKraterMazeShape::FSpot{ Ring, Cell }; };
+
+	const FVector Pithole(300, 200, -400);
+	Digger.SetActorLocation(Pithole);
+	Digger.ServerMaze(EKraterMazeWish::Leave);
+	TestTrue(TEXT("who is not in cannot leave"), Digger.GetActorLocation().Equals(Pithole, 1) && !Digger.IsInMaze());
+	Digger.ServerMaze(EKraterMazeWish::Enter);
+	TestTrue(TEXT("in, at the start of the first ring"), Digger.IsInMaze() && IsAt(0, Built.GetMaze().Ring[0].Start) && Digger.IsAtMazeExit());
+	TestTrue(TEXT("a save keeps the place in the pit"), Digger.GetSpotToKeep().GetLocation().Equals(Pithole, 1));
+
+	Digger.GetLegs().SetMovementMode(MOVE_Falling);
+	Digger.GetLegs().Set(EKraterDoing::Jets, true);
+	const bool bJets = Digger.GetLegs().IsJetting();
+	Digger.GetLegs().Set(EKraterDoing::Jets, false);
+	Digger.GetLegs().DisableMovement();
+	TestFalse(TEXT("no jetpack in here"), bJets);
+	const double Fuel = Digger.GetFuel().Full, Charge = Digger.GetBattery().Full;
+	Pit.Run(3);
+	TestTrue(TEXT("nothing burns"), Digger.GetFuel().Full == Fuel && Digger.GetBattery().Full == Charge);
+	TestTrue(TEXT("the first cell is lit"), Work.HasSeen(0, Built.GetMaze().Ring[0].Start));
+
+	GoTo(3, 0);
+	Pit.Run(0.2);
+	TestTrue(TEXT("who gets behind a shut door is taken back"), IsAt(0, Built.GetMaze().Ring[0].Start));
+	for (int32 Ring = 0; Ring < FKraterMaze::Rings; Ring++)
+	{
+		const FKraterMazeRing& Mine = Built.GetMaze().Ring[Ring];
+		if (!Mine.Switches.IsEmpty())
+		{
+			const int32 Switch = Mine.Switches[0];
+			GoTo(Ring, (Switch + Mine.Count / 2) % Mine.Count);
+			Digger.ServerPress(Ring, Switch);
+			TestFalse(TEXT("too far from the switch"), Work.IsFlipped(Ring));
+			GoTo(Ring, Switch);
+			TestTrue(TEXT("the switch is in reach"), Digger.GetSwitchInReach().IsSet());
+			Digger.Use();
+			TestTrue(TEXT("pressed"), Work.IsFlipped(Ring));
+			Digger.ServerPress(Ring, Mine.Door);
+			TestTrue(TEXT("no switch there"), Work.IsFlipped(Ring));
+		}
+		GoTo(Ring, (Mine.Start + 3) % Mine.Count);
+		TestTrue(TEXT("the way can be shown"), Built.GetWait() > 0 || const_cast<AKraterMaze&>(Built).ShowWay({ Ring, Mine.Start }));
+		Digger.TakeDown();
+		TestTrue(TEXT("X leads to the start of the ring"), IsAt(Ring, Mine.Start));
+		GoTo(Ring, Mine.Door);
+		Pit.Run(0.2);
+		TestEqual(TEXT("the door opens"), Work.Done, Ring + 1);
+	}
+	TestTrue(TEXT("the seal is broken"), Work.IsSealBroken());
+	Digger.SetActorLocation(FKraterMazeShape::ToWorld(FVector(1, 0, Shape.GetFloor(FKraterMaze::Rings) + 0.9)));
+	Pit.Run(0.2);
+	TestTrue(TEXT("under the heart"), Built.IsAtHeart(Digger.GetActorLocation()) && Digger.IsAtMazeExit());
+	Digger.Use();
+	TestTrue(TEXT("out, to where one came from"), Digger.GetActorLocation().Equals(Pithole, 60) && !Digger.IsInMaze());
+	Digger.ServerMaze(EKraterMazeWish::Enter);
+	TestTrue(TEXT("and in again under the heart"), Built.IsAtHeart(Digger.GetActorLocation()));
+	Pit.ForwardErrorMessages(this);
 	return true;
 }
 

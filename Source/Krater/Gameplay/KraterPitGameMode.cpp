@@ -11,6 +11,7 @@
 #include "KraterHUD.h"
 #include "KraterKeeper.h"
 #include "KraterLamps.h"
+#include "KraterMaze.h"
 #include "KraterSky.h"
 #include "KraterStation.h"
 #include "KraterVendor.h"
@@ -54,6 +55,7 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterCharger>(FVector(310, -2550, 0), FRotator(0, 20, 0));
 	World.SpawnActor<AKraterBelt>();
 	World.SpawnActor<AKraterLamps>();
+	World.SpawnActor<AKraterMaze>();
 	if (World.GetNetMode() != NM_Client) // the dig belongs to the host
 	{
 		World.SpawnActor<AKraterKeeper>()->Open(*Ground);

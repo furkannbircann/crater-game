@@ -244,8 +244,9 @@ TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 	TArray<const UObject*> All = { &Crew, this };
 	if (const AKraterDigger* Digger = GetDigger())
 	{
-		Place = Digger->GetActorLocation();
-		View = Digger->GetControlRotation();
+		const FTransform Spot = Digger->GetSpotToKeep();
+		Place = Spot.GetLocation();
+		View = Spot.Rotator();
 		All.Add(Digger);
 	}
 	for (TActorIterator<AKraterPitController> Friend(GetWorld()); Friend; ++Friend)

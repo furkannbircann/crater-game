@@ -132,6 +132,15 @@ bool UKraterCheats::Use(int32 Cheat)
 		break;
 	}
 	default:
+		if (Cheat == EKraterCheat::Maze)
+		{
+			if (Digger->GetShop() != EKraterShop::None)
+			{
+				Digger->LeaveShop();
+			}
+			Digger->ServerMaze(EKraterMazeWish::Enter);
+			break;
+		}
 		if (Cheat >= EKraterCheat::Camp)
 		{
 			Jump(EKraterLayer::Dust + Cheat - EKraterCheat::Camp);

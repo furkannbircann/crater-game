@@ -1,4 +1,5 @@
 #include "KraterMovement.h"
+#include "KraterMazeShape.h"
 #include "KraterGameState.h"
 #include "KraterTuning.h"
 #include "Engine/World.h"
@@ -50,6 +51,11 @@ UKraterMovement::UKraterMovement()
 	bServerAcceptClientAuthoritativePosition = true;
 }
 
+bool UKraterMovement::IsJetting() const
+{
+	return Does(EKraterDoing::Jets) && IsFalling() && !FKraterMazeShape::Holds(UpdatedComponent->GetComponentLocation());
+}
+
 float UKraterMovement::GetMaxSpeed() const
 {
 	return Super::GetMaxSpeed() * (Does(EKraterDoing::Runs) ? GetDefault<UKraterTuning>()->RunFactor : 1.f);
@@ -58,7 +64,7 @@ float UKraterMovement::GetMaxSpeed() const
 void UKraterMovement::PhysFalling(float DeltaSeconds, int32 Iterations)
 {
 	const double Rise = GetWorld()->GetGameStateChecked<AKraterGameState>()->Give(EKraterUpgrade::Jet) * 100;
-	if (Does(EKraterDoing::Jets) && Velocity.Z < Rise)
+	if (IsJetting() && Velocity.Z < Rise)
 	{
 		Velocity.Z = FMath::Min(Rise, Velocity.Z + GetDefault<UKraterTuning>()->JetPush * 100 * DeltaSeconds);
 	}

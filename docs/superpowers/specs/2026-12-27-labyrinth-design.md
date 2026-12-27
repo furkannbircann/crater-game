@@ -38,8 +38,8 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 Labirente herkes girebilir, ilerleme ortaktır. Çekirdeği bir kişi taşır, bırakırsa başkası alabilir. Minik dünyada oyuncu sayısı kadar robot kazar.
 
 ## Yapım sırası
-1. Labirentin kuralları, üretimi ve çözülebilirlik denetimi, testleriyle.
-2. Labirentin görünüşü, sesleri, giriş ve çıkış. Kendi göğüyle başlanır: güneş ve sis bütün dünyaya ortaktır.
+1. **Bitti.** Labirentin kuralları, üretimi ve çözülebilirlik denetimi, testleriyle.
+2. **Bitti.** Labirentin görünüşü, sesleri, giriş ve çıkış. Kendi göğü var: güneş ve sis bütün dünyaya ortaktır. Q'nun gösterdiği yol, karoların üstünde altın bir çizgidir. 3. adıma kadar tek giriş hile ekranındaki düğmedir.
 3. Çekirdek odası, açılma, taşıma. Eski kazılarda odanın yerinde makine ya da boşluk olabilir.
 4. Kamptaki minik dünya.
 5. Co-op, kayıt (9. sürüm), hile düğmesi, tur ve hız ölçümü.
