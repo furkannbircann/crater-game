@@ -1,6 +1,8 @@
 #include "KraterFurnace.h"
 #include "KraterDust.h"
 #include "KraterGameState.h"
+#include "KraterGround.h"
+#include "KraterMoon.h"
 #include "KraterShapes.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
@@ -67,6 +69,9 @@ AKraterFurnace::AKraterFurnace()
 	Hearth = Light(TEXT("Hearth"), FVector(0, 70, 130), 180); // without shadows, so it must not reach through the walls
 	Smoke = CreateDefaultSubobject<UKraterDust>(TEXT("Smoke"));
 	Smoke->SetupAttachment(RootComponent);
+	Trail = CreateDefaultSubobject<UKraterDust>(TEXT("Trail"));
+	Trail->SetupAttachment(RootComponent);
+	Trail->bShines = true;
 	Speaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Speaker"));
 	Speaker->SetupAttachment(RootComponent);
 	Speaker->SetRelativeLocation(FVector(0, 120, 130));
@@ -84,6 +89,12 @@ void AKraterFurnace::BeginPlay()
 		Paint->SetScalarParameterValue(TEXT("Seed"), 1.3f + Fires.Num() * 4.1f);
 		Fires.Add(Paint);
 	}
+	Trail->Spray.Path = [Chimney = GetActorTransform().TransformPosition(Chimneys[0]), Moon = AKraterMoon::GetMiddle()](FKraterSpray::FPuff& Puff)
+	{
+		const FVector Place = FKraterRise::PlaceAt(Chimney, Moon, FMath::Min(1.f, Puff.Age / Puff.Life));
+		Puff.Size = Puff.Grown = 80 + 0.024 * FVector::Dist(Place, Chimney); // far away it would be too small to be seen
+		Puff.Place = Place + FRotator(360 * Puff.Seed, 977 * Puff.Seed, 0).Vector() * Puff.Size * 0.3;
+	};
 }
 
 void AKraterFurnace::Tick(float DeltaSeconds)
@@ -105,6 +116,17 @@ void AKraterFurnace::Tick(float DeltaSeconds)
 	Glow->SetIntensity(4 + 0.7f * Flicker + Heat * (16 + 2 * Flicker));
 	Hearth->SetIntensity(1.2f + 0.2f * Flicker + 2.5f * Heat);
 	Speaker->Run(EKraterSound::Fire, 0.6f + 0.9f * Heat, 1 + 0.12f * Heat);
+
+	Rise.Left -= DeltaSeconds;
+	if (RiseTime > 0 && (RiseTime -= DeltaSeconds) <= 0)
+	{
+		Speaker->Play(EKraterSound::DustRise);
+	}
+	for (TrailTime = Rise.Left > 0 ? TrailTime + DeltaSeconds : 0; TrailTime > 0; TrailTime -= 0.03f)
+	{
+		const float Bright = FMath::Lerp(1.1f, 4.f, GetWorld()->GetGameStateChecked<AKraterGameState>()->GetDay().Light); // the eye is used to more by day
+		Trail->Spray.Add({ GetActorLocation(), FVector::ZeroVector, AKraterGround::GetPaint(Rise.Pick(FMath::FRand())) * Bright, 1, 1, 1, 3.4f, 0, 0, 0.45f });
+	}
 
 	SmokeTime -= DeltaSeconds;
 	if (Heat > 0.08f && SmokeTime <= 0)
@@ -136,6 +158,10 @@ void AKraterFurnace::Burn(const FKraterLoad& Load)
 		Speaker->Play(EKraterSound::Flare);
 	}
 	Fire.Feed(Load.Kg);
+	if (Rise.Feed(Load))
+	{
+		RiseTime = 0.7f; // or the flames that shoot up would drown it
+	}
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	if (Crew.HasAuthority())
 	{

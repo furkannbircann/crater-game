@@ -39,9 +39,18 @@ Sayılar `KraterTuning.h` içinde, "Moon" bölümünde. Kurallar `FKraterMoonWor
 - **Eski kayıt:** ay, çukurdan eksilen toprağa göre bir kez kurulur, en derin katman üsttedir. Taşınmakta olan yük de sayılır; eski asteroit taşları sayılamaz.
 - Kayıt biçimi 10. sürüm.
 
+## Satışın toz izi
+Kural `FKraterRise` içindedir, `AKraterFurnace` çizer.
+
+- Fırında yanan her toprak (çanta, bant, dron) büyük bacadan toz olarak çıkar, önce yükselir, sonra aya doğru kıvrılıp 3,4 saniyede ona varır. Rengi satılan katmanlarındır; en son satılan ağır basar. Kristaller toz vermez.
+- Toz kendi ışığıyla görünür (`M_ShiningDust`), yoksa gece ve kara dumanın önünde kaybolurdu.
+- Co-op'ta her oyun kendi izini çizer.
+- Lazer uydudan satar, fırından geçmez: onun izi yoktur.
+- **Ses:** `S_MadeDustRise`. Astra, bacadaki rüzgârın gerçek kaydını ([BigSoundBank 0155](https://bigsoundbank.com/whistling-of-the-wind-2-s0155.html), CC0) örnek alarak yaptı. Alevin sesi onu örtmesin diye 0,7 saniye sonra başlar. Bacadan en az 5 saniye toz çıkmadıysa çalar; böylece bant onu durmadan çaldırmaz.
+
 ## Adımlar
 1. **Bitti.** Kurallar, kayıt ve co-op.
 2. **Bitti.** Gökteki görünüşü: gündüz, gece, evreler. `AKraterMoon`, kratere dönük düz bir yüzeye çizilen küredir (`M_MoonFace`); kenarı her boyda yuvarlaktır. Yeri `MoonHigh`, `MoonHeading` ve `MoonWide` ile ayarlanır. Akşam dolun, gece yarım, sabaha doğru hilal olur.
-3. Satışın toz izi ve sesi.
+3. **Bitti.** Satışın toz izi ve sesi.
 4. Tohumun aya uçuşu ve ayın içindeki ışık.
 5. Hile düğmesi, iki oyunlu tur ve hız ölçümü.

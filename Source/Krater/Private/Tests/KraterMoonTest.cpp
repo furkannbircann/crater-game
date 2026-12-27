@@ -7,6 +7,7 @@
 #include "KraterMazeShape.h"
 #include "KraterMoon.h"
 #include "KraterMoonWork.h"
+#include "KraterRise.h"
 #include "Camera/PlayerCameraManager.h"
 #include "KraterTuning.h"
 
@@ -172,6 +173,46 @@ bool FKraterMoonSkyTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("back in the crater it is there"), IsSeen());
 	Pit.EndPlayInTestWorld();
 	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonRiseTest, "Krater.Moon.TheDustOfASaleFliesFromTheChimneyIntoIt", KraterTest::Kind)
+bool FKraterMoonRiseTest::RunTest(const FString& Parameters)
+{
+	FKraterRise Rise;
+	FKraterLoad Crystals;
+	Crystals.Kg = 5;
+	Crystals.Crystals[0] = 1;
+	TestFalse(TEXT("crystals give no dust"), Rise.Feed(Crystals) || Rise.Left > 0);
+	TestTrue(TEXT("it begins with the first ground"), Rise.Feed(LoadOf(EKraterLayer::Clay, 1)) && Rise.Left > 0);
+	TestFalse(TEXT("and only once for a bag that is emptied little by little"), Rise.Feed(LoadOf(EKraterLayer::Clay, 1)));
+	Rise.Left = -1;
+	TestFalse(TEXT("a belt that feeds it now and then does not begin anew each time"), Rise.Feed(LoadOf(EKraterLayer::Clay, 1)));
+	Rise.Left = -10;
+	TestTrue(TEXT("but the next bag does"), Rise.Feed(LoadOf(EKraterLayer::Clay, 1)));
+	for (const float Luck : { 0.f, 0.5f, 1.f })
+	{
+		TestEqual(TEXT("in the colour of what was sold"), Rise.Pick(Luck), int32(EKraterLayer::Clay));
+	}
+	for (int32 N = 0; N < 60; N++)
+	{
+		Rise.Feed(LoadOf(EKraterLayer::Basalt, 1));
+		Rise.Pick(0.5f);
+	}
+	TestTrue(TEXT("a new colour soon takes over"), Rise.Pick(0.1f) == EKraterLayer::Basalt && Rise.Pick(1) == EKraterLayer::Basalt);
+
+	const FVector Chimney(-90, -2766, 590), Moon = AKraterMoon::GetMiddle();
+	TestTrue(TEXT("from the chimney"), FKraterRise::PlaceAt(Chimney, Moon, 0).Equals(Chimney, 1));
+	TestTrue(TEXT("into the moon"), FVector::Dist(FKraterRise::PlaceAt(Chimney, Moon, 1), Moon) < 0.01 * Moon.Size());
+	const FVector Soon = FKraterRise::PlaceAt(Chimney, Moon, 0.1f) - Chimney;
+	TestTrue(TEXT("upwards at first"), Soon.Z > 2 * Soon.Size2D());
+	double Last = -1;
+	for (float Share = 0; Share <= 1; Share += 0.05f)
+	{
+		const double Far = FVector::Dist(FKraterRise::PlaceAt(Chimney, Moon, Share), Chimney);
+		TestTrue(TEXT("always on"), Far > Last);
+		Last = Far;
+	}
 	return true;
 }
 

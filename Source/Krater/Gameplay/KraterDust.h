@@ -30,9 +30,13 @@ struct FKraterSpray
 		float Life, Age = 0;
 		/** Makes it unlike the others. */
 		float Seed = 0;
+		/** How soon it wears away: the lower, the later. */
+		float Wear = 1.3f;
 	};
 	TArray<FBit> Bits;
 	TArray<FPuff> Puffs;
+	/** Puts a puff where its age says, for those that do not drift freely. */
+	TFunction<void(FPuff&)> Path;
 
 	/** What a bite throws out of the ground. Away is a unit vector out of it, Amount from 0 for a few chips to 1. */
 	void Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount);
@@ -56,6 +60,8 @@ public:
 	FKraterSpray Spray;
 	/** What the bits land on, in world centimetres. Without it they fall through everything. */
 	TFunction<bool(const FVector&)> IsSolid;
+	/** Its puffs shine by themselves, and before all smoke. Has to be set before the game begins. */
+	bool bShines = false;
 
 private:
 	UInstancedStaticMeshComponent* AddPool(UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Numbers);
@@ -68,6 +74,8 @@ private:
 	TObjectPtr<UMaterialInterface> Grit;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> Smoke;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Shine;
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> BitPool;
 	UPROPERTY(Transient)

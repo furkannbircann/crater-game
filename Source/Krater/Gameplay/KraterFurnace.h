@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "KraterLoad.h"
+#include "KraterRise.h"
 #include "KraterFurnace.generated.h"
 
 class UKraterDust;
@@ -71,6 +71,9 @@ private:
 	/** What comes out of the chimneys while something burns. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterDust> Smoke;
+	/** The dust of what was sold, which flies up into the moon. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterDust> Trail;
 	/** Sheets of fire: some upright, one behind the other, and the last ones leaning out of the mouth. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TArray<TObjectPtr<UStaticMeshComponent>> Flames;
@@ -82,4 +85,8 @@ private:
 
 	FKraterFire Fire;
 	float SmokeTime = 0;
+	FKraterRise Rise;
+	float TrailTime = 0;
+	/** Seconds until the dust is heard, or zero. */
+	float RiseTime = 0;
 };

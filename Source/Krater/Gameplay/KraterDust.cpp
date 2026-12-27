@@ -59,6 +59,10 @@ void FKraterSpray::Step(float DeltaSeconds, const TFunction<bool(const FVector&)
 		Puff.Age += DeltaSeconds;
 		Puff.Place += Puff.Speed * DeltaSeconds;
 		Puff.Speed *= FMath::Exp(-DeltaSeconds * 1.6f / Puff.Life); // the air holds it up, a short one sooner
+		if (Path)
+		{
+			Path(Puff);
+		}
 	}
 	Bits.RemoveAll([](const FBit& Bit) { return Bit.Left <= 0; });
 	Puffs.RemoveAll([](const FPuff& Puff) { return Puff.Age >= Puff.Life; });
@@ -71,6 +75,8 @@ UKraterDust::UKraterDust()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GritPaint(TEXT("/Game/Krater/Effects/M_Grit.M_Grit"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SmokePaint(TEXT("/Game/Krater/Effects/M_Puff.M_Puff"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShinePaint(TEXT("/Game/Krater/Effects/M_ShiningDust.M_ShiningDust"));
+	Shine = ShinePaint.Object;
 	Clod = ClodModel.Object;
 	Sheet = Plane.Object;
 	Grit = GritPaint.Object;
@@ -81,9 +87,11 @@ void UKraterDust::BeginPlay()
 {
 	Super::BeginPlay();
 	Grit->EnsureIsComplete(); // or the editor would draw the first ones grey, while it still readies the shaders
-	Smoke->EnsureIsComplete();
+	UMaterialInterface* Puffs = bShines ? Shine : Smoke;
+	Puffs->EnsureIsComplete();
 	BitPool = AddPool(Clod, Grit, FKraterSpray::MostBits, 3);
-	PuffPool = AddPool(Sheet, Smoke, FKraterSpray::MostPuffs, 6);
+	PuffPool = AddPool(Sheet, Puffs, FKraterSpray::MostPuffs, 6);
+	PuffPool->SetTranslucentSortPriority(bShines ? 1 : 0);
 }
 
 UInstancedStaticMeshComponent* UKraterDust::AddPool(UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Numbers)
@@ -146,7 +154,7 @@ void UKraterDust::TickComponent(float DeltaSeconds, ELevelTick Type, FActorCompo
 		const float Age = Puff.Age / Puff.Life;
 		const FQuat Facing = FRotationMatrix::MakeFromZX(Eye - Puff.Place, FVector::UpVector).ToQuat() * FQuat(FVector::UpVector, (Puff.Seed * 6 + (Puff.Seed - 0.5f) * Puff.Age));
 		Places.Emplace(Facing, Puff.Place, FVector(FMath::Lerp(Puff.Size, Puff.Grown, FMath::Pow(Age, 0.7f)) / 100));
-		Numbers.Append({ Puff.Colour.R, Puff.Colour.G, Puff.Colour.B, Puff.Cover * FMath::Min(1.f, Puff.Age / 0.1f) * FMath::Pow(1 - Age, 1.3f), Puff.Seed, Age });
+		Numbers.Append({ Puff.Colour.R, Puff.Colour.G, Puff.Colour.B, Puff.Cover * FMath::Min(1.f, Puff.Age / 0.1f) * FMath::Pow(1 - Age, Puff.Wear), Puff.Seed, Age });
 	}
 	Show(PuffPool, FKraterSpray::MostPuffs);
 }

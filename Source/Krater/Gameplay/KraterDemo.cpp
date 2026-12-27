@@ -5,6 +5,7 @@
 #include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterField.h"
+#include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
 #include "KraterGround.h"
@@ -228,6 +229,7 @@ void AKraterDemo::Tick(float DeltaSeconds)
 			if (bCoop) { ShootAt(2.5f, TEXT("waiting")); }
 			return;
 		}
+		FParse::Value(FCommandLine::Get(), TEXT("KraterFirst="), Step);
 		StepTime = 0;
 		ShotTime = -1;
 		StepStart = Digger->GetActorLocation();
@@ -447,7 +449,7 @@ void AKraterDemo::Play()
 		Look(-90, 6);
 		Hold(EKeys::E, StepTime < 0.2f);
 		ShootAt(0.5f, TEXT("selling"));
-		if (StepTime > 3) { Next(TEXT("sell")); }
+		if (StepTime > 4) { Next(TEXT("sell")); }
 		break;
 	case 5: // round the furnace to the workbench
 		Look(-76, 2);
@@ -1907,11 +1909,13 @@ void AKraterDemo::PlayMoon()
 		int32 From;
 	};
 	static const FLook Looks[] = { { TEXT("none"), 0, 13, 0 }, { TEXT("first-bag"), 0.1f, 13, 0 }, { TEXT("ten-tons"), 10, 13, 0 }, { TEXT("hundred-tons"), 100, 13, 1 }, { TEXT("full-noon"), 420, 13, 0 },
-		{ TEXT("full-evening"), 420, 19, 1 }, { TEXT("full-night"), 420, 22, 1 }, { TEXT("full-late"), 420, 3, 1 }, { TEXT("full-dawn"), 420, 7, 1 }, { TEXT("near-noon"), 420, 13, 2 }, { TEXT("near-evening"), 420, 18, 2 }, { TEXT("near-night"), 420, 1, 2 }, { TEXT("near-mixed"), 420, 18, 2 } };
+		{ TEXT("full-evening"), 420, 19, 1 }, { TEXT("full-night"), 420, 22, 1 }, { TEXT("full-late"), 420, 3, 1 }, { TEXT("full-dawn"), 420, 7, 1 }, { TEXT("near-noon"), 420, 13, 2 }, { TEXT("near-evening"), 420, 18, 2 }, { TEXT("near-night"), 420, 1, 2 }, { TEXT("near-mixed"), 420, 18, 2 },
+		{ TEXT("sale-noon"), 30, 13, 3 }, { TEXT("sale-camp"), 30, 17, 4 }, { TEXT("sale-far"), 30, 17, 1 }, { TEXT("sale-night"), 30, 23, 4 } };
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FLook& Now = Looks[Step];
-	const FVector Eye = Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
+	const bool bSale = Step > 12; // a bag goes into the fire there
+	const FVector Eye = Now.From == 4 ? FVector(-500, -1500, 110) : Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
 	if (StepTime < 0.1f)
 	{
 		Crew.DayStart = FKraterDay::Until(Now.Hour, Tune) - Crew.GetServerWorldTimeSeconds();
@@ -1924,7 +1928,7 @@ void AKraterDemo::PlayMoon()
 			Load.Ground[Kinds[N]] = Now.Tons * 1000 * (Now.Tons < 1 ? 1 : Shares[N]);
 			Crew.Moon.Add(Load, Tune);
 		}
-		if (Step == UE_ARRAY_COUNT(Looks) - 1) // and full bags of everything on top, emptied little by little
+		if (Step == 12) // and full bags of everything on top, emptied little by little
 		{
 			for (int32 N = 0; N < 3000; N++)
 			{
@@ -1952,8 +1956,28 @@ void AKraterDemo::PlayMoon()
 	{
 		Look(Now.From ? Way.Yaw : -90, Now.From ? 12 : 8);
 	}
-	const float Long = Step == 0 ? 6 : 4;
-	ShootAt(Long - 0.5f, Now.Name);
+	if (bSale)
+	{
+		if (Lens)
+		{
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+			Lens->Destroy();
+			Lens = nullptr;
+		}
+		Look(Now.From == 3 ? -90 : -68, Now.From == 1 ? 12 : 16);
+		if (StepTime > 1 && StepTime < 2.3f)
+		{
+			FKraterLoad Load;
+			Load.Kg = 6;
+			Load.Ground[StepTime < 1.6f ? EKraterLayer::Clay : EKraterLayer::Basalt] = 6;
+			CastChecked<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()))->Burn(Load);
+		}
+		ShootAt(2.1f, *FString::Printf(TEXT("%s-1"), Now.Name));
+		ShootAt(3.3f, *FString::Printf(TEXT("%s-2"), Now.Name));
+		ShootAt(4.6f, *FString::Printf(TEXT("%s-3"), Now.Name));
+	}
+	const float Long = Step == 0 ? 6 : bSale ? 6 : 4;
+	if (!bSale) { ShootAt(Long - 0.5f, Now.Name); }
 	if (StepTime > Long)
 	{
 		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %.2f degrees"), Now.Name, CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(this, AKraterMoon::StaticClass()))->GetWidth());

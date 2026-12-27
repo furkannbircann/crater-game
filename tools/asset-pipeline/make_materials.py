@@ -197,7 +197,7 @@ float3 light = lerp(Edge.rgb, Middle.rgb, smoothstep(0.15, 0.8, heat)) * (2.6 * 
 return float4(light, saturate(heat * 0.35));
 """, {"Edge": (1, 0.10, 0.008, 1), "Middle": (1, 0.50, 0.10, 1)}, {"Long": 1.0, "Seed": 0.0, "Tall": 0.7, "Speed": 1.0, "Bright": 1.0}, True)
 # Smoke and dust: a torn puff on a flat piece that is turned to the eye. Old ones wear away from their rim.
-material("M_Puff", unreal.BlendMode.BLEND_TRANSLUCENT, NOISE + """
+PUFF = NOISE + """
 float2 at = U * 2 - 1;
 float s = Seed * 37.7, r = length(at);
 float2 bend = float2(Noise.Cloud(U * 2.2 + float2(s, -s)), Noise.Cloud(U * 2.2 + float2(-s, s)));
@@ -206,8 +206,11 @@ float fine = saturate((Noise.Cloud(U * 6.5 + float2(-s, s) + bend * 2) - 0.5) * 
 float body = 1 - r * 1.12 + (n - 0.62) * 1.05 + (fine - 0.5) * 0.38;
 float cover = smoothstep(0.02 + 0.22 * Age, 0.62 + 0.34 * Age, body) * smoothstep(1, 0.62, r) * Cover * Free * saturate((Far - 25) / 90);
 return float4(float3(R, G, B) * (0.5 + 0.55 * n + 0.3 * fine), saturate(cover));
-""", {}, {"Long": 0.0}, lit=True, each=("R", "G", "B", "Cover", "Seed", "Age"),
+"""
+material("M_Puff", unreal.BlendMode.BLEND_TRANSLUCENT, PUFF, {}, {"Long": 0.0}, lit=True, each=("R", "G", "B", "Cover", "Seed", "Age"),
          translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+# The same as light: the dust that flies up into the moon has to be seen at night, too.
+material("M_ShiningDust", unreal.BlendMode.BLEND_TRANSLUCENT, PUFF, {}, {"Long": 0.0}, each=("R", "G", "B", "Cover", "Seed", "Age"), use_translucency_vertex_fog=False)
 # A dug bit in the colour of its layer, with the grain of the modelled clod. Tint colours one that is not an instance.
 material("M_Grit", unreal.BlendMode.BLEND_OPAQUE, """
 return float4((Tint.rgb + float3(R, G, B)) * clamp(dot(Skin.rgb, float3(0.3, 0.6, 0.1)) / 0.156, 0.4, 1.9), 1);

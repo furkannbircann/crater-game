@@ -6,7 +6,7 @@ The takes were made by OpenAI's Sound plugin in Codex, from prompts written for 
 since the same prompt never gives the same sound twice. Strike has a recording of two falling steel bars laid over it (BigSoundBank 1776,
 CC0, 1.5 times as slow), for the ring of the steel that the take lacks, and Bore has an electric cement mixer (BigSoundBank 0947, CC0,
 without what is above 2600 Hz) laid over it, for the crunching stones. SandStep is the step of the player's robot. Tread
-was it before, and sounded like a wooden floor. OrbitAim swells from very quiet, so it is heard from farther down. Refuel was made after a recording of a petrol pump (BigSoundBank 0524, CC0).
+was it before, and sounded like a wooden floor. OrbitAim swells from very quiet, so it is heard from farther down. Refuel was made after a recording of a petrol pump (BigSoundBank 0524, CC0), and DustRise after wind in a chimney (BigSoundBank 0155, CC0).
 A game on Steam has to declare such sounds in its content survey.
 Writes S_Made<name>.wav files for import_sounds.py, as loud as the ones of make_sounds.py and cut_sounds.py.
 """
@@ -29,6 +29,7 @@ ONCE = {
     "GateOpen": (1, 1.7), "GatePass": (1, 1.0), "DroneDraw": (1, 2.0), "DroneDrop": (1, 2.0),
     "StoneCatch": (1, 1.6), "StoneCrush": (1, 3.2), "OrbitAim": (1, 2.2, 45),
     "GlassStep": (8, 0.35), "MazeTile": (1, 1.2, 40), "MazeSwitch": (1, 1.8, 30), "MazeDoor": (1, 2.4, 40), "MazeSeal": (1, 4.5, 45), "CoreOpen": (1, 4.0, 45), "CoreLift": (1, 1.8, 40), "CoreDown": (1, 1.8, 40),
+    "DustRise": (1, 2.6, 45),
 }
 LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight", "DroneFly", "MazeAir", "MazeHeart", "TinyPick")
 
