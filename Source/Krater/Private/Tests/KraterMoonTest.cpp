@@ -1,0 +1,189 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "KraterTestPit.h"
+#include "KraterFurnace.h"
+#include "KraterMoonWork.h"
+#include "KraterTuning.h"
+
+using KraterTest::FPit;
+
+// The moon of all that was sold: docs/superpowers/specs/2026-12-27-moon-design.md, "Kurallar"
+namespace
+{
+	FKraterLoad LoadOf(int32 Layer, float Kg)
+	{
+		FKraterLoad Load;
+		Load.Kg = Load.Ground[Layer] = Kg;
+		return Load;
+	}
+	double KgOf(const FKraterMoonWork& Moon, int32 Layer)
+	{
+		double Kg = 0;
+		for (const FKraterMoonBand& Band : Moon.Bands)
+		{
+			Kg += Band.Layer == Layer ? Band.Kg : 0;
+		}
+		return Kg;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonBandsTest, "Krater.Moon.TheLastSoldLiesOnTop", KraterTest::Kind)
+bool FKraterMoonBandsTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterMoonWork Moon;
+	TestEqual(TEXT("there is none before the first sale"), Moon.GetSize(Tune), 0.0);
+	for (const int32 Layer : { EKraterLayer::Dust, EKraterLayer::Clay, EKraterLayer::Dust })
+	{
+		for (int32 N = 0; N < 100; N++) // a bag is emptied little by little
+		{
+			Moon.Add(LoadOf(Layer, 1), Tune);
+		}
+	}
+	if (TestEqual(TEXT("three bands"), Moon.Bands.Num(), 3))
+	{
+		TestTrue(TEXT("dust, clay, dust"), Moon.Bands[0].Layer == EKraterLayer::Dust && Moon.Bands[1].Layer == EKraterLayer::Clay && Moon.Bands[2].Layer == EKraterLayer::Dust);
+		TestTrue(TEXT("nothing is lost"), FMath::IsNearlyEqual(Moon.GetKg(), 300, 0.01));
+	}
+
+	FKraterMoonWork Mixed;
+	FKraterLoad Both = LoadOf(EKraterLayer::Clay, 1);
+	Both.Add(LoadOf(EKraterLayer::Basalt, 2));
+	Mixed.Add(LoadOf(EKraterLayer::Dust, 1000), Tune);
+	for (int32 N = 0; N < 200; N++)
+	{
+		Mixed.Add(Both, Tune);
+	}
+	TestTrue(FString::Printf(TEXT("a mixed bag gives few bands: %d"), Mixed.Bands.Num()), Mixed.Bands.Num() >= 3 && Mixed.Bands.Num() <= 14);
+	FKraterMoonWork Once;
+	Once.Add(Both, Tune);
+	TestTrue(TEXT("sold at once, the deepest is on top"), Once.Bands.Num() == 2 && Once.Bands.Last().Layer == EKraterLayer::Basalt);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonManyTest, "Krater.Moon.ItNeverHasTooManyBandsAndLosesNothing", KraterTest::Kind)
+bool FKraterMoonManyTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterMoonWork Moon;
+	double Sold[EKraterLayer::VoidGlass + 1] = {};
+	for (int32 N = 0; N < 600; N++)
+	{
+		const int32 Layer = (N * 7 + N / 5) % UE_ARRAY_COUNT(Sold);
+		const float Kg = 50 + 37 * (N % 29);
+		Moon.Add(LoadOf(Layer, Kg), Tune);
+		Sold[Layer] += Kg;
+		if (Moon.Bands.Num() > FKraterMoonWork::Most || Moon.Bands.Last().Kg <= 0)
+		{
+			AddError(FString::Printf(TEXT("%d bands after %d sales"), Moon.Bands.Num(), N + 1));
+			return false;
+		}
+	}
+	for (int32 Layer = 0; Layer < UE_ARRAY_COUNT(Sold); Layer++)
+	{
+		TestTrue(FString::Printf(TEXT("all of layer %d is there"), Layer), FMath::IsNearlyEqual(KgOf(Moon, Layer), Sold[Layer], 0.1));
+	}
+	for (int32 N = 1; N < Moon.Bands.Num(); N++)
+	{
+		TestTrue(TEXT("neighbours are never of one kind"), Moon.Bands[N].Layer != Moon.Bands[N - 1].Layer);
+	}
+	const double Before = Moon.GetKg();
+	for (int32 N = 0; N < 4000; N++)
+	{
+		Moon.Add(LoadOf(EKraterLayer::VoidGlass, 5), Tune);
+	}
+	TestTrue(TEXT("a long sale lies on top, also when there were many bands"), Moon.Bands.Last().Layer == EKraterLayer::VoidGlass && Moon.Bands.Last().Kg > 0.9 * (Moon.GetKg() - Before));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonSizeTest, "Krater.Moon.ItGrowsLikeABallUpToItsFullSize", KraterTest::Kind)
+bool FKraterMoonSizeTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const auto SizeOf = [&Tune](double Share)
+	{
+		FKraterMoonWork Moon;
+		Moon.Add(LoadOf(EKraterLayer::Dust, Share * Tune.MoonFull), Tune);
+		return Moon.GetSize(Tune);
+	};
+	TestTrue(TEXT("an eighth of the ground is half as wide"), FMath::IsNearlyEqual(SizeOf(0.125), 0.5, 1e-4));
+	TestTrue(TEXT("full"), FMath::IsNearlyEqual(SizeOf(1), 1, 1e-4));
+	TestEqual(TEXT("and no wider"), SizeOf(3), 1.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonSaleTest, "Krater.Moon.WhatTheFurnaceBurnsGoesIntoIt", KraterTest::Kind)
+bool FKraterMoonSaleTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	FKraterLoad Load = LoadOf(EKraterLayer::Clay, 40);
+	Load.Value = 10;
+	const double Money = Crew.Money;
+	CastChecked<AKraterFurnace>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterFurnace::StaticClass()))->Burn(Load);
+	TestTrue(TEXT("it pays"), FMath::IsNearlyEqual(Crew.Money - Money, 10 * Crew.Give(EKraterUpgrade::Furnace), 1e-6));
+	TestTrue(TEXT("by the furnace"), FMath::IsNearlyEqual(KgOf(Crew.Moon, EKraterLayer::Clay), 40, 1e-3));
+
+	AKraterLaser* Laser = Pit.Build(Crew.Lasers, FKraterStand::On(Pit.Ground().GetField(), FVector(-12, -12, 1), FKraterLaserWork::Bulk()));
+	Pit.Run(60);
+	TestTrue(TEXT("and by the laser"), Laser && Crew.Moon.GetKg() > 41);
+	Pit.EndPlayInTestWorld();
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonOldTest, "Krater.Moon.ADigFromBeforeItGetsOneFromItsPit", KraterTest::Kind)
+bool FKraterMoonOldTest::RunTest(const FString& Parameters)
+{
+	KraterTest::FTrial Trial;
+	FKraterLoad Dug;
+	{
+		FPit Pit;
+		TestTrue(TEXT("a new dig has none, and need not be counted"), Pit.Crew().Moon.bCounted && Pit.Crew().Moon.Bands.IsEmpty());
+		for (int32 N = 0; N < 12; N++)
+		{
+			Dug.Add(Pit.Ground().Dig({ FVector(0, 0, Pit.Ground().GetField().TopAt(0, 0)), 2.2f, 9 }).Load);
+		}
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+	}
+	const FString File = Trial.Name(TEXT(".sav"));
+	{
+		FKraterSave Save;
+		TestTrue(TEXT("it was kept"), Save.Open(File, [] { return true; }) == EKraterOpening::Last);
+		int32 Gone = 0;
+		for (FKraterRecord& Record : Save.Records)
+		{
+			Gone += Record.Fields.Remove(TEXT("Moon StructProperty"));
+		}
+		TestEqual(TEXT("an older game knew of no moon"), Gone, 1);
+		TestTrue(TEXT("written"), Save.Write(File));
+	}
+	double Was = 0;
+	{
+		FPit Pit;
+		const FKraterMoonWork& Moon = Pit.Crew().Moon;
+		TestTrue(TEXT("more than one layer was dug"), Dug.Ground[EKraterLayer::Clay] > 1);
+		for (int32 Layer = 0; Layer < UE_ARRAY_COUNT(Dug.Ground); Layer++)
+		{
+			TestTrue(FString::Printf(TEXT("layer %d: %.1f of %.1f kg"), Layer, KgOf(Moon, Layer), Dug.Ground[Layer]), FMath::IsNearlyEqual(KgOf(Moon, Layer), Dug.Ground[Layer], 0.5));
+		}
+		for (int32 N = 1; N < Moon.Bands.Num(); N++)
+		{
+			TestTrue(TEXT("the deepest on top"), Moon.Bands[N].Layer > Moon.Bands[N - 1].Layer);
+		}
+		Pit.Crew().Moon.Add(LoadOf(EKraterLayer::Dust, 5), *GetDefault<UKraterTuning>());
+		Was = Moon.GetKg();
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+	}
+	FPit Pit;
+	TestTrue(TEXT("it is counted once only"), Was > 5 && FMath::IsNearlyEqual(Pit.Crew().Moon.GetKg(), Was, 1e-6));
+	Pit.EndPlayInTestWorld();
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+#endif

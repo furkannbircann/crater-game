@@ -739,6 +739,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0.2))
 	float TinyStrokes = 3;
 
+	/** Kilos that have to be sold until the moon has its full size. It grows as a ball does: fast at first. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1000))
+	float MoonFull = 400000;
+
+	/** The share of the moon at its top in which ground of one kind still finds together, so that a mixed bag gives no hair-thin bands. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 0, ClampMax = 0.5))
+	float MoonSoft = 0.04f;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

@@ -7,6 +7,7 @@
 #include "KraterDay.h"
 #include "KraterGateWork.h"
 #include "KraterMazeWork.h"
+#include "KraterMoonWork.h"
 #include "KraterGear.h"
 #include "KraterStock.h"
 #include "KraterTuning.h"
@@ -74,6 +75,9 @@ public:
 	/** The time of day, by the clock that all players share. */
 	FKraterDay GetDay() const { return FKraterDay::At(DayStart + GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()); }
 
+	/** Pays for a load, and lets it go up into the moon. Only the host's game does this. */
+	void Sell(const FKraterLoad& Load);
+
 	/** The hoppers of all hoists and moles that stand. */
 	TArray<FKraterRimHopper> GetHoppers() const;
 	/** How many of them are not over a belt. */
@@ -136,6 +140,9 @@ public:
 	/** Where the core is that the labyrinth seals. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterCoreWork Core;
+	/** All the ground that was sold, as the moon that stands in the sky. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterMoonWork Moon;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

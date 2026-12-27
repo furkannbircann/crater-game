@@ -110,8 +110,7 @@ void AKraterLaser::Preview(const FKraterStand& NewStand, bool bCanStand)
 
 void AKraterLaser::Sell(const FKraterLoad& Load)
 {
-	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
-	Crew.Money += Load.Value * Crew.Give(EKraterUpgrade::Furnace); // the satellite pays what the furnace would
+	GetWorld()->GetGameStateChecked<AKraterGameState>()->Sell(Load); // the satellite pays what the furnace would
 }
 
 void AKraterLaser::Tick(float DeltaSeconds)

@@ -139,6 +139,6 @@ void AKraterFurnace::Burn(const FKraterLoad& Load)
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	if (Crew.HasAuthority())
 	{
-		Crew.Money += GetPrice(Load);
+		Crew.Sell(Load);
 	}
 }

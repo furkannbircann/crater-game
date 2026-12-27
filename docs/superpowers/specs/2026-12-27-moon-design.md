@@ -1,0 +1,47 @@
+# Gökte büyüyen ay
+
+**Durum:** 27 Aralık 2026'da onaylandı ("başla"). Oyunun sonunun (`2026-12-27-ending-design.md`) 3. sahnesidir ve sonraki sahnelerin temelidir. Ayın inmesi ve kazılması, ay yıldız ve aynalar ayrı adımlardır.
+
+## Amaç
+Sattığın toprak kaybolmasın: gökte büyüyen, katmanlarının renklerini taşıyan bir ay olsun. İlk satışta görünsün, geç oyunda da değişsin.
+
+## Oyuncu ne yaşar
+- İlk satışta fırının bacasından toprağın renginde bir toz izi yükselir, gökte küçük bir ay belirir.
+- Ay hep fırının üstündedir, batmaz, gündüz de görünür.
+- Güneşin yerine göre dolunaydan hilale döner. Karanlık yüzünde de renkler hafifçe seçilir.
+- Çekirdek ayağına konunca ışık tohumu aya uçar. Ayın içinde bir ışık yanar ve sönmez.
+
+## Karşılaştırılan yollar
+
+| Konu | Yollar | Seçilen |
+|---|---|---|
+| Çizim | Motorun ay diski ([model bağlanamıyor](https://forums.unrealengine.com/t/ue5-add-a-moon-mesh-texture-material-to-skyatmosphere-directional-light-index-1/520317)); gök resmine boyamak; ayrı küre | **Ayrı küre:** büyür, renk alır, kazılacak ayla aynı bilgiyi kullanır |
+| Renkler | Yalnızca son satılan; karışık lekeler; kuşaklar | **Kuşaklar:** kum dolu cam küre gibi, ilk satılan altta, son satılan üstte |
+| Büyüme | Paraya göre; kiloya göre | **Kilo:** para derinde çok hızlı artar, ay birden dolardı |
+
+## Kurallar
+Sayılar `KraterTuning.h` içinde, "Moon" bölümünde. Kurallar `FKraterMoonWork` içindedir.
+
+- Fırın, bant, dron ve lazerle satılan bütün toprak sayılır; kristaller sayılmaz.
+- Genişlik satılan kilonun küp köküyle büyür ve `MoonFull` (400 ton) ile tam boya ulaşır.
+
+| Satılan | Gökteki genişliği |
+|---|---|
+| 100 kg | 0,8° |
+| 10 ton | 3,5° |
+| 100 ton | 7,6° |
+| 400 ton | 12° |
+
+- Bir kuşağın kalınlığı satılan kilosu kadardır. Tam boydan sonra eski kuşaklar incelir. Çok asteroit satan birinin ayında meteor demiri ağır basar.
+- Ayın en üstteki `MoonSoft` (%4) kadarında aynı cins toprak birbirini bulur; böylece karışık çanta kıl gibi kuşaklar yapmaz.
+- En çok 24 kuşak vardır. Fazlasında en incesi, en yakın aynı renkli kuşağa katılır; hiçbir kilo kaybolmaz.
+- **Co-op:** ay ekibin ortağıdır. Kuran oyun tutar, arkadaşlar aynısını görür.
+- **Eski kayıt:** ay, çukurdan eksilen toprağa göre bir kez kurulur, en derin katman üsttedir. Taşınmakta olan yük de sayılır; eski asteroit taşları sayılamaz.
+- Kayıt biçimi 10. sürüm.
+
+## Adımlar
+1. **Bitti.** Kurallar, kayıt ve co-op.
+2. Gökteki görünüşü: gündüz, gece, evreler.
+3. Satışın toz izi ve sesi.
+4. Tohumun aya uçuşu ve ayın içindeki ışık.
+5. Hile düğmesi, iki oyunlu tur ve hız ölçümü.

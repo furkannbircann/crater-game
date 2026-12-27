@@ -97,6 +97,25 @@ TArray<uint8> FKraterField::Pack() const
 	return Packed;
 }
 
+FKraterLoad FKraterField::GetGone() const
+{
+	double Kg[EKraterLayer::VoidGlass + 1] = {}; // a float would lose the small bits of so many
+	for (int32 At = 0; At < Density.Num(); At++)
+	{
+		if (const double Volume = (Fill(Untouched(At)) - Fill(Density[At])) * Cell * Cell * Cell; Volume > 0)
+		{
+			Kg[FMath::Min<int32>(LayerAt(PointAt(At % NXY, At / NXY % NXY, At / (NXY * NXY))), EKraterLayer::VoidGlass)] += Volume * KgPerCubicMetre;
+		}
+	}
+	FKraterLoad Gone;
+	for (int32 Layer = 0; Layer < UE_ARRAY_COUNT(Kg); Layer++)
+	{
+		Gone.Ground[Layer] = Kg[Layer];
+		Gone.Kg += Kg[Layer];
+	}
+	return Gone;
+}
+
 bool FKraterField::Unpack(const TArray<uint8>& Packed)
 {
 	TArray<uint8> Bytes;

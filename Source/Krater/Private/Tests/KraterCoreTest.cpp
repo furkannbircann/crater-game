@@ -9,6 +9,7 @@
 #include "KraterTinyWork.h"
 #include "KraterMaze.h"
 #include "KraterMovement.h"
+#include "KraterStation.h"
 #include "KraterTuning.h"
 
 using KraterTest::FPit;

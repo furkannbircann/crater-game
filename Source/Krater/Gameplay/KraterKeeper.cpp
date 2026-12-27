@@ -217,6 +217,14 @@ void AKraterKeeper::Resume()
 	{
 		Crew.Deepest = Ground ? Ground->GetField().GetDeepest() : 0;
 	}
+	if (!Crew.Moon.bCounted) // a dig from before there was a moon: what is gone from the pit was sold, but for the little that is still on its way
+	{
+		if (Ground)
+		{
+			Crew.Moon.Add(Ground->GetField().GetGone(), *GetDefault<UKraterTuning>());
+		}
+		Crew.Moon.bCounted = true;
+	}
 
 	// The levels that can be bought may have become fewer
 	for (int32 Kind = 0; Kind < EKraterUpgrade::Count; Kind++)

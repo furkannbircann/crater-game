@@ -193,6 +193,9 @@ public:
 	/** Metres from the crater floor down to the lowest place where the ground is gone, or zero. */
 	double GetDeepest() const;
 
+	/** The kilos of each layer that are gone from the ground, without the crystals. */
+	FKraterLoad GetGone() const;
+
 	/** Every crystal of this dig, the ones already dug included. */
 	const TArray<FKraterCrystal>& GetCrystals() const { return Crystals; }
 

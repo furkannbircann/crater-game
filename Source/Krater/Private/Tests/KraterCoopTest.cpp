@@ -867,13 +867,19 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			AKraterDigger* Digger = Game.Digger(false);
 			FKraterLoad& Bag = *FindFProperty<FStructProperty>(AKraterDigger::StaticClass(), TEXT("Bag"))->ContainerPtrToValuePtr<FKraterLoad>(Digger); // nobody but the digging fills it in the game
 			Bag = { 20, 100 };
+			Bag.Ground[EKraterLayer::Clay] = 20;
 			Place.X = Game.Crew().Money;
 		});
 		PutFriend(FVector(0, -2390, 110), FRotator(0, 90, 0));
 		Network.UntilClient(0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg > 19 && Friend.Digger()->GetFurnaceInReach(); })
 		.ThenClient(TEXT("They empty it into the furnace"), 0, [this](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(TEXT("It is empty"), 0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg == 0; })
-		.UntilClient(TEXT("The crew's money is up"), 0, [this](FGame& Friend) { return FMath::IsNearlyEqual(Friend.Crew().Money, Place.X + 100 * Friend.Crew().Give(EKraterUpgrade::Furnace), 0.01); });
+		.UntilClient(TEXT("The crew's money is up"), 0, [this](FGame& Friend) { return FMath::IsNearlyEqual(Friend.Crew().Money, Place.X + 100 * Friend.Crew().Give(EKraterUpgrade::Furnace), 0.01); })
+		.UntilClient(TEXT("And the clay is in the moon that both see"), 0, [](FGame& Friend)
+		{
+			const TArray<FKraterMoonBand>& Bands = Friend.Crew().Moon.Bands;
+			return Bands.Num() == 1 && Bands[0].Layer == EKraterLayer::Clay && FMath::IsNearlyEqual(Bands[0].Kg, 20, 0.01);
+		});
 	}
 
 	TEST_METHOD(TwoCannotSpendTheSameMoney)
