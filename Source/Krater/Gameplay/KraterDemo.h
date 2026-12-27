@@ -28,6 +28,7 @@ class AKraterDigger;
  * -KraterStation sells, fills up and charges with a key that is for what is looked at, walks out of reach, shows the hoses in another robot, lets the head lamp run down, and improves both stations: it says what went wrong.
  * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
  * -KraterGate buys the gate, stands it in a hall far down, goes through it and back, finds it empty, films another player who passes, and takes it down, with StartMoney=40000: it says what went wrong.
+ * -KraterHaul lets a drill stop with a shaker on top, and a drone bring both to another place: it says what went wrong.
  * -KraterNest buys the drones' nest, builds it behind the belt, follows a drone to a drill and to the furnace, looks at a drill with a roof, sends three drones by day and by night, and takes the nest down with them in the air, with StartMoney=65000: it says what went wrong.
  * -KraterView looks at the camp, the sky and the horizon, and at dug ground with the head lamp and without it, always from the same spots.
  * -KraterBridge buys the bridge crane, builds it across the pit, sends its bucket on and back from the control post, digs in the middle, follows the ground to the rim and the furnace, and walks over it, with StartMoney=8000: it says what went wrong.
@@ -94,6 +95,7 @@ private:
 	void PlayStation();
 	void PlayGate();
 	void PlayNest();
+	void PlayHaul();
 	void PlaySky();
 	void PlayMoon();
 	void PlayMaze();

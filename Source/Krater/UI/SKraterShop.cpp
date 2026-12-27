@@ -37,7 +37,7 @@ namespace
 void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop Shop)
 {
 	Digger = InDigger;
-	const FText Title = Shop == EKraterShop::Machines ? LOCTEXT("Seller", "Makine satıcısı") : Shop == EKraterShop::Gear ? LOCTEXT("GearShop", "Gereç dükkânı") : LOCTEXT("Bench", "Tezgâh");
+	const FText Title = Shop == EKraterShop::Machines ? LOCTEXT("Seller", "Makine Satıcısı") : Shop == EKraterShop::Gear ? LOCTEXT("GearShop", "Gereç Dükkânı") : LOCTEXT("Bench", "Tezgâh");
 	if (Shop == EKraterShop::Gear)
 	{
 		Things.Add(Gear(EKraterGear::Lamp, LOCTEXT("Lamp", "Fener"), LOCTEXT("LampDoes", "Duvara, zemine ya da tavana takılır ve orada yanar. Sökünce ya da altındaki zemin kazılınca stoğa döner. 3 ile eline al."), EKraterFigure::Lamp));

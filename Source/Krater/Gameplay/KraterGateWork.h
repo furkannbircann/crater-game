@@ -25,6 +25,8 @@ struct FKraterGateWork
 
 	/** The ring as make_gate.py has it, in metres: how wide it is inside from its middle, and how high that middle is over the foot. */
 	static constexpr double Radius = 1.0, Middle = 1.15;
+	/** How far before the ring in the camp one comes out, in metres. */
+	static constexpr double Before = 1.5;
 
 	/** The room it takes. It always stands upright: the posts under it reach down to lower ground. */
 	static FKraterBulk Bulk() { return { 1.0, 2.5, 2.6, 0 }; }

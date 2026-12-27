@@ -403,6 +403,119 @@ bool FKraterNestRoofTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestHaulTest, "Krater.Nest.ADrillThatIsToMoveComesBeforeAnyLoad", KraterTest::Kind)
+bool FKraterNestHaulTest::RunTest(const FString& Parameters)
+{
+	FYard Yard(1);
+	Yard.Add(FVector(4, 4, -5), 200, 200);
+	Yard.Add(FVector(-8, 0, -20), 40, 200);
+	const FVector Goal(9, -9, FKraterNestWork::Height - 3);
+	Yard.Sources[1].Goal = Goal;
+	const auto Where = [&Yard] { return Yard.Nest.At(0, Yard.Now, Yard.Tune); };
+	TestTrue(TEXT("it hangs over the drill"), Yard.RunUntil(0, FKraterDrone::Lifts) && Where().Equals(Yard.Sources[1].Hover, 0.001) && Yard.Nest.Drones[0].IsBusyAt(Yard.Sources[1].Id));
+	TestTrue(TEXT("and carries it off"), Yard.RunUntil(0, FKraterDrone::Hauls));
+	Yard.Sources[1].Goal.Reset(); // the drill belongs to its new place by now
+	double Highest = -100;
+	const double Set = Yard.Now;
+	while (Yard.Nest.Drones[0].State == FKraterDrone::Hauls && Yard.Now < Set + 60)
+	{
+		Highest = FMath::Max(Highest, Where().Z);
+		Yard.Run(0.1);
+	}
+	TestTrue(FString::Printf(TEXT("what hangs under it comes over the camp: %.1f m"), Highest), Highest - FKraterNestWork::Height > Yard.Tune.DroneCruise - 0.2);
+	TestTrue(TEXT("over the new place it lets go"), Yard.Nest.Drones[0].State == FKraterDrone::Sets && Where().Equals(Goal, 0.001));
+	TestTrue(TEXT("the load of the drill is still in it, and nothing is sold"), Yard.Loads[1].Kg == 40 && Yard.Sales == 0);
+	TestTrue(TEXT("then it goes for the loads again"), Yard.RunUntil(0, FKraterDrone::Takes) && Yard.Nest.Drones[0].Source == Yard.Sources[0].Id);
+
+	FYard Gone(1);
+	Gone.Add(FVector(-8, 0, -20), 0, 200);
+	Gone.Sources[0].Goal = Goal;
+	Gone.RunUntil(0, FKraterDrone::Lifts);
+	Gone.Sources.Empty();
+	TestTrue(TEXT("taken down under it: it turns round"), Gone.RunUntil(0, FKraterDrone::Returns));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestMoveTest, "Krater.Nest.ADrillThatHasStoppedIsCarriedAwayWithItsShaker", KraterTest::Kind)
+bool FKraterNestMoveTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	KraterTest::Sink(Pit.Ground(), -10, 6, 27);
+	const FKraterField& Field = Pit.Ground().GetField();
+	const auto On = [&Field](double X, double Y, double Below) { return FKraterStand::On(Field, FVector(X, Y, Field.TopAt(X, Y, Below)), FKraterBoreWork::Bulk()); };
+	AKraterBore& Bore = *Pit.Build(Pit.Crew().Bores, On(-10, 6, -20));
+	AKraterShaker& Shaker = *Pit.Build(Pit.Crew().Shakers, Bore.GetDeck());
+	AKraterBore& Works = *Pit.Build(Pit.Crew().Bores, On(10, 10, 1));
+	AKraterDigger& Digger = Pit.Join();
+	Pit.Run(1);
+	TestTrue(TEXT("they stand on each other"), Bore.GetRider() == &Shaker && Bore.GetStand().Foot.Z < -20);
+	for (int32 N = 0; N < 120 && !Bore.IsStuck(); N++)
+	{
+		Pit.Run(1);
+	}
+	TestTrue(TEXT("the ground is too hard for both"), Bore.IsStuck() && !Works.IsStuck());
+	TestTrue(TEXT("the player is told"), Digger.GetNotice().Contains(TEXT("matkap durdu")));
+	TestFalse(TEXT("without a nest nobody can move it"), Digger.CanMove(Bore));
+	Pit.BuildOne(EKraterMachine::Nest);
+	TestTrue(TEXT("with one they can, but not the one that works"), Digger.CanMove(Bore) && !Digger.CanMove(Works));
+
+	Bore.GetLoad().Kg = 30;
+	const FVector Was = Bore.GetStand().Foot;
+	const FKraterStand Goal = On(-10, -10, 1);
+	TestFalse(TEXT("the new place is free"), FString(Pit.Crew().GetSite().PlaceHauled(Field, Goal.Foot, FVector(-10, -6, 1), true).Problem).Len() > 0);
+	Bore.Call(Goal);
+	TestFalse(TEXT("nobody builds there from now on"), !Pit.Crew().GetSite().PlaceBore(Field, Goal.Foot, FVector(-10, -6, 1)).Problem);
+	double Highest = -100, Apart = 0;
+	bool bReached = false;
+	for (int32 N = 0; N < 1200 && !(Bore.GetStand().Foot.Equals(Goal.Foot, 1) && !Bore.IsHeld()); N++)
+	{
+		Pit.Run(0.1);
+		if (Bore.IsHeld())
+		{
+			Highest = FMath::Max(Highest, Bore.GetActorLocation().Z / 100);
+			Apart = FMath::Max(Apart, FVector::Dist(Bore.GetDeck().Foot * 100, Shaker.GetActorLocation()));
+			bReached |= Bore.IsInReach(Bore.GetActorLocation() + FVector(150, 0, 90)) || Shaker.IsInReach(Bore.GetActorLocation() + FVector(150, 0, 90));
+		}
+	}
+	TestTrue(FString::Printf(TEXT("through the air: %.1f m up"), Highest), Highest > 5);
+	TestTrue(FString::Printf(TEXT("never apart: %.1f cm"), Apart), Apart < 1);
+	TestFalse(TEXT("nobody takes anything out of it up there"), bReached);
+	TestTrue(TEXT("from there"), !Was.Equals(Bore.GetStand().Foot, 5));
+	Pit.Run(0.3);
+	TestTrue(TEXT("they stand on their new place, on each other"), Bore.GetActorLocation().Equals(Bore.GetStand().Foot * 100, 1) && Bore.GetRider() == &Shaker && FVector::Dist2D(Shaker.GetActorLocation(), Goal.Foot * 100) < 40);
+	TestTrue(TEXT("with what was in it"), Bore.GetLoad().Kg >= 30);
+	const double Kilos = Bore.GetLoad().Kg;
+	Pit.Run(10);
+	TestTrue(TEXT("and it cuts again"), !Bore.IsStuck() && !Bore.IsCalled() && Bore.GetLoad().Kg > Kilos);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestDropTest, "Krater.Nest.TakenDownWhileItCarriesADrillLeavesThatAtItsNewPlace", KraterTest::Kind)
+bool FKraterNestDropTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	const FKraterField& Field = Pit.Ground().GetField();
+	AKraterBore& Bore = *Pit.Build(Pit.Crew().Bores, FKraterStand::On(Field, FVector(-10, 6, 1), FKraterBoreWork::Bulk()));
+	Pit.BuildOne(EKraterMachine::Nest);
+	AKraterNest* Nest = Pit.Crew().Nests[0];
+	Pit.Run(1);
+	const FKraterStand Goal = FKraterStand::On(Field, FVector(8, -8, 1), FKraterBoreWork::Bulk());
+	Bore.Call(Goal);
+	for (int32 N = 0; N < 600 && Nest->GetWork().Drones[0].State != FKraterDrone::Hauls; N++)
+	{
+		Pit.Run(0.1);
+	}
+	Pit.Run(1);
+	TestTrue(TEXT("it hangs in the air, and a save has it at its new place"), Bore.IsHeld() && Bore.GetActorLocation().Z > 100 && Bore.GetStand().Foot.Equals(Goal.Foot, 0.01));
+	Pit.Crew().Enlist(*Nest, false);
+	Nest->Destroy();
+	Pit.Run(1);
+	TestTrue(TEXT("it stands there"), !Bore.IsHeld() && FVector::Dist(Bore.GetActorLocation(), Bore.GetStand().Foot * 100) < 1 && FVector::Dist2D(Bore.GetActorLocation(), Goal.Foot * 100) < 1);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestDownTest, "Krater.Nest.TakenDownItsLoadsGoToTheFurnace", KraterTest::Kind)
 bool FKraterNestDownTest::RunTest(const FString& Parameters)
 {

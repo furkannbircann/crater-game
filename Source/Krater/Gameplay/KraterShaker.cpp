@@ -49,11 +49,21 @@ FKraterShakerPower AKraterShaker::GetPower() const
 	return FKraterShakerPower::At(GetWorld()->GetGameStateChecked<AKraterGameState>()->Upgrades.Level[EKraterUpgrade::Shaker], *GetDefault<UKraterTuning>());
 }
 
+bool AKraterShaker::IsHeld() const
+{
+	const AKraterBore* Carrier = GetCarrier();
+	return Carrier && Carrier->IsHeld();
+}
+
 const AKraterBore* AKraterShaker::GetCarrier() const
 {
+	if (Carried.IsValid() && Carried->IsHeld())
+	{
+		return Carried.Get();
+	}
 	for (const AKraterBore* Bore : GetWorld()->GetGameStateChecked<AKraterGameState>()->Bores)
 	{
-		if (FKraterSite::IsOver(Bore->GetStand().Foot, FVector2D(Stand.Foot)) && FMath::Abs(Bore->GetDeck().Foot.Z - Stand.Foot.Z) < 1)
+		if (FKraterSite::IsOver(Bore->GetStand().Foot, FVector2D(Stand.Foot)) && FMath::Abs(Bore->GetStand().Foot.Z + FKraterBoreWork::Bulk().Tall - Stand.Foot.Z) < 1)
 		{
 			return Bore;
 		}
@@ -97,7 +107,13 @@ void AKraterShaker::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
 	const FKraterShakerPower Power = GetPower();
-	if (const AKraterBore* Carrier = GetCarrier())
+	const AKraterBore* Carrier = GetCarrier();
+	Carried = Carrier;
+	if (Carrier && Carrier->IsHeld())
+	{
+		bSettled = false; // the drill takes it along
+	}
+	else if (Carrier)
 	{
 		Place(Carrier->GetDeck());
 		bSettled = true;

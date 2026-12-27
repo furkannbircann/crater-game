@@ -13,7 +13,16 @@ FKraterDay FKraterDay::At(double Seconds, const UKraterTuning& Tune)
 	Out.Height = (bDay ? Noon : Midnight) * FMath::Sin(Share * UE_PI);
 	Out.Heading = 90 - 180 * (bDay ? Share : Share + 1);
 	Out.Light = FMath::SmoothStep(-9.f, 9.f, Out.Height);
+	if (!bDay && IsColourful(FMath::FloorToInt64(Seconds / (Day + Night))))
+	{
+		Out.Aurora = FMath::SmoothStep(0.08f, 0.28f, Share) * (1 - FMath::SmoothStep(0.74f, 0.92f, Share));
+	}
 	return Out;
+}
+
+bool FKraterDay::IsColourful(int64 Night)
+{
+	return Night >= 0 && Night % 3 == 1 + (MurmurFinalize32(uint32(Night / 3)) & 1);
 }
 
 double FKraterDay::Until(float Hour, const UKraterTuning& Tune)

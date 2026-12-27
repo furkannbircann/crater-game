@@ -60,6 +60,9 @@ AKraterSky::AKraterSky()
 		return New;
 	};
 	Stars = Dome(TEXT("Stars"), Paint.Object, 4000, -10); // two kilometres to every side
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Curtains(TEXT("/Game/Krater/Effects/M_Aurora.M_Aurora"));
+	Aurora = Dome(TEXT("Aurora"), Curtains.Object, 3850, -9);
+	Aurora->SetVisibility(false);
 	Clouds = Dome(TEXT("Clouds"), DayPaint.Object, 3700, -8); // before the moon
 
 	USkyAtmosphereComponent* Air = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Air"));
@@ -92,6 +95,8 @@ void AKraterSky::BeginPlay()
 	Super::BeginPlay();
 	Stars->GetMaterial(0)->EnsureIsComplete(); // or the editor would draw a grey sky, while it still readies the shaders
 	StarPaint = Stars->CreateDynamicMaterialInstance(0);
+	Aurora->GetMaterial(0)->EnsureIsComplete();
+	AuroraPaint = Aurora->CreateDynamicMaterialInstance(0);
 	Clouds->GetMaterial(0)->EnsureIsComplete();
 	CloudPaint = Clouds->CreateDynamicMaterialInstance(0);
 	CloudPaint->SetScalarParameterValue(TEXT("Bright"), 2.2f);
@@ -119,7 +124,10 @@ void AKraterSky::Tick(float DeltaSeconds)
 
 	const float Dark = 1 - FMath::SmoothStep(-9.f, -1.f, Day.Height);
 	Starlight->SetVisibility(Dark > 0);
-	Starlight->SetIntensity(0.7f * Dark);
+	Starlight->SetIntensity(0.7f * Dark * (1 + 0.5f * Day.Aurora));
+	Starlight->SetLightColor(FMath::Lerp(FLinearColor(0.5f, 0.66f, 1.f), FLinearColor(0.36f, 1.f, 0.68f), 0.6f * Day.Aurora)); // the ground is a little green under them
+	Aurora->SetVisibility(Day.Aurora > 0);
+	AuroraPaint->SetScalarParameterValue(TEXT("Show"), Day.Aurora);
 	Stars->SetVisibility(Dark > 0);
 	Stars->SetRelativeRotation(FQuat(FVector(0, -0.77, 0.64), FMath::DegreesToRadians(Day.Hour * 15))); // they turn round one that stands over the camp
 	StarPaint->SetScalarParameterValue(TEXT("Show"), Dark);

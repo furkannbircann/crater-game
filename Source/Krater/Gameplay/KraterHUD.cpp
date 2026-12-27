@@ -188,7 +188,7 @@ TArray<FKraterKeyLine> AKraterHUD::AskHere(const AKraterDigger& Digger) const
 	}
 	else if (Place && !Place->IsA<AKraterStation>())
 	{
-		Do = Place == Digger.GetBenchInReach() ? TEXT("Tezgâh") : Place == Digger.GetVendorInReach() ? TEXT("Makine satıcısı") : TEXT("Gereç dükkânı");
+		Do = Place == Digger.GetBenchInReach() ? TEXT("Tezgâh") : Place == Digger.GetVendorInReach() ? TEXT("Makine Satıcısı") : TEXT("Gereç Dükkânı");
 	}
 	struct FLine { const TCHAR* Do; const TCHAR* Doing; const TCHAR* Done; };
 	constexpr FLine Lines[EKraterStation::Count] = { { TEXT("Yakıt doldur"), TEXT("Yakıt doluyor"), TEXT("Tank dolu") }, { TEXT("Kafa fenerini şarj et"), TEXT("Kafa feneri şarj oluyor"), TEXT("Kafa feneri dolu") } };
@@ -252,7 +252,7 @@ FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) c
 		{ EKraterMachine::Bore, TEXT("Otomatik matkabı eline al, gevşek zemine kur"), TEXT("Makine satıcısından otomatik matkap al"), TEXT("Kendi kazan otomatik matkap için {0} para topla") },
 		{ EKraterMachine::Mole, TEXT("Köstebeği eline al, istasyonunu çukurun kenarına kur"), TEXT("Makine satıcısından köstebek al"), TEXT("Tünel kazan köstebek için {0} para topla") },
 		{ EKraterMachine::Bridge, TEXT("Köprü vincini eline al, çukurun kenarına kur"), TEXT("Makine satıcısından raylı köprü vinci al"), TEXT("Çukurun ortasına uzanan köprü vinci için {0} para topla") },
-		{ EKraterMachine::Gate, TEXT("Geçidi eline al, çukurun dibine kur"), TEXT("Makine satıcısından geçit al"), TEXT("Kampa açılan geçit için {0} para topla") },
+		{ EKraterMachine::Gate, TEXT("Geçidi eline al: önce kamptaki, sonra çukurdaki ucunu kur"), TEXT("Makine satıcısından geçit al"), TEXT("Kampa açılan geçit için {0} para topla") },
 		{ EKraterMachine::Nest, TEXT("Dron yuvasını eline al, bandın arkasına kur"), TEXT("Makine satıcısından dron yuvası al"), TEXT("Yükü fırına uçuran dronlar için {0} para topla") },
 		{ EKraterMachine::Catcher, TEXT("Yakalayıcıyı eline al, bandın arkasına kur"), TEXT("Makine satıcısından asteroit yakalayıcı al"), TEXT("Gökten taş çeken yakalayıcı için {0} para topla") },
 		{ EKraterMachine::Laser, TEXT("Yörünge lazerini eline al, çukurda kazacağı yere kur"), TEXT("Makine satıcısından yörünge lazeri al"), TEXT("Gökten kuyu açan yörünge lazeri için {0} para topla") } };
@@ -510,6 +510,14 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 		{
 			return { { Left, TEXT("Tak") }, Drop };
 		}
+		if (Builder.GetMoved())
+		{
+			return { { Left, TEXT("Buraya Taşıt") }, Drop };
+		}
+		if (Builder.WantsCamp())
+		{
+			return { { Left, TEXT("Seç") }, Drop };
+		}
 		return Builder.GetInHand() == EKraterMachine::Hoist ? TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, { TEXT("R"), TEXT("Kolu çevir") }, Drop } : TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, Drop };
 	}
 	const bool bLamp = Digger.GetLampInSight() != INDEX_NONE;
@@ -580,11 +588,14 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	{
 		const FKraterBoreWork& Work = Bore->GetWork();
 		const bool bNest = !Crew.Nests.IsEmpty(), bRoofed = bNest && AKraterNest::IsRoofed(Crew, *Bore, Digger.GetGround()->GetField());
+		const bool bMoves = Digger.CanMove(*Bore), bComes = bNest && Bore->IsCalled();
+		const TCHAR* Elsewhere = bMoves ? TEXT("dronla taşıt") : bRoofed ? TEXT("üstü kapalı, dron inemez, söküp taşı") : TEXT("söküp başka yere kur");
 		const bool bHoist = Crew.Hoists.ContainsByPredicate([Bore](const AKraterHoist* Hoist) { return Hoist->Covers(Bore->GetActorLocation()); });
-		const FString Doing = Work.State == FKraterBoreWork::Full ? bHoist ? TEXT("Dolu, vinci bekliyor") : bRoofed ? TEXT("Dolu, üstü kapalı: dron inemez") : bNest ? TEXT("Dolu, dronu bekliyor") : TEXT("Dolu, buraya uzanan vinç yok")
-			: Work.State == FKraterBoreWork::Bottom ? TEXT("Ana kayaya vardı: söküp başka yere kur")
-			: Work.State == FKraterBoreWork::Hard ? *FString::Printf(TEXT("%s çok sert: matkabı yükselt ya da tepesine sarsıcı kur"), KraterLayerNames[Work.HardLayer]) : bRoofed ? TEXT("Matkap kazıyor, üstü kapalı: dron inemez") : TEXT("Matkap kazıyor");
-		return { { None, Doing }, { TEXT("E"), FString::Printf(TEXT("Al: %s / %s kg"), *KraterText::Amount(Work.Load.Kg), *KraterText::Amount(Bore->GetCap())) }, Digger.GetRigInReach() == Bore ? Off : FKraterKeyLine{ TEXT("X"), TEXT("Sarsıcıyı sök") } };
+		const FString Doing = bComes ? TEXT("Dron taşımaya geliyor") : Work.State == FKraterBoreWork::Full ? bHoist ? TEXT("Dolu, vinci bekliyor") : bRoofed ? TEXT("Dolu, üstü kapalı: dron inemez") : bNest ? TEXT("Dolu, dronu bekliyor") : TEXT("Dolu, buraya uzanan vinç yok")
+			: Work.State == FKraterBoreWork::Bottom ? *FString::Printf(TEXT("Ana kayaya vardı: %s"), Elsewhere)
+			: Work.State == FKraterBoreWork::Hard ? *FString::Printf(TEXT("%s çok sert: matkabı yükselt ya da %s"), KraterLayerNames[Work.HardLayer], bMoves || Bore->GetRider() ? Elsewhere : TEXT("tepesine sarsıcı kur")) : bRoofed ? TEXT("Matkap kazıyor, üstü kapalı: dron inemez") : TEXT("Matkap kazıyor");
+		const FKraterKeyLine Hand = { TEXT("E"), bMoves ? FString(TEXT("Dronla Taşı")) : FString::Printf(TEXT("Al: %s / %s kg"), *KraterText::Amount(Work.Load.Kg), *KraterText::Amount(Bore->GetCap())) };
+		return { { None, Doing }, Hand, Digger.GetRigInReach() == Bore ? Off : FKraterKeyLine{ TEXT("X"), TEXT("Sarsıcıyı sök") } };
 	}
 	if (const AKraterShaker* Shaker = Digger.GetShakerInReach())
 	{

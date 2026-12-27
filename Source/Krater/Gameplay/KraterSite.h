@@ -44,8 +44,14 @@ struct FKraterSite
 	FKraterPlan PlaceShaker(const FKraterField& Field, const FVector& Aim, const FVector& Player, int32 Seen = INDEX_NONE) const;
 	/** Seen is the shaker that is in the way of the look, or INDEX_NONE. */
 	FKraterPlan PlaceBore(const FKraterField& Field, const FVector& Aim, const FVector& Player, int32 Seen = INDEX_NONE) const;
+	/** Where a drone can put a drill down that is taken from another place, with a shaker on top of it or without. */
+	FKraterPlan PlaceHauled(const FKraterField& Field, const FVector& Aim, const FVector& Player, bool bRider) const;
 	/** A gate looks at the player who builds it. */
 	FKraterPlan PlaceGate(const FKraterField& Field, const FVector& Aim, const FVector& Player, const UKraterTuning& Tuning) const;
+	/** The gate's other end stands in the camp and looks at the player who builds it, or along the edge of the pit when it is there. */
+	static FKraterPlan PlaceCamp(const FVector& Aim, const FVector& Player);
+	/** Why that end cannot be here, or null when nothing of the pit's is in its way. X and Y are its place, Z the degrees its front looks. */
+	static const TCHAR* CampProblem(const FVector& Camp);
 	/** A nest stands on the crater floor, behind the belts, and looks at the pit. */
 	FKraterPlan PlaceNest(const FVector& Aim, const FVector& Player) const;
 	/** An asteroid catcher stands where a nest can too. */

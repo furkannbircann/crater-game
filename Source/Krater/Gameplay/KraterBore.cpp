@@ -4,7 +4,10 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterLumps.h"
+#include "KraterNest.h"
+#include "KraterShaker.h"
 #include "KraterSpeaker.h"
+#include "Algo/AnyOf.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -72,6 +75,62 @@ FKraterStand AKraterBore::GetDeck() const
 	return Deck;
 }
 
+AKraterShaker* AKraterBore::GetRider() const
+{
+	const TObjectPtr<AKraterShaker>* Found = GetWorld()->GetGameStateChecked<AKraterGameState>()->Shakers.FindByPredicate([this](const AKraterShaker* Shaker) { return Shaker->GetCarrier() == this; });
+	return Found ? Found->Get() : nullptr;
+}
+
+bool AKraterBore::IsStuck() const
+{
+	const AKraterShaker* Rider = Work.State == FKraterBoreWork::Hard ? GetRider() : nullptr;
+	return Work.State == FKraterBoreWork::Bottom || (Work.State == FKraterBoreWork::Hard && !(Rider && Rider->Breaks(Work.HardLayer)));
+}
+
+void AKraterBore::Call(const FKraterStand& NewGoal)
+{
+	Goal = NewGoal;
+	Goal.Face = Stand.Face; // it does not turn on the way
+	bCalled = true;
+}
+
+bool AKraterBore::IsHeld() const
+{
+	return GetWorld()->GetGameStateChecked<AKraterGameState>()->Nests.ContainsByPredicate([this](const AKraterNest* Nest) { return Algo::AnyOf(Nest->GetWork().Drones, [this](const FKraterDrone& Drone) { return Drone.Holds() && Drone.Cargo == this; }); });
+}
+
+void AKraterBore::Leave()
+{
+	AKraterShaker* Rider = GetRider();
+	bCalled = false;
+	Place(Goal);
+	Work.Restart();
+	if (Rider)
+	{
+		Rider->Start(GetDeck());
+	}
+}
+
+void AKraterBore::Hang(const FVector& Foot, const FQuat& Lean)
+{
+	AKraterShaker* Rider = GetRider();
+	SetActorLocationAndRotation(Foot, Lean);
+	if (Rider)
+	{
+		Rider->SetActorLocationAndRotation(GetActorTransform().TransformPosition(FVector(0, 0, Bulk.Tall * 100)), Lean);
+	}
+}
+
+void AKraterBore::TellStuck() const
+{
+	const FString Why = Work.State == FKraterBoreWork::Bottom ? FString(TEXT("ana kayaya vardı")) : FString::Printf(TEXT("%s çok sert"), KraterLayerNames[Work.HardLayer]);
+	const TCHAR* Help = GetWorld()->GetGameStateChecked<AKraterGameState>()->Nests.IsEmpty() ? TEXT("söküp başka yere kur") : TEXT("yanına gidip dronla başka yere taşıt");
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+	{
+		It->ClientTell(FString::Printf(TEXT("Otomatik matkap durdu, %s: %s"), *Why, Help), false);
+	}
+}
+
 FVector AKraterBore::GetHatch() const
 {
 	return Body->GetComponentTransform().TransformPosition(FVector(-85, 0, 170));
@@ -98,6 +157,12 @@ void AKraterBore::Tick(float DeltaSeconds)
 	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
 	const FKraterBorePower Power = GetPower();
 	const FKraterField& Field = Ground->GetField();
+	const bool bHeld = IsHeld();
+	if (bWasHeld && !bHeld)
+	{
+		Place(Stand); // also when the nest was taken down while it hung in the air
+	}
+	bWasHeld = bHeld;
 	Settle(Seconds, 0.6);
 	const auto IsFree = [this](const FVector& At) // the arm works around those who stand in its way
 	{
@@ -118,7 +183,7 @@ void AKraterBore::Tick(float DeltaSeconds)
 		Ground->GetDust()->Spray.Burst(Ground->GetActorTransform().TransformPosition(Here * 100), FVector::UpVector, Ground->GetColour(At - FVector(0, 0, 0.1)), Amount);
 	};
 	FKraterBite Bite;
-	if (!IsTold() && Work.Run(Seconds, Field, Stand.Foot, Power, IsFree, Bite)) // in a friend's game the ground itself shows the dust of a bite
+	if (!IsTold() && !bHeld && Work.Run(Seconds, Field, Stand.Foot, Power, IsFree, Bite)) // in a friend's game the ground itself shows the dust of a bite
 	{
 		const FKraterBiteResult Result = Ground->Dig(Bite);
 		Work.Take(Result, Power);
@@ -132,7 +197,13 @@ void AKraterBore::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	const bool bCuts = Work.State == FKraterBoreWork::Cuts;
+	const bool bStuck = IsStuck();
+	if (!IsTold() && bStuck && !bWasStuck)
+	{
+		TellStuck();
+	}
+	bWasStuck = bStuck;
+	const bool bCuts = Work.State == FKraterBoreWork::Cuts && !bHeld;
 	Going = FMath::FInterpTo(Going, bCuts ? 1.f : 0.f, DeltaSeconds, 2.5f);
 	UntilDust -= DeltaSeconds;
 	if (bCuts && Work.bBusy && UntilDust <= 0)

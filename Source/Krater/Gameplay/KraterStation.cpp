@@ -1,12 +1,12 @@
 #include "KraterStation.h"
 #include "KraterDigger.h"
 #include "KraterShapes.h"
+#include "KraterSign.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
 #include "CableComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/WidgetComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -59,17 +59,7 @@ void AKraterStation::BeginPlay()
 	Rubber = UKraterShapes::Paint(this, Skin, 0, 0.62f);
 	AddHose();
 
-	UWidgetComponent* Sign = NewObject<UWidgetComponent>(this);
-	Sign->SetupAttachment(RootComponent);
-	Sign->SetSlateWidget(SNew(STextBlock).Text(Name).Font(FCoreStyle::GetDefaultFontStyle("Bold", 72)).ColorAndOpacity(FLinearColor(1, 0.72f, 0.36f)));
-	Sign->SetDrawAtDesiredSize(true);
-	Sign->SetBlendMode(EWidgetBlendMode::Transparent);
-	Sign->SetTintColorAndOpacity(FLinearColor(1.8f, 1.8f, 1.8f));
-	Sign->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Sign->SetCastShadow(false);
-	Sign->SetRelativeLocationAndRotation(FVector(0, 2.9, 202), FRotator(0, 90, 0));
-	Sign->SetRelativeScale3D(FVector(0.2f));
-	Sign->RegisterComponent();
+	UKraterSign::Hang(RootComponent, Name, Neon, FVector(0, 2.9, 202), 90, 24, false);
 }
 
 void AKraterStation::AddHose()
@@ -179,6 +169,7 @@ AKraterPump::AKraterPump()
 	Thick = 4.4f;
 	Skin = FColor::FromHex("1c1a1c");
 	Glow = FColor::FromHex("ffcf80");
+	Neon = FColor::FromHex("ff3a2c");
 	Name = NSLOCTEXT("KraterStation", "Fuel", "Yakıt");
 	Hum = EKraterSound::Pump;
 	Dress(EKraterStation::Fuel, TEXT("/Game/Krater/Machines/SM_FuelPump.SM_FuelPump"), TEXT("/Game/Krater/Machines/SM_FuelNozzle.SM_FuelNozzle"));
@@ -197,6 +188,7 @@ AKraterCharger::AKraterCharger()
 	Thick = 3;
 	Skin = FColor::FromHex("d8641c");
 	Glow = FColor::FromHex("9fe6ff");
+	Neon = FColor::FromHex("4dff6a");
 	Name = NSLOCTEXT("KraterStation", "Charge", "Şarj");
 	Hum = EKraterSound::Charge;
 	Dress(EKraterStation::Charge, TEXT("/Game/Krater/Machines/SM_Charger.SM_Charger"), TEXT("/Game/Krater/Machines/SM_ChargePlug.SM_ChargePlug"));

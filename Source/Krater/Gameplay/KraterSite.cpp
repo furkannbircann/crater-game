@@ -3,6 +3,7 @@
 #include "KraterGateWork.h"
 #include "KraterHoistWork.h"
 #include "KraterLaserWork.h"
+#include "KraterNestWork.h"
 #include "KraterShakerWork.h"
 #include "KraterTuning.h"
 
@@ -149,6 +150,17 @@ FKraterPlan FKraterSite::PlaceBore(const FKraterField& Field, const FVector& Aim
 	return Plan;
 }
 
+FKraterPlan FKraterSite::PlaceHauled(const FKraterField& Field, const FVector& Aim, const FVector& Player, bool bRider) const
+{
+	FKraterPlan Plan = PlaceBore(Field, Aim, Player);
+	const auto IsHere = [&Plan](const auto& Place) { return IsOver(Plan.Stand.Foot, FVector2D(Place)); };
+	Plan.Problem = Plan.Problem ? Plan.Problem
+		: Shakers.ContainsByPredicate(IsHere) ? TEXT("Dron matkabı bir sarsıcının altına koyamaz")
+		: bRider && Buckets.ContainsByPredicate(IsHere) ? TEXT("Vincin kovası sarsıcının üstüne iner")
+		: !FKraterNestWork::IsOpen(Field, Plan.Stand.Foot) ? TEXT("Üstü kapalı: dron buraya inemez") : nullptr;
+	return Plan;
+}
+
 FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim, const FVector& Player, const UKraterTuning& Tuning) const
 {
 	const FKraterBulk Bulk = FKraterGateWork::Bulk();
@@ -184,6 +196,35 @@ FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim
 	else if (Buckets.ContainsByPredicate([&](const FVector2D& Bucket) { return Plan.Stand.IsNear(Bucket, GateToBucket); }))
 	{
 		Plan.Problem = TEXT("Vincin kovası buraya iniyor");
+	}
+	return Plan;
+}
+
+const TCHAR* FKraterSite::CampProblem(const FVector& Camp)
+{
+	/** Beside the furnace no machine stands on the ring: this far to both sides there is room up to the belts, and between them and the pit. Farther along, the hoists that may come need theirs. In metres. */
+	constexpr double Clear = 7, Rises = 40;
+	const auto IsIn = [](const FVector2D& Place, double Belts)
+	{
+		const bool bBeside = FMath::Abs(Place.X) < Clear;
+		const bool bEdge = bBeside && Place.Y > -26 && Place.Y < -24.8;
+		return bEdge || (FBox2D(FVector2D(-18, -Rises), FVector2D(20, Belts)).IsInside(Place) && Place.Size() < Rises);
+	};
+	const FVector2D Foot(Camp);
+	return !IsIn(Foot, FMath::Abs(Foot.X) < Clear ? -28.4 : -30.2) ? TEXT("Geçidin bu ucu kampa kurulur: dükkânların yanına bak")
+		: !IsIn(Foot + FVector2D(FKraterGateWork::Before, 0).GetRotated(Camp.Z), -28.4) ? TEXT("Çıkacağın yer dar: başka yandan bak") : nullptr;
+}
+
+FKraterPlan FKraterSite::PlaceCamp(const FVector& Aim, const FVector& Player)
+{
+	FKraterPlan Plan;
+	Plan.Stand.Foot = FVector(Aim.X, Aim.Y, 0);
+	Plan.Stand.Face = Aim.Y > -KraterRing::Half ? (Player.X > Aim.X ? 0 : 180) : FMath::RadiansToDegrees(FMath::Atan2(Player.Y - Aim.Y, Player.X - Aim.X));
+	Plan.Problem = Player.Z < -1.2 ? TEXT("Önce kamptaki ucun yerini seç: kampa dön")
+		: CampProblem(FVector(Aim.X, Aim.Y, Plan.Stand.Face));
+	if (!Plan.Problem && Plan.Stand.IsNear(FVector2D(Player), FKraterGateWork::Bulk().Half + 0.6))
+	{
+		Plan.Problem = TEXT("Biraz geri çekil");
 	}
 	return Plan;
 }

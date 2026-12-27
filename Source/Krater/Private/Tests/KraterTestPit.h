@@ -114,6 +114,15 @@ namespace KraterTest
 		}
 	}
 
+	/** Digs a shaft that is wide enough for a drill and open to the sky, in metres. */
+	inline void Sink(AKraterGround& Ground, double X, double Y, double Deep)
+	{
+		for (double Z = 0; Z > 3 - Deep; Z -= 1.5)
+		{
+			Ground.Dig({ FVector(X, Y, Z), 4, EKraterLayer::VoidGlass });
+		}
+	}
+
 	/** The game itself, without a player until one joins. */
 	struct FPit : FTestWorldWrapper
 	{

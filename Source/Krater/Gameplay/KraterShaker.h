@@ -29,6 +29,9 @@ public:
 
 	const FKraterShakerWork& GetWork() const { return Work; }
 	virtual int32 GetKind() const override { return EKraterMachine::Shaker; }
+	/** Whether it cracks a layer of this hardness. */
+	bool Breaks(int32 Layer) const { return GetPower().MaxLayer >= Layer; }
+	virtual bool IsHeld() const override;
 	/** The drill it stands on, or null. */
 	const AKraterBore* GetCarrier() const;
 
@@ -47,6 +50,8 @@ private:
 
 	UPROPERTY(SaveGame, Replicated)
 	FKraterShakerWork Work;
+	/** The drill it stood on last: while a drone has that, the two are told of one after the other, and stay together all the same. */
+	TWeakObjectPtr<const AKraterBore> Carried;
 	/** What a friend's game shows: it winds up by itself, and falls when the host's does. */
 	FKraterShakerWork Shown;
 };

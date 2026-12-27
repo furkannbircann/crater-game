@@ -96,7 +96,8 @@ void FKraterNestWork::Start(const FPlaces& Places)
 FKraterFlight FKraterNestWork::GetFlight(int32 Drone, const UKraterTuning& Tuning) const
 {
 	constexpr double Lane = 0.9;
-	return { Drones[Drone].From, Drones[Drone].To, Tuning.DroneCruise + (Slot * Most + Drone) * Lane };
+	const double Under = Drones[Drone].State == FKraterDrone::Hauls ? Height : 0; // what hangs under it has to come over the camp and the cranes too
+	return { Drones[Drone].From, Drones[Drone].To, Tuning.DroneCruise + (Slot * Most + Drone) * Lane + Under };
 }
 
 double FKraterNestWork::GetEnd(int32 Drone, const UKraterTuning& Tuning) const
@@ -130,8 +131,13 @@ void FKraterNestWork::Seek(int32 N, double Now, const FKraterDronePower& Power, 
 	FKraterDroneSource* Best = nullptr;
 	for (FKraterDroneSource& Each : Sources)
 	{
+		if (Each.Goal && !Each.bTaken)
+		{
+			Best = &Each;
+			break;
+		}
 		const double Least = Each.bStopped ? 1 : Tuning.DroneLeast * FMath::Min(Power.Cap, Each.Cap);
-		if (!Each.bTaken && Each.Load->Kg >= Least && (!Best || Each.Load->Kg / Each.Cap > Best->Load->Kg / Best->Cap)) // the one that is full first stops first
+		if (!Each.bTaken && !Each.Goal && Each.Load->Kg >= Least && (!Best || Each.Load->Kg / Each.Cap > Best->Load->Kg / Best->Cap)) // the one that is full first stops first
 		{
 			Best = &Each;
 		}
@@ -178,13 +184,19 @@ void FKraterNestWork::Run(double Now, const FKraterDronePower& Power, const FPla
 			switch (Drone.State)
 			{
 			case FKraterDrone::Fetches:
-				if (!From || From->Load->Kg < 1)
+				if (!From || (!From->Goal && From->Load->Kg < 1))
 				{
 					Seek(N, End, Power, Places, Sources, Tuning);
 				}
 				else if (FVector::Distance(From->Hover, Drone.To) > Near)
 				{
 					Fly(Drone, FKraterDrone::Fetches, From->Hover, End, Power);
+				}
+				else if (From->Goal)
+				{
+					Drone.Mark = From->Mark;
+					Drone.State = FKraterDrone::Lifts;
+					Drone.Began = End;
 				}
 				else
 				{
@@ -203,6 +215,22 @@ void FKraterNestWork::Run(double Now, const FKraterDronePower& Power, const FPla
 				Drone.State = FKraterDrone::Pours;
 				Drone.Began = End;
 				break;
+			case FKraterDrone::Lifts:
+				if (From && From->Goal)
+				{
+					Fly(Drone, FKraterDrone::Hauls, *From->Goal, End, Power);
+					Drone.Pace *= Tuning.DroneHaul;
+				}
+				else // somebody has taken it down
+				{
+					Seek(N, End, Power, Places, Sources, Tuning);
+				}
+				break;
+			case FKraterDrone::Hauls:
+				Drone.State = FKraterDrone::Sets;
+				Drone.Began = End;
+				break;
+			case FKraterDrone::Sets:
 			case FKraterDrone::Pours:
 				Seek(N, End, Power, Places, Sources, Tuning);
 				break;

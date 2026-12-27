@@ -56,8 +56,14 @@ struct FKraterDrone
 	 *   Brings  flies to the furnace            -> Pours   in front of it
 	 *   Pours   hangs there                     -> Fetches the next load, or Returns
 	 *   Returns flies home                      -> Rests
+	 *
+	 * A drill that is to stand elsewhere is no load, but hangs under the drone itself:
+	 *   Fetches flies to it                     -> Lifts   over it
+	 *   Lifts   hangs there with its light on   -> Hauls
+	 *   Hauls   flies to the new place          -> Sets    over it
+	 *   Sets    hangs there                     -> Fetches the next load, or Returns
 	 */
-	enum EState { Rests, Fetches, Takes, Brings, Pours, Returns };
+	enum EState { Rests, Fetches, Takes, Brings, Pours, Returns, Lifts, Hauls, Sets };
 
 	UPROPERTY()
 	uint8 State = Rests;
@@ -79,13 +85,18 @@ struct FKraterDrone
 	FKraterLoad Load;
 	/** The machine it is on its way to or hangs over, or INDEX_NONE. Only the host's game knows it. */
 	int32 Source = INDEX_NONE;
+	/** The drill that hangs under it, or that it has its light on to lift it. */
+	UPROPERTY()
+	TObjectPtr<AActor> Cargo;
 
-	bool Flies() const { return State == Fetches || State == Brings || State == Returns; }
+	bool Flies() const { return State == Fetches || State == Brings || State == Returns || State == Hauls; }
+	/** Whether it moves a whole drill just now. */
+	bool Holds() const { return State == Lifts || State == Hauls || State == Sets; }
 	/** Whether no other drone should go to its machine. */
-	bool IsBusyAt(int32 Machine) const { return Source == Machine && (State == Fetches || State == Takes); }
+	bool IsBusyAt(int32 Machine) const { return Source == Machine && (State == Fetches || State == Takes || Holds()); }
 };
 
-/** A machine that a drone can take a load from. */
+/** A machine that a drone can take a load from, or that is to be moved itself. */
 struct FKraterDroneSource
 {
 	/** A number for the machine, which stays the same while it stands. */
@@ -99,6 +110,8 @@ struct FKraterDroneSource
 	bool bStopped = false;
 	/** Whether another drone sees to it. */
 	bool bTaken = false;
+	/** Where a drone hangs when it has brought the machine to its new place, if it is to be moved. That comes before any load. */
+	TOptional<FVector> Goal;
 };
 
 /**

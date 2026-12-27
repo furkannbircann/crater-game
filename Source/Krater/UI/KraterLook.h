@@ -22,6 +22,8 @@ struct FKraterLook
 
 	/** Letters this many units high, on a view of 1080 units, with a dark edge this thick: over the game they are read on ground of any colour. */
 	static FSlateFontInfo Letters(EKraterLetters Weight, float Size, int32 Edge = 0);
+	/** Letters bent out of glass tube, for signs in the world, this many points high. */
+	static FSlateFontInfo Neon(float Points);
 	/** One of the drawings in Content/Krater/Interface. */
 	static const FSlateBrush* Drawing(FName Name);
 	static FLinearColor Ink(const TCHAR* Hex) { return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }

@@ -63,6 +63,8 @@ struct FKraterBoreWork
 
 	/** Goes on for a moment. IsFree tells whether the arm may come to a place. True when Out has to be cut now. */
 	bool Run(double Seconds, const FKraterField& Field, const FVector& Foot, const FKraterBorePower& Power, TFunctionRef<bool(const FVector&)> IsFree, FKraterBite& Out);
+	/** Begins anew at another place, with what is in its hold. */
+	void Restart();
 	/** Takes in what that bite gave. */
 	void Take(const FKraterBiteResult& Result, const FKraterBorePower& Power);
 

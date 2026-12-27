@@ -52,6 +52,9 @@ public:
 	/** Whether somebody is near one of its rings. */
 	virtual bool IsInReach(const FVector& Place) const override { return FindEnd(Place) != INDEX_NONE; }
 
+	/** Says where its end in the camp stands, before it is started: X and Y in metres, Z the degrees that its front looks. */
+	void SetCamp(const FVector& NewCamp) { Camp = NewCamp; }
+	const FVector& GetCamp() const { return Camp; }
 	/** Shows where it would stand, in green or red. */
 	void Preview(const FKraterStand& NewStand, bool bCanStand);
 	/** The end that a place in the world is near to, or INDEX_NONE. */
@@ -89,6 +92,9 @@ private:
 	/** Shows and sounds what the gate does. */
 	void Glow(float DeltaSeconds);
 
+	/** The place of the end in the camp. In a save from before one could choose it, it is where it always was: beside the fuel pump, behind the edge of the pit. */
+	UPROPERTY(SaveGame, Replicated)
+	FVector Camp = FVector(-6.1, -25.05, -8);
 	UPROPERTY(Transient)
 	FKraterGateEnd Rings[Ends];
 	UPROPERTY(Transient)

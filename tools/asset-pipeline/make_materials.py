@@ -559,3 +559,34 @@ for name, model, code in (("M_BayGrilleSkin", "BayGrille", "return float4(Skin.r
     ("M_StoneSalt", "CraterStone", "return float4(lerp(float3(0.36, 0.25, 0.18), float3(0.80, 0.70, 0.58), saturate(dot(Skin.rgb, float3(1.2, 1.2, 1.2)))), 1);"),
     ("M_StoneCopper", "CraterStone", "float k = saturate(dot(Skin.rgb, float3(1.4, 1.4, 1.4))); return float4(lerp(float3(0.16, 0.070, 0.040), float3(0.125, 0.190, 0.115), smoothstep(0.25, 0.75, k)) * (0.6 + 0.6 * k), 1);")):
     material(name, unreal.BlendMode.BLEND_OPAQUE, code, {}, {"Long": 0.0}, lit=True, skin=(f"/Game/Krater/Machines/T_{model}_Color", f"/Game/Krater/Machines/T_{model}_Normal"))
+
+# The northern lights: curtains that hang over the crater. Their lower edge is sharp and has a violet rim, over it they are green, and they fade upwards through violet into red. Each step goes through one height of them.
+AURORA = NOISE + """
+float3 d = normalize(P), light = 0;
+[branch] if (d.z > 0.02)
+{
+	const int Steps = 26;
+	float2 way = d.xy / (d.z + 0.10);
+	float spread = length(way) * 1.5 / Steps, wide = max(0.075, spread * 0.8), jump = Noise.Any(d.xy * 731 + frac(T) * 13); // every point begins a little elsewhere, or the steps would show as lines
+	[loop] for (int n = 0; n < Steps; n++)
+	{
+		float a = (n + jump) / Steps;
+		float2 p = way * (1 + a * 1.5) * 0.9;
+		float f = p.y + 0.55 * sin(p.x * 0.8 + T * 0.045) + 0.22 * sin(p.x * 2.1 - T * 0.07 + 1.3) + 0.09 * sin(p.x * 5.3 + T * 0.16);
+		float row = floor(f * 0.55), off = (f * 0.55 - row - 0.5) / 0.55;
+		float along = p.x + row * 7.7;
+		float where_ = smoothstep(0.22, 0.60, Noise.Soft(float2(along * 0.55 + T * 0.02, row * 3.1 + T * 0.013)));
+		float rays = 0.35 + 0.65 * Noise.Soft(float2(along * 9 + T * 0.25, row)) * (0.6 + 0.8 * Noise.Soft(float2(along * 23 - T * 0.4, row + 5)));
+		float thin = exp(-off * off / (wide * wide)) * 0.075 / wide + 0.05 * exp(-off * off * 3);
+		float high = smoothstep(0, 0.035, a) * exp(-a * (3.6 - 1.6 * rays));
+		float3 ink = lerp(float3(0.62, 0.16, 0.85), float3(0.10, 1.0, 0.36), smoothstep(0.0, 0.10, a));
+		ink = lerp(ink, float3(0.10, 0.62, 0.78), smoothstep(0.26, 0.46, a));
+		ink = lerp(ink, float3(0.62, 0.15, 0.80), smoothstep(0.42, 0.62, a) * 0.85);
+		ink = lerp(ink, float3(1.0, 0.10, 0.22), smoothstep(0.60, 0.90, a));
+		light += ink * thin * high * rays * where_ * (1 + 1.6 * a);
+	}
+	light *= 15.0 / Steps * smoothstep(0.02, 0.20, d.z);
+}
+return float4(light * Bright * Show, 1);
+"""
+material("M_Aurora", unreal.BlendMode.BLEND_ADDITIVE, AURORA, {}, {"Long": 0.0, "Show": 1.0, "Bright": 1.0}, True, two_sided=True, use_translucency_vertex_fog=False)

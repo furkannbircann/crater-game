@@ -506,6 +506,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Nest", meta = (ClampMin = 0.2))
 	float DroneHold = 2.f;
 
+	/** The share of its speed that a drone keeps while a drill hangs under it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Nest", meta = (ClampMin = 0.1, ClampMax = 1))
+	float DroneHaul = 0.6f;
+
 	/** How high the first drone flies across, in metres. Each one more flies a little higher. */
 	UPROPERTY(Config, EditAnywhere, Category = "Nest", meta = (ClampMin = 8))
 	float DroneCruise = 9.f;

@@ -2,6 +2,7 @@
 #include "KraterCore.h"
 #include "KraterMovement.h"
 #include "KraterScene.h"
+#include "KraterSign.h"
 #include "KraterVendor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -134,6 +135,18 @@ bool FKraterSceneStonesTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(FString::Printf(TEXT("%d stones"), All), All > 300);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSceneSignsTest, "Krater.Scene.TheNeonSignsFlickerOnlyNowAndThen", KraterTest::Kind)
+bool FKraterSceneSignsTest::RunTest(const FString& Parameters)
+{
+	int32 Dim = 0, All = 0;
+	for (double Seconds = 0; Seconds < 190; Seconds += 0.02, All++)
+	{
+		Dim += UKraterSign::GetShine(Seconds, 77) < 1;
+	}
+	TestTrue(FString::Printf(TEXT("dim in %d of %d moments"), Dim, All), Dim > 0 && Dim < All / 20);
 	return true;
 }
 

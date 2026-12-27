@@ -1,6 +1,7 @@
 #include "KraterNest.h"
 #include "KraterBore.h"
 #include "KraterCatcher.h"
+#include "KraterDust.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
@@ -35,6 +36,8 @@ namespace
 	constexpr double DroneLean = 15;
 	/** The widest that the light under a drone is, in metres. */
 	constexpr double BeamWide = 0.5;
+	/** The same on the ground when it lifts a drill, and how bright it is then beside the light on a load: the drill has to be seen in it. */
+	constexpr double HaulWide = 4.2, HaulBright = 0.3;
 	const FColor DroneGlow = FColor::FromHex("43e0cf");
 }
 
@@ -44,7 +47,9 @@ AKraterNest::AKraterNest()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Drone(TEXT("/Game/Krater/Machines/SM_Drone.SM_Drone"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Clod(TEXT("/Game/Krater/Machines/SM_SoilClod.SM_SoilClod"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Glow(TEXT("/Game/Krater/Effects/M_BeamGlow.M_BeamGlow"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeForm(TEXT("/Engine/BasicShapes/Cone.Cone"));
 	BeamPaint = Glow.Object;
+	Cone = ConeForm.Object;
 	Bulk = { .Half = 2.3, .Tall = 3.2 };
 	Deck = AddPart(TEXT("Deck"), Nest.Object);
 	for (int32 N = 0; N < FKraterNestWork::Most; N++)
@@ -176,7 +181,13 @@ TArray<FKraterDroneSource> AKraterNest::FindSources() const
 	};
 	for (AKraterBore* Bore : All.Bores)
 	{
-		if (SeesTo(All, *Bore) && FKraterNestWork::IsOpen(Ground->GetField(), Bore->GetStand().Foot))
+		if (Bore->IsCalled())
+		{
+			const FVector High(0, 0, FKraterNestWork::Height), Foot = Bore->GetStand().Foot;
+			Add(*Bore, Foot + High, Foot, Bore->GetLoad(), Bore->GetCap(), true);
+			Sources.Last().Goal = Bore->GetGoal().Foot + High;
+		}
+		else if (SeesTo(All, *Bore) && FKraterNestWork::IsOpen(Ground->GetField(), Bore->GetStand().Foot))
 		{
 			const FVector Foot = Bore->GetStand().Foot, Hatch = Bore->GetHatch() / 100, Side = (Hatch - Foot).GetSafeNormal2D();
 			Add(*Bore, Foot + Side * HatchSide + FVector(0, 0, FKraterNestWork::Height), Hatch + Side * HatchOut, Bore->GetLoad(), Bore->GetCap(), Bore->GetWork().State != FKraterBoreWork::Cuts);
@@ -254,6 +265,7 @@ void AKraterNest::Tick(float DeltaSeconds)
 	{
 		TArray<FKraterDroneSource> Sources = FindSources();
 		Work.Run(GetClock(), GetPower(), GetPlaces(), Sources, [this](const FKraterLoad& Load) { if (Furnace) { Furnace->Burn(Load); } }, Tune);
+		Haul();
 	}
 	const double Clock = GetClock();
 	for (int32 N = 0; N < FKraterNestWork::Most; N++)
@@ -266,6 +278,53 @@ void AKraterNest::Tick(float DeltaSeconds)
 		bBeacon = bLit;
 		Beacon->SetScalarParameterValue(TEXT("EmissiveStrength"), bLit ? 12.f : 0.3f);
 	}
+}
+
+void AKraterNest::Haul()
+{
+	for (FKraterDrone& Drone : Work.Drones)
+	{
+		if (!Drone.Holds())
+		{
+			Drone.Cargo = nullptr;
+			continue;
+		}
+		if (!Drone.Cargo)
+		{
+			const TObjectPtr<AKraterBore>* Found = Crew().Bores.FindByPredicate([&Drone](const AKraterBore* Bore) { return int32(Bore->GetUniqueID()) == Drone.Source; });
+			Drone.Cargo = Found ? Found->Get() : nullptr;
+		}
+		if (AKraterBore* Bore = Cast<AKraterBore>(Drone.Cargo); Bore && Bore->IsCalled() && Drone.State != FKraterDrone::Lifts)
+		{
+			const FVector Foot = Bore->GetActorLocation();
+			const FQuat Lean = Bore->GetActorQuat();
+			Bore->Leave();
+			Bore->Hang(Foot, Lean); // it is still where the drone has it
+		}
+	}
+}
+
+void AKraterNest::ShowCargo(int32 N, const FVector& Next, float DeltaSeconds)
+{
+	const FKraterDrone& Drone = Work.Drones[N];
+	FKraterDroneModel& Model = Models[N];
+	AKraterBore* Bore = Drone.Holds() ? Cast<AKraterBore>(Drone.Cargo) : nullptr;
+	if (!Bore)
+	{
+		return;
+	}
+	if (Drone.State == FKraterDrone::Lifts)
+	{
+		Model.Below = Bore->GetActorLocation() - Next;
+		Model.Tilt = Bore->GetActorQuat();
+		return;
+	}
+	const FVector2D Lean = Bore->GetStand().Lean;
+	const FQuat Sway(FVector::UpVector ^ -Model.Speed.GetSafeNormal2D(), FMath::DegreesToRadians(DroneLean * 0.4 * FMath::Min(1.0, Model.Speed.Size2D() / 600))); // it hangs back
+	const FQuat Wish = Drone.State == FKraterDrone::Sets ? FRotator(Lean.X, 0, -Lean.Y).Quaternion() : Sway;
+	Model.Below = FMath::VInterpTo(Model.Below, FVector(0, 0, -FKraterNestWork::Height * 100), DeltaSeconds, 3);
+	Model.Tilt = FQuat::Slerp(Model.Tilt, Wish, FMath::Min(1.f, 3 * DeltaSeconds));
+	Bore->Hang(Next + Model.Below, Model.Tilt);
 }
 
 void AKraterNest::Show(int32 N, double Clock, float DeltaSeconds)
@@ -298,6 +357,8 @@ void AKraterNest::Show(int32 N, double Clock, float DeltaSeconds)
 	const FQuat Lean(FVector::UpVector ^ Model.Speed.GetSafeNormal2D(), FMath::DegreesToRadians(DroneLean * Quick));
 	Model.Hull->SetWorldLocationAndRotation(Next + Bob, Lean * FRotator(0, Model.Face, 0).Quaternion());
 
+	ShowCargo(N, Next, DeltaSeconds);
+
 	// Its load, and how that comes and goes
 	const float Load = FMath::Clamp(float(Drone.Load.Kg / Power.Cap), 0.f, 1.f);
 	Model.Full = FMath::FInterpConstantTo(Model.Full, Load, DeltaSeconds, 1 / Tune.DroneHold);
@@ -312,15 +373,29 @@ void AKraterNest::Show(int32 N, double Clock, float DeltaSeconds)
 	{
 		Model.Speaker->Play(bTakes ? EKraterSound::DroneDraw : EKraterSound::DroneDrop);
 	}
-	const FVector Claws = Next + ClodPlace, Mark = Drone.Mark * 100;
+	const bool bHauls = Drone.Holds() && Drone.Cargo;
+	if (bNew && bHauls && Drone.State != FKraterDrone::Hauls)
+	{
+		const bool bSets = Drone.State == FKraterDrone::Sets;
+		Model.Speaker->Play(bSets ? EKraterSound::Build : EKraterSound::DroneDraw, 1, bSets ? 0.8f : 0.75f);
+		for (int32 Turn = 0; bSets && Turn < 360; Turn += 60)
+		{
+			const FVector Way = FRotator(0, Turn, 0).Vector(), Spot = Next - FVector(0, 0, FKraterNestWork::Height * 100) + Way * 95;
+			Ground->GetDust()->Spray.Burst(Spot, FVector::UpVector, Ground->GetColour(Ground->ToField(Spot) - FVector(0, 0, 0.3)), 0.5f);
+		}
+	}
+	const FVector Claws = Next + ClodPlace, Mark = bHauls ? Drone.Cargo->GetActorLocation() : Drone.Mark * 100;
 	const double Held = Clock - Drone.Began;
-	const float Shines = bTakes ? FMath::Clamp(FMath::Min(Held / 0.25, (Tune.DroneHold - Held) / 0.35), 0.0, 1.0) : 0;
+	const double In = Drone.State == FKraterDrone::Lifts ? Held / 0.8 : 1, Away = Drone.State == FKraterDrone::Sets ? (Tune.DroneHold - Held) / 0.8 : 1;
+	const float Shines = bTakes ? FMath::Clamp(FMath::Min(Held / 0.25, (Tune.DroneHold - Held) / 0.35), 0.0, 1.0) : bHauls ? FMath::Clamp(FMath::Min(In, Away), 0.0, 1.0) : 0;
+	const double Wide = bHauls ? HaulWide * (0.4 + 0.6 * Shines) : BeamWide;
 	Model.Beam->SetVisibility(Shines > 0);
 	if (Shines > 0)
 	{
 		const FVector Down = Mark - Next;
-		Model.Beam->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(Down).ToQuat(), Next + Down / 2, FVector(BeamWide, BeamWide, Down.Size() / 100)));
-		Model.Light->SetVectorParameterValue(TEXT("Colour"), FLinearColor(DroneGlow) * 0.22f * Shines);
+		Model.Beam->SetStaticMesh(bHauls ? Cone.Get() : UKraterShapes::GetForm(FKraterShape::Cylinder));
+		Model.Beam->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(bHauls ? -Down : Down).ToQuat(), Next + Down / 2, FVector(Wide, Wide, Down.Size() / 100)));
+		Model.Light->SetVectorParameterValue(TEXT("Colour"), FLinearColor(DroneGlow) * 0.22f * Shines * (bHauls ? HaulBright : 1));
 	}
 	Model.UntilLump -= DeltaSeconds;
 	if (Model.UntilLump <= 0 && ((bTakes && Held < Tune.DroneHold - UKraterLumps::Flight) || (bPours && Model.Full > 0.05f)))

@@ -63,6 +63,8 @@ protected:
 	FTransform Hook;
 	float Long = 150, Thick = 4;
 	FColor Skin = FColor::Black, Glow = FColor::White;
+	/** The colour of its sign. */
+	FColor Neon = FColor::White;
 	FText Name;
 	EKraterSound Hum;
 

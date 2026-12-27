@@ -31,6 +31,33 @@ bool FKraterDayTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterAuroraTest, "Krater.Day.SomeNightsHaveNorthernLights", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FKraterAuroraTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const double Round = (Tune.DayMinutes + Tune.NightMinutes) * 60;
+	int32 Colourful = 0, Dark = 0;
+	for (int32 Night = 0; Night < 60; Night++)
+	{
+		const bool bHas = FKraterDay::IsColourful(Night);
+		Colourful += bHas;
+		Dark = bHas ? 0 : Dark + 1;
+		TestTrue(TEXT("nobody waits longer than four nights"), Dark <= 4);
+		TestEqual(FString::Printf(TEXT("night %d after midnight"), Night), FKraterDay::At(Night * Round + FKraterDay::Until(1, Tune), Tune).Aurora > 0.9f, bHas);
+		TestEqual(TEXT("never by day"), FKraterDay::At(Night * Round + FKraterDay::Until(13, Tune), Tune).Aurora, 0.f);
+	}
+	TestEqual(TEXT("one night of three"), Colourful, 20);
+	TestFalse(TEXT("not the first"), FKraterDay::IsColourful(0));
+	float Was = 0;
+	for (double Second = 0; Second < 3 * Round; Second++)
+	{
+		const float Now = FKraterDay::At(Second, Tune).Aurora;
+		if (FMath::Abs(Now - Was) > 0.06f) { AddError(FString::Printf(TEXT("they jump at second %.0f"), Second)); }
+		Was = Now;
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterFireTest, "Krater.Furnace.BurnsLongerOnMore", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FKraterFireTest::RunTest(const FString& Parameters)
 {

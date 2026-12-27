@@ -138,9 +138,14 @@ public:
 	/** The lamp that hangs at this place, in the field's metres, to be taken off. */
 	UFUNCTION(Server, Reliable)
 	void ServerTakeLamp(FVector_NetQuantize100 Place);
-	/** One of an EKraterMachine to be built where they look, with its boom swung to this side. */
+	/** One of an EKraterMachine to be built where they look, with its boom swung to this side. Camp is where a gate has its other end: UKraterBuilder::GetCamp. */
 	UFUNCTION(Server, Reliable)
-	void ServerBuild(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
+	void ServerBuild(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way, FVector_NetQuantize100 Camp);
+	/** That a drone brings a drill that has stopped to where they look. */
+	UFUNCTION(Server, Reliable)
+	void ServerMoveBore(AKraterBore* Bore, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
+	/** Whether the drones can move a drill: it has stopped for good and the sky over it is open. */
+	bool CanMove(const AKraterBore& Bore) const;
 	/** As much of its load as the bag takes. */
 	UFUNCTION(Server, Reliable)
 	void ServerTakeFrom(AKraterMachine* Machine);
@@ -165,6 +170,8 @@ public:
 	/** That the core be picked up, or put on its stand or down here. */
 	UFUNCTION(Server, Reliable)
 	void ServerCore(bool bTake);
+	/** Why nothing as big as a gate's end can stand at this place in the camp, or null: X and Y in metres, Z the degrees that its front looks. */
+	const TCHAR* GetCampProblem(const FVector& Place) const;
 	/** Puts the core down here, if this player carries it. Only for the host's game. */
 	void LetCoreGo();
 	/** Whether both hands are full with the core. */

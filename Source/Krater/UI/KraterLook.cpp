@@ -34,6 +34,7 @@ TSharedRef<FSlateStyleSet> FKraterLook::Make()
 		}
 		Style->Set(Name, FSlateFontInfo(Font, 24));
 	}
+	Style->Set(TEXT("Neon"), FSlateFontInfo(MakeShared<FStandaloneCompositeFont>(TEXT("Neon"), Folder / TEXT("TiltNeon.ttf"), EFontHinting::None, EFontLoadingPolicy::LazyLoad), 24));
 	Style->Set(TEXT("Pack"), new FSlateVectorImageBrush(Folder / TEXT("Pack.svg"), FVector2f(206, 178)));
 	Style->Set(TEXT("Strap"), new FSlateVectorImageBrush(Folder / TEXT("Strap.svg"), FVector2f(426, 36)));
 	return Style;
@@ -46,6 +47,13 @@ FSlateFontInfo FKraterLook::Letters(EKraterLetters Weight, float Size, int32 Edg
 	const bool bSmall = Edge > 0 && Size < 30; // the edges of small letters would close the gaps between the words
 	Face.OutlineSettings = FFontOutlineSettings(bSmall ? FMath::Min(Edge, 2) : Edge, Ink(FKraterLook::Dark));
 	Face.LetterSpacing = bSmall ? 25 : 0;
+	return Face;
+}
+
+FSlateFontInfo FKraterLook::Neon(float Points)
+{
+	FSlateFontInfo Face = FSlateStyleRegistry::FindSlateStyle(StyleName)->GetFontStyle(TEXT("Neon"));
+	Face.Size = Points;
 	return Face;
 }
 

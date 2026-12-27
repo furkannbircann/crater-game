@@ -1,10 +1,10 @@
 #include "KraterGearShop.h"
 #include "KraterShapes.h"
+#include "KraterSign.h"
 #include "KraterTablet.h"
 #include "KraterTuning.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/WidgetComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Styling/CoreStyle.h"
@@ -65,17 +65,7 @@ void AKraterGearShop::BeginPlay()
 		Lamp->SetMaterial(1, UKraterShapes::Paint(this, FColor::FromHex("ffd9a0"), 3, 0.5f));
 	}
 
-	UWidgetComponent* Sign = NewObject<UWidgetComponent>(this);
-	Sign->SetupAttachment(RootComponent);
-	Sign->SetSlateWidget(SNew(STextBlock).Text(NSLOCTEXT("KraterGearShop", "Sign", "Gereç dükkânı")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 72)).ColorAndOpacity(FLinearColor(1, 0.72f, 0.36f)));
-	Sign->SetDrawAtDesiredSize(true);
-	Sign->SetBlendMode(EWidgetBlendMode::Transparent);
-	Sign->SetTintColorAndOpacity(FLinearColor(1.8f, 1.8f, 1.8f));
-	Sign->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Sign->SetCastShadow(false);
-	Sign->SetRelativeLocationAndRotation(FVector(0, 38.5, 322), FRotator(0, 90, 0));
-	Sign->SetRelativeScale3D(FVector(0.34f));
-	Sign->RegisterComponent();
+	UKraterSign::Hang(RootComponent, NSLOCTEXT("KraterGearShop", "Sign", "Gereç Dükkânı"), FColor::FromHex("ff3f9e"), FVector(0, 38.5, 322), 90, 41);
 	Tablet = GetWorld()->SpawnActor<AKraterTablet>(GetActorLocation() + FVector(-45, 42, 106), FRotator::ZeroRotator);
 }
 

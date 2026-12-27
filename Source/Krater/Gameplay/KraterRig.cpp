@@ -72,7 +72,7 @@ void AKraterRig::Start(const FKraterStand& NewStand)
 bool AKraterRig::IsInReach(const FVector& Place) const
 {
 	const FVector Foot = GetWorkPlace() * 100;
-	return FVector::Dist2D(Place, Foot) < 210 && Place.Z > Foot.Z - 100 && Place.Z < GetActorLocation().Z + 350;
+	return !IsHeld() && FVector::Dist2D(Place, Foot) < 210 && Place.Z > Foot.Z - 100 && Place.Z < GetActorLocation().Z + 350;
 }
 
 bool AKraterRig::IsInSight(const FVector& Eye, const FVector& Way) const
@@ -101,7 +101,17 @@ void AKraterRig::Settle(float DeltaSeconds, double Slow)
 		FKraterStand Now = Stand;
 		Now.Foot = ShownFoot.Show(Stand.Foot, DeltaSeconds);
 		Now.Lean = ShownLean.Show(Stand.Lean, DeltaSeconds);
-		Place(Now);
+		if (!IsHeld())
+		{
+			Place(Now);
+		}
+		return;
+	}
+	if (IsHeld())
+	{
+		bSettled = false;
+		UntilSettle = 0;
+		Fall = 0;
 		return;
 	}
 	UntilSettle -= DeltaSeconds;

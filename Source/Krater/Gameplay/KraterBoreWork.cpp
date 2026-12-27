@@ -90,6 +90,13 @@ bool FKraterBoreWork::Run(double Seconds, const FKraterField& Field, const FVect
 	return true;
 }
 
+void FKraterBoreWork::Restart()
+{
+	const FKraterLoad Kept = Load;
+	*this = FKraterBoreWork();
+	Load = Kept;
+}
+
 void FKraterBoreWork::Take(const FKraterBiteResult& Result, const FKraterBorePower& Power)
 {
 	Load.Add(Result.Load);

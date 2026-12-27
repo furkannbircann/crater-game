@@ -29,6 +29,8 @@ public:
 	/** The ground it works on, in the field's metres. */
 	virtual FVector GetWorkPlace() const { return Stand.Foot; }
 	virtual bool IsInReach(const FVector& Place) const override;
+	/** Whether a drone has it: it neither works nor stands on the ground then, and nobody reaches it. */
+	virtual bool IsHeld() const { return false; }
 	/** Whether a line of sight, in world centimetres, runs into it. */
 	bool IsInSight(const FVector& Eye, const FVector& Way) const;
 

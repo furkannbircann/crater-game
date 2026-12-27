@@ -32,6 +32,11 @@ private:
 	TObjectPtr<UStaticMeshComponent> Stars;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> StarPaint;
+	/** One between them with the northern lights. It is there only in the nights that have them. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Aurora;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> AuroraPaint;
 	/** Another one inside it, with the clouds and the far world. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Clouds;

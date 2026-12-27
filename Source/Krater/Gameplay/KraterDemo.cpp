@@ -374,6 +374,11 @@ void AKraterDemo::Play()
 		PlayGate();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterHaul")))
+	{
+		PlayHaul();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterNest")))
 	{
 		PlayNest();
@@ -1389,6 +1394,112 @@ void AKraterDemo::PlayGear()
 	}
 }
 
+void AKraterDemo::PlayHaul()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterGround& Ground = *Digger->GetGround();
+	const auto LookAt = [this](const FVector& Place)
+	{
+		const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation();
+		Look(View.Yaw, View.Pitch);
+	};
+	const auto Film = [this](const FVector& From, const FVector& To) { Lens->SetActorLocationAndRotation(From, (To - From).Rotation()); };
+	const auto Settle = [&](double X, double Y, double Below, const FKraterBulk& Bulk) { return FKraterStand::On(Ground.GetField(), FVector(X, Y, Ground.GetField().TopAt(X, Y, Below)), Bulk); };
+	AKraterBore* Bore = Crew.Bores.IsEmpty() ? nullptr : Crew.Bores[0].Get();
+	const uint8 Does = Crew.Nests.IsEmpty() ? uint8(FKraterDrone::Rests) : Crew.Nests[0]->GetWork().Drones[0].State;
+	switch (Step)
+	{
+	case 0: // a drill with a shaker where the ground is too hard for both, down a shaft, and a nest
+		if (!Bore)
+		{
+			for (double Z = 0; Z > -28; Z -= 1.5)
+			{
+				for (int32 Turn = 0; Turn < 360; Turn += 45) { Ground.Dig({ FVector(FVector2D(-10, 6) + FVector2D(2.6 - Z * 0.03, 0).GetRotated(Turn), Z), 2.8f, EKraterLayer::VoidGlass }); }
+				Ground.Dig({ FVector(-10, 6, Z), 2.8f, EKraterLayer::VoidGlass });
+			}
+			Bore = GetWorld()->SpawnActor<AKraterBore>();
+			Bore->Start(Settle(-10, 6, -20, FKraterBoreWork::Bulk()));
+			Crew.Bores.Add(Bore);
+			AKraterShaker* Shaker = GetWorld()->SpawnActor<AKraterShaker>();
+			Shaker->Start(Bore->GetDeck());
+			Crew.Shakers.Add(Shaker);
+			AKraterNest* Nest = GetWorld()->SpawnActor<AKraterNest>();
+			Nest->Start(FKraterSite().PlaceNest(FVector(-34, 8, 0), FVector(-34, 0, 0)).Stand);
+			Crew.Nests.Add(Nest);
+			Put((Bore->GetStand().Foot + FVector(2, 1.2, 1.2)) * 100);
+		}
+		LookAt(Bore->GetStand().Foot * 100 + FVector(0, 0, 130));
+		if (Poured == 0 && Bore->IsStuck()) { Poured = StepTime; Put((Bore->GetStand().Foot + FVector(1.75, 0.6, 1.2)) * 100); }
+		if (Poured > 0) { ShootAt(Poured + 1, TEXT("stopped")); }
+		if (Poured > 0 && StepTime > Poured + 1.8f)
+		{
+			Check(TEXT("it has stopped, and they are told"), Digger->GetNotice().Contains(TEXT("matkap durdu")));
+			Poured = 0;
+			Next(TEXT("stopped"));
+		}
+		if (StepTime > 60) { Check(TEXT("it stops"), false); Step = Over; }
+		break;
+	case 1: // the key, and the new place
+		if (StepTime < 0.5f) { LookAt(Bore->GetStand().Foot * 100 + FVector(0, 0, 130)); }
+		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
+		if (StepTime > 1 && StepTime < 1.1f) { Put(FVector(-1000, -500, 110)); }
+		if (StepTime > 1.1f) { LookAt(FVector(-1000, -1000, 0)); }
+		ShootAt(2.6f, TEXT("new-place"));
+		Hold(EKeys::LeftMouseButton, StepTime > 3.2f && StepTime < 3.4f);
+		if (StepTime > 4)
+		{
+			ShotTime = -1;
+			ShootAt(3.9f, TEXT("comes"));
+			Check(TEXT("a drone is asked for"), Bore->IsCalled());
+			Next(TEXT("asked"));
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(70);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		break;
+	case 2: // the light goes on over it
+	{
+		const FVector Foot = Bore->GetStand().Foot * 100;
+		Film(Foot + FVector(330, 250, 420), Foot + FVector(0, 0, 260));
+		if (Poured == 0) { Crew.DayStart = FKraterDay::Until(12.4f, *GetDefault<UKraterTuning>()) - Crew.GetServerWorldTimeSeconds(); } // the sun comes down the shaft
+		if (Poured == 0 && Does == FKraterDrone::Lifts) { Poured = StepTime; }
+		if (Poured > 0) { ShootAt(Poured + 1.2f, TEXT("beam")); }
+		if (Does == FKraterDrone::Hauls || StepTime > 25)
+		{
+			Check(TEXT("it lifts it"), Does == FKraterDrone::Hauls);
+			Poured = 0;
+			Next(TEXT("lifted"));
+		}
+		break;
+	}
+	case 3: // out of the pit and over to the new place
+		Film(FVector(300, -300, 700), Bore->GetActorLocation() + FVector(0, 0, 250));
+		ShootAt(6, TEXT("flies"));
+		if (StepTime > 6.6f) { ShootAt(8, TEXT("flies-on")); }
+		if (Does == FKraterDrone::Sets || StepTime > 30)
+		{
+			Check(TEXT("it brings it"), Does == FKraterDrone::Sets && Crew.Shakers[0]->GetCarrier() == Bore);
+			Next(TEXT("brought"));
+		}
+		break;
+	case 4:
+		Film(FVector(-500, -550, 330), FVector(-1000, -1000, 230));
+		ShootAt(0.5f, TEXT("sets-down"));
+		if (StepTime > 1.2f) { ShootAt(6, TEXT("works-again")); }
+		if (StepTime > 7)
+		{
+			Check(TEXT("it works at its new place, with the shaker on top"), !Bore->IsHeld() && !Bore->IsStuck() && Bore->GetRider() && FVector::Dist2D(Bore->GetActorLocation(), FVector(-1000, -1000, 0)) < 200);
+			Next(TEXT("works"));
+			Step = Over;
+		}
+		break;
+	default:
+		Step = Over;
+	}
+}
+
 void AKraterDemo::PlayNest()
 {
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
@@ -2206,6 +2317,22 @@ void AKraterDemo::PlayGate()
 		{
 			Check(TEXT("bought for 40 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Gate);
 			Next(TEXT("bought"));
+			Put(FVector(-1050, -2700, 110));
+			FKraterLoad Bag;
+			Bag.Kg = 60;
+			Bag.Value = 90;
+			Digger->SetBag(Bag);
+		}
+		break;
+	case 2: // its end in the camp: refused before the bench, then beside the way between the shops
+		LookAt(StepTime < 2.6f ? FVector(-640, -2900, 0) : FVector(-1000, -3150, 0));
+		ShootAt(2, TEXT("camp-refused"));
+		if (StepTime > 2.6f) { ShootAt(4.2f, TEXT("camp-preview")); }
+		Hold(EKeys::LeftMouseButton, StepTime > 4.8f && StepTime < 5);
+		if (StepTime > 5.6f)
+		{
+			Check(TEXT("the first end is chosen, the second comes next"), !Gate && Digger->GetBuilder().GetInHand() == EKraterMachine::Gate && !Digger->GetBuilder().WantsCamp());
+			Next(TEXT("camp chosen"));
 			for (double Z = -17; Z > -21; Z -= 1.5)
 			{
 				for (double X = -6; X <= 6; X += 1.5)
@@ -2217,13 +2344,9 @@ void AKraterDemo::PlayGate()
 				}
 			}
 			Put(FVector(420, 0, Hall.Z + 160));
-			FKraterLoad Bag;
-			Bag.Kg = 60;
-			Bag.Value = 90;
-			Digger->SetBag(Bag);
 		}
 		break;
-	case 2:
+	case 3:
 		LookAt(Hall);
 		ShootAt(2, TEXT("preview"));
 		Hold(EKeys::LeftMouseButton, StepTime > 2.6f && StepTime < 2.8f);
@@ -2235,7 +2358,7 @@ void AKraterDemo::PlayGate()
 			Put(Before(AKraterGate::InPit, 60, 380, 110));
 		}
 		break;
-	case 3: // opens it, and up
+	case 4: // opens it, and up
 		if (StepTime < 3.6f) { LookAt(Before(AKraterGate::InPit, 0, 0, 115)); }
 		ShootAt(1.2f, TEXT("ready"));
 		if (StepTime > 1.3f && StepTime < 1.75f) { Put(Before(AKraterGate::InPit, 0, 260, 110)); } // long enough to outlast the stall of the picture
@@ -2255,7 +2378,7 @@ void AKraterDemo::PlayGate()
 		}
 		if (StepTime > 9) { Check(TEXT("it lets the player through"), false); Next(TEXT("not through")); }
 		break;
-	case 4: // the end in the camp, still open, then shut, and down again
+	case 5: // the end in the camp, still open, then shut, and down again
 		if (StepTime < 0.2f) { Put(Before(AKraterGate::InCamp, 90, 330, 110)); }
 		LookAt(Before(AKraterGate::InCamp, 0, 0, 125));
 		ShootAt(0.8f, TEXT("camp-open"));
@@ -2269,7 +2392,7 @@ void AKraterDemo::PlayGate()
 			Next(TEXT("down"));
 		}
 		break;
-	case 5: // where one comes out, and nothing left
+	case 6: // where one comes out, and nothing left
 		ShootAt(0.5f, TEXT("hall"));
 		if (StepTime > 3.6f && StepTime < 3.8f) { Put(Before(AKraterGate::InPit, 0, 260, 110)); }
 		if (StepTime > 3.6f) { LookAt(Before(AKraterGate::InPit, 0, 0, 115)); }
@@ -2281,7 +2404,7 @@ void AKraterDemo::PlayGate()
 			Next(TEXT("empty"));
 		}
 		break;
-	case 6: // as the others see it
+	case 7: // as the others see it
 		if (!Actor)
 		{
 			Crew.Gate.Stored = 2;
@@ -2307,8 +2430,8 @@ void AKraterDemo::PlayGate()
 			Crew.DayStart = (GetDefault<UKraterTuning>()->DayMinutes + GetDefault<UKraterTuning>()->NightMinutes * 0.4f) * 60 - Crew.GetServerWorldTimeSeconds();
 		}
 		break;
-	case 7: // the camp at night
-		Film(FVector(-150, -1980, 200), FVector(-330, -2560, 120));
+	case 8: // the camp at night
+		Film(Before(AKraterGate::InCamp, 260, 620, 210), Before(AKraterGate::InCamp, 0, 0, 130));
 		if (StepTime > 2 && Pressed == 0) { Gate->Open(); Pressed++; }
 		ShootAt(3.2f, TEXT("night"));
 		if (StepTime > 3.8f)
@@ -2318,7 +2441,7 @@ void AKraterDemo::PlayGate()
 			Put(Before(AKraterGate::InCamp, 0, 280, 110));
 		}
 		break;
-	case 8: // and gone
+	case 9: // and gone
 		if (Gate) { LookAt(Before(AKraterGate::InCamp, 0, 0, 115)); }
 		Press({ EKeys::X }, 1);
 		ShootAt(1.8f, TEXT("taken-down"));
@@ -2782,15 +2905,24 @@ void AKraterDemo::PlayView()
 		{ TEXT("shelves-locked"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-winding"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-some"), FVector(1330, -3190, 110), -78, 0, 11 }, { TEXT("shelves-all-winding"), FVector(1260, -2950, 110), -90, 6, 11 }, { TEXT("shelves-open"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-near"), FVector(1378, -3230, 110), -90, -8, 11 },
 		{ TEXT("camp"), FVector(0, -1100, 160), -90, 4, 11 }, { TEXT("camp-side"), FVector(-1700, -1700, 260), -40, 2, 11 }, { TEXT("behind-furnace"), FVector(700, -2300, 700), -115, -12, 11 },
 		{ TEXT("core-stand"), FVector(-1320, -2800, 110), -90, 6, 11 }, { TEXT("mountain"), FVector(-3300, 1500, 110), 155, 8, 11 }, { TEXT("mountain-near"), FVector(3000, 3100, 110), 45, 6, 13 }, { TEXT("start"), FVector(0, -2180, 110), 90, 2, 11 }, { TEXT("sky-east"), FVector(0, 0, 110), 0, 22, 9 }, { TEXT("sky-west"), FVector(0, 0, 110), 180, 22, 13 },
-		{ TEXT("sky-noon"), FVector(0, 0, 110), 60, 45, 13 }, { TEXT("edge"), FVector(1500, 1500, 110), 45, -6, 13 }, { TEXT("high"), FVector(-2600, 2600, 1500), -45, -18, 13 }, { TEXT("yard"), FVector(-560, -3820, 130), 40, -4, 11 }, { TEXT("evening"), FVector(1200, -1200, 110), 165, 10, 19 }, { TEXT("altar-night"), FVector(-1510, -2750, 110), -72, 8, 1 }, { TEXT("night"), FVector(1200, -1200, 160), 165, 6, 1 } };
+		{ TEXT("sky-noon"), FVector(0, 0, 110), 60, 45, 13 }, { TEXT("edge"), FVector(1500, 1500, 110), 45, -6, 13 }, { TEXT("high"), FVector(-2600, 2600, 1500), -45, -18, 13 }, { TEXT("yard"), FVector(-560, -3820, 130), 40, -4, 11 }, { TEXT("evening"), FVector(1200, -1200, 110), 165, 10, 19 }, { TEXT("altar-night"), FVector(-1510, -2750, 110), -72, 8, 1 }, { TEXT("night"), FVector(1200, -1200, 160), 165, 6, 1 },
+		{ TEXT("signs-day"), FVector(300, -1700, 110), -90, 6, 13 }, { TEXT("signs-night"), FVector(300, -1700, 110), -90, 6, 0 }, { TEXT("signs-left"), FVector(-450, -2400, 110), -100, 14, 0 }, { TEXT("signs-right"), FVector(800, -2350, 110), -72, 14, 0 },
+		{ TEXT("aurora-camp"), FVector(0, -900, 110), -90, 16, 25 }, { TEXT("aurora-east"), FVector(0, 0, 110), 0, 24, 25 }, { TEXT("aurora-north"), FVector(0, 0, 110), 90, 24, 25 }, { TEXT("aurora-up"), FVector(0, 0, 110), 200, 60, 25 } }; // an hour over 24 is in the first night with northern lights
 	constexpr int32 Count = UE_ARRAY_COUNT(Views);
+	FString Only; // -KraterOnly=signs shows only the places with that in their names
+	if (FParse::Value(FCommandLine::Get(), TEXT("KraterOnly="), Only))
+	{
+		while (Step < Count && !FString(Views[Step].Name).Contains(Only)) { Step++; }
+		if (Step >= Count) { Step = Over; return; }
+	}
 	if (Step < Count)
 	{
 		const auto& View = Views[Step];
-		if (StepTime < 0.1f) { Crew.DayStart = FKraterDay::Until(View.Hour, Tune) - Crew.GetServerWorldTimeSeconds(); }
+		const int32 Night = View.Hour < 24 ? 0 : FKraterDay::IsColourful(1) ? 1 : 2;
+		Crew.DayStart = Night * (Tune.DayMinutes + Tune.NightMinutes) * 60 + FKraterDay::Until(View.Hour, Tune) - Crew.GetServerWorldTimeSeconds(); // the clock stands still
 		Put(View.From);
 		Look(View.Yaw, View.Pitch);
-		const float Wait = Step == 0 ? 6 : 2;
+		const float Wait = Step == 0 || !Only.IsEmpty() ? 6 : 2;
 		if (Step == 1) { for (const int32 Machine : { EKraterMachine::Hoist, EKraterMachine::Bore, EKraterMachine::Gate }) { Crew.Stock.bOpen[Machine] = true; } }
 		if (Step == 3) { for (uint8& bOpen : Crew.Stock.bOpen) { bOpen = true; } }
 		ShootAt(Wait, View.Name);

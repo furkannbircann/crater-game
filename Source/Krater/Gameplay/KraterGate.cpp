@@ -2,6 +2,7 @@
 #include "KraterDigger.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterSign.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
@@ -19,9 +20,6 @@
 
 namespace
 {
-	/** Where the ring in the camp stands, in centimetres, and the way its front looks: beside the fuel pump and towards it, behind the edge of the pit. */
-	const FVector CampPlace(-610, -2505, 0);
-	constexpr double CampFace = -8;
 	/** How near one has to be to open it, in centimetres. */
 	constexpr double GateReach = 330;
 	constexpr int32 GateLamps = 2;
@@ -36,12 +34,11 @@ AKraterGate::AKraterGate()
 {
 	Bulk = FKraterGateWork::Bulk();
 	AddEnd(InPit, RootComponent);
-	USceneComponent* Camp = CreateDefaultSubobject<USceneComponent>(TEXT("Camp"));
-	Camp->SetupAttachment(RootComponent);
-	Camp->SetUsingAbsoluteLocation(true);
-	Camp->SetUsingAbsoluteRotation(true);
-	Camp->SetRelativeLocationAndRotation(CampPlace, FRotator(0, CampFace - 90, 0));
-	AddEnd(InCamp, Camp);
+	USceneComponent* CampFoot = CreateDefaultSubobject<USceneComponent>(TEXT("Camp"));
+	CampFoot->SetupAttachment(RootComponent);
+	CampFoot->SetUsingAbsoluteLocation(true);
+	CampFoot->SetUsingAbsoluteRotation(true);
+	AddEnd(InCamp, CampFoot);
 	Rings[InCamp].Ring->SetVisibility(false); // until it stands
 }
 
@@ -102,18 +99,8 @@ void AKraterGate::BeginPlay()
 		Mine.Disc->SetMaterial(0, Light);
 		for (const double Side : { 1.0, -1.0 })
 		{
-			UWidgetComponent* Sign = NewObject<UWidgetComponent>(this);
-			Sign->SetupAttachment(Mine.Foot);
-			Sign->SetSlateWidget(SNew(STextBlock).Text_Lambda([this, End] { return GetSign(End); }).Font(FCoreStyle::GetDefaultFontStyle("Bold", 72)).ColorAndOpacity(FLinearColor(1, 0.72f, 0.36f)));
-			Sign->SetDrawAtDesiredSize(true);
-			Sign->SetBlendMode(EWidgetBlendMode::Transparent);
-			Sign->SetTintColorAndOpacity(FLinearColor(1.8f, 1.8f, 1.8f));
-			Sign->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Sign->SetCastShadow(false);
-			Sign->SetRelativeLocationAndRotation(FVector(0, 22.3 * Side, 233), FRotator(0, 90 * Side, 0));
-			Sign->SetRelativeScale3D(FVector(0.19f));
+			UKraterSign* Sign = UKraterSign::Hang(Mine.Foot, TAttribute<FText>::CreateLambda([this, End] { return GetSign(End); }), GateGlow, FVector(0, 22.3 * Side, 233), 90 * Side, 23, false);
 			Sign->SetVisibility(false); // until it stands
-			Sign->RegisterComponent();
 			Signs.Add(Sign);
 		}
 	}
@@ -128,6 +115,7 @@ void AKraterGate::Place(const FKraterStand& NewStand)
 {
 	Super::Place(NewStand);
 	SetActorRotation(FRotator(0, NewStand.Face - 90, 0)); // its front looks along Y
+	Rings[InCamp].Foot->SetWorldLocationAndRotation(FVector(Camp.X, Camp.Y, 0) * 100, FRotator(0, Camp.Z - 90, 0));
 }
 
 void AKraterGate::Preview(const FKraterStand& NewStand, bool bCanStand)
@@ -201,8 +189,8 @@ void AKraterGate::Pass(AKraterDigger& Digger, int32 From)
 		Digger.ClientTell(TEXT("Çekirdek geçitten geçmez: onu kendin taşı"), true);
 		return;
 	}
-	FVector Feet = GetEnd(InCamp).TransformPosition(FVector(0, 150, 0));
-	double Face = CampFace;
+	FVector Feet = GetEnd(InCamp).TransformPosition(FVector(0, FKraterGateWork::Before * 100, 0));
+	double Face = Camp.Z;
 	if (From == InCamp)
 	{
 		const FKraterWayOut Out = FKraterGateWork::FindWayOut(Ground->GetField(), Stand.Foot, Stand.Face);

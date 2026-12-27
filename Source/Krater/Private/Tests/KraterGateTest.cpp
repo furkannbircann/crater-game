@@ -362,6 +362,69 @@ bool FKraterGateVolumeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGateChosenTest, "Krater.Gate.ItsEndInTheCampStandsWhereThePlayerWantsIt", KraterTest::Kind)
+bool FKraterGateChosenTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	const auto Problem = [](const FVector& Aim, const FVector& Player) { return FString(FKraterSite::PlaceCamp(Aim, Player).Problem); };
+	const FVector Player(-1, -36, 1);
+	TestTrue(TEXT("among the shops"), Problem(FVector(1, -33.5, 0), Player).IsEmpty());
+	TestTrue(TEXT("not in the pit, nor on the other side of it"), !Problem(FVector(3, 0, 0), Player).IsEmpty() && !Problem(FVector(3, 34, 0), Player).IsEmpty());
+	TestTrue(TEXT("nor over the belts"), !Problem(FVector(12, -27, 0), Player).IsEmpty());
+	TestTrue(TEXT("nor where the crater rises"), !Problem(FVector(0, -41, 0), Player).IsEmpty());
+	TestTrue(TEXT("nor on oneself"), Problem(FVector(-1, -35.5, 0), Player).Contains(TEXT("geri çekil")));
+	TestTrue(TEXT("nor from down in the pit"), Problem(FVector(1, -33.5, 0), FVector(0, -20, -5)).Contains(TEXT("kampa dön")));
+	const FKraterPlan Edge = FKraterSite::PlaceCamp(FVector(-5, -25.4, 0), FVector(0, -23, 1));
+	TestTrue(TEXT("between the pit and the belts it looks along the edge"), !Edge.Problem && Edge.Stand.Face == 0);
+	TestTrue(TEXT("where it always was there is room"), !Digger.GetCampProblem(FVector(-6.1, -25.05, -8)) && !FKraterSite::CampProblem(FVector(-6.1, -25.05, -8)));
+	TestTrue(TEXT("not before the bench, the shops and the altar"), Digger.GetCampProblem(FVector(6, -29, 90)) && Digger.GetCampProblem(FVector(-6.4, -29, 90)) && Digger.GetCampProblem(FVector(12.6, -32.5, 90)) && Digger.GetCampProblem(FVector(-12.6, -33, 90)));
+	TestTrue(TEXT("nor in the furnace"), Digger.GetCampProblem(FVector(0, -28.4, 90)) != nullptr);
+
+	const FVector Camp(-7, -36.5, 180);
+	TestNull(TEXT("this place is free"), Digger.GetCampProblem(Camp));
+	Pit.Crew().Stock.Held[EKraterMachine::Gate] = 1;
+	Pit.Ground().Dig({ FVector(0, 4, 0), 4, EKraterLayer::VoidGlass });
+	Pit.Ground().Dig({ FVector(0, 4, -2), 4, EKraterLayer::VoidGlass });
+	Digger.SetActorLocation(FVector(0, 100, -150));
+	Pit.Run(0.2);
+	const FVector Eye = Digger.GetPawnViewLocation(), Way = (FVector(0, 450, -600) - Eye).GetSafeNormal();
+	Digger.ServerBuild(EKraterMachine::Gate, 0, Eye, Way, FVector(0, 0, 0));
+	TestTrue(TEXT("no end in the pit's own middle"), Pit.Crew().Gates.IsEmpty() && Pit.Crew().Stock.Held[EKraterMachine::Gate] == 1);
+	Digger.ServerBuild(EKraterMachine::Gate, 0, Eye, Way, Camp);
+	if (!TestTrue(FString::Printf(TEXT("it is built: %s"), *Digger.GetNotice()), Pit.Crew().Gates.Num() == 1))
+	{
+		return false;
+	}
+	AKraterGate& Gate = *Pit.Crew().Gates[0];
+	Pit.Run(0.3);
+	TestTrue(TEXT("its end is there"), Gate.GetEnd(AKraterGate::InCamp).GetLocation().Equals(FVector(-700, -3650, 0), 1));
+	Digger.ServerOpen(&Gate);
+	Pit.Crew().Gate.Open(Pit.Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
+	PutBefore(Pit, Digger, Gate, AKraterGate::InPit, 1);
+	WalkThrough(Pit, Digger, Gate, AKraterGate::InPit);
+	TestTrue(FString::Printf(TEXT("and one comes out before it: %s"), *Digger.GetActorLocation().ToString()), FVector::Dist2D(Digger.GetActorLocation(), FVector(-850, -3650, 0)) < 5);
+
+	FPit Later;
+	FKraterRecord Kept = FKraterCopy(Gate).Write();
+	AKraterGate& Same = *Later.GetTestWorld()->SpawnActor<AKraterGate>();
+	FKraterSave().Give(Kept, Same);
+	TestTrue(TEXT("a save keeps it"), Same.GetCamp().Equals(Camp, 0.01));
+	for (auto It = Kept.Fields.CreateIterator(); It; ++It)
+	{
+		if (It.Key().StartsWith(TEXT("Camp ")))
+		{
+			It.RemoveCurrent();
+		}
+	}
+	AKraterGate& Old = *Later.GetTestWorld()->SpawnActor<AKraterGate>();
+	FKraterSave().Give(Kept, Old);
+	Old.Start(Old.GetStand());
+	TestTrue(TEXT("one from before has it beside the pump"), Old.GetEnd(AKraterGate::InCamp).GetLocation().Equals(FVector(-610, -2505, 0), 1));
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGateCampTest, "Krater.Gate.ItsEndInTheCampStandsClearOfEverythingThere", KraterTest::Kind)
 bool FKraterGateCampTest::RunTest(const FString& Parameters)
 {

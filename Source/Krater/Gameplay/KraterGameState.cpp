@@ -97,6 +97,10 @@ FKraterSite AKraterGameState::GetSite() const
 	for (const AKraterBore* Bore : Bores)
 	{
 		Site.Bores.Add(Bore->GetStand().Foot);
+		if (Bore->IsCalled()) // nobody builds where it will stand
+		{
+			Site.Bores.Add(Bore->GetGoal().Foot);
+		}
 	}
 	for (const AKraterHoist* Hoist : Hoists)
 	{

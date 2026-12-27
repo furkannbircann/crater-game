@@ -47,6 +47,9 @@ struct FKraterDroneModel
 	/** How full its claws are and how far its thrusters have come up, from 0 to 1. */
 	float Full = 0, Going = 0;
 	float UntilLump = 0;
+	/** Where the foot of the drill under it is, seen from the drone, and how that is turned. */
+	FVector Below = FVector::ZeroVector;
+	FQuat Tilt = FQuat::Identity;
 	/** It stands on its pad, or is not owned, and is shown that way: nothing about it has to be moved or lit again. */
 	enum EStill : uint8 { Moves, Stands, IsNone } Still = Moves;
 	bool bAny = false;
@@ -98,6 +101,10 @@ private:
 	FKraterNestWork::FPlaces GetPlaces() const;
 	/** The machines whose loads wait for a drone. */
 	TArray<FKraterDroneSource> FindSources() const;
+	/** Gives the drones the drills that they lift, and moves those out that they carry off. Only for the host's game. */
+	void Haul();
+	/** Shows the drill under a drone. */
+	void ShowCargo(int32 Drone, const FVector& Lean, float DeltaSeconds);
 	/** Shows and sounds a drone. */
 	void Show(int32 Drone, double Clock, float DeltaSeconds);
 
@@ -115,6 +122,9 @@ private:
 	bool bBeacon = false;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> BeamPaint;
+	/** The light over a drill. */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Cone;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterFurnace> Furnace;
 };

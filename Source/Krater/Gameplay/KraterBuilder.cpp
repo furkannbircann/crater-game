@@ -3,6 +3,7 @@
 #include "KraterBore.h"
 #include "KraterBridge.h"
 #include "KraterCatcher.h"
+#include "KraterDigger.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
 #include "KraterGround.h"
@@ -43,6 +44,24 @@ bool UKraterBuilder::Guide()
 	PutAway();
 	Guided = Next == INDEX_NONE ? nullptr : Moles[Next].Get();
 	return Guided != nullptr;
+}
+
+void UKraterBuilder::Move(AKraterBore& Bore)
+{
+	PutAway();
+	Moved = &Bore;
+}
+
+FString UKraterBuilder::MoveTo(AKraterBore& Bore, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground)
+{
+	Move(Bore);
+	Look(Eye, Way, Feet, Ground);
+	if (Problem.IsEmpty())
+	{
+		Bore.Call(CastChecked<AKraterBore>(Shown)->GetStand());
+	}
+	PutAway();
+	return Problem;
 }
 
 void UKraterBuilder::Deepen(double Metres)
@@ -86,8 +105,31 @@ void UKraterBuilder::PutAway()
 	}
 	InHand = INDEX_NONE;
 	Gear = INDEX_NONE;
+	Moved = nullptr;
+	bHasCamp = false;
 	Note.Reset();
 	Hide();
+}
+
+bool UKraterBuilder::WantsCamp() const
+{
+	return InHand == EKraterMachine::Gate && !bHasCamp;
+}
+
+void UKraterBuilder::KeepCamp()
+{
+	if (const AKraterGate* Gate = Cast<AKraterGate>(Shown))
+	{
+		Camp = FVector(FVector2D(Gate->GetStand().Foot), Gate->GetStand().Face);
+		bHasCamp = true;
+	}
+}
+
+const TCHAR* UKraterBuilder::GetCampProblem(const FVector& Place) const
+{
+	const AKraterDigger* Digger = Cast<AKraterDigger>(GetOwner());
+	const TCHAR* Reason = FKraterSite::CampProblem(Place);
+	return Reason || !Digger ? Reason : Digger->GetCampProblem(Place);
 }
 
 void UKraterBuilder::Hide()
@@ -130,6 +172,22 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 		Show<AKraterLamps>()->Preview(Lamp, Problem.IsEmpty(), Ground.GetField());
 		return;
 	}
+	if (Moved && Crew.Bores.Contains(Moved) && !Moved->IsCalled())
+	{
+		FVector Aim;
+		const bool bRider = Moved->GetRider() != nullptr;
+		Note = bRider ? TEXT("Matkabın yeni yerine bak: sarsıcı da birlikte gider") : TEXT("Matkabın yeni yerine bak");
+		if (!Ground.Aim(Eye, Way, 14, Aim))
+		{
+			Problem = TEXT("Matkabın ineceği zemine bak");
+			Hide();
+			return;
+		}
+		const FKraterPlan Plan = Crew.GetSite().PlaceHauled(Ground.GetField(), Aim, Feet, bRider);
+		Problem = Plan.Problem;
+		Show<AKraterBore>()->Preview(Plan.Stand, Problem.IsEmpty());
+		return;
+	}
 	if (InHand == INDEX_NONE || Crew.Stock.Held[InHand] <= 0) // somebody else may have built the last one
 	{
 		PutAway();
@@ -165,7 +223,12 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 		return;
 	}
 	const FKraterSite Site = Crew.GetSite();
-	if (InHand == EKraterMachine::Gate || InHand == EKraterMachine::Nest || InHand == EKraterMachine::Catcher || InHand == EKraterMachine::Laser)
+	const bool bGate = InHand == EKraterMachine::Gate;
+	if (bGate)
+	{
+		Note = bHasCamp ? TEXT("2/2: Kazıda İneceğin Derinliği Seç") : TEXT("1/2: Kampta Çıkacağın Yeri Seç");
+	}
+	if (bGate || InHand == EKraterMachine::Nest || InHand == EKraterMachine::Catcher || InHand == EKraterMachine::Laser)
 	{
 		if (!bOnGround)
 		{
@@ -180,7 +243,20 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 		};
 		switch (InHand)
 		{
-		case EKraterMachine::Gate: Try(Show<AKraterGate>(), Site.PlaceGate(Ground.GetField(), Hit, Feet, *GetDefault<UKraterTuning>())); return;
+		case EKraterMachine::Gate:
+		{
+			FKraterPlan Plan = bHasCamp ? Site.PlaceGate(Ground.GetField(), Hit, Feet, *GetDefault<UKraterTuning>()) : FKraterSite::PlaceCamp(Hit, Feet);
+			if (bHasCamp)
+			{
+				Note += FString::Printf(TEXT(": %.0f m"), FMath::Max(0.0, -Plan.Stand.Foot.Z));
+			}
+			else if (!Plan.Problem)
+			{
+				Plan.Problem = GetCampProblem(FVector(FVector2D(Plan.Stand.Foot), Plan.Stand.Face));
+			}
+			Try(Show<AKraterGate>(), Plan);
+			return;
+		}
 		case EKraterMachine::Nest: Try(Show<AKraterNest>(), Site.PlaceNest(Hit, Feet)); return;
 		case EKraterMachine::Catcher: Try(Show<AKraterCatcher>(), Site.PlaceCatcher(Hit, Feet)); return;
 		default: Try(Show<AKraterLaser>(), Site.PlaceLaser(Ground.GetField(), Hit, Feet)); return;
@@ -250,11 +326,17 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 	Show<AKraterHoist>()->Preview(Spot, Problem.IsEmpty());
 }
 
-FString UKraterBuilder::BuildAt(int32 Machine, int32 NewSide, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground)
+FString UKraterBuilder::BuildAt(int32 Machine, int32 NewSide, const FVector& NewCamp, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground)
 {
 	Take(Machine);
 	Side = FMath::Clamp(NewSide, -1, 1);
+	Camp = NewCamp;
+	bHasCamp = true;
 	Look(Eye, Way, Feet, Ground);
+	if (Problem.IsEmpty() && InHand == EKraterMachine::Gate)
+	{
+		Problem = GetCampProblem(Camp); // something may stand there by now
+	}
 	if (Problem.IsEmpty())
 	{
 		Build();
@@ -298,6 +380,7 @@ void UKraterBuilder::Build()
 	else if (InHand == EKraterMachine::Gate)
 	{
 		AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();
+		Gate->SetCamp(Camp);
 		Gate->Start(CastChecked<AKraterGate>(Shown)->GetStand());
 		Crew.Gates.Add(Gate);
 	}
