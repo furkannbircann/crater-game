@@ -29,6 +29,7 @@ class AKraterDigger;
  * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
  * -KraterGate buys the gate, stands it in a hall far down, goes through it and back, finds it empty, films another player who passes, and takes it down, with StartMoney=40000: it says what went wrong.
  * -KraterNest buys the drones' nest, builds it behind the belt, follows a drone to a drill and to the furnace, looks at a drill with a roof, sends three drones by day and by night, and takes the nest down with them in the air, with StartMoney=65000: it says what went wrong.
+ * -KraterView looks at the camp, the sky and the horizon, and at dug ground with the head lamp and without it, always from the same spots.
  * -KraterBridge buys the bridge crane, builds it across the pit, sends its bucket on and back from the control post, digs in the middle, follows the ground to the rim and the furnace, and walks over it, with StartMoney=8000: it says what went wrong.
  * -KraterSky buys the asteroid catcher and the orbital laser, follows a stone into the claws and into the bin by day and by night, watches the beam burn its shaft, steps into it, and takes the laser down, with StartMoney=2750000: it says what went wrong.
  * -KraterMaze goes into the star labyrinth, has the way shown, walks all six rings to the heart on its own feet, sees the seal break, and comes out where it went in: it says what went wrong.
@@ -73,6 +74,7 @@ private:
 	void PlayHoist();
 	void PlayBelt();
 	void PlayBridge();
+	void PlayView();
 	void PlayShaker();
 	void PlayBore();
 	void PlayMole();
@@ -119,6 +121,8 @@ private:
 	FVector StepStart = FVector::ZeroVector;
 	int32 Step = 0;
 	int32 Pressed = 0;
+	/** The highest that the player got in the look round, in centimetres. */
+	double Highest = 0;
 	float StepTime = 0;
 	float ShotTime = -1;
 	/** The hopper's kilos a moment ago, and when the bucket was tipped into it. */

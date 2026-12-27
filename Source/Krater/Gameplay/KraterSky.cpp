@@ -14,6 +14,12 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+	/** Where the far world stands, across the sky from the crew's own moon. */
+	const FRotator FarWorldWay(25, 71, 0);
+}
+
 AKraterSky::AKraterSky()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -38,16 +44,23 @@ AKraterSky::AKraterSky()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Ball(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(TEXT("/Game/Krater/Effects/M_Stars.M_Stars"));
-	Stars = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Stars"));
-	Stars->SetupAttachment(RootComponent);
-	Stars->SetStaticMesh(Ball.Object);
-	Stars->SetMaterial(0, Paint.Object);
-	Stars->SetRelativeScale3D(FVector(4000)); // two kilometres to every side
-	Stars->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Stars->SetCastShadow(false);
-	Stars->SetAffectDistanceFieldLighting(false);
-	Stars->SetVisibleInRayTracing(false);
-	Stars->SetTranslucentSortPriority(-10); // smoke and fire are in front of it
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> DayPaint(TEXT("/Game/Krater/Effects/M_CloudSky.M_CloudSky"));
+	const auto Dome = [this](const TCHAR* Name, UMaterialInterface* Look, double Size, int32 Order)
+	{
+		UStaticMeshComponent* New = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		New->SetupAttachment(RootComponent);
+		New->SetStaticMesh(Ball.Object);
+		New->SetMaterial(0, Look);
+		New->SetRelativeScale3D(FVector(Size));
+		New->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		New->SetCastShadow(false);
+		New->SetAffectDistanceFieldLighting(false);
+		New->SetVisibleInRayTracing(false);
+		New->SetTranslucentSortPriority(Order); // smoke and fire are in front of them
+		return New;
+	};
+	Stars = Dome(TEXT("Stars"), Paint.Object, 4000, -10); // two kilometres to every side
+	Clouds = Dome(TEXT("Clouds"), DayPaint.Object, 3700, -8); // before the moon
 
 	USkyAtmosphereComponent* Air = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Air"));
 	Air->SetupAttachment(RootComponent);
@@ -79,6 +92,11 @@ void AKraterSky::BeginPlay()
 	Super::BeginPlay();
 	Stars->GetMaterial(0)->EnsureIsComplete(); // or the editor would draw a grey sky, while it still readies the shaders
 	StarPaint = Stars->CreateDynamicMaterialInstance(0);
+	Clouds->GetMaterial(0)->EnsureIsComplete();
+	CloudPaint = Clouds->CreateDynamicMaterialInstance(0);
+	CloudPaint->SetScalarParameterValue(TEXT("Bright"), 2.2f);
+	CloudPaint->SetScalarParameterValue(TEXT("Far"), 2.6f);
+	CloudPaint->SetVectorParameterValue(TEXT("Way"), FLinearColor(FarWorldWay.Vector()));
 }
 
 void AKraterSky::Tick(float DeltaSeconds)
@@ -105,4 +123,8 @@ void AKraterSky::Tick(float DeltaSeconds)
 	Stars->SetVisibility(Dark > 0);
 	Stars->SetRelativeRotation(FQuat(FVector(0, -0.77, 0.64), FMath::DegreesToRadians(Day.Hour * 15))); // they turn round one that stands over the camp
 	StarPaint->SetScalarParameterValue(TEXT("Show"), Dark);
+
+	CloudPaint->SetVectorParameterValue(TEXT("Sun"), FLinearColor(-FRotator(-Day.Height, Day.Heading, 0).Vector()));
+	CloudPaint->SetScalarParameterValue(TEXT("Day"), 1 - Dark);
+	CloudPaint->SetScalarParameterValue(TEXT("Low"), 1 - FMath::SmoothStep(2.f, 22.f, Day.Height));
 }

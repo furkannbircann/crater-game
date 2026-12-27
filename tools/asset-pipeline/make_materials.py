@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground, the lines through it the light of the gate, the glass, light walls and sky of the star labyrinth, and the moon, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground, the lines through it the light of the gate, the glass, light walls and sky of the star labyrinth, the moon, the flags' cloth and the sky by day, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -31,13 +31,14 @@ struct FNoise
 """
 
 
-def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, laid=(), glass=None, sheet=False, chart=None, **settings):
+def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, laid=(), glass=None, sheet=False, chart=None, sway=None, **settings):
     """each: numbers that every instance has of its own. skin: a colour and a normal texture. lit: shaded by the lights of the place.
     bumps: code that gives a direction on the sheet, for a surface whose colour code gives its roughness as well.
     glass: a roughness. The colour code is what shines out of a dark surface as smooth as that. sheet: the code knows the place on the sheet (U).
     laid: a colour and a normal texture that the game gives it, on the first and the second sheet of a mesh. Its code also knows the place
-    (P), the colour of the corners (C) and how far the eye is (Far).
-    chart: the name of a texture that the game gives it, which the code reads by itself."""
+    (P), with a chart the second sheet (U), the colour of the corners (C) and how far the eye is (Far).
+    chart: the name of a texture that the game gives it, which the code reads by itself.
+    sway: code that gives how far a corner of the mesh is moved in the world, in centimetres. It knows P, T and where that is in the world (W), and not the eye."""
     path = f"{PLACE}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):  # the game holds on to it from the start, so it cannot be emptied here
         unreal.log(f"KEPT {path}")
@@ -84,6 +85,9 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         assert edit.connect_material_expressions(sheet, "", nodes[key], "UVs"), key
     if laid:
         nodes["P"] = edit.create_material_expression(m, unreal.MaterialExpressionLocalPosition, -900, 300)
+        if chart:
+            nodes["U"] = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 2000)
+            nodes["U"].set_editor_property("coordinate_index", 1)
         nodes["C"] = edit.create_material_expression(m, unreal.MaterialExpressionVertexColor, -900, 400)
         nodes["Far"] = edit.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -900, 1900)
     elif bumps or (sheet and "U" not in nodes):
@@ -113,15 +117,16 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         nodes[key].set_editor_property("parameter_name", key)
         nodes[key].set_editor_property("default_value", value)
 
-    def written(text, kind, y):
+    def written(text, kind, y, knows=None):
+        known = {key: source for key, source in nodes.items() if knows is None or key in knows}
         node = edit.create_material_expression(m, unreal.MaterialExpressionCustom, -400, y)
-        pins = [unreal.CustomInput() for _ in nodes]
-        for pin, key in zip(pins, nodes):
+        pins = [unreal.CustomInput() for _ in known]
+        for pin, key in zip(pins, known):
             pin.set_editor_property("input_name", key)
         node.set_editor_property("inputs", pins)
         node.set_editor_property("output_type", kind)
-        node.set_editor_property("code", FACING + text)
-        for key, source in nodes.items():
+        node.set_editor_property("code", (FACING if knows is None else "") + text)
+        for key, source in known.items():
             assert edit.connect_material_expressions(source, "", node, key), key
         return node
 
@@ -133,6 +138,9 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
             rough.set_editor_property(channel, on)
         edit.connect_material_expressions(shade, "", rough, "")
         assert edit.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    if sway:
+        nodes["W"] = edit.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 2100)
+        assert edit.connect_material_property(written(sway, unreal.CustomMaterialOutputType.CMOT_FLOAT3, 1100, ("P", "T", "W")), "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     light = edit.create_material_expression(m, unreal.MaterialExpressionComponentMask, -150, 200)
     for channel, on in zip("rgba", (True, True, True, False)):
         light.set_editor_property(channel, on)
@@ -314,7 +322,7 @@ struct FCracks
 float loose = saturate(C.r);
 float3 bent = Cracks.Bent(P), big, small;
 """
-material("M_Soil", unreal.BlendMode.BLEND_OPAQUE, CRACKS + """
+SOIL_COLOUR = CRACKS + """
 float3 ground = Layers.rgb;
 [branch] if (loose > 0.01)
 {
@@ -327,7 +335,8 @@ float3 ground = Layers.rgb;
 	ground *= 1 - 0.93 * max(deepA, 0.7 * deepB);
 }
 return float4(ground, 0.95);
-""", {}, {"Long": 0.0}, lit=True, laid=("Layers", "Grain"), bumps=CRACKS + """
+"""
+SOIL_BUMPS = CRACKS + """
 float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));
 [branch] if (loose > 0.01)
 {
@@ -337,7 +346,24 @@ float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));
 	way = normalize(way + TransformWorldVectorToTangent(Parameters.TangentToWorld, lean) * float3(1, 1, 0) * loose);
 }
 return way;
-""")
+"""
+material("M_Soil", unreal.BlendMode.BLEND_OPAQUE, SOIL_COLOUR, {}, {"Long": 0.0}, lit=True, laid=("Layers", "Grain"), bumps=SOIL_BUMPS)
+
+# The same ground as it is seen from close by: Grit has small stones and grains, their slopes in red and green and their height in blue. It is laid twice, at two sizes, so that nobody
+# sees it repeat. Without it the ground looked like smooth cloth in the light of the head lamp. Stones catch some light, the dust between them none.
+GRIT = """
+float3 near = Texture2DSample(Grit, GritSampler, U * 2.7).rgb, wide = Texture2DSample(Grit, GritSampler, float2(U.y, -U.x) * 0.83 + 0.37).rgb;
+float close = saturate(1.25 - Far / 2600);
+"""
+material("M_GritSoil", unreal.BlendMode.BLEND_OPAQUE, SOIL_COLOUR.replace("return float4(ground, 0.95);", GRIT + """
+float high = near.b * 0.6 + wide.b * 0.4;
+float stone = smoothstep(0.45, 0.80, max(near.b, wide.b)) * close;
+ground *= lerp(1, 0.55 + 0.95 * high, Fleck * close);
+ground = lerp(ground, dot(ground, float3(0.3, 0.6, 0.1)) * float3(1.12, 1.0, 0.92), 0.28 * stone * Fleck);
+return float4(ground, 0.95 - 0.30 * stone);
+"""), {}, {"Long": 0.0, "Fleck": 1.0, "Steep": 1.0}, lit=True, laid=("Layers", "Grain"), chart="Grit", bumps=SOIL_BUMPS.replace("float3 way = normalize(float3(Grain.xy * 0.55, Grain.z));", GRIT + """
+float3 way = normalize(float3(Grain.xy * 0.45 + ((near.xy * 2 - 1) * 1.0 + (wide.xy * 2 - 1) * 0.9) * Steep * close, Grain.z));
+"""))
 
 # The light in the ring of a teleport gate, on a flat round piece a metre across: it opens from the middle and turns, the faster the nearer to the middle.
 material("M_GateLight", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + """
@@ -451,3 +477,61 @@ float glow = pow(saturate((Room - r) / (Room - 1)), 3) * (1 - disc) * saturate(0
 float warm = Heart * pow(saturate((Room - r) / (Room - 1)), 3) * (1 - disc) * lerp(0.10, 0.5, Day);
 return float4(light * disc * (1 - veil * 0.5) + glow * float3(0.9, 0.75, 0.6) + warm * float3(1, 0.5, 0.18), disc * (1 - veil));
 """, {"Sun": (0.5, 0.5, 0.7, 0)}, {"Long": 0.0, "Room": 1.6, "Day": 0.0, "Night": 2.2, "Noon": 5.0, "Dim": 0.10, "Haze": 0.62, "Halo": 0.10, "Heart": 0.0}, True, chart="Bands", use_translucency_vertex_fog=False)
+
+# The cloth of the flags round the claim. It hangs on its pole at X 0 and waves the more, the further from it.
+material("M_Pennant", unreal.BlendMode.BLEND_OPAQUE, """
+float x = saturate(P.x / 68);
+float weave = 0.93 + 0.07 * sin(P.x * 9) * sin(P.z * 9);
+float worn = smoothstep(0.72, 1.0, x + 0.10 * sin(P.z * 1.3 + P.x * 0.4));
+return float4(lerp(Colour.rgb, float3(0.62, 0.36, 0.20), worn * 0.55) * weave, 1);
+""", {"Colour": (0.90, 0.17, 0.015, 1)}, {"Long": 0.0}, True, lit=True, two_sided=True, sway="""
+float x = saturate(P.x / 68), at = dot(W.xy, float2(0.0021, 0.0034));
+float wave = sin(x * 6.0 - T * 6.5 + at) + 0.45 * sin(x * 11.0 - T * 10.3 + at * 2.7);
+return x * float3(-0.42, 0.91, 0) * wave * 6.5 + float3(0, 0, x * (1.5 * sin(T * 3.1 + at) - 2));
+""")
+
+# What there is to see in the sky by day, on the inside of a ball round the world: thin clouds that drift with the wind, and a far world with a ring that is lit from where
+# the sun stands. Way is where that world is and Wide how big, as a share of the way to it. Low is 1 while the sun is near the horizon. By night only the far world is left.
+material("M_CloudSky", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + """
+float3 d = normalize(P), light = 0;
+float cover = 0, near = dot(d, Way.xyz);
+[branch] if (near > 0.8)
+{
+	float3 side = normalize(cross(float3(0, 0, 1), Way.xyz)), up = cross(Way.xyz, side);
+	float2 q = float2(dot(d, side), dot(d, up)) / (near * Wide), tilted = float2(q.x * 0.94 + q.y * 0.34, q.y * 0.94 - q.x * 0.34);
+	float far = length(q), soft = fwidth(far) + 0.004;
+	float ball = smoothstep(1 + soft, 1 - soft, far);
+	float3 out_ = q.x * side + q.y * up - Way.xyz * sqrt(saturate(1 - far * far));
+	float lit = smoothstep(-0.12, 0.75, dot(out_, Sun.xyz));
+	float bent = tilted.y + 0.05 * tilted.x * tilted.x;
+	float bands = Noise.Cloud(float2(bent * 7 + 3, tilted.x * 0.7 + 5)), storm = Noise.Cloud(tilted * float2(3, 11) + 9);
+	float3 ground = lerp(float3(0.72, 0.40, 0.22), float3(0.95, 0.80, 0.62), smoothstep(0.30, 0.68, bands * 0.75 + storm * 0.25));
+	light = ground * lit * ball * (0.55 + 0.45 * sqrt(saturate(1 - far * far)));
+	cover = ball;
+	float2 flat = float2(tilted.x, tilted.y / 0.24);
+	float r = length(flat), grooves = 0.35 + 0.65 * Noise.Soft(float2(r * 17, 2));
+	float ring = smoothstep(1.32, 1.38, r) * smoothstep(2.22, 2.14, r) * grooves * (1 - 0.85 * smoothstep(0.03, 0.0, abs(r - 1.86))) * (tilted.y < 0 ? 1 : 1 - ball);
+	light = lerp(light, float3(0.90, 0.72, 0.52) * (0.35 + 0.65 * saturate(Sun.z + 0.4)), ring * 0.8);
+	cover = max(cover, ring * 0.7);
+	light *= Far * lerp(0.35, 1.0, Day);
+	cover *= 1 - 0.93 * Day; // by day the lit air is before it, and only its light comes through
+}
+[branch] if (Day > 0.01 && d.z > 0.015)
+{
+	float2 p = d.xy / (d.z + 0.16) * 0.95 + float2(0.0045, 0.0021) * T;
+	float2 bend = float2(Noise.Cloud(p * 0.9 + 3), Noise.Cloud(p * 0.9 + 17)) - 0.5;
+	float2 drawn = float2(p.x * 0.80 + p.y * 0.35, p.y * 1.35 - p.x * 0.45);
+	float field = Noise.Cloud(drawn * 0.55 + 11 + bend * 0.6), thin = Noise.Cloud(drawn * 2.1 + bend * 1.1 + 5), fine = Noise.Cloud(drawn * 7 + bend * 2 + 20);
+	float veil = smoothstep(0.47, 0.80, field * 0.55 + thin * 0.42 + (fine - 0.5) * 0.26);
+	veil *= smoothstep(0.015, 0.20, d.z) * Clouds;
+	float round_ = pow(saturate(dot(d, Sun.xyz)), 10);
+	float3 shine = lerp(float3(1.0, 0.93, 0.86), float3(1.0, 0.46, 0.20), Low) * (0.75 + 0.35 * thin + 1.3 * round_) * Bright * Day;
+	light = light * (1 - veil) + shine * veil;
+	cover = cover + veil * (1 - cover);
+}
+return float4(light * smoothstep(-0.01, 0.05, d.z), saturate(cover) * smoothstep(-0.01, 0.05, d.z));
+""", {"Way": (0, 0.8, 0.6, 0), "Sun": (0, 0, 1, 0)}, {"Long": 0.0, "Wide": 0.09, "Day": 1.0, "Low": 0.0, "Clouds": 0.8, "Bright": 3.0, "Far": 1.2}, True, two_sided=True, use_translucency_vertex_fog=False)
+
+# What stands in the crater many times over: the paints that come with a model are not made for that.
+for name, model in (("M_RockSkin", "CraterRock"), ("M_SpireSkin", "CraterSpire"), ("M_PennantPole", "BorderFlag")):
+    material(name, unreal.BlendMode.BLEND_OPAQUE, "return float4(Skin.rgb, 1);", {}, {"Long": 0.0}, lit=True, skin=(f"/Game/Krater/Machines/T_{model}_Color", f"/Game/Krater/Machines/T_{model}_Normal"))

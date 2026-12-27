@@ -73,15 +73,15 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 
 	Lamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("Lamp"));
 	Lamp->SetupAttachment(Camera);
-	Lamp->SetRelativeLocation(FVector(-20, 0, 6)); // behind the eye, so it lights the tool too
+	Lamp->SetRelativeLocation(FVector(-30, -10, 22)); // behind the eye, so it lights the tool too, and beside it: from the eye itself no bump of the ground would have a dark side
 	Lamp->SetCastShadows(false); // beside the eye they hide nothing, and show only as thin cracks between voxels
 	// Real falloff would burn out the wall in front of the face and leave the far one black
 	Lamp->bUseInverseSquaredFalloff = false;
 	Lamp->LightFalloffExponent = 4.f;
 	Lamp->SetIntensity(Tune.LampBrightness);
-	Lamp->SetLightColor(FLinearColor(1.f, 0.82f, 0.55f));
-	Lamp->SetOuterConeAngle(48.f);
-	Lamp->SetInnerConeAngle(16.f);
+	Lamp->SetLightColor(FLinearColor(1.f, 0.9f, 0.76f));
+	Lamp->SetOuterConeAngle(52.f);
+	Lamp->SetInnerConeAngle(4.f);
 	Lamp->SetAttenuationRadius(2600.f);
 
 	Tool = CreateDefaultSubobject<UKraterTool>(TEXT("Tool"));
@@ -986,11 +986,6 @@ AActor* AKraterDigger::GetPlaceInSight() const
 			Found = Place;
 			Best = FMath::Max(Ahead, 0.0);
 		}
-	}
-	const FVector ToCore = AKraterCore::GetSeat() - GetActorLocation(); // whoever looks into the core on its stand asks for nothing beside it
-	if (Crew().Core.State == FKraterCoreWork::Stands && ToCore.Size2D() < GetDefault<UKraterTuning>()->CoreReach * 100 && (ToCore.GetSafeNormal2D() | FRotator(0, Sight.Yaw, 0).Vector()) > Best)
-	{
-		return nullptr;
 	}
 	return Found;
 }

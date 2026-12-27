@@ -279,6 +279,11 @@ void AKraterDemo::Play()
 		PlayBridge();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterView")))
+	{
+		PlayView();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBelt")))
 	{
 		PlayBelt();
@@ -2034,8 +2039,8 @@ void AKraterDemo::PlayCore()
 	switch (Step)
 	{
 	case 0: // the empty stand, with time for the shaders
-		Put(FVector(520, -2130, 110));
-		LookAt(Seat);
+		Put(FVector(Seat.X - 60, Seat.Y + 620, 110));
+		LookAt(Seat + FVector(0, 0, 60));
 		ShootAt(5, TEXT("stand"));
 		if (StepTime > 5.5f)
 		{
@@ -2765,6 +2770,80 @@ void AKraterDemo::PlayBridge()
 		break;
 	default:
 		Step = Over;
+	}
+}
+
+/** The place itself from the same spots each time: the camp, the sky and the horizon at several hours, and the ground while it is dug, with the head lamp and without it. */
+void AKraterDemo::PlayView()
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const struct { const TCHAR* Name; FVector From; double Yaw, Pitch; float Hour; } Views[] = {
+		{ TEXT("camp"), FVector(0, -1100, 160), -90, 4, 11 }, { TEXT("camp-side"), FVector(-1700, -1700, 260), -40, 2, 11 }, { TEXT("behind-furnace"), FVector(700, -2300, 700), -115, -12, 11 },
+		{ TEXT("core-stand"), FVector(1690, -2400, 110), -90, 6, 11 }, { TEXT("start"), FVector(0, -2180, 110), 90, 2, 11 }, { TEXT("sky-east"), FVector(0, 0, 110), 0, 22, 9 }, { TEXT("sky-west"), FVector(0, 0, 110), 180, 22, 13 },
+		{ TEXT("sky-noon"), FVector(0, 0, 110), 60, 45, 13 }, { TEXT("edge"), FVector(1500, 1500, 110), 45, -6, 13 }, { TEXT("high"), FVector(-2600, 2600, 1500), -45, -18, 13 }, { TEXT("yard"), FVector(-560, -3820, 130), 40, -4, 11 }, { TEXT("evening"), FVector(1200, -1200, 110), 165, 10, 19 }, { TEXT("altar-night"), FVector(1500, -2350, 110), -72, 8, 1 }, { TEXT("night"), FVector(1200, -1200, 160), 165, 6, 1 } };
+	constexpr int32 Count = UE_ARRAY_COUNT(Views);
+	if (Step < Count)
+	{
+		const auto& View = Views[Step];
+		if (StepTime < 0.1f) { Crew.DayStart = FKraterDay::Until(View.Hour, Tune) - Crew.GetServerWorldTimeSeconds(); }
+		Put(View.From);
+		Look(View.Yaw, View.Pitch);
+		const float Wait = Step == 0 ? 6 : 2;
+		ShootAt(Wait, View.Name);
+		if (StepTime > Wait + 0.8f) { Next(View.Name); }
+		return;
+	}
+	const int32 Deep = (Step - Count) / 2;
+	constexpr double Depths[] = { 1.5, 9, 21, 33 };
+	if (Deep >= UE_ARRAY_COUNT(Depths)) // up as far as the jetpack lifts, and out as far as anybody walks
+	{
+		const FVector Here = Digger->GetActorLocation();
+		if (Pressed == 0) { Pressed = 1; Put(FVector(3000, 1500, 110)); }
+		const bool bFlies = StepTime < 9;
+		Hold(EKeys::SpaceBar, bFlies && FMath::Fmod(StepTime, 4.5f) > 0.3f);
+		Look(27, bFlies ? 4 : -4);
+		if (!bFlies || StepTime > 5) { Walk(FVector(9000, 4500, 0)); }
+		ShootAt(4.8f, TEXT("ceiling"));
+		if (StepTime > 6) { ShootAt(8.8f, TEXT("border-in-the-air")); }
+		if (StepTime > 10) { ShootAt(14, TEXT("border")); }
+		if (StepTime > 14.5f)
+		{
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: nobody gets out, %.1f m from the middle and %.1f m high: %s"), Here.Size2D() / 100, Highest / 100, Here.Size2D() / 100 < Tune.BorderRadius && Highest / 100 < Tune.JetCeiling + 0.3 && Highest / 100 > Tune.JetCeiling - 1.5 ? TEXT("right") : TEXT("WRONG"));
+			Step = Over;
+		}
+		Highest = FMath::Max(Highest, Here.Z);
+		return;
+	}
+	const bool bDark = (Step - Count) % 2 == 1;
+	const FString Name = FString::Printf(TEXT("dug-%.0f-%s"), Depths[Deep], bDark ? TEXT("lamp-off") : TEXT("lamp-on"));
+	if (StepTime < 0.1f && Step == Count) { Crew.DayStart = FKraterDay::Until(13, Tune) - Crew.GetServerWorldTimeSeconds(); }
+	if (Pressed == 0 && !bDark)
+	{
+		Pressed = 1;
+		FRandomStream Random(Deep);
+		for (double Z = 0; Z > -Depths[Deep]; Z -= 0.5) // a shaft with a cave at its end, bitten out as a player would
+		{
+			for (int32 N = 0; N < (Z < -Depths[Deep] + 2.5 ? 14 : 4); N++)
+			{
+				const double Wide = Z < -Depths[Deep] + 2.5 ? 3 : 0.8;
+				Digger->GetGround()->Dig({ FVector(-6 + 7 * Deep + Random.FRandRange(-Wide, Wide), 4 + Random.FRandRange(-Wide, Wide), Z), 0.9f, EKraterLayer::VoidGlass });
+			}
+		}
+		Put(FVector(-600 + 700 * Deep, 400, -Depths[Deep] * 100 + 120));
+	}
+	Look(35, StepTime < 3.2f ? -28 : -70);
+	Hold(EKeys::T, StepTime < 0.2f && bDark);
+	ShootAt(2.5f, *(Name + TEXT("-wall")));
+	if (StepTime > 3.3f) { ShootAt(4.4f, *(Name + TEXT("-floor"))); }
+	if (StepTime > 5)
+	{
+		Hold(EKeys::T, bDark && StepTime < 5.2f); // on again
+		if (StepTime > 5.4f)
+		{
+			Pressed = bDark ? 0 : Pressed;
+			Next(*Name);
+		}
 	}
 }
 

@@ -8,7 +8,7 @@ class UDirectionalLightComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 
-/** The light over the crater: a warm sun that goes round, the air, haze, the stars, and the eye's exposure. There is no moon until the crew has sold one into the sky. */
+/** The light over the crater: a warm sun that goes round, the air, haze, thin clouds and a far world with a ring, the stars, and the eye's exposure. There is no moon until the crew has sold one into the sky. */
 UCLASS()
 class AKraterSky : public AActor
 {
@@ -32,4 +32,9 @@ private:
 	TObjectPtr<UStaticMeshComponent> Stars;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> StarPaint;
+	/** Another one inside it, with the clouds and the far world. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Clouds;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CloudPaint;
 };

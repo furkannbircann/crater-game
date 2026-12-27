@@ -28,10 +28,12 @@
 
 namespace
 {
-	/** Metres, as in make_core.py: from the middle of the shell back to its hinge, down to its foot, and up to it from the ground under the stand. */
-	constexpr double HingeBack = 0.372, FootLow = 0.366, SeatHigh = 1.15;
-	/** Where the stand is in the camp, in centimetres: right of the furnace, as the fuel pump's gate is left of it. */
-	const FVector StandPlace(530, -2530, 0);
+	/** Metres, as in make_core.py: from the middle of the shell back to its hinge, and down to its foot. */
+	constexpr double HingeBack = 0.372, FootLow = 0.366;
+	/** As in make_scene.py: the radius and the height of each step of the altar, and the middle of the shell over the ground under it. */
+	constexpr double AltarSteps[][2] = { { 2.30, 0.16 }, { 1.90, 0.32 }, { 1.50, 0.48 } }, SeatHigh = 1.63;
+	/** Where the altar is in the camp, in centimetres: at its right end, in the open, where nothing else is as tall. */
+	const FVector StandPlace(1750, -3100, 0);
 	/** How high the shell's middle hangs over the floor of its room, and how fast it falls, in metres and metres a second. */
 	constexpr double HangHigh = 1.3, FallSpeed = 7;
 	/** Degrees that the lid swings, the seconds that takes, and how near and how long somebody looks before it does for the first time. */
@@ -50,7 +52,7 @@ AKraterCore::AKraterCore()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BowlModel(TEXT("/Game/Krater/Machines/SM_CoreShell.SM_CoreShell")), LidModel(TEXT("/Game/Krater/Machines/SM_CoreLid.SM_CoreLid")), StandModel(TEXT("/Game/Krater/Machines/SM_CoreStand.SM_CoreStand"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BowlModel(TEXT("/Game/Krater/Machines/SM_CoreShell.SM_CoreShell")), LidModel(TEXT("/Game/Krater/Machines/SM_CoreLid.SM_CoreLid")), StandModel(TEXT("/Game/Krater/Machines/SM_CoreAltar.SM_CoreAltar"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Ball(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	const auto Add = [this](const TCHAR* Name, UStaticMesh* Model, USceneComponent* To)
 	{
@@ -98,7 +100,21 @@ AKraterCore::AKraterCore()
 	Stand = Add(TEXT("Stand"), StandModel.Object, RootComponent);
 	Stand->SetRelativeLocation(StandPlace);
 	const FVector At = StandPlace / 100;
-	UKraterShapes::AddWalls(this, { FBox(At - FVector(0.40, 0.40, 0), At + FVector(0.40, 0.40, 0.07)), FBox(At - FVector(0.24, 0.24, 0), At + FVector(0.24, 0.24, 1.4)) });
+	const auto Around = [&At](double X, double Y, double HalfX, double HalfY, double High) { return FBox(At + FVector(X - HalfX, Y - HalfY, 0), At + FVector(X + HalfX, Y + HalfY, High)); };
+	TArray<FBox> Walls = { Around(0, 0, 0.24, 0.24, SeatHigh + 0.25) };
+	for (const auto& [Radius, High] : AltarSteps)
+	{
+		for (const double Turn : { 22.5, 45.0, 67.5 }) // three boxes across each other are nearly round
+		{
+			Walls.Add(Around(0, 0, Radius * FMath::Cos(FMath::DegreesToRadians(Turn)), Radius * FMath::Sin(FMath::DegreesToRadians(Turn)), High));
+		}
+	}
+	for (const double Side : { -1, 1 })
+	{
+		Walls.Add(Around(Side * 1.94, -0.12, 0.36, 0.28, 3.4)); // an arm
+		Walls.Add(Around(Side * 1.28, 1.36, 0.17, 0.17, 0.9)); // a lantern
+	}
+	UKraterShapes::AddWalls(this, Walls);
 }
 
 void AKraterCore::BeginPlay()

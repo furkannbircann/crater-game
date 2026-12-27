@@ -11,6 +11,7 @@
 #include "KraterLaser.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
+#include "KraterScene.h"
 #include "KraterShaker.h"
 #include "KraterStage.h"
 #include "KraterTuning.h"
@@ -235,7 +236,7 @@ void AKraterKeeper::Resume()
 	{
 		Crew.DayStart = *Day - Crew.GetServerWorldTimeSeconds();
 	}
-	if (Place && Digger)
+	if (Place && Digger && AKraterScene::IsInside(*Place)) // or they begin in the camp
 	{
 		Digger->SetActorLocation(*Place, false, nullptr, ETeleportType::ResetPhysics);
 		if (AController* Player = Digger->GetController())

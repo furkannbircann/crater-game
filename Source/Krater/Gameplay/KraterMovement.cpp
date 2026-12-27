@@ -66,7 +66,9 @@ float UKraterMovement::GetMaxSpeed() const
 
 void UKraterMovement::PhysFalling(float DeltaSeconds, int32 Iterations)
 {
-	const double Rise = GetWorld()->GetGameStateChecked<AKraterGameState>()->Give(EKraterUpgrade::Jet) * 100;
+	constexpr double Easing = 2; // it slows down over the last metres, and hangs there
+	const double Room = GetDefault<UKraterTuning>()->JetCeiling * 100 - UpdatedComponent->GetComponentLocation().Z;
+	const double Rise = FMath::Min(GetWorld()->GetGameStateChecked<AKraterGameState>()->Give(EKraterUpgrade::Jet) * 100, Room * Easing);
 	if (IsJetting() && Velocity.Z < Rise)
 	{
 		Velocity.Z = FMath::Min(Rise, Velocity.Z + GetDefault<UKraterTuning>()->JetPush * 100 * DeltaSeconds);

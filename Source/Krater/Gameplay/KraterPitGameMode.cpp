@@ -14,6 +14,7 @@
 #include "KraterLamps.h"
 #include "KraterMaze.h"
 #include "KraterMoon.h"
+#include "KraterScene.h"
 #include "KraterSky.h"
 #include "KraterStation.h"
 #include "KraterVendor.h"
@@ -49,6 +50,7 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 {
 	AKraterGround* Ground = World.SpawnActor<AKraterGround>();
 	World.SpawnActor<AKraterSky>();
+	World.SpawnActor<AKraterScene>();
 	World.SpawnActor<AKraterMoon>();
 	World.SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
@@ -105,7 +107,7 @@ void AKraterPitGameMode::Welcome(AKraterPitController& Friend, const FString& Wh
 	Digger->SetBag(Had->Bag);
 	Digger->SetFuel(Had->Fuel);
 	Digger->SetBattery(Had->Battery);
-	if (Digger->TeleportTo(Had->Place, FRotator(0, Had->View.Yaw, 0))) // or they stay at the start: something stands there now
+	if (AKraterScene::IsInside(Had->Place) && Digger->TeleportTo(Had->Place, FRotator(0, Had->View.Yaw, 0))) // or they stay at the start: something stands there now
 	{
 		Friend.SetControlRotation(Had->View);
 		Friend.ClientSetRotation(Had->View);

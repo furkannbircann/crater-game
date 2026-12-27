@@ -649,6 +649,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float JetPush = 26.f;
 
+	/** Metres over the camp's ground at which the jetpack lifts no higher. The lowest crest of the crater is 14.5 m high, so from here nobody sees over it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Player", meta = (ClampMin = 6, ClampMax = 13))
+	float JetCeiling = 11.f;
+
+	/** How far from the middle of the pit anybody gets, in metres: to the foot of the crater's walls. */
+	UPROPERTY(Config, EditAnywhere, Category = "Player", meta = (ClampMin = 42, ClampMax = 46))
+	float BorderRadius = 44.f;
+
 	/** Degrees turned for each unit of mouse input; the engine already scales the mouse by 0.07. */
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float LookSpeed = 1.8f;
@@ -664,9 +672,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Day", meta = (ClampMin = 0, ClampMax = 24))
 	float StartHour = 9.f;
 
-	/** Brightness of the head lamp; the sun is 9. */
+	/** Brightness of the head lamp; the sun is 9. The eye adapts to it, so more of it only bleaches what is near. */
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
-	float LampBrightness = 6.f;
+	float LampBrightness = 3.5f;
 
 	/** Seconds from one save to the next. */
 	UPROPERTY(Config, EditAnywhere, Category = "Save", meta = (ClampMin = 1))

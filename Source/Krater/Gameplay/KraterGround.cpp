@@ -135,6 +135,60 @@ namespace
 		}
 		return MakeTexture(MoveTemp(Texels), Size, Size, false);
 	}
+
+	/** Small stones with dust between them, as a repeating texture: their slopes, and how high they are. */
+	UTexture2D* PaintGrit()
+	{
+		constexpr int32 Size = 512;
+		FRandomStream Random(3);
+		TArray<float> Height;
+		Height.Init(0, Size * Size);
+		const auto At = [&Height](int32 X, int32 Y) -> float& { return Height[(Y + Size) % Size * Size + (X + Size) % Size]; };
+		for (const int32 Crumbs : { 32, 64, 128 }) // the dust itself, which is crumbly
+		{
+			TArray<float> Knots;
+			for (int32 N = 0; N < Crumbs * Crumbs; N++)
+			{
+				Knots.Add(Random.FRand());
+			}
+			for (int32 Y = 0; Y < Size; Y++)
+			{
+				for (int32 X = 0; X < Size; X++)
+				{
+					const float U = float(X) * Crumbs / Size, V = float(Y) * Crumbs / Size;
+					const int32 I = int32(U), J = int32(V), I1 = (I + 1) % Crumbs, J1 = (J + 1) % Crumbs;
+					At(X, Y) += 0.15f * FMath::Lerp(FMath::Lerp(Knots[J * Crumbs + I], Knots[J * Crumbs + I1], U - I), FMath::Lerp(Knots[J1 * Crumbs + I], Knots[J1 * Crumbs + I1], U - I), V - J);
+				}
+			}
+		}
+		for (int32 N = 0; N < 620; N++) // many small ones and a few big ones, each a dome that is longer than wide
+		{
+			const float Wide = 2 + 11 * FMath::Pow(Random.FRand(), 6.f), Long = Wide * Random.FRandRange(1.f, 1.7f), Tall = Random.FRandRange(0.35f, 0.7f) + 0.02f * Wide, Turn = Random.FRandRange(0.f, UE_PI);
+			const int32 MidX = Random.RandHelper(Size), MidY = Random.RandHelper(Size), Reach = FMath::CeilToInt32(Long);
+			for (int32 Y = -Reach; Y <= Reach; Y++)
+			{
+				for (int32 X = -Reach; X <= Reach; X++)
+				{
+					const float Along = (X * FMath::Cos(Turn) + Y * FMath::Sin(Turn)) / Long, Across = (Y * FMath::Cos(Turn) - X * FMath::Sin(Turn)) / Wide, Off = Along * Along + Across * Across;
+					if (Off < 1)
+					{
+						float& Here = At(MidX + X, MidY + Y);
+						Here = FMath::Max(Here, FMath::Min(1.f, Tall * FMath::Sqrt(1 - Off) + 0.08f));
+					}
+				}
+			}
+		}
+		TArray<FLinearColor> Texels;
+		for (int32 Y = 0; Y < Size; Y++)
+		{
+			for (int32 X = 0; X < Size; X++)
+			{
+				const FVector2f Slope(FMath::Clamp((At(X - 1, Y) - At(X + 1, Y)) * 1.6f, -1.f, 1.f), FMath::Clamp((At(X, Y - 1) - At(X, Y + 1)) * 1.6f, -1.f, 1.f));
+				Texels.Add(FLinearColor(Slope.X * 0.5f + 0.5f, Slope.Y * 0.5f + 0.5f, At(X, Y)));
+			}
+		}
+		return MakeTexture(MoveTemp(Texels), Size, Size, true);
+	}
 }
 
 AKraterGround::AKraterGround()
@@ -146,7 +200,7 @@ AKraterGround::AKraterGround()
 	Dust = CreateDefaultSubobject<UKraterDust>(TEXT("Dust"));
 	Dust->SetupAttachment(RootComponent);
 	Dust->IsSolid = [this](const FVector& Place) { return Field.Sample(ToField(Place)) > 0; };
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/Game/Krater/Effects/M_Soil.M_Soil"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/Game/Krater/Effects/M_GritSoil.M_GritSoil"));
 	BaseMaterial = Lit.Object;
 }
 
@@ -163,9 +217,13 @@ void AKraterGround::BeginPlay()
 {
 	Super::BeginPlay();
 	const double Start = FPlatformTime::Seconds();
+	BaseMaterial->EnsureIsComplete(); // or the editor would draw a grey crater, while it still readies the shaders
 	UMaterialInstanceDynamic* Painted = UMaterialInstanceDynamic::Create(BaseMaterial, this);
 	Painted->SetTextureParameterValue(TEXT("Layers"), PaintLayers());
 	Painted->SetTextureParameterValue(TEXT("Grain"), PaintGrain());
+	Painted->SetTextureParameterValue(TEXT("Grit"), PaintGrit());
+	Painted->SetScalarParameterValue(TEXT("Fleck"), 0.7f);
+	Painted->SetScalarParameterValue(TEXT("Steep"), 1.5f);
 	GroundMaterial = Painted;
 
 	Meshes.SetNum(FKraterField::NumChunks);

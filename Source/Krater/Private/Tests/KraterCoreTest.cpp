@@ -162,16 +162,7 @@ bool FKraterCoreCarryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("it stands"), Work.State == EState::Stands && !Digger.IsCarrying());
 	Digger.ServerCore(true);
 	TestFalse(TEXT("for good"), Digger.IsCarrying());
-	Digger.SetActorLocation(AKraterCore::GetSeat() + FVector(-20, 130, 0));
-	const auto LookTo = [&](const FVector& Place)
-	{
-		Digger.GetController()->SetControlRotation((Place - Digger.GetActorLocation()).Rotation());
-		Pit.Run(0.1);
-	};
-	LookTo(AKraterCore::GetSeat());
-	TestTrue(TEXT("who looks into it is offered nothing beside it"), Digger.GetStationInReach(EKraterStation::Charge) && !Digger.GetPlaceInSight());
-	LookTo(Digger.GetStationInReach(EKraterStation::Charge)->GetActorLocation());
-	TestTrue(TEXT("who looks at the charger is"), Digger.GetPlaceInSight() == Digger.GetStationInReach(EKraterStation::Charge));
+	TestTrue(TEXT("nothing else is offered to who looks into it"), !Digger.GetPlaceInSight());
 	Pit.ForwardErrorMessages(this);
 	return true;
 }
