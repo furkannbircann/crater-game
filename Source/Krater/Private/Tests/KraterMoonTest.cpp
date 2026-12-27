@@ -4,7 +4,10 @@
 
 #include "KraterTestPit.h"
 #include "KraterFurnace.h"
+#include "KraterMazeShape.h"
+#include "KraterMoon.h"
 #include "KraterMoonWork.h"
+#include "Camera/PlayerCameraManager.h"
 #include "KraterTuning.h"
 
 using KraterTest::FPit;
@@ -45,6 +48,8 @@ bool FKraterMoonBandsTest::RunTest(const FString& Parameters)
 	if (TestEqual(TEXT("three bands"), Moon.Bands.Num(), 3))
 	{
 		TestTrue(TEXT("dust, clay, dust"), Moon.Bands[0].Layer == EKraterLayer::Dust && Moon.Bands[1].Layer == EKraterLayer::Clay && Moon.Bands[2].Layer == EKraterLayer::Dust);
+		TestTrue(TEXT("each as thick as it is heavy"), Moon.LayerAt(0) == EKraterLayer::Dust && Moon.LayerAt(0.3) == EKraterLayer::Dust && Moon.LayerAt(0.36) == EKraterLayer::Clay
+			&& Moon.LayerAt(0.64) == EKraterLayer::Clay && Moon.LayerAt(0.7) == EKraterLayer::Dust && Moon.LayerAt(1) == EKraterLayer::Dust);
 		TestTrue(TEXT("nothing is lost"), FMath::IsNearlyEqual(Moon.GetKg(), 300, 0.01));
 	}
 
@@ -129,6 +134,42 @@ bool FKraterMoonSaleTest::RunTest(const FString& Parameters)
 	AKraterLaser* Laser = Pit.Build(Crew.Lasers, FKraterStand::On(Pit.Ground().GetField(), FVector(-12, -12, 1), FKraterLaserWork::Bulk()));
 	Pit.Run(60);
 	TestTrue(TEXT("and by the laser"), Laser && Crew.Moon.GetKg() > 41);
+	Pit.EndPlayInTestWorld();
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoonSkyTest, "Krater.Moon.ItStandsInTheSkyFromTheFirstSaleOn", KraterTest::Kind)
+bool FKraterMoonSkyTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	Pit.Run(0.3);
+	const AKraterMoon& Moon = *CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterMoon::StaticClass()));
+	const auto IsSeen = [&Moon] { return Moon.GetRootComponent()->IsVisible(); };
+	TestFalse(TEXT("none before the first sale"), IsSeen());
+	Pit.Crew().Sell(LoadOf(EKraterLayer::Dust, 100));
+	Pit.Run(0.3);
+	const float Soon = Moon.GetWidth();
+	Pit.Run(6);
+	TestTrue(TEXT("it swells to its size"), IsSeen() && Soon > 0 && Soon < Moon.GetWidth() && FMath::IsNearlyEqual(Moon.GetWidth(), Tune.MoonWide * float(Pit.Crew().Moon.GetSize(Tune)), 0.01f));
+
+	const FVector ToCrater = AKraterMoon::ToFace(-AKraterMoon::GetMiddle().GetSafeNormal());
+	TestTrue(TEXT("a sun behind the crater lights all of its face"), ToCrater.Equals(FVector(0, 0, 1), 1e-3));
+	TestTrue(TEXT("one overhead lights its top"), AKraterMoon::ToFace(FVector::UpVector).Y > 0.9);
+
+	const auto LookFrom = [&Pit, &Digger](const FVector& Place) // a player without a screen has eyes that stay where they are
+	{
+		FMinimalViewInfo View;
+		View.Location = Place;
+		CastChecked<APlayerController>(Digger.GetController())->PlayerCameraManager->SetCameraCachePOV(View);
+		Pit.Run(0.1);
+	};
+	LookFrom(FKraterMazeShape::ToWorld(FVector::ZeroVector));
+	TestFalse(TEXT("the star labyrinth has a sky of its own"), IsSeen());
+	LookFrom(FVector(0, -2390, 110));
+	TestTrue(TEXT("back in the crater it is there"), IsSeen());
 	Pit.EndPlayInTestWorld();
 	Pit.ForwardErrorMessages(this);
 	return true;

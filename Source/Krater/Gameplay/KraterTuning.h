@@ -747,6 +747,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 0, ClampMax = 0.5))
 	float MoonSoft = 0.04f;
 
+	/** Degrees: how wide the full moon is in the sky, how high it stands, and where, from east on. The furnace is at -90. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1, ClampMax = 40))
+	float MoonWide = 12;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 5, ClampMax = 85))
+	float MoonHigh = 19;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon")
+	float MoonHeading = -55;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

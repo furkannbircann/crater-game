@@ -78,6 +78,20 @@ double FKraterMoonWork::GetKg() const
 	return Kg;
 }
 
+int32 FKraterMoonWork::LayerAt(double Share) const
+{
+	double Left = Share * GetKg();
+	for (const FKraterMoonBand& Band : Bands)
+	{
+		if (Left < Band.Kg)
+		{
+			return Band.Layer;
+		}
+		Left -= Band.Kg;
+	}
+	return Bands.IsEmpty() ? 0 : Bands.Last().Layer;
+}
+
 double FKraterMoonWork::GetSize(const UKraterTuning& Tuning) const
 {
 	return FMath::Min(1.0, FMath::Pow(GetKg() / Tuning.MoonFull, 1.0 / 3));

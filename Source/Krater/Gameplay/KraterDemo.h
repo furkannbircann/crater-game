@@ -90,6 +90,7 @@ private:
 	void PlayGate();
 	void PlayNest();
 	void PlaySky();
+	void PlayMoon();
 	void PlayMaze();
 	void PlayCore();
 	void PlayFriends();

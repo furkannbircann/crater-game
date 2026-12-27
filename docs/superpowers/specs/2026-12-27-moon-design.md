@@ -7,7 +7,7 @@ Sattığın toprak kaybolmasın: gökte büyüyen, katmanlarının renklerini ta
 
 ## Oyuncu ne yaşar
 - İlk satışta fırının bacasından toprağın renginde bir toz izi yükselir, gökte küçük bir ay belirir.
-- Ay hep fırının üstündedir, batmaz, gündüz de görünür.
+- Ay hep kampın üstünde, fırının sağındadır; batmaz, gündüz de görünür. Tam fırının üstünde olsaydı, satan oyuncudan fırının arkasında kalırdı. Yıldız labirentinden görünmez.
 - Güneşin yerine göre dolunaydan hilale döner. Karanlık yüzünde de renkler hafifçe seçilir.
 - Çekirdek ayağına konunca ışık tohumu aya uçar. Ayın içinde bir ışık yanar ve sönmez.
 
@@ -41,7 +41,7 @@ Sayılar `KraterTuning.h` içinde, "Moon" bölümünde. Kurallar `FKraterMoonWor
 
 ## Adımlar
 1. **Bitti.** Kurallar, kayıt ve co-op.
-2. Gökteki görünüşü: gündüz, gece, evreler.
+2. **Bitti.** Gökteki görünüşü: gündüz, gece, evreler. `AKraterMoon`, kratere dönük düz bir yüzeye çizilen küredir (`M_MoonFace`); kenarı her boyda yuvarlaktır. Yeri `MoonHigh`, `MoonHeading` ve `MoonWide` ile ayarlanır. Akşam dolun, gece yarım, sabaha doğru hilal olur.
 3. Satışın toz izi ve sesi.
 4. Tohumun aya uçuşu ve ayın içindeki ışık.
 5. Hile düğmesi, iki oyunlu tur ve hız ölçümü.

@@ -13,6 +13,7 @@
 #include "KraterLaser.h"
 #include "KraterCore.h"
 #include "KraterMaze.h"
+#include "KraterMoon.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterParty.h"
@@ -368,6 +369,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSky")))
 	{
 		PlaySky();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMoon")))
+	{
+		PlayMoon();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCore")))
@@ -1887,6 +1893,72 @@ void AKraterDemo::PlayMaze()
 		break;
 	default:
 		Step = Over;
+	}
+}
+
+/** The moon as it grows, at all hours. */
+void AKraterDemo::PlayMoon()
+{
+	struct FLook
+	{
+		const TCHAR* Name;
+		float Tons, Hour;
+		/** Where from: 0 in front of the furnace, 1 over the crater, 2 a long lens. */
+		int32 From;
+	};
+	static const FLook Looks[] = { { TEXT("none"), 0, 13, 0 }, { TEXT("first-bag"), 0.1f, 13, 0 }, { TEXT("ten-tons"), 10, 13, 0 }, { TEXT("hundred-tons"), 100, 13, 1 }, { TEXT("full-noon"), 420, 13, 0 },
+		{ TEXT("full-evening"), 420, 19, 1 }, { TEXT("full-night"), 420, 22, 1 }, { TEXT("full-late"), 420, 3, 1 }, { TEXT("full-dawn"), 420, 7, 1 }, { TEXT("near-noon"), 420, 13, 2 }, { TEXT("near-evening"), 420, 18, 2 }, { TEXT("near-night"), 420, 1, 2 }, { TEXT("near-mixed"), 420, 18, 2 } };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FLook& Now = Looks[Step];
+	const FVector Eye = Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
+	if (StepTime < 0.1f)
+	{
+		Crew.DayStart = FKraterDay::Until(Now.Hour, Tune) - Crew.GetServerWorldTimeSeconds();
+		Crew.Moon.Bands.Reset();
+		static const float Shares[] = { 0.12f, 0.16f, 0.08f, 0.2f, 0.06f, 0.18f, 0.12f, 0.08f }; // as a crew that goes back up now and then
+		static const int32 Kinds[] = { EKraterLayer::Dust, EKraterLayer::Clay, EKraterLayer::Dust, EKraterLayer::BlueRock, EKraterLayer::Clay, EKraterLayer::Basalt, EKraterLayer::MeteorIron, EKraterLayer::VoidGlass };
+		for (int32 N = 0; N < (Now.Tons < 1 ? 1 : UE_ARRAY_COUNT(Kinds)); N++)
+		{
+			FKraterLoad Load;
+			Load.Ground[Kinds[N]] = Now.Tons * 1000 * (Now.Tons < 1 ? 1 : Shares[N]);
+			Crew.Moon.Add(Load, Tune);
+		}
+		if (Step == UE_ARRAY_COUNT(Looks) - 1) // and full bags of everything on top, emptied little by little
+		{
+			for (int32 N = 0; N < 3000; N++)
+			{
+				FKraterLoad Load;
+				Load.Ground[EKraterLayer::Clay + N / 150 % 4] = 12;
+				Load.Ground[EKraterLayer::BlueRock + N / 150 % 3] = 18;
+				Crew.Moon.Add(Load, Tune);
+			}
+		}
+		Put(Eye);
+	}
+	const FRotator Way = (AKraterMoon::GetMiddle() - Eye).Rotation();
+	if (Now.From == 2)
+	{
+		if (!Lens)
+		{
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			Lens->GetCameraComponent()->SetFieldOfView(26);
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		Lens->SetActorLocationAndRotation(FVector(0, 0, 600), (AKraterMoon::GetMiddle() - FVector(0, 0, 600)).Rotation());
+	}
+	else
+	{
+		Look(Now.From ? Way.Yaw : -90, Now.From ? 12 : 8);
+	}
+	const float Long = Step == 0 ? 6 : 4;
+	ShootAt(Long - 0.5f, Now.Name);
+	if (StepTime > Long)
+	{
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %.2f degrees"), Now.Name, CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(this, AKraterMoon::StaticClass()))->GetWidth());
+		Next(Now.Name);
+		if (Step == UE_ARRAY_COUNT(Looks)) { Step = Over; }
 	}
 }
 

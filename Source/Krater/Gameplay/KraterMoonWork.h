@@ -41,6 +41,8 @@ struct FKraterMoonWork
 	/** Puts what was sold on top. The deepest ground of one load comes last. */
 	void Add(const FKraterLoad& Load, const UKraterTuning& Tuning);
 	double GetKg() const;
+	/** The ground at this share of it, counted from the bottom. */
+	int32 LayerAt(double Share) const;
 	/** How wide it is, from 0 to 1. */
 	double GetSize(const UKraterTuning& Tuning) const;
 

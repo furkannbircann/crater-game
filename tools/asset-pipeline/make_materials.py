@@ -1,4 +1,4 @@
-"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground, the lines through it the light of the gate, and the glass, light walls and sky of the star labyrinth, and keeps those that are there. Run by the editor:
+"""Makes the materials of the beams, the lamp glass, the fire, the smoke, the dug bits, the stars, the belt, the ground, the lines through it the light of the gate, the glass, light walls and sky of the star labyrinth, and the moon, and keeps those that are there. Run by the editor:
 
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
@@ -31,12 +31,13 @@ struct FNoise
 """
 
 
-def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, laid=(), glass=None, sheet=False, **settings):
+def material(name, blend, code, colours, numbers, moving=False, lit=False, each=(), skin=None, bumps=None, laid=(), glass=None, sheet=False, chart=None, **settings):
     """each: numbers that every instance has of its own. skin: a colour and a normal texture. lit: shaded by the lights of the place.
     bumps: code that gives a direction on the sheet, for a surface whose colour code gives its roughness as well.
     glass: a roughness. The colour code is what shines out of a dark surface as smooth as that. sheet: the code knows the place on the sheet (U).
     laid: a colour and a normal texture that the game gives it, on the first and the second sheet of a mesh. Its code also knows the place
-    (P), the colour of the corners (C) and how far the eye is (Far)."""
+    (P), the colour of the corners (C) and how far the eye is (Far).
+    chart: the name of a texture that the game gives it, which the code reads by itself."""
     path = f"{PLACE}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):  # the game holds on to it from the start, so it cannot be emptied here
         unreal.log(f"KEPT {path}")
@@ -99,6 +100,10 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         rough = edit.create_material_expression(m, unreal.MaterialExpressionConstant, -150, 500)
         rough.set_editor_property("r", 0.95)
         assert edit.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    if chart:
+        nodes[chart] = edit.create_material_expression(m, unreal.MaterialExpressionTextureObjectParameter, -900, 1700)
+        nodes[chart].set_editor_property("parameter_name", chart)
+        nodes[chart].set_editor_property("texture", unreal.load_asset("/Engine/EngineResources/DefaultTexture"))
     for n, (key, value) in enumerate(colours.items()):
         nodes[key] = edit.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 500 + n * 200)
         nodes[key].set_editor_property("parameter_name", key)
@@ -398,3 +403,45 @@ else
 }
 return float4(Colour.rgb * s, saturate(cover));
 """, {"Colour": (0.6, 0.4, 0.2, 1)}, {"Long": 0.0, "Kind": 0.0, "Shut": 1.0}, True, sheet=True)
+# The moon of all sold ground, on a flat sheet Room times as wide as it is. Bands gives the colour at each share of its volume, from the bottom up. Sun is the way to the sun: right, up, and to the eye.
+material("M_MoonFace", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE.replace("} Noise;", """	// How high the ground lies: dents with a rim, in three sizes, on rough rock
+	float Land(float2 p)
+	{
+		float land = Cloud(p * 5) * 0.030 + Cloud(p * 17 + 4) * 0.010;
+		const float Many[3] = { 1.7, 3.6, 7.5 }, Deep[3] = { 0.075, 0.036, 0.016 };
+		for (int k = 0; k < 3; k++)
+		{
+			float2 g = p * Many[k] + k * 7.3, c = floor(g);
+			for (int n = 0; n < 9; n++)
+			{
+				float2 o = c + float2(n % 3 - 1, n / 3 - 1);
+				float luck = Any(o + 31 * k);
+				if (luck > 0.45) { continue; }
+				float wide = lerp(0.22, 0.52, Any(o + 5)), d = length(g - o - 0.3 - 0.4 * float2(Any(o + 11), Any(o + 23))) / wide;
+				land += Deep[k] * wide * (d < 1 ? 1.5 * d * d - 1 : 0.5 * exp(-(d - 1) * 5));
+			}
+		}
+		return land;
+	}
+} Noise;""") + """
+float2 q = float2(P.x, -P.y) * 0.02 * Room;
+float r = length(q), w = max(fwidth(r), 0.0005);
+float disc = saturate((1 - r) / w + 0.5);
+float3 n = float3(q, sqrt(saturate(1 - r * r))) / max(r, 1);
+float3 up = normalize(float3(0.27, 0.91, 0.31)), side = normalize(cross(up, float3(0, 0, 1))), front = cross(side, up);
+float h = dot(n, up), turn = atan2(dot(n, side), dot(n, front));
+float2 m = n.xy / (1 + n.z) * 2; // the near half of the ball laid flat, without a pole that would draw the dents out
+float e = 0.012;
+float here = Noise.Land(m);
+float2 slope = float2(Noise.Land(m + float2(e, 0)) - here, Noise.Land(m + float2(0, e)) - here) / e;
+float3 east = normalize(float3(4, 0, -2 * m.x) - n * 2 * m.x), north = normalize(float3(0, 4, -2 * m.y) - n * 2 * m.y);
+float3 b = normalize(n - (east * slope.x + north * slope.y) * 0.9);
+float wave = clamp(h + (Noise.Cloud(float2(turn * 1.3 + 3, h * 1.5)) - 0.5) * 0.16 + (Noise.Cloud(float2(turn * 6, h * 7 + 5)) - 0.5) * 0.04, -1, 1);
+float share = (2 + 3 * wave - wave * wave * wave) * 0.25;
+float3 rock = Bands.SampleLevel(BandsSampler, float2(0.5, share), 0).rgb * (0.72 + 0.56 * Noise.Cloud(m * 9 + 2)) * (1 + here * 3);
+float lit = saturate(dot(b, Sun.xyz) * 1.25 + 0.04) * smoothstep(-0.12, 0.16, dot(n, Sun.xyz));
+float3 light = rock * (lit * lerp(Night, Noon, Day) * float3(1, 0.95, 0.88) + Dim * lerp(float3(0.75, 0.85, 1.2), 1, Day));
+float veil = Day * Haze * (1 - 0.65 * lit);
+float glow = pow(saturate((Room - r) / (Room - 1)), 3) * (1 - disc) * saturate(0.35 + dot(q / max(r, 0.01), Sun.xy) * 0.6 + Sun.z * 0.35) * (1 - Day * 0.8) * Halo;
+return float4(light * disc * (1 - veil * 0.5) + glow * float3(0.9, 0.75, 0.6), disc * (1 - veil));
+""", {"Sun": (0.5, 0.5, 0.7, 0)}, {"Long": 0.0, "Room": 1.6, "Day": 0.0, "Night": 2.2, "Noon": 5.0, "Dim": 0.10, "Haze": 0.62, "Halo": 0.10}, True, chart="Bands", use_translucency_vertex_fog=False)

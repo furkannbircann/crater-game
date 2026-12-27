@@ -13,6 +13,7 @@
 #include "KraterKeeper.h"
 #include "KraterLamps.h"
 #include "KraterMaze.h"
+#include "KraterMoon.h"
 #include "KraterSky.h"
 #include "KraterStation.h"
 #include "KraterVendor.h"
@@ -48,6 +49,7 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 {
 	AKraterGround* Ground = World.SpawnActor<AKraterGround>();
 	World.SpawnActor<AKraterSky>();
+	World.SpawnActor<AKraterMoon>();
 	World.SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);
