@@ -349,11 +349,8 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 	else if (Now.bPlaying)
 	{
 		const FVector2f Middle = Size / 2;
-		for (const FVector2f& Way : { FVector2f(1, 0), FVector2f(-1, 0), FVector2f(0, 1), FVector2f(0, -1) })
-		{
-			Pen.Line({ Middle + Way * 4, Middle + Way * 16 }, Ink(FKraterLook::Dark, 0.5f), 4);
-			Pen.Line({ Middle + Way * 5, Middle + Way * 15 }, FLinearColor::White, 2);
-		}
+		Pen.Box(Middle.X - 5, Middle.Y - 5, 10, 10, Ink(FKraterLook::Dark, 0.6f), FVector4(5, 5, 5, 5));
+		Pen.Box(Middle.X - 3, Middle.Y - 3, 6, 6, FLinearColor::White, FVector4(3, 3, 3, 3));
 		PaintDepth(Pen);
 		PaintRight(Pen, Size.X);
 		PaintPack(Pen, Size.Y);

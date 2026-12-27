@@ -586,13 +586,14 @@ void AKraterDemo::PlayWork()
 /** A player without anybody at the keys does what players do, in front of a camera that goes along. */
 void AKraterDemo::PlayRobot()
 {
-	enum { Run = 1, Jump = 2, Dig = 4, Look = 8, Own = 16 };
+	enum { Run = 1, Jump = 2, Dig = 4, Look = 8, Own = 16, Free = 32 };
 	const FVector Side(60, 420, 95), Ahead(330, 230, 120), Behind(-380, 160, 150), Near(250, 220, 135);
 	const struct { const TCHAR* Name; FVector2D Go; int32 Does; double Turns, Pitch; int32 Tool; FVector From; } Scenes[] = {
 		{ TEXT("walk"), { 1, 0 }, 0, 0, 0, 1, Side }, { TEXT("run"), { 1, 0 }, Run, 0, 0, 3, Side }, { TEXT("ahead"), { 1, 0 }, 0, 0, -10, 7, Ahead }, { TEXT("aside"), { 0, 1 }, 0, 0, 0, 3, Ahead },
 		{ TEXT("back"), { -1, 0 }, 0, 0, 0, 1, Side }, { TEXT("turn"), { 0, 0 }, 0, 100, 0, 3, Ahead }, { TEXT("jet"), { 0.6, 0 }, Jump, 0, 10, 3, Behind }, { TEXT("land"), { 0, 0 }, Jump, 0, 0, 3, Side },
 		{ TEXT("shovel"), { 0, 0 }, Dig, 0, -48, 1, Near }, { TEXT("drill"), { 0, 0 }, Dig, 0, -48, 4, Near }, { TEXT("beam"), { 0, 0 }, Dig, 0, -28, 8, Ahead },
-		{ TEXT("lamp"), { 0, 0 }, Look, 0, 0, 8, Side }, { TEXT("own"), { 0, 0 }, Own, 0, 0, 1, Side } };
+		{ TEXT("lamp"), { 0, 0 }, Look, 0, 0, 8, Side }, { TEXT("own"), { 0, 0 }, Own, 0, 0, 1, Side },
+		{ TEXT("free-walk"), { 1, 0 }, Free, 0, 0, 1, Side }, { TEXT("free-run"), { 1, 0 }, Free | Run, 0, 0, 1, Ahead }, { TEXT("free-stand"), { 0, 0 }, Free, 0, 0, 1, Ahead } };
 	AKraterGameState* Crew = GetWorld()->GetGameStateChecked<AKraterGameState>();
 	if (Step == 0)
 	{
@@ -638,6 +639,7 @@ void AKraterDemo::PlayRobot()
 		const bool bLand = Now.Does == Jump && Now.Go.IsZero();
 		const float From = bLand ? 1.75f : Now.Does == Jump ? 0.3f : Now.Does == Dig ? 1.2f : 0.9f;
 		Actor->SetRunning((Now.Does & Run) != 0);
+		Actor->GetLegs().Set(EKraterDoing::Away, (Now.Does & Free) != 0); // as in the labyrinth
 		const bool bJump = (Now.Does & Jump) && StepTime > 0.3f && StepTime < 1;
 		if (bJump != Actor->GetLegs().Does(EKraterDoing::Jets)) { Actor->SetJumping(bJump); }
 		if (StepTime > 0.4f) { Actor->AddMovementInput(FVector(-Now.Go, 0)); }

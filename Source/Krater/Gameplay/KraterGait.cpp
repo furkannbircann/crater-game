@@ -21,8 +21,10 @@ namespace
 	constexpr double Straight = 0.995;
 	/** Degrees that the chest is turned to the right of the look while the hands are full: the left one has to come round it to the tool. */
 	constexpr double ToTheTool = 36;
-	/** Where the elbows point, from the chest: the right one with free hands, and both with full ones. */
-	const FVector FreeElbow(-0.45, 0.6, -0.65), FullElbows[2] = { FVector(1.5, -1, -0.72), FVector(-0.45, 1, -0.7) };
+	/** Degrees that a free arm goes to the front and back, hangs away from the body, and bends at the elbow when it stands and more when it runs. */
+	constexpr double ArmSwing = 27, ArmAside = 17, ArmBend = 20, ArmBendMore = 40;
+	/** Where the elbows point with full hands, from the chest. */
+	const FVector FullElbows[2] = { FVector(1.5, -1, -0.72), FVector(-0.45, 1, -0.7) };
 
 	/** How a robot steps at a speed. */
 	struct FStride
@@ -371,21 +373,25 @@ FKraterBones FKraterGait::GetShape(const FKraterMotion& Now, const FKraterBones&
 	Hang(Neck, Chest, Upright);
 	Hang(Head, Neck, FRotator(Nod.At, FMath::FindDeltaAngleDegrees(Now.Yaw, Gaze.At), 0).Quaternion()); // it keeps level whatever the body does
 
-	const FTransform& Trunk = Shape.Bone[Chest];
 	for (int32 N = 0; N < 2; N++)
 	{
 		const double Side = N ? 1 : -1;
-		// The arms: free they swing against the legs like pistons, otherwise the hands are on what they hold
+		// The arms: free they swing against the legs with bent elbows, otherwise the hands are on what they hold
 		Hang(Collar + N, Chest, Upright);
 		Hang(UpperArm + N, Collar + N, Upright);
-		const FVector Swing(-Side * Twist.At * 1.3, 0, 0);
-		const FTransform Free(Upright, Trunk.GetLocation() + Upright.RotateVector(Rest.Bone[Hand + N].GetLocation() - Rest.Bone[Chest].GetLocation() + Swing));
+		const double Swing = FMath::Clamp(Yaw(-Now.Yaw).RotateVector(Feet[1 - N].Place - Feet[N].Place).X / 70, -1.0, 1.0);
+		const auto Along = [&](double Forward, double Aside) { return Upright.RotateVector(FRotator(Forward - 90, 0, 0).RotateVector(FVector::ForwardVector) + FVector(0, Side * FMath::Tan(FMath::DegreesToRadians(Aside)), 0)).GetSafeNormal(); };
+		const double Forward = ArmSwing * Swing - 4, Bent = ArmBend + ArmBendMore * FMath::Min(1.0, Pace / 8) + 8 * Swing;
+		const FVector ToElbow = Along(Forward, ArmAside) * FVector::Dist(Rest.Bone[UpperArm + N].GetLocation(), Rest.Bone[Forearm + N].GetLocation());
+		const FVector ToHand = ToElbow + Along(Forward + Bent, 2) * FVector::Dist(Rest.Bone[Forearm + N].GetLocation(), Rest.Bone[Hand + N].GetLocation());
 		const FQuat Turn = Now.Handles[N].GetRotation() * Rest.Bone[Grip + N].GetRotation().Inverse();
 		const FTransform Full(Turn, Now.Handles[N].GetLocation() - Turn.RotateVector(Rest.Bone[Grip + N].GetLocation() - Rest.Bone[Hand + N].GetLocation()));
 		const double Share = FMath::SmoothStep(0.0, 1.0, Held);
-		Shape.Bone[Hand + N] = FTransform(FQuat::Slerp(Free.GetRotation(), Full.GetRotation(), Share), FMath::Lerp(Free.GetLocation(), Full.GetLocation(), Share));
+		Shape.Bone[Hand + N].SetLocation(FMath::Lerp(Shape.Bone[UpperArm + N].GetLocation() + ToHand, Full.GetLocation(), Share));
 		const FVector Elbow = Rest.Bone[Forearm + N].GetLocation() - (Rest.Bone[UpperArm + N].GetLocation() + Rest.Bone[Hand + N].GetLocation()) / 2;
-		Reach(Shape, Rest, UpperArm + N, Forearm + N, Hand + N, Elbow, Shape.Bone[Hand + N].GetLocation(), Upright.RotateVector(FMath::Lerp(FreeElbow * FVector(1, Side, 1), FullElbows[N], Share)));
+		Reach(Shape, Rest, UpperArm + N, Forearm + N, Hand + N, Elbow, Shape.Bone[Hand + N].GetLocation(), FMath::Lerp((ToElbow - ToHand / 2).GetSafeNormal(), Upright.RotateVector(FullElbows[N]), Share));
+		const FQuat Hold = Rest.Bone[Grip + N].GetRotation(), Loose = TurnTo(Hold.GetAxisX(), Hold.GetAxisY(), (ToHand - ToElbow).GetSafeNormal(), Along(Forward + Bent - 90, 0)); // in line with the arm, with the thumb in front
+		Shape.Bone[Hand + N].SetRotation(FQuat::Slerp(Loose, Full.GetRotation(), Share));
 		Hang(Grip + N, Hand + N, Shape.Bone[Hand + N].GetRotation() * Rest.Bone[Grip + N].GetRotation());
 
 		// The legs

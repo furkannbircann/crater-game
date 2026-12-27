@@ -496,6 +496,58 @@ bool FKraterRobotArmsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterRobotFreeArmsTest, "Krater.Robot.ItsFreeArmsSwingAgainstItsLegsBesideItsBody", KraterTest::Kind)
+bool FKraterRobotFreeArmsTest::RunTest(const FString& Parameters)
+{
+	for (int32 Design = 0; Design < GetDefault<UKraterTuning>()->RobotDesigns.Num(); Design++)
+	{
+		const USkeletalMesh* Model = UKraterRobot::FindDesign(Design);
+		FWalker Robot;
+		if (!TestTrue(TEXT("it has a model"), Model && FKraterBones::Read(Model->GetRefSkeleton(), Robot.Rest)))
+		{
+			continue;
+		}
+		const FTrunk Trunk(*Model, Robot.Rest);
+		for (const double Speed : { 0.0, 520.0, 806.0 })
+		{
+			// Act: two seconds, and what the hands do in the second one
+			Robot.Now.Velocity = FVector(Speed, 0, 0);
+			double Least = 1000, Widest = 0, Fastest = 0, First = 1000, Last = -1000, Against = 0;
+			for (int32 N = 0; N < 120; N++)
+			{
+				const FVector Was = Robot.Shape.Bone[EKraterBone::Hand].GetLocation();
+				Robot.Run(1.0 / 60);
+				for (int32 Hand = 0; Hand < 2 && N >= 60; Hand++)
+				{
+					const auto At = [&](int32 Bone) { return Robot.Shape.Bone[Bone + Hand].GetLocation(); };
+					Widest = FMath::Max(Widest, FMath::Abs(At(EKraterBone::Hand).Y));
+					for (int32 Tenth = 0; Tenth <= 10; Tenth++)
+					{
+						Least = FMath::Min(Least, Trunk.Clear(Robot.Shape, FMath::Lerp(At(EKraterBone::Forearm), At(EKraterBone::Hand), Tenth / 10.0)));
+					}
+				}
+				if (N >= 60)
+				{
+					const auto Ahead = [&](int32 Bone) { return Robot.Shape.Bone[Bone].GetLocation().X; };
+					First = FMath::Min(First, Ahead(EKraterBone::Hand));
+					Last = FMath::Max(Last, Ahead(EKraterBone::Hand));
+					Fastest = FMath::Max(Fastest, FVector::Dist(Was, Robot.Shape.Bone[EKraterBone::Hand].GetLocation()));
+					Against += (Ahead(EKraterBone::Hand) - Ahead(EKraterBone::Hand + 1)) * (Ahead(EKraterBone::Foot + 1) - Ahead(EKraterBone::Foot));
+				}
+			}
+
+			// Assert: an arm is about 12 centimetres thick
+			const FString Going = FString::Printf(TEXT("design %d at %.0f: "), Design, Speed);
+			AddInfo(FString::Printf(TEXT("%sits hands go %.0f cm, at most %.1f in a frame, are up to %.0f from its middle and %.1f clear of its body"), *Going, Last - First, Fastest, Widest, Least));
+			TestTrue(Going + TEXT("its arms hang beside it, not away from it"), Widest < 40);
+			TestTrue(Going + TEXT("and outside of its body"), Least > 5);
+			TestTrue(Going + TEXT("they swing when it walks, and only then"), Speed > 0 ? Last - First > 30 && Against > 0 : Last - First < 1);
+			TestTrue(Going + TEXT("without a jerk"), Fastest < 9);
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterRobotFrameTest, "Krater.Robot.ItWalksTheSameAtAnyFrameRate", KraterTest::Kind)
 bool FKraterRobotFrameTest::RunTest(const FString& Parameters)
 {
