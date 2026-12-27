@@ -59,6 +59,6 @@ private:
 	FKraterKeyLine Goal(const AKraterGameState& Crew, bool& bOutReady) const;
 	/** What the keys do where the player stands and looks. */
 	TArray<FKraterKeyLine> Ask(const AKraterDigger& Digger, const AKraterGameState& Crew) const;
-	/** What the E key does at the furnace and the stations, all that is in reach. Empty when none is. */
+	/** What the E key does in the camp, for the place that is looked at, and what fills up meanwhile. Empty away from all of them. */
 	TArray<FKraterKeyLine> AskHere(const AKraterDigger& Digger) const;
 };

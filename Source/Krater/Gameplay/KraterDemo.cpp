@@ -1155,7 +1155,12 @@ void AKraterDemo::PlayFuel()
 	case 6: // the hands work again
 		ShootAt(0.6f, TEXT("awake"));
 		Press({ EKeys::E }, 2);
-		if (StepTime > 4)
+		if (StepTime > 2.4f)
+		{
+			Look(-61, 0);
+			Press({ EKeys::Invalid, EKeys::E }, 2.75f);
+		}
+		if (StepTime > 5)
 		{
 			Check(TEXT("the rest is sold, and the tank fills up"), Digger->GetBag().Kg == 0 && Fuel.Full > 0.1f);
 			Next(TEXT("sold"));
@@ -1908,37 +1913,40 @@ void AKraterDemo::PlayStation()
 	{
 	case 0: // the camp, with time for the shaders
 		if (StepTime < 1) { Put(FVector(0, -2050, 110)); }
-		if (StepTime < 0.2f) { Use(*Digger, 0.1f, 0.05f); }
 		Look(-90, 3);
 		ShootAt(6, TEXT("camp"));
 		if (StepTime > 6.5f)
 		{
 			Next(TEXT("start"));
 			Put(Middle);
+			Use(*Digger, 0.1f, 0.05f);
 			FKraterLoad Bag;
 			Bag.Kg = 20;
 			Bag.Value = 30;
 			Digger->SetBag(Bag);
 		}
 		break;
-	case 1: // one key for the furnace and both stations, and the screen says so
-		Look(StepTime < 3 ? -90 : StepTime < 4.5f ? -155 : -25, StepTime < 3 ? -2 : -14);
+	case 1: // the key is for the one that is looked at, and the screen says so
+		Look(StepTime < 3 ? -90 : StepTime < 5 ? -155 : -25, StepTime < 3 ? -2 : -14);
 		ShootAt(1, TEXT("prompt"));
 		Press({ EKeys::E }, 1.5f);
-		ShootAt(2.7f, TEXT("both"));
-		ShootAt(4, TEXT("pump"));
-		ShootAt(5.5f, TEXT("charger"));
-		if (StepTime > 2.4f && StepTime < 2.5f && !(Filling(EKraterStation::Fuel) && Filling(EKraterStation::Charge))) { Check(TEXT("both fill up"), false); }
-		if (StepTime > 12.5f)
+		if (StepTime > 2.6f && StepTime < 2.7f && (Filling(EKraterStation::Fuel) || Filling(EKraterStation::Charge) || Digger->GetBag().Kg > 19)) { Check(TEXT("at the furnace it only sells"), false); }
+		ShootAt(3.5f, TEXT("pump-prompt"));
+		if (StepTime > 3.9f) { Press({ EKeys::Invalid, EKeys::E }, 3.7f); }
+		ShootAt(4.7f, TEXT("pump"));
+		ShootAt(5.5f, TEXT("charger-prompt"));
+		if (StepTime > 5.9f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::E }, 5.4f); }
+		ShootAt(6.6f, TEXT("charger"));
+		if (StepTime > 16)
 		{
-			Check(TEXT("sold, filled and charged with one key"), Digger->GetBag().Kg == 0 && Fuel.Full == 1 && Battery.Full == 1 && !Filling(EKraterStation::Fuel) && !Filling(EKraterStation::Charge));
+			Check(TEXT("sold, filled and charged one after another"), Digger->GetBag().Kg == 0 && Fuel.Full == 1 && Battery.Full == 1 && !Filling(EKraterStation::Fuel) && !Filling(EKraterStation::Charge));
 			Next(TEXT("filled"));
 			Use(*Digger, 0.2f, 0.2f);
 		}
 		break;
 	case 2: // away from there with the hose still in
 		Press({ EKeys::E }, 0.5f);
-		Look(90, 0);
+		Look(StepTime < 1 ? -155 : 90, 0);
 		Hold(EKeys::W, StepTime > 1.6f && StepTime < 3);
 		if (StepTime > 3.2f) { Look(-90, 0); }
 		ShootAt(4, TEXT("walked-away"));
@@ -1952,7 +1960,7 @@ void AKraterDemo::PlayStation()
 		if (!Actor)
 		{
 			Put(FVector(0, -1400, 110));
-			Actor = GetWorld()->SpawnActor<AKraterDigger>(Middle, FRotator(0, -90, 0));
+			Actor = GetWorld()->SpawnActor<AKraterDigger>(Middle, FRotator(0, -155, 0)); // towards the pump
 			Actor->GetLegs().bRunPhysicsWithNoController = true;
 			Actor->GetLegs().SetDefaultMovementMode();
 			Lens = GetWorld()->SpawnActor<ACameraActor>();

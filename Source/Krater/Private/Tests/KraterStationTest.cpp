@@ -18,7 +18,7 @@ using KraterTest::FPit;
 // The fuel pump, the charging station and the head lamp's battery: docs/superpowers/specs/2026-12-26-stations-design.md
 namespace
 {
-	/** In front of the furnace, where one stop is enough for all three. */
+	/** In front of the furnace, where it and both stations are in reach. */
 	const FVector ByFurnace(0, -2420, 90);
 	/** On the crater floor, away from the camp. */
 	const FVector OnCraterFloor(0, -1500, 90);
@@ -40,6 +40,12 @@ namespace
 	FVector Beside(const FPit& Pit, int32 Kind)
 	{
 		return StationOf(Pit, Kind).GetActorLocation() * FVector(1.7, 1, 0) + FVector(0, 130, 90);
+	}
+
+	void LookAt(FPit& Pit, AKraterDigger& Digger, const FVector& Place)
+	{
+		Digger.GetController()->SetControlRotation(FRotator(0, (Place - Digger.GetActorLocation()).Rotation().Yaw, 0));
+		Pit.Run(0.1);
 	}
 
 	void Drain(AKraterDigger& Digger, float Full)
@@ -106,7 +112,7 @@ bool FKraterBatteryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterStationStopTest, "Krater.Station.OneStopSellsFillsAndCharges", KraterTest::Kind)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterStationStopTest, "Krater.Station.TheKeyIsForWhatThePlayerLooksAt", KraterTest::Kind)
 bool FKraterStationStopTest::RunTest(const FString& Parameters)
 {
 	FPit Pit;
@@ -119,16 +125,37 @@ bool FKraterStationStopTest::RunTest(const FString& Parameters)
 	Digger.SetBag(Bag);
 	Pit.Run(3);
 	TestTrue(TEXT("nothing fills by itself"), Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
+	const FVector Furnace(0, -2740, 0), Pump = StationOf(Pit, EKraterStation::Fuel).GetActorLocation(), Charger = StationOf(Pit, EKraterStation::Charge).GetActorLocation();
+	LookAt(Pit, Digger, Furnace);
+	Digger.Use();
+	Pit.Run(3);
+	TestTrue(TEXT("at the furnace the bag is sold"), Digger.GetBag().Kg == 0 && Pit.Crew().Money > 0);
+	TestTrue(TEXT("and nothing else happens"), Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
+	LookAt(Pit, Digger, Charger);
 	Digger.Use();
 	Pit.Run(0.5);
-	TestTrue(TEXT("both are plugged in"), Digger.IsFilling(EKraterStation::Fuel) && Digger.IsFilling(EKraterStation::Charge));
-	TestTrue(TEXT("both rise"), Digger.GetFuel().Full > 0.5f && Digger.GetFuel().Full < 1 && Digger.GetBattery().Full > 0.5f && Digger.GetBattery().Full < 1);
+	TestTrue(TEXT("at the charger only the lamp is plugged in"), Digger.IsFilling(EKraterStation::Charge) && !Digger.IsFilling(EKraterStation::Fuel));
+	LookAt(Pit, Digger, Pump);
+	Digger.Use();
+	Pit.Run(0.5);
+	TestTrue(TEXT("at the pump the hose comes to the cable"), Digger.IsFilling(EKraterStation::Fuel) && Digger.IsFilling(EKraterStation::Charge));
 	Pit.Run(8);
 	TestTrue(TEXT("both are full"), Digger.GetFuel().Full == 1 && Digger.GetBattery().Full == 1);
 	TestFalse(TEXT("and unplugged by themselves"), Digger.IsFilling(EKraterStation::Fuel) || Digger.IsFilling(EKraterStation::Charge));
-	TestTrue(TEXT("the bag is sold"), Digger.GetBag().Kg == 0 && Pit.Crew().Money > 0);
 	Digger.Use();
-	TestFalse(TEXT("nothing is plugged into a full robot"), Digger.IsFilling(EKraterStation::Fuel) || Digger.IsFilling(EKraterStation::Charge));
+	TestFalse(TEXT("nothing is plugged into a full robot"), Digger.IsFilling(EKraterStation::Fuel));
+
+	Drain(Digger, 0.5f);
+	Digger.SetBag(Bag);
+	LookAt(Pit, Digger, OnCraterFloor);
+	Digger.Use();
+	Pit.Run(3);
+	TestTrue(TEXT("with the back to all three it is for the furnace"), Digger.GetBag().Kg == 0 && Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
+
+	Digger.SetActorLocation(FVector(480, -2800, 90)); // the charger and the workbench are both in reach
+	LookAt(Pit, Digger, FVector(600, -3060, 0));
+	Digger.Use();
+	TestTrue(TEXT("at the workbench its list opens"), Digger.GetShop() == EKraterShop::Bench && !Digger.IsFilling(EKraterStation::Charge));
 	Pit.ForwardErrorMessages(this);
 	return true;
 }
@@ -187,6 +214,7 @@ bool FKraterStationHoseTest::RunTest(const FString& Parameters)
 	One.Use();
 	Pit.Run(1);
 	TestTrue(TEXT("it is in the robot"), Count() == 1 && IsAt(One.GetPort(EKraterStation::Fuel).GetLocation()));
+	LookAt(Pit, Two, Pump.GetActorLocation());
 	Two.Use();
 	Pit.Run(1);
 	TestTrue(TEXT("each has one"), Count() == 2 && IsAt(One.GetPort(EKraterStation::Fuel).GetLocation()) && IsAt(Two.GetPort(EKraterStation::Fuel).GetLocation()));

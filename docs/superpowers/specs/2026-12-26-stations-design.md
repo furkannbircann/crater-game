@@ -5,7 +5,7 @@
 ## Ne istiyoruz
 - Dolum bir yer ve bir hareket olsun: pompaya gidilir, hortum takılır, tank dolar.
 - Kafa feneri de bitebilsin, ama oyuncu karanlıkta çaresiz kalmasın. Asılan fenerler böylece bir işe yarasın.
-- Kampta tek durak: satış, yakıt ve şarj aynı yerde, tek tuşla.
+- Kampta tek durak: satış, yakıt ve şarj aynı yerde.
 - Para dolumu engellemesin. Parası biten oyuncu takılırdı; bedeli zaten yol ve bekleme.
 
 ## Karşılaştırılan yollar
@@ -31,7 +31,8 @@
 Sayılar `KraterTuning.h` içinde, "Fuel" ve "Stations" bölümlerinde. Oynandıktan sonra değişebilir.
 
 - **Yer:** pompa fırının solunda, şarj istasyonu sağında, ikisi de çukura bakar. Üçüne birden ortadan yetişilir (`StationReach` 3,8 m).
-- **E:** yetişilen her şeyi birden başlatır: çanta boşalır, hortum ve kablo takılır. Yanında durdukça dolar; uzaklaşınca ya da dolunca uç kendisi yerine döner.
+- **E:** yetişilenlerden yalnızca bakılanı kullanır: fırına bakınca çanta boşalır, pompaya bakınca hortum, şarja bakınca kablo takılır. Hiçbirine bakılmıyorsa fırın sayılır. Tezgâh ve dükkânlar da aynı kurala uyar. Hortum ve kablo birlikte takılı kalabilir; yanında durdukça dolar, uzaklaşınca ya da dolunca uç kendisi yerine döner.
+  Önce tek E üçünü birden başlatıyordu; 27 Aralık 2026'da değişti ("fırına malzeme atarken aynı tuş olduğu için şarj istasyonuda devreye giriyor"). İstasyonları uzaklaştırmak yerine bu seçildi: solda geçit, iki yanda vinç yerleri var.
 - **Yakıt:** yukarıda kendiliğinden dolmaz. Pompa saniyede `PumpRate × PumpStep^(seviye-1)` birim verir. Tezgâhta 8 seviye, ilk fiyat 150 para, her seviye 3 katı.
 - **Yakıt bitince:** pompanın önünde uyanılır, tank boştur. Çantanın yarısı yine gider.
 - **Boş tankla inmek:** yukarıda tank dörtte birin (`FuelAsk`) altındaysa sol üstte pompaya gitmesi yazar, gösterge turuncu yanıp söner. Yine de inen 1 m altta uyuyup pompanın önüne döner. Kafa fenerinin pili için de aynı sınır ve aynı uyarı geçerlidir.

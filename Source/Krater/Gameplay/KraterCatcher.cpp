@@ -25,7 +25,7 @@ namespace
 	const FVector2D PileLow(0.48, 0.45), PileHigh(0.70, 1.33);
 	constexpr int32 BinLamps = 3;
 	/** Degrees that the claws lean outwards: when they wait, for a stone that comes, and round it. */
-	constexpr double Idle = 26, Wide = 50, Shut = -5;
+	constexpr double ClawIdle = 26, ClawWide = 50, ClawShut = -5;
 	/** The share of its way at which the claws begin to close on a stone. */
 	constexpr double Snap = 0.95;
 	/** Seconds into the sound of its fall at which it is there. */
@@ -130,7 +130,7 @@ void AKraterCatcher::BeginPlay()
 	};
 	TrailPaint = Stream(Trail, 4, 5, 0.85f, 0.7f);
 	BeamPaint = Stream(Beam, 5, -1.1f, 0.6f, 1.3f); // down, as it draws the stone in
-	Open = Idle;
+	Open = ClawIdle;
 	ShowClaws(0, 1);
 }
 
@@ -289,7 +289,7 @@ void AKraterCatcher::ShowStone(double Share, float DeltaSeconds)
 void AKraterCatcher::ShowClaws(double Share, float DeltaSeconds)
 {
 	const bool bFalls = Work.State == FKraterCatcherWork::Falls, bGrinds = Work.State == FKraterCatcherWork::Grinds;
-	const double Wish = bFalls ? Share < Snap ? Wide : FMath::Lerp(Wide, Shut, FMath::Square((Share - Snap) / (1 - Snap))) : bGrinds ? FMath::Lerp(Shut, Idle, FMath::SmoothStep(0.55, 1.0, Share)) : Idle;
+	const double Wish = bFalls ? Share < Snap ? ClawWide : FMath::Lerp(ClawWide, ClawShut, FMath::Square((Share - Snap) / (1 - Snap))) : bGrinds ? FMath::Lerp(ClawShut, ClawIdle, FMath::SmoothStep(0.55, 1.0, Share)) : ClawIdle;
 	Open = bFalls && Share >= Snap ? Wish : FMath::FInterpTo(Open, Wish, DeltaSeconds, bGrinds ? 14.f : 2.5f);
 	for (int32 N = 0; N < Claws; N++)
 	{

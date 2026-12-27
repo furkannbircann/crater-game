@@ -189,6 +189,8 @@ public:
 	AKraterVendor* GetVendorInReach() const;
 	/** The gear shop, when it can be traded with from here. */
 	AKraterGearShop* GetGearShopInReach() const;
+	/** What the E key is for in the camp: of the furnace, the stations and the shops in reach, the one looked at. With none of them ahead it is the furnace, if that is in reach. */
+	AActor* GetPlaceInSight() const;
 	/** The gate, when one of its rings is near and looked at. The keys are for it then, whatever else is in reach. */
 	AKraterGate* GetGateInSight() const;
 	/** The drones' nest that can be taken down from here. */
@@ -292,9 +294,9 @@ private:
 	void ServerSell();
 	/** The bag runs out into the furnace. */
 	void Sell(float DeltaSeconds);
-	/** Plugs in the hose and the cable of the stations in reach, where there is something to fill. */
+	/** Plugs in the hose or cable of an EKraterStation, when it is in reach and there is something to fill. */
 	UFUNCTION(Server, Reliable)
-	void ServerPlug();
+	void ServerPlug(uint8 Kind);
 	/** What is plugged in fills up. Full or out of reach, it comes off. Only in the host's game. */
 	void Fill(float DeltaSeconds);
 	UFUNCTION(Server, Reliable)

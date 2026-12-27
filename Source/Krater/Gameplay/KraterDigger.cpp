@@ -940,6 +940,22 @@ AKraterStation* AKraterDigger::GetStationInReach(int32 Kind) const
 	return Stations[Kind] && Stations[Kind]->IsInReach(GetActorLocation()) ? Stations[Kind] : nullptr;
 }
 
+AActor* AKraterDigger::GetPlaceInSight() const
+{
+	AActor* Found = nullptr;
+	double Best = 0;
+	for (AActor* Place : TArray<AActor*, TInlineAllocator<6>>{ GetFurnaceInReach(), GetStationInReach(EKraterStation::Fuel), GetStationInReach(EKraterStation::Charge), GetBenchInReach(), GetVendorInReach(), GetGearShopInReach() })
+	{
+		const double Ahead = Place ? (Place->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() | FRotator(0, Sight.Yaw, 0).Vector() : 0;
+		if (Place && (!Found || Ahead > Best))
+		{
+			Found = Place;
+			Best = FMath::Max(Ahead, 0.0);
+		}
+	}
+	return Found;
+}
+
 FTransform AKraterDigger::GetPort(int32 Kind) const
 {
 	const bool bRobot = Robot->IsReady();
@@ -947,13 +963,11 @@ FTransform AKraterDigger::GetPort(int32 Kind) const
 	return FTransform(FRotator(0, -90 * Side, 0), (bRobot ? RobotPort : OwnPort) * FVector(1, Side, 1)) * (bRobot ? Robot->GetSocketTransform(KraterBoneNames[EKraterBone::Chest]) : GetActorTransform());
 }
 
-void AKraterDigger::ServerPlug_Implementation()
+void AKraterDigger::ServerPlug_Implementation(uint8 Kind)
 {
-	Filling = 0;
-	for (int32 Kind = 0; Kind < EKraterStation::Count; Kind++)
+	if (Kind < EKraterStation::Count && GetStationInReach(Kind) && !Fuel.IsOut() && (Kind == EKraterStation::Fuel ? Fuel.Full : Battery.Full) < 1)
 	{
-		const float Full = Kind == EKraterStation::Fuel ? Fuel.Full : Battery.Full;
-		Filling |= !Fuel.IsOut() && Full < 1 && GetStationInReach(Kind) ? 1 << Kind : 0;
+		Filling |= 1 << Kind;
 	}
 }
 
@@ -1033,40 +1047,31 @@ void AKraterDigger::Use()
 		ServerOpen(Gate);
 		return;
 	}
-	const bool bFurnace = GetFurnaceInReach() != nullptr, bStation = GetStationInReach(EKraterStation::Fuel) || GetStationInReach(EKraterStation::Charge);
-	if (bFurnace)
+	if (AActor* Place = GetPlaceInSight())
 	{
-		if (Bag.Kg > 0 && Selling <= 0)
+		if (Place == Furnace)
 		{
-			Ears->Play(EKraterSound::Pour);
+			if (Bag.Kg > 0 && Selling <= 0)
+			{
+				Ears->Play(EKraterSound::Pour);
+			}
+			ServerSell();
 		}
-		ServerSell();
-	}
-	if (bStation)
-	{
-		if (GetStationInReach(EKraterStation::Fuel) && Fuel.Full < 1 && !IsFilling(EKraterStation::Fuel))
+		else if (const AKraterStation* Station = Cast<AKraterStation>(Place))
 		{
-			Ears->Play(EKraterSound::Refuel);
+			if (Station->GetKind() == EKraterStation::Fuel && Fuel.Full < 1 && !IsFilling(EKraterStation::Fuel))
+			{
+				Ears->Play(EKraterSound::Refuel);
+			}
+			ServerPlug(Station->GetKind());
 		}
-		ServerPlug();
-	}
-	if (bFurnace || bStation)
-	{
+		else
+		{
+			StepUp(Place == Bench ? EKraterShop::Bench : Place == Vendor ? EKraterShop::Machines : EKraterShop::Gear);
+		}
 		return;
 	}
-	if (GetBenchInReach())
-	{
-		StepUp(EKraterShop::Bench);
-	}
-	else if (GetVendorInReach())
-	{
-		StepUp(EKraterShop::Machines);
-	}
-	else if (GetGearShopInReach())
-	{
-		StepUp(EKraterShop::Gear);
-	}
-	else if (AKraterHoist* Hoist = GetHopperInReach())
+	if (AKraterHoist* Hoist = GetHopperInReach())
 	{
 		TakeFrom(*Hoist);
 	}

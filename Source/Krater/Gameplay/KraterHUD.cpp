@@ -1,4 +1,5 @@
 #include "KraterHUD.h"
+#include "KraterBench.h"
 #include "KraterBore.h"
 #include "KraterCatcher.h"
 #include "KraterCheats.h"
@@ -18,6 +19,7 @@
 #include "KraterStation.h"
 #include "KraterTablet.h"
 #include "KraterText.h"
+#include "KraterVendor.h"
 #include "KraterWire.h"
 #include "SKraterCheats.h"
 #include "SKraterFigure.h"
@@ -173,11 +175,17 @@ void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 
 TArray<FKraterKeyLine> AKraterHUD::AskHere(const AKraterDigger& Digger) const
 {
-	TArray<FString> Do, Doing, Done; // what one key does here, what goes on, and what there is no need for
-	if (const AKraterFurnace* Furnace = Digger.GetFurnaceInReach())
+	FString Do, Done; // what the key does here, or why there is no need for it
+	TArray<FString> Doing;
+	const AActor* Place = Digger.GetPlaceInSight();
+	if (const AKraterFurnace* Furnace = Cast<AKraterFurnace>(Place))
 	{
 		const FKraterLoad& Bag = Digger.GetBag();
-		(Bag.Kg > 0 ? Do : Done).Add(Bag.Kg > 0 ? FString::Printf(TEXT("Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş")));
+		(Bag.Kg > 0 ? Do : Done) = Bag.Kg > 0 ? FString::Printf(TEXT("Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş"));
+	}
+	else if (Place && !Place->IsA<AKraterStation>())
+	{
+		Do = Place == Digger.GetBenchInReach() ? TEXT("Tezgâh") : Place == Digger.GetVendorInReach() ? TEXT("Makine satıcısı") : TEXT("Gereç dükkânı");
 	}
 	struct FLine { const TCHAR* Do; const TCHAR* Doing; const TCHAR* Done; };
 	constexpr FLine Lines[EKraterStation::Count] = { { TEXT("Yakıt doldur"), TEXT("Yakıt doluyor"), TEXT("Tank dolu") }, { TEXT("Kafa fenerini şarj et"), TEXT("Kafa feneri şarj oluyor"), TEXT("Kafa feneri dolu") } };
@@ -188,27 +196,23 @@ TArray<FKraterKeyLine> AKraterHUD::AskHere(const AKraterDigger& Digger) const
 		{
 			Doing.Add(FString::Printf(TEXT("%s: %%%d"), Lines[Kind].Doing, FMath::FloorToInt32(Full * 100)));
 		}
-		else if (Digger.GetStationInReach(Kind))
+		else if (Place && Place == Digger.GetStationInReach(Kind))
 		{
-			(Full < 1 ? Do : Done).Add(Full < 1 ? Lines[Kind].Do : Lines[Kind].Done);
+			(Full < 1 ? Do : Done) = Full < 1 ? Lines[Kind].Do : Lines[Kind].Done;
 		}
 	}
-	const auto Join = [](TArray<FString>& Parts)
+	if (Doing.Num() > 1)
 	{
-		for (int32 N = 1; N < Parts.Num(); N++)
-		{
-			Parts[N][0] = FChar::ToLower(Parts[N][0]);
-		}
-		return FString::Join(Parts, TEXT(", "));
-	};
+		Doing[1][0] = FChar::ToLower(Doing[1][0]);
+	}
 	TArray<FKraterKeyLine> Keys;
 	if (!Do.IsEmpty())
 	{
-		Keys.Add({ TEXT("E"), Join(Do) });
+		Keys.Add({ TEXT("E"), Do });
 	}
-	if (!Doing.IsEmpty() || (Do.IsEmpty() && !Done.IsEmpty()))
+	if (!Doing.IsEmpty() || !Done.IsEmpty())
 	{
-		Keys.Add({ FString(), Join(Doing.IsEmpty() ? Done : Doing) });
+		Keys.Add({ FString(), Doing.IsEmpty() ? Done : FString::Join(Doing, TEXT(", ")) });
 	}
 	return Keys;
 }
@@ -463,18 +467,6 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	if (TArray<FKraterKeyLine> Here = AskHere(Digger); !Here.IsEmpty())
 	{
 		return Here;
-	}
-	if (Digger.GetBenchInReach())
-	{
-		return { { TEXT("E"), TEXT("Tezgâh") } };
-	}
-	if (Digger.GetVendorInReach())
-	{
-		return { { TEXT("E"), TEXT("Makine satıcısı") } };
-	}
-	if (Digger.GetGearShopInReach())
-	{
-		return { { TEXT("E"), TEXT("Gereç dükkânı") } };
 	}
 	if (bLamp)
 	{

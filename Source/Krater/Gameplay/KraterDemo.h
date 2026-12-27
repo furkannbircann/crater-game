@@ -22,7 +22,7 @@ class AKraterDigger;
  * -KraterTaps opens and closes the workbench with short and long presses of E, and says which went wrong.
  * -KraterCheats with -KraterSave=<name> types the word for the cheats, uses their screen, leaves for the dig before them and for a new one, and says what went wrong.
  * -KraterFuel digs far down on the last of a tank, is warned, fills up at the pump, runs dry, wakes at the pump, and buys a bigger tank: it says what went wrong.
- * -KraterStation fills up at both stations with one key, walks out of reach, shows the hoses in another robot, lets the head lamp run down, and improves both stations: it says what went wrong.
+ * -KraterStation sells, fills up and charges with a key that is for what is looked at, walks out of reach, shows the hoses in another robot, lets the head lamp run down, and improves both stations: it says what went wrong.
  * -KraterGear buys lamps, hangs them in a tunnel, takes one off, digs another loose, looks for ore, and buys a better scanner, with StartMoney=30: it says what went wrong.
  * -KraterGate buys the gate, stands it in a hall far down, goes through it and back, finds it empty, films another player who passes, and takes it down, with StartMoney=40000: it says what went wrong.
  * -KraterNest buys the drones' nest, builds it behind the belt, follows a drone to a drill and to the furnace, looks at a drill with a roof, sends three drones by day and by night, and takes the nest down with them in the air, with StartMoney=65000: it says what went wrong.
