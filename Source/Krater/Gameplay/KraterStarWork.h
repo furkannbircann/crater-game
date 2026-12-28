@@ -43,6 +43,8 @@ struct FKraterStarWork
 	float GetBurst(double Now, const UKraterTuning& Tuning) const;
 	/** Whether only the crescent is left of the moon. */
 	bool IsBroken(double Now, const UKraterTuning& Tuning) const { return GetBurst(Now, Tuning) >= Still; }
+	/** How far the heart and the veins have joined to a star, from 0 to 1. */
+	float GetJoin(double Now, const UKraterTuning& Tuning) const;
 	/** How hard it quakes, from 0 to 1. It gets worse until the time is over. */
 	float GetStrength(double Now, const UKraterTuning& Tuning) const;
 	/** How much of the last hard shock is left, from 0 to 1, and which one it was. They come faster and faster. */

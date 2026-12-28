@@ -351,6 +351,7 @@ void AKraterCore::Send(float DeltaSeconds)
 		Rested = 0; // the cheat takes it from the stand
 		return;
 	}
+	Rested = Crew().Star.State == FKraterStarWork::Empty ? SeedStays + SeedFlies : Rested; // it flew long before the moon burst, also when the cheat has just put all of it there
 	const float Before = GetFlight();
 	Rested = Was == INDEX_NONE ? SeedStays + SeedFlies : Rested + (Open == 1 ? DeltaSeconds : 0);
 	const float Flight = GetFlight();

@@ -46,6 +46,10 @@ private:
 	void GrowMoon() const;
 	/** Adds a lot of every layer to the moon. */
 	void FeedMoon() const;
+	/** Lets the moon burst, and puts the player to where it is seen. */
+	void BurstMoon() const;
+	/** Has the ring stand open, as in a save where all of it was long ago. */
+	void LightRing() const;
 	/** Opens the ring with whatever was sold so far, and puts the player onto the moon. */
 	void OpenRing() const;
 	/** Lets every machine work on, as often as it takes to make them that much faster. */

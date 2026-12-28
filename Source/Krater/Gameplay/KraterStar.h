@@ -1,0 +1,40 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "KraterStar.generated.h"
+
+class UKraterSpeaker;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+
+/**
+ * The star that is born of the burst moon. Its heart and its five veins hang where the moon was, draw together, and come to rest before the open side of the crescent.
+ * All of it follows the clock that the players share.
+ * Implements docs/superpowers/specs/2026-12-28-star-design.md, "Yıldız".
+ */
+UCLASS()
+class AKraterStar : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AKraterStar();
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Whether it is in the sky now. */
+	bool IsSeen() const;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Sheet;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterSpeaker> Speaker;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Paint;
+	/** Seconds until it was whole, at the last look. */
+	float LastLeft = -MAX_flt;
+};

@@ -557,6 +557,41 @@ else
 float out_ = smoothstep(Room, Room * 0.72, r) * (Age > 0 ? 1 - smoothstep(18, 25, Age) : 1);
 return float4(s * lerp(1, 3.2, Day) * out_, cover * out_);
 """, {}, {"Long": 0.0, "Room": 6.5, "Day": 0.0, "Age": -9.0}, True, use_translucency_vertex_fog=False)
+# What is born of it, on a sheet Room times as wide as the moon: a burning heart with five veins of light. Join draws the veins in and straightens and fattens them, until they are the points of a golden star. Pulse is the light it gives as they close.
+material("M_MoonStar", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + """
+float2 q = float2(P.x, -P.y) * 0.02 * Room;
+float r = max(length(q), 0.001), fine = max(fwidth(q.x) + fwidth(q.y), 0.002);
+float J = smoothstep(0, 1, Join), loose = 1 - J;
+float reach = lerp(1.0, 0.52, J), k = 1.2566371;
+float a = atan2(q.x, q.y) + loose * 1.7, i = round(a / k), b = a - i * k, arm = i < -1.5 ? i + 5 : i;
+float along = r * cos(b), side = r * sin(b);
+side += smoothstep(0.08, 0.5, along) * loose * (0.085 * sin(along * 6.5 + arm * 2.1 + T * 0.5) + 0.035 * sin(along * 17 + arm * 4.3 - T * 0.8));
+float vein = (0.030 - 0.020 * along / reach) * (1 + 0.35 * sin(along * 31 + arm * 3)), spike = max(reach - along, 0) * 0.325;
+float wide = lerp(vein, spike, J * J * (3 - 2 * J));
+float d = along > reach ? length(float2(side, along - reach)) : abs(side) - wide;
+float twig = abs(abs(side) - max(along - 0.30, 0) * 0.42 - 0.03 * sin(along * 23 + arm)) - 0.009 * (1.3 - along);
+twig = max(twig, max(0.32 - along, along - reach * 0.86));
+float body = saturate(0.5 - d / (fine * 1.2)), twigs = saturate(0.5 - twig / (fine * 1.2)) * loose;
+float run = pow(0.5 + 0.5 * sin(along * 11 + T * 4 + arm * 1.3), 4);
+float3 gold = float3(1, 0.52, 0.11), pale = float3(1, 0.86, 0.56);
+float3 thread = lerp(gold, pale, 0.25 + 0.5 * run) * (1.5 + 1.6 * run);
+float facet = side > 0 ? 1 : 0, grain = Noise.Cloud(q * 7 + 3);
+float3 metal = lerp(gold * float3(0.62, 0.50, 0.45), lerp(gold, pale, 0.65) * 1.55, facet) * (0.85 + 0.35 * grain) + pale * 0.9 * exp(-r * r * 26) + pale * 0.5 * exp(-abs(side) / max(fine * 1.5, 0.006));
+float3 s = body * lerp(thread, metal * 1.25, J * J) + twigs * gold * (0.7 + run);
+float core = lerp(0.17, 0.05, J), ball = smoothstep(core * 1.04, core * 0.94, r) * saturate(1 - J * 1.1);
+float boil = Noise.Cloud(q * 16 + float2(T * 0.3, -T * 0.22));
+s = lerp(s, lerp(float3(1, 0.24, 0.03), pale, smoothstep(0.35, 0.72, boil) * 0.8 + 0.2 * (1 - r / core)) * 2.6, ball);
+float breath = 0.9 + 0.1 * sin(T * 1.4), off = max(d, 0);
+s += (1 - max(body, ball)) * gold * breath * (exp(-off * lerp(26, 11, J)) * lerp(0.50, 0.42, J) + exp(-r * r * lerp(9, 3.6, J)) * lerp(0.55, 0.30, J));
+float busy = saturate(Join * 12) * saturate((1 - Join) * 12), n = Noise.Cloud(q / r * 19 + 40);
+s += busy * pale * pow(frac(log(r) * 0.8 + T * 0.22 + n * 9), 14) * smoothstep(0.50, 0.66, Noise.Cloud(q / r * 27 + 7)) * smoothstep(0.25, 0.6, r) * exp(-r * 0.9) * 1.8;
+float ray = exp(-abs(q.x) * 60) * exp(-abs(q.y) * 1.8) + exp(-abs(q.y) * 60) * exp(-abs(q.x) * 1.8);
+float ring = (r - 0.5 - 1.3 * (1 - Pulse)) / 0.06;
+s += Pulse * pale * (1.6 * exp(-r * r * 2.4) + 1.2 * ray + 0.9 * exp(-ring * ring));
+s += J * J * J * pale * ray * 0.22 * breath;
+float rim = saturate((Room - max(abs(q.x), abs(q.y))) * 3);
+return float4(s * lerp(1.25, 4.0, Day) * Show * rim, saturate(max(max(body, ball), twigs)) * Show * rim);
+""", {}, {"Long": 0.0, "Room": 2.0, "Day": 0.0, "Join": 0.0, "Show": 0.0, "Pulse": 0.0}, True, use_translucency_vertex_fog=False)
 # A piece of it, in the colour of its ground. It is too far for the lights of the place, so it is shaded here as the moon is. Hot is how much it still glows.
 material("M_MoonShard", unreal.BlendMode.BLEND_OPAQUE, """
 float3 n = normalize(N);

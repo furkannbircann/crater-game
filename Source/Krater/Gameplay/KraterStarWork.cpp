@@ -33,6 +33,11 @@ float FKraterStarWork::GetBurst(double Now, const UKraterTuning& Tuning) const
 	return State == Empty ? float(Now - Since) - Tuning.BurstWaits : -1e6f;
 }
 
+float FKraterStarWork::GetJoin(double Now, const UKraterTuning& Tuning) const
+{
+	return FMath::Clamp((GetBurst(Now, Tuning) - Still - Tuning.StarWaits) / Tuning.StarJoins, 0.f, 1.f);
+}
+
 float FKraterStarWork::GetStrength(double Now, const UKraterTuning& Tuning) const
 {
 	return State == Quakes ? FMath::Lerp(0.5f, 1.f, 1 - GetLeft(Now, Tuning) / Tuning.QuakeLasts) * FMath::Clamp(float(Now - Since) / 0.6f, 0.f, 1.f) : 0;

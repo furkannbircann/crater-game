@@ -354,6 +354,11 @@ bool FKraterCheatRingTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("pressed after the end"), CheatsOf(Digger).Use(EKraterCheat::Ring));
 	Pit.Run(1.5);
 	TestTrue(TEXT("there is a moon again that sleeps"), Digger.IsOnMoon() && !Pit.Crew().Veins.bHeart && Pit.Crew().Star.State == FKraterStarWork::Calm);
+	TestTrue(TEXT("pressed up there"), CheatsOf(Digger).Use(EKraterCheat::Burst));
+	Pit.Run(0.3);
+	TestTrue(TEXT("everybody is home, and all of it burns"), !Digger.IsOnMoon() && Pit.Crew().Veins.GetAwake() == FKraterVeinWork::Count && Pit.Crew().Veins.bHeart);
+	Pit.Run(GetDefault<UKraterTuning>()->BurstWaits + FKraterStarWork::Still);
+	TestTrue(TEXT("and the moon bursts"), Pit.Crew().Star.IsBroken(Pit.Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()));
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

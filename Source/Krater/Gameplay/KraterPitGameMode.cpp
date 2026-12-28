@@ -3,6 +3,7 @@
 #include "KraterBench.h"
 #include "KraterBurst.h"
 #include "KraterQuake.h"
+#include "KraterStar.h"
 #include "KraterCheats.h"
 #include "KraterCore.h"
 #include "KraterDemo.h"
@@ -58,6 +59,7 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterMoon>();
 	World.SpawnActor<AKraterQuake>();
 	World.SpawnActor<AKraterBurst>();
+	World.SpawnActor<AKraterStar>();
 	World.SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
 	World.SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);

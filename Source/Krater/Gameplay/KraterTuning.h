@@ -850,6 +850,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
 	float BurstWaits = 4;
 
+	/** Seconds after the flash for which the heart and the veins hang there, and until they have joined to a star. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 0))
+	float StarWaits = 12;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float StarJoins = 40;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

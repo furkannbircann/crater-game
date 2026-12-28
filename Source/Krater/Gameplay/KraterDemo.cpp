@@ -16,6 +16,7 @@
 #include "KraterCore.h"
 #include "KraterMaze.h"
 #include "KraterMoon.h"
+#include "KraterStar.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
@@ -323,6 +324,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterReturn")))
 	{
 		PlayReturn();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStar")))
+	{
+		PlayStar();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMoonDig")))
@@ -3270,20 +3276,7 @@ void AKraterDemo::PlayMoonDig()
 			Pressed = 10;
 			Digger->PutAt(FVector(420, -2150, 110), FRotator(8, -55, 0));
 		}
-		if (Burst > 37.5f && !Lens) // what is left of the moon from nearby
-		{
-			Lens = GetWorld()->SpawnActor<ACameraActor>();
-			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
-			Lens->GetCameraComponent()->SetFieldOfView(30);
-			Lens->SetActorLocationAndRotation(FVector(0, 0, 2500), (AKraterMoon::GetMiddle(Crew) - FVector(0, 0, 2500)).Rotation());
-			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
-		}
-		int32 Nth = 0;
-		for (const float At : { -0.5f, 1.2f, 1.62f, 2.f, 3.f, 5.f, 9.f, 16.f, 37.f, 38.5f }) // before, the stillness, the flash, the pieces, and what is left
-		{
-			ShootAt(StepTime - Burst + At, *FString::Printf(TEXT("burst-%d"), ++Nth));
-		}
-		if (Burst > 39)
+		if (Burst > 4) // the rest is in the star's own tour
 		{
 			Check(TEXT("a crescent is left"), CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(this, AKraterMoon::StaticClass()))->IsBroken());
 			Tell(TEXT("at last"));
@@ -3294,6 +3287,66 @@ void AKraterDemo::PlayMoonDig()
 	default:
 		if (StepTime > 4) { Step = Over; } // the friend leaves first
 	}
+}
+
+/** The burst of the moon and the birth of the star, by the cheat. With a friend, both see it from their own places. */
+void AKraterDemo::PlayStar()
+{
+#if UE_WITH_CHEAT_MANAGER
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const bool bHost = Crew.HasAuthority(), bCoop = FParse::Param(FCommandLine::Get(), TEXT("KraterCoop"));
+	const auto Check = [bHost](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %s: %s"), bHost ? TEXT("host") : TEXT("friend"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const double Now = Crew.GetServerWorldTimeSeconds();
+	const float Age = Crew.Star.GetBurst(Now, Tune) - FKraterStarWork::Still, Whole = Tune.StarWaits + Tune.StarJoins;
+	int32 People = 0;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { People++; }
+	switch (Step)
+	{
+	case 0:
+		if (bCoop && People < 2) { StepTime = 0; return; }
+		if (bHost && Pressed == 0 && StepTime > 3)
+		{
+			Pressed = 1;
+			if (float Hour = 0; FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour)) { Crew.DayStart = FKraterDay::Until(Hour, Tune) - Now; }
+			for (const int32 Layer : { 0, 1, 0, 2, 1, 3, 4, 5, 2, 0 }) // as a crew sells
+			{
+				FKraterLoad Sold;
+				Sold.Ground[Layer] = 40000;
+				Crew.Moon.Add(Sold, Tune);
+			}
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Burst);
+		}
+		if (Crew.Star.State == FKraterStarWork::Empty) { Next(TEXT("lit")); }
+		break;
+	case 1:
+	{
+		if (!Lens) { Digger->GetController()->SetControlRotation((AKraterMoon::GetMiddle(Crew) - Digger->GetPawnViewLocation()).Rotation() + FRotator(2, 12, 0)); }
+		if (IsMeasured() && StepTime > 1 && GetWorld()->GetDeltaSeconds() > 0.03f) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %.2f s after the flash a frame took %.0f ms"), Age, GetWorld()->GetDeltaSeconds() * 1000); }
+		if (Age > Whole + 4 && !Lens) // from nearby
+		{
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			Lens->GetCameraComponent()->SetFieldOfView(34);
+			Lens->SetActorLocationAndRotation(FVector(0, 0, 2500), (AKraterMoon::GetMiddle(Crew) - FVector(0, 0, 2500)).Rotation());
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		int32 Nth = 0;
+		for (const float At : { -2.f, -0.3f, 0.12f, 1.5f, 3.5f, 7.f, 11.f, 25.f, 35.f, 43.f, Whole + 0.4f, Whole + 5 }) // the stillness, the flash, the pieces, what hangs there, how it joins, and the star
+		{
+			ShootAt(StepTime - Age + At, *FString::Printf(TEXT("star-%d"), ++Nth));
+		}
+		if (Age > Whole + 6)
+		{
+			Check(TEXT("a crescent is left, and a star"), Crew.Star.GetJoin(Now, Tune) == 1 && CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(this, AKraterMoon::StaticClass()))->IsBroken() && CastChecked<AKraterStar>(UGameplayStatics::GetActorOfClass(this, AKraterStar::StaticClass()))->IsSeen());
+			Next(TEXT("the star"));
+		}
+		break;
+	}
+	default:
+		if (StepTime > (bHost && bCoop ? 4 : 0)) { Step = Over; } // the friend leaves first
+	}
+#endif
 }
 
 /** The place itself from the same spots each time: the camp, the sky and the horizon at several hours, and the ground while it is dug, with the head lamp and without it. */

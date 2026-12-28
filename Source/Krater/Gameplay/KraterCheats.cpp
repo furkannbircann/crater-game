@@ -172,6 +172,11 @@ bool UKraterCheats::Use(int32 Cheat)
 			ShowCore();
 			break;
 		}
+		if (Cheat == EKraterCheat::Burst)
+		{
+			BurstMoon();
+			break;
+		}
 		if (Cheat == EKraterCheat::Ring)
 		{
 			OpenRing();
@@ -257,6 +262,47 @@ void UKraterCheats::FeedMoon() const
 	GetWorld()->GetGameStateChecked<AKraterGameState>()->Moon.Add(More, Tune);
 }
 
+void UKraterCheats::LightRing() const
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	if (Crew.Ring.State == FKraterMoonGateWork::Lit)
+	{
+		return;
+	}
+	if (Crew.Moon.Bands.IsEmpty())
+	{
+		FeedMoon();
+	}
+	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Core = {};
+	Crew.Core.State = FKraterCoreWork::Stands;
+	Crew.Ring.State = FKraterMoonGateWork::Lit;
+}
+
+void UKraterCheats::BurstMoon() const
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterDigger& Digger = *GetDigger();
+	if (Digger.GetShop() != EKraterShop::None)
+	{
+		Digger.LeaveShop();
+	}
+	LightRing();
+	Crew.Veins.Awake = (1 << FKraterVeinWork::Count) - 1;
+	Crew.Veins.bHeart = true;
+	Crew.Star.State = FKraterStarWork::Empty;
+	Crew.Star.Since = Crew.GetServerWorldTimeSeconds();
+	Crew.ForceNetUpdate();
+	int32 Nth = 0;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+	{
+		if (*It == &Digger || It->IsOnMoon()) // nobody stays up there
+		{
+			It->PutAt(FVector(420 - 150 * Nth++, -2150, 110), FRotator(13, -55, 0));
+		}
+	}
+}
+
 void UKraterCheats::OpenRing() const
 {
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
@@ -265,17 +311,7 @@ void UKraterCheats::OpenRing() const
 	{
 		Digger.LeaveShop();
 	}
-	if (Crew.Ring.State != FKraterMoonGateWork::Lit)
-	{
-		if (Crew.Moon.Bands.IsEmpty())
-		{
-			FeedMoon();
-		}
-		Crew.Maze.Done = FKraterMaze::Rings;
-		Crew.Core = {};
-		Crew.Core.State = FKraterCoreWork::Stands;
-		Crew.Ring.State = FKraterMoonGateWork::Lit; // as in a save, where all of it was long ago
-	}
+	LightRing();
 	const bool bAgain = Crew.Veins.bHeart || Crew.Star.State != FKraterStarWork::Calm; // the heart was lit: a new moon, whose veins sleep
 	if (bAgain)
 	{

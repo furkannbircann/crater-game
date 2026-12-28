@@ -47,6 +47,8 @@ namespace EKraterCheat
 		GiveMoney = Toggles, OpenLocks, GiveMachines, RaiseLevels, SkipHours, StartOver, GoBack,
 		/** More ground for the moon, and the core in the hands before its stand. */
 		Moon,
+		/** All of the moon's end at once: its veins and its heart burn, everybody is home, and it bursts. */
+		Burst,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
 		/** Into the star labyrinth, and on where the crew left it. */

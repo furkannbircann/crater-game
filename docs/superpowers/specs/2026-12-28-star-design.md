@@ -34,8 +34,11 @@
 2. **Bitti.** Deprem, uyarı, dönüş, süre (`FKraterStarWork`, `QuakeLasts`). Halkanın üstünde yolu gösteren ışık direği vardır; deprem başlayınca yukarı çıkılmaz.
    - Deprem kullanıcının isteğiyle sertleşti (`AKraterQuake`): 6 saniyeden 2 saniyeye sıklaşan şoklar, kopan kayalar, parlayan yarıklar, ışık fışkırmaları.
 3. Patlama, parçalar, hilal. **Bitti:** son oyuncu döndükten 4 saniye sonra başlar (`BurstWaits`), 52 büyük ve 230 küçük parça 28 saniyede uzaklaşır. Hilal patlamadan sonra tepenin arkasından yükselir, yoksa kamptan yarısı görünmüyordu.
-4. Hava dalgası, bozulma ve tamir; on makinenin her biri için test.
-5. Yıldızın birleşmesi, hile düğmesi "Ayı patlat", iki oyunlu tur, bütün testler, derlemeler, kare süresi.
+4. **Sırada.** Hava dalgası, bozulma ve tamir; on makinenin her biri için test. En dolu kampta kare süresi burada, patlama ve yıldızla birlikte ölçülür.
+5. **Bitti**, 4. adımdan önce yapıldı. Yıldızın birleşmesi (`AKraterStar`, `M_MoonStar`), hile düğmesi "Ayı patlat", iki oyunlu tur, bütün testler, derlemeler, kare süresi.
+   - İskelet parlamadan sonra belirir, 12. saniyeye kadar asılı durur (`StarWaits`), 40 saniyede birleşir (`StarJoins`). Doğuş sesinin en gür anı birleşmeye denk gelir.
+   - Boş kampta patlamadan yıldıza kadar kare ortancası 10,3 ms, karelerin %99'u 12,6 ms içinde (`measure.py star`, 2 koşu).
+   - "Işığı aşağı indir" yalnızca bir kez yazılır. Kalıcı hedef yazısı 6. sahneyle gelir.
 
 6\. sahne (aynalar) ayrı planla gelir.
 

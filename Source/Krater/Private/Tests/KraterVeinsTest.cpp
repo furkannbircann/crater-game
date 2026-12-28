@@ -7,6 +7,7 @@
 #include "KraterMoonPlace.h"
 #include "KraterQuake.h"
 #include "KraterScanner.h"
+#include "KraterStar.h"
 #include "KraterTestPit.h"
 #include "KraterVeins.h"
 
@@ -233,16 +234,20 @@ bool FKraterBurstTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("it is whole until the flash"), !Moon.IsBroken() && Burst.GetPieces() == 0);
 	Pit.Run(0.6);
 	TestTrue(TEXT("then it is a crescent, and the pieces fly"), Moon.IsBroken() && Burst.GetPieces() == Shards.Num());
+	TestEqual(TEXT("the veins and the heart hang there at first"), Crew.Star.GetJoin(Crew.GetServerWorldTimeSeconds(), Tune), 0.f);
+	const float Half = Crew.Star.GetJoin(Crew.Star.Since + Tune.BurstWaits + FKraterStarWork::Still + Tune.StarWaits + Tune.StarJoins / 2, Tune);
+	TestTrue(TEXT("and join slowly"), FMath::IsNearlyEqual(Half, 0.5f, 0.01f));
 	const double Kg = Crew.Moon.GetKg();
 	const double Money = Crew.Money;
 	Crew.Sell(Sold);
 	TestTrue(TEXT("what is sold from now on does not mend it"), Crew.Moon.GetKg() == Kg && Crew.Money >= Money);
 	Crew.Star.Since = FKraterStarWork().Since; // as a save has it
 	Pit.Run(0.2);
-	TestTrue(TEXT("in a dig that is opened again it burst long ago"), Moon.IsBroken() && Burst.GetPieces() == 0);
+	const AKraterStar& Born = *CastChecked<AKraterStar>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterStar::StaticClass()));
+	TestTrue(TEXT("in a dig that is opened again it burst long ago, and the star is there"), Moon.IsBroken() && Burst.GetPieces() == 0 && Born.IsSeen() && Crew.Star.GetJoin(Crew.GetServerWorldTimeSeconds(), Tune) == 1);
 	Crew.Star = FKraterStarWork();
 	Pit.Run(0.2);
-	TestFalse(TEXT("a new moon is whole"), Moon.IsBroken());
+	TestFalse(TEXT("a new moon is whole, and has no star yet"), Moon.IsBroken() || Born.IsSeen());
 	Pit.EndPlayInTestWorld();
 	Pit.ForwardErrorMessages(this);
 	return true;
