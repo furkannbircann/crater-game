@@ -138,6 +138,10 @@ bool FKraterField::Unpack(const TArray<uint8>& Packed)
 	{
 		Density[At] = FMath::AsFloat(Field.Changes[At] ^ FMath::AsUInt(Untouched(At)));
 	}
+	for (FKraterCrystal& Crystal : Crystals)
+	{
+		Crystal.bDug |= Sample(Crystal.Place) < 0; // older saves can hold some that were left in the air
+	}
 	MarkAll();
 	return true;
 }
@@ -478,7 +482,7 @@ void FKraterField::LoosenCrystals(const FKraterBite& Bite, FKraterBiteResult& Re
 		{
 			continue;
 		}
-		if (Reaches(Bite, Crystal) || (Near.IsValid && Near.IsInside(P) && Sample(P) < -0.12))
+		if (Reaches(Bite, Crystal) || (Near.IsValid && Near.IsInside(P) && Sample(P) < 0))
 		{
 			Crystal.bDug = true;
 			Result.Crystals.Add(N);

@@ -1,3 +1,4 @@
+#include "Compression/OodleDataCompressionUtil.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -79,14 +80,37 @@ bool FKraterBagCrystalsTest::RunTest(const FString& Parameters)
 			Got.Add(Crystal);
 		}
 	}
+	for (int32 N = 0; N < 2500; N++) // small holes everywhere leave thin ridges, which fall by themselves
+	{
+		Field.Dig({ FVector(Random.FRandRange(-20.f, 20.f), Random.FRandRange(-20.f, 20.f), 0.2 - Random.FRand() * 4), 0.8f, EKraterLayer::Clay });
+	}
 	int32 Floating = 0;
 	for (const FKraterCrystal& Crystal : Field.GetCrystals())
 	{
-		Floating += !Crystal.bDug && Field.Sample(Crystal.Place) < -0.12;
+		Floating += !Crystal.bDug && Field.Sample(Crystal.Place) < 0;
 	}
 	AddInfo(FString::Printf(TEXT("%d of %d crystals dug"), Got.Num(), Field.GetCrystals().Num()));
 	TestTrue(TEXT("crystals were found"), Got.Num() > 20);
 	TestEqual(TEXT("crystals left in the air"), Floating, 0);
+
+	// An older save in which none of them was taken out: the list is the last thing in it, and each ends with whether it is dug
+	TArray<uint8> Bytes, Old;
+	FOodleCompressedArray::DecompressToTArray(Bytes, Field.Pack());
+	constexpr int32 Size = sizeof(FVector3f) + sizeof(uint8) + sizeof(uint32);
+	for (int32 N = 0; N < Field.GetCrystals().Num(); N++)
+	{
+		FMemory::Memzero(&Bytes[Bytes.Num() - N * Size - sizeof(uint32)], sizeof(uint32));
+	}
+	FOodleCompressedArray::CompressTArray(Old, Bytes, FOodleDataCompression::ECompressor::Kraken, FOodleDataCompression::ECompressionLevel::Fast);
+	TestTrue(TEXT("an older save opens"), Field.Unpack(Old));
+	int32 Hanging = 0, Healed = 0;
+	for (const FKraterCrystal& Crystal : Field.GetCrystals())
+	{
+		Hanging += !Crystal.bDug && Field.Sample(Crystal.Place) < 0;
+		Healed += Crystal.bDug;
+	}
+	TestTrue(TEXT("it had some in the air"), Healed > 0);
+	TestEqual(TEXT("which are gone when it opens"), Hanging, 0);
 	return true;
 }
 
