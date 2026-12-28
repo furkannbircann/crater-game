@@ -449,7 +449,7 @@ void AKraterCore::Play(float DeltaSeconds)
 	{
 		UKraterRobot& Robot = *Robots[N];
 		const bool bHere = bSeen && Diggers.IsValidIndex(N);
-		if (Robot.IsVisible() != bHere)
+		if (Robot.IsVisible() != bHere || Robot.IsComponentTickEnabled() != bHere) // the shell shows all that is in it when it comes into view
 		{
 			Robot.SetVisibility(bHere, true);
 			Robot.SetComponentTickEnabled(bHere);

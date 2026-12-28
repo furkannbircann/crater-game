@@ -1,7 +1,6 @@
 #include "KraterStation.h"
 #include "KraterDigger.h"
 #include "KraterShapes.h"
-#include "KraterSign.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
 #include "CableComponent.h"
@@ -11,9 +10,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Styling/CoreStyle.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -58,8 +55,6 @@ void AKraterStation::BeginPlay()
 	Body->SetMaterial(1, Light); // the second material of a model is for the game to colour
 	Rubber = UKraterShapes::Paint(this, Skin, 0, 0.62f);
 	AddHose();
-
-	UKraterSign::Hang(RootComponent, Name, Neon, FVector(0, 2.9, 202), 90, 24, false);
 }
 
 void AKraterStation::AddHose()
@@ -169,13 +164,11 @@ AKraterPump::AKraterPump()
 	Thick = 4.4f;
 	Skin = FColor::FromHex("1c1a1c");
 	Glow = FColor::FromHex("ffcf80");
-	Neon = FColor::FromHex("ff3a2c");
-	Name = NSLOCTEXT("KraterStation", "Fuel", "Yakıt");
 	Hum = EKraterSound::Pump;
-	Dress(EKraterStation::Fuel, TEXT("/Game/Krater/Machines/SM_FuelPump.SM_FuelPump"), TEXT("/Game/Krater/Machines/SM_FuelNozzle.SM_FuelNozzle"));
+	Dress(EKraterStation::Fuel, TEXT("/Game/Krater/Camp/SM_FuelPump.SM_FuelPump"), TEXT("/Game/Krater/Machines/SM_FuelNozzle.SM_FuelNozzle"));
 	UKraterShapes::AddWalls(this, {
 		FBox(FVector(-0.46, -0.60, 0), FVector(0.46, 0.34, 0.10)),
-		FBox(FVector(-0.31, -0.21, 0.10), FVector(0.31, 0.21, 2.20)), // up to its sign
+		FBox(FVector(-0.31, -0.21, 0.10), FVector(0.31, 0.21, 1.74)),
 		FBox(FVector(-0.32, -0.70, 0.10), FVector(0.32, -0.21, 0.95)), // the drum
 	});
 }
@@ -188,12 +181,10 @@ AKraterCharger::AKraterCharger()
 	Thick = 3;
 	Skin = FColor::FromHex("d8641c");
 	Glow = FColor::FromHex("9fe6ff");
-	Neon = FColor::FromHex("4dff6a");
-	Name = NSLOCTEXT("KraterStation", "Charge", "Şarj");
 	Hum = EKraterSound::Charge;
-	Dress(EKraterStation::Charge, TEXT("/Game/Krater/Machines/SM_Charger.SM_Charger"), TEXT("/Game/Krater/Machines/SM_ChargePlug.SM_ChargePlug"));
+	Dress(EKraterStation::Charge, TEXT("/Game/Krater/Camp/SM_Charger.SM_Charger"), TEXT("/Game/Krater/Machines/SM_ChargePlug.SM_ChargePlug"));
 	UKraterShapes::AddWalls(this, {
 		FBox(FVector(-0.42, -0.32, 0), FVector(0.42, 0.32, 0.10)),
-		FBox(FVector(-0.36, -0.21, 0.10), FVector(0.33, 0.21, 2.20)),
+		FBox(FVector(-0.36, -0.21, 0.10), FVector(0.33, 0.21, 1.76)),
 	});
 }

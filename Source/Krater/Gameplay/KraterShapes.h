@@ -57,6 +57,9 @@ public:
 	/** Plain boxes to walk against in a model's place, so that nobody catches on its small parts. In metres; for an actor's constructor. They move with a part, or stand still. */
 	static void AddWalls(AActor* Owner, TConstArrayView<FBox> Walls, USceneComponent* Part = nullptr);
 
+	/** Stands something big on a shop's roof, which says from afar what is sold there, with a lamp that lights it or shines out of it. In centimetres, the lamp's place from the piece's foot; for an actor's constructor. */
+	static UStaticMeshComponent* AddShowpiece(AActor* Owner, UStaticMesh* Model, const FVector& Place, const FVector& LampPlace, const FRotator& LampTurn, float Strength, float Reach);
+
 	/** Fills something round that is wider at the top with a mound of ground, up to a share of it. The places are X for its radius and Y for its height, in metres. */
 	static void Fill(UStaticMeshComponent* Mound, double Share, const FVector2D& Bottom, const FVector2D& Brim);
 

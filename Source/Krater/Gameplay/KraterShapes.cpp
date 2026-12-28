@@ -1,6 +1,7 @@
 #include "KraterShapes.h"
 #include "KraterField.h"
 #include "Components/BoxComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -63,6 +64,26 @@ void UKraterShapes::AddWalls(AActor* Owner, TConstArrayView<FBox> Walls, USceneC
 		Wall->SetBoxExtent(Walls[N].GetExtent() * 100);
 		Wall->SetCollisionProfileName(TEXT("BlockAll"));
 	}
+}
+
+UStaticMeshComponent* UKraterShapes::AddShowpiece(AActor* Owner, UStaticMesh* Model, const FVector& Place, const FVector& LampPlace, const FRotator& LampTurn, float Strength, float Reach)
+{
+	UStaticMeshComponent* Piece = Owner->CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Showpiece"));
+	Piece->SetupAttachment(Owner->GetRootComponent());
+	Piece->SetStaticMesh(Model);
+	Piece->SetRelativeLocation(Place);
+	Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	USpotLightComponent* Lamp = Owner->CreateDefaultSubobject<USpotLightComponent>(TEXT("ShowpieceLamp"));
+	Lamp->SetupAttachment(Piece);
+	Lamp->SetRelativeLocationAndRotation(LampPlace, LampTurn);
+	Lamp->SetInnerConeAngle(30.f);
+	Lamp->SetOuterConeAngle(62.f);
+	Lamp->SetIntensityUnits(ELightUnits::Candelas);
+	Lamp->SetIntensity(Strength);
+	Lamp->SetLightColor(FLinearColor(1.f, 0.8f, 0.52f));
+	Lamp->SetAttenuationRadius(Reach);
+	Lamp->SetCastShadows(false);
+	return Piece;
 }
 
 void FKraterSketch::Show(AActor* Owner, bool bCanStand, const FKraterField& Field, const FVector& Middle, double Radius)

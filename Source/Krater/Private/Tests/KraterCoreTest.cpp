@@ -9,6 +9,7 @@
 #include "KraterTinyWork.h"
 #include "KraterMaze.h"
 #include "KraterMovement.h"
+#include "KraterRobot.h"
 #include "KraterStation.h"
 #include "KraterTuning.h"
 
@@ -238,6 +239,34 @@ bool FKraterCoreSaveTest::RunTest(const FString& Parameters)
 	const FKraterCoreWork& Work = Pit.Crew().Core;
 	TestTrue(TEXT("it lies there"), Work.State == EState::Lies && FVector::Dist2D(Work.Place, Place) < 0.1 && Work.Place.Z < -50);
 	TestTrue(TEXT("the seal stays broken"), Pit.Crew().Maze.IsSealBroken() && Pit.Crew().Maze.Seen[2] == 5);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterTinySaveTest, "Krater.Core.TheSmallRobotMovesWhenASaveOpensWithIt", KraterTest::Kind)
+bool FKraterTinySaveTest::RunTest(const FString& Parameters)
+{
+	const KraterTest::FTrial Trial;
+	{
+		FPit Pit;
+		Pit.Join();
+		Pit.Crew().Maze.Done = FKraterMaze::Rings;
+		Pit.Crew().Core.State = EState::Stands;
+		Pit.Run(6);
+		Pit.ForwardErrorMessages(this);
+	}
+	FPit Pit;
+	Pit.Join(); // before the first frame, in which the core opens at once
+	Pit.Run(1);
+	const AKraterCore& Core = CoreOf(Pit);
+	TestTrue(TEXT("open from the start"), Pit.Crew().Core.State == EState::Stands && Core.GetOpen() == 1 && Core.CountTinyRobots() == 1);
+	TArray<UKraterRobot*> Robots;
+	Core.GetComponents(Robots);
+	if (TestEqual(TEXT("one robot"), Robots.Num(), 1))
+	{
+		TestTrue(TEXT("it moves"), Robots[0]->IsVisible() && Robots[0]->IsComponentTickEnabled());
+		TestTrue(TEXT("its shovel is in its hands"), Robots[0]->Holder->GetRelativeLocation().Z > 50);
+	}
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

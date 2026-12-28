@@ -17,7 +17,6 @@ import numpy as np
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from krater_model import *
 
-SIGN = 2.02  # the height of the middle of both signs
 # KraterStation.cpp has these places too, with Y turned round: the tip of the hanging nozzle (0.415, -0.068, 0.925) and of the hanging plug
 # (0.385, -0.055, 0.930), both pointing down, and where the hose (0.505, -0.060, 1.660) and the cable (0.385, -0.030, 0.560) leave
 
@@ -33,16 +32,6 @@ def bolts(part, xs, zs, y, r=0.011):
             screwed(part, r, (x, y, z), LOOK)
 
 
-def sign(iron, black, steel, wide):
-    """A dark board on two posts over the station, for the game to write on."""
-    board(black, wide, 0.045, 0.30, 0, 0.0, SIGN, 0.004)
-    for z in (SIGN - 0.165, SIGN + 0.165):
-        board(iron, wide + 0.06, 0.075, 0.034, 0, 0, z)
-    for s in (-1, 1):
-        board(iron, 0.034, 0.075, 0.31, s * (wide / 2 + 0.013), 0, SIGN)
-        bolts(steel, (s * (wide / 2 + 0.005),), (SIGN - 0.165, SIGN + 0.165), -0.041, 0.010)
-
-
 # ---------------------------------------------------------------- the fuel pump: an old petrol pump with a drum behind it
 def pump_iron(material):
     part = Big("Iron", material)
@@ -50,8 +39,6 @@ def pump_iron(material):
     upright(part, [(0.10, 0.0001, 0.0001, 6), (0.10, 0.215, 0.310, 6), (0.20, 0.205, 0.300, 6), (0.22, 0.190, 0.285, 6), (0.22, 0.0001, 0.0001, 6)])
     # the shelf between the body and the head, and the cap
     upright(part, [(1.225, 0.0001, 0.0001, 6), (1.225, 0.200, 0.292, 6), (1.265, 0.212, 0.306, 6), (1.290, 0.200, 0.292, 6), (1.290, 0.0001, 0.0001, 6)])
-    for x in (-0.19, 0.19):
-        spoke(part, (x, 0, 1.60), (x, 0, SIGN - 0.15), 0.020)
     # the cradle of the drum
     for y in (0.27, 0.52):
         for s in (-1, 1):
@@ -140,31 +127,6 @@ def pump_dark(material):
     return part.build()
 
 
-def sign_black(wide):
-    def make(material):
-        part = Big("Black", material)
-        sign(Big("None", material), part, Big("None", material), wide)
-        return part.build()
-    return make
-
-
-def with_sign(make, wide, which):
-    """The iron and the steel of a station with those of its sign."""
-    def made(material):
-        built_before = Big.build
-        spare = Big("None", material)
-
-        def build(part, *more):
-            sign(part if which == "iron" else spare, spare, part if which == "steel" else spare, wide)
-            return built_before(part, *more)
-        Big.build = build
-        try:
-            return make(material)
-        finally:
-            Big.build = built_before
-    return made
-
-
 def pump_light(material):
     part = Big("Lights", material)
     disc(part, (0, -0.156, 1.480), 0.128, 0.012, LOOK, 48, 0.002)  # the dial, lit from behind
@@ -212,8 +174,6 @@ def charger_iron(material):
         board(part, 0.052, 0.300, 0.012, -0.330, 0, 0.40 + n * 0.075, 0.003, 0.3)
     # what the coil stands on
     part.grid(standing([(1.32, 0.0001), (1.32, 0.150), (1.352, 0.142), (1.352, 0.0001)], (0, 0.02, 0), 40, 0.004), 0.3, ring=True)
-    for x in (-0.24, 0.24):
-        spoke(part, (x, 0.10, 1.32), (x, 0.03, SIGN - 0.15), 0.018)
     # the hook for the plug
     board(part, 0.030, 0.150, 0.220, 0.330, -0.055, 1.020)
     for z in (0.985, 1.045):
@@ -328,14 +288,14 @@ def plug_dark(material):
 
 
 # ---------------------------------------------------------------- all of it
-PAINTS = COATS | {"black": lambda: painted("Black coat", (0.016, 0.013, 0.016), gloss=0.5, soil=0.12, chipped=0.6), "copper": lambda: metal("Copper", (0.62, 0.27, 0.13), (0.24, 0.42), soil=0.10)}
+PAINTS = COATS | {"copper": lambda: metal("Copper", (0.62, 0.27, 0.13), (0.24, 0.42), soil=0.10)}
 AMBER, BLUE = (1.0, 0.62, 0.20), (0.35, 0.85, 1.0)
 NEAR = (("near", (-0.42, -0.42, 0.20), (-0.09, 0, 0), 60), ("side", (-0.09, -0.62, 0.02), (-0.09, 0, 0), 60))
 MODELS = {  # what it is made of, what shines on it, how small it is built, how wide its picture is and what it is looked at from
-    "FuelPump": (((with_sign(pump_iron, 0.62, "iron"), "iron"), (pump_red, "red"), (pump_cream, "cream"), (pump_teal, "teal"), (pump_warning, "warning"), (with_sign(pump_steel, 0.62, "steel"), "steel"), (pump_dark, "dark"), (sign_black(0.62), "black")),
+    "FuelPump": (((pump_iron, "iron"), (pump_red, "red"), (pump_cream, "cream"), (pump_teal, "teal"), (pump_warning, "warning"), (pump_steel, "steel"), (pump_dark, "dark")),
         ((pump_light, ("M_FuelPumpLight", AMBER, 5.0)),), 1 / 4, 2048,
         (("pump_front", (0, -3.6, 1.45), (0, 0, 1.12), 36), ("pump_right", (2.4, -2.4, 1.7), (0, 0, 1.08), 36), ("pump_left", (-2.6, -1.9, 1.5), (0, 0, 1.08), 36), ("pump_back", (1.9, 2.9, 1.9), (0, 0.1, 1.0), 36))),
-    "Charger": (((with_sign(charger_iron, 0.56, "iron"), "iron"), (charger_orange, "orange"), (charger_teal, "teal"), (charger_warning, "warning"), (with_sign(charger_steel, 0.56, "steel"), "steel"), (charger_copper, "copper"), (charger_dark, "dark"), (sign_black(0.56), "black")),
+    "Charger": (((charger_iron, "iron"), (charger_orange, "orange"), (charger_teal, "teal"), (charger_warning, "warning"), (charger_steel, "steel"), (charger_copper, "copper"), (charger_dark, "dark")),
         ((charger_light, ("M_ChargerLight", BLUE, 5.0)),), 1 / 4, 2048,
         (("charger_front", (0, -3.6, 1.45), (0, 0, 1.12), 36), ("charger_right", (2.4, -2.4, 1.7), (0, 0, 1.08), 36), ("charger_left", (-2.6, -1.9, 1.5), (0, 0, 1.08), 36), ("charger_back", (1.9, 2.9, 1.9), (0, 0, 1.0), 36))),
     "FuelNozzle": (((nozzle_steel, "steel"), (nozzle_red, "red"), (nozzle_dark, "dark")), (), 1, 1024, tuple(("nozzle_" + n, *v) for n, *v in NEAR)),

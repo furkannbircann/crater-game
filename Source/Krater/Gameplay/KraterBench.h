@@ -30,6 +30,9 @@ private:
 	TObjectPtr<AKraterTablet> Tablet;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Body;
+	/** What stands on its roof. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Tools;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<USpotLightComponent> Lamp;
 

@@ -20,7 +20,13 @@
 
 ## 3. Neon tabelalar
 - Yazı tipi Tilt Neon (OFL, `Content/Krater/Interface`). Parlaklık, harflerin arkasına üst üste çizilen soluk kenarlarla ve bloom ile yapılır; çevreye gölgesiz, küçük bir ışık vurur. Arada bir titrer.
-- Makine Satıcısı turuncu, Gereç Dükkânı pembe, Tezgâh turkuaz, Şarj yeşil, Yakıt kırmızı, geçidin uçları turkuaz.
+- Neon yalnızca geçidin iki ucunda kaldı (turkuaz). Dükkân ve istasyon yazıları aynı gün kaldırıldı, beğenilmedi. Yerine denenen düz simge plakaları da beğenilmedi.
+- **Çatılarda dev nesneler (28 Aralık'ta taslakla onaylandı):** ne satıldığını yazı ve simge değil, çatıdaki nesne söyler.
+  - Tezgâh: çapraz çekiç ve anahtar, üstlerinde küçük lamba.
+  - Makine satıcısı: vinçten zincirle sarkan kazıcı, hafifçe sallanır.
+  - Gereç dükkânı: yanan madenci lambası, dinamit demeti, halat kangalı. Tek lamba değil, çünkü orada ileride dinamit gibi başka gereçler de satılacak.
+  - Yakıt ve şarj: tabelasız, gövdeleri kendini anlatıyor.
+- Modeller `make_showpieces.py` ile yapılır. Panosuz gövdelerle birlikte `Content/Krater/Camp` içindedir.
 - **Seçilmeyen:** her tabelaya üç boyutlu cam tüp modeli. Geçidin derinliği değişen bir yazı olduğu için model yetmez.
 
 ## 4. Kuzey ışıkları

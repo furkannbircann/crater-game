@@ -1,20 +1,17 @@
 #include "KraterGearShop.h"
 #include "KraterShapes.h"
-#include "KraterSign.h"
 #include "KraterTablet.h"
 #include "KraterTuning.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Styling/CoreStyle.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Widgets/Text/STextBlock.h"
 
 AKraterGearShop::AKraterGearShop()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CartModel(TEXT("/Game/Krater/Machines/SM_GearShop.SM_GearShop"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CartModel(TEXT("/Game/Krater/Camp/SM_GearShop.SM_GearShop"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> LampModel(TEXT("/Game/Krater/Machines/SM_Lamp.SM_Lamp"));
 	const auto Add = [this](const TCHAR* Name, UStaticMesh* Model, const FVector& Place, const FRotator& Turn)
 	{
@@ -33,12 +30,14 @@ AKraterGearShop::AKraterGearShop()
 	}
 	Lamps.Add(Add(TEXT("Lamp6"), LampModel.Object, FVector(178, 25, 7), FRotator::ZeroRotator));
 	Lamps.Add(Add(TEXT("Lamp7"), LampModel.Object, FVector(205, 12, 7), FRotator::ZeroRotator));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> GearModel(TEXT("/Game/Krater/Camp/SM_BigGear.SM_BigGear"));
+	Gear = UKraterShapes::AddShowpiece(this, GearModel.Object, FVector(0, 30, 308), FVector(-15, 45, 74), FRotator(-14, 90, 0), 20, 900); // the lamp between dynamite and rope
 	UKraterShapes::AddWalls(this, {
 		FBox(FVector(-1.50, -0.55, 0), FVector(1.50, 0.81, 1.08)), // the cart and its counter
 		FBox(FVector(0.20, -0.77, 0), FVector(1.04, -0.55, 0.76)), // the wheel behind it
 		FBox(FVector(-1.46, -0.56, 1.08), FVector(1.46, -0.20, 2.45)), // the wall with the shelves
 		FBox(FVector(-1.62, -0.75, 2.45), FVector(1.62, 1.09, 2.85)), // the awning
-		FBox(FVector(-1.30, 0.28, 2.85), FVector(1.30, 0.42, 3.50)), // the sign
+		FBox(FVector(-1.30, 0.05, 2.85), FVector(1.30, 0.60, 4.35)), // what stands on it
 		FBox(FVector(-2.35, -0.22, 0), FVector(-1.50, 0.22, 0.54)), // the bar it is towed by
 		FBox(FVector(1.60, -0.07, 0), FVector(2.24, 0.43, 0.42)), // the crate
 	});
@@ -64,8 +63,7 @@ void AKraterGearShop::BeginPlay()
 	{
 		Lamp->SetMaterial(1, UKraterShapes::Paint(this, FColor::FromHex("ffd9a0"), 3, 0.5f));
 	}
-
-	UKraterSign::Hang(RootComponent, NSLOCTEXT("KraterGearShop", "Sign", "Gereç Dükkânı"), FColor::FromHex("ff3f9e"), FVector(0, 38.5, 322), 90, 41);
+	Gear->SetMaterial(1, UKraterShapes::Paint(this, FColor::FromHex("ffbf6e"), 0.9f, 0.3f));
 	Tablet = GetWorld()->SpawnActor<AKraterTablet>(GetActorLocation() + FVector(-45, 42, 106), FRotator::ZeroRotator);
 }
 

@@ -114,18 +114,14 @@ def cart_iron(material):
     gusset = plate([(0, 0), (0, -0.24), (-0.04, -0.24), (-0.25, -0.05), (-0.25, 0)], 0.020, 0.003, 1)
     for x in (-1.30, -0.44, 0.44, 1.30):
         part.solid(gusset, (x, -0.525, TOP - 0.070), SIDE)
-    # shelves and the sign's frame
+    # shelves, and the posts for what stands on the roof
     for z in (1.46, 1.92):
         board(part, 1.34, 0.30, 0.022, -0.70, 0.35, z, 0.004)
         for x in (-1.30, -0.10):
             part.solid(plate([(0, 0), (0, -0.16), (-0.24, 0)], 0.014, 0.002, 1), (x, 0.49, z - 0.011), SIDE)
-    for z in (2.965, 3.475):
-        board(part, 2.60, 0.09, 0.055, 0, -0.36, z)
-    for x in (-1.275, 1.275):
-        board(part, 0.055, 0.085, 0.50, x, -0.36, 3.22)
     for x in (-0.95, 0.95):
         board(part, 0.055, 0.055, 0.42, x, -0.30, 2.84)
-        spoke(part, (x, 0.45, roof(0.45)), (x, -0.31, 3.36), 0.016)
+        spoke(part, (x, 0.45, roof(0.45)), (x, -0.29, 3.02), 0.016)
     # what lies about: the jerrycan's cap, a coil's hook, the vice on the counter
     spoke(part, (-0.10, 0.49, 2.30), (-0.10, 0.36, 2.32), 0.012)
     return part.build()
@@ -240,9 +236,6 @@ def cart_steel(material):
         for a in (-0.28, 0.28):
             for b in (-0.18, 0.18):
                 screwed(part, 0.011, (x + a, -0.526, 0.775 + b), LOOK)
-    for x in (-1.24, 1.24):
-        for z in (2.965, 3.475):
-            screwed(part, 0.012, (x, -0.406, z), LOOK)
     # the handles of the tool box and the drawers
     spoke(part, (1.04, -0.42, TOP + 0.205), (1.20, -0.42, TOP + 0.205), 0.009, 0.6)
     for x in (1.05, 1.19):
@@ -274,12 +267,6 @@ def cart_dark(material):
     return part.build()
 
 
-def cart_black(material):
-    part = Big("Black", material)
-    board(part, 2.50, 0.05, 0.47, 0, -0.355, 3.22, 0.004)  # the sign
-    return part.build()
-
-
 def swag(n):
     x = np.linspace(-1.52, 1.52, n)
     return np.stack([x, np.full(n, -0.98), 2.385 - 0.075 * np.abs(np.cos(x / 1.52 * math.pi))], -1)
@@ -308,12 +295,12 @@ def canvas(name, tone):
     return p
 
 
-PAINTS = COATS | {"black": lambda: painted("Black coat", (0.016, 0.013, 0.016), gloss=0.5, soil=0.12, chipped=0.6), "wood": lambda: timber("Oak", False), "stripes": lambda: canvas("Red cloth", (0.46, 0.036, 0.020)), "canvas": lambda: canvas("Pale cloth", (0.60, 0.47, 0.31))}
+PAINTS = COATS | {"wood": lambda: timber("Oak", False), "stripes": lambda: canvas("Red cloth", (0.46, 0.036, 0.020)), "canvas": lambda: canvas("Pale cloth", (0.60, 0.47, 0.31))}
 WARM = (1.0, 0.72, 0.40)
 MODELS = {  # what it is made of, what shines on it, how small it is built, how wide its picture is and what it is looked at from
     "Lamp": (((lamp_iron, "iron"), (lamp_orange, "orange"), (lamp_steel, "steel")), ((lamp_glass, ("M_LampGlass", WARM, 8.0)),), 1, 1024,
         (("lamp", (0.42, -0.42, 0.34), (0, 0, 0.075), 60), ("lamp_side", (0.0, -0.62, 0.10), (0, 0, 0.08), 60), ("lamp_top", (0.10, -0.12, 0.60), (0, 0, 0.05), 55), ("lamp_far", (1.8, -2.4, 1.5), (0, 0, 0.1), 40))),
-    "GearShop": (((cart_iron, "iron"), (cart_teal, "teal"), (cart_orange, "orange"), (cart_red, "red"), (cart_stripes, "stripes"), (cart_canvas, "canvas"), (cart_wood, "wood"), (cart_steel, "steel"), (cart_dark, "dark"), (cart_black, "black")), ((cart_lights, ("M_GearShopLight", WARM, 8.0)),), 1 / 4, 4096,
+    "GearShop": (((cart_iron, "iron"), (cart_teal, "teal"), (cart_orange, "orange"), (cart_red, "red"), (cart_stripes, "stripes"), (cart_canvas, "canvas"), (cart_wood, "wood"), (cart_steel, "steel"), (cart_dark, "dark")), ((cart_lights, ("M_GearShopLight", WARM, 8.0)),), 1 / 4, 4096,
         (("shop_front", (0, -5.6, 1.70), (0, 0, 1.75), 32), ("shop_far", (-4.2, -4.6, 1.8), (0, 0, 1.60), 32), ("shop_right", (4.4, -3.4, 2.2), (0.3, 0, 1.45), 32), ("shop_back", (3.6, 4.4, 3.2), (0, 0, 1.6), 32),
          ("shop_counter", (0.1, -2.5, 1.70), (0.1, 0, 1.55), 28), ("shop_wheel", (1.4, -2.4, 1.1), (0.6, -0.4, 0.55), 34)))}
 

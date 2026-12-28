@@ -147,14 +147,6 @@ def front_iron(material):
     for x in (-2.66, -0.26):
         spoke(part, (x, -1.16, 2.20), (x, -1.96, 2.64), 0.018)
     board_of(part, 2.50, 0.05, 0.05, -1.46, -2.045, 2.640)
-    # the sign's frame and what holds it up
-    for z in (3.205, 3.915):
-        board_of(part, 3.96, 0.12, 0.075, 0, -1.19, z)
-    for x in (-1.945, 1.945):
-        board_of(part, 0.075, 0.112, 0.70, x, -1.19, 3.56)
-    for x in (-1.35, 0, 1.35):
-        spoke(part, (x, -0.25, 3.07), (x, -1.12, 3.82), 0.020)
-        board_of(part, 0.09, 0.09, 0.14, x, -1.14, 3.11)
     # shelves behind the clerk
     for z in (1.46, 2.06):
         board_of(part, 2.10, 0.34, 0.024, -1.42, 0.88, z, 0.004)
@@ -231,12 +223,6 @@ def front_warning(material):
     return part.build()
 
 
-def front_black(material):
-    part = Big("Black", material)
-    board_of(part, 3.84, 0.05, 0.66, 0, -1.185, 3.56, 0.004)
-    return part.build()
-
-
 def front_wood(material):
     part = Big("Wood", material)
     for n in range(3):
@@ -299,13 +285,6 @@ def front_lights(material):
     part = Big("Lights", material)
     board_of(part, 1.50, 0.075, 0.016, -1.42, -0.60, 2.892, 0.004)
     board_of(part, 1.80, 0.075, 0.016, SHOW, -0.60, 2.892, 0.004)
-    bulb = lathe([(0, 0.021), (0.012, 0.025), (0.028, 0.018), (0.036, 0.0001)], 10, 0.002, light=True)
-    for x in np.linspace(-1.945, 1.945, 19):
-        for z in (3.205, 3.915):
-            part.grid(moved(bulb, (x, -1.250, z), LOOK), ring=True)
-    for z in np.linspace(3.205, 3.915, 5)[1:-1]:
-        for x in (-1.945, 1.945):
-            part.grid(moved(bulb, (x, -1.250, z), LOOK), ring=True)
     board_of(part, 0.25, 0.006, 0.060, -2.22, -1.052, TOP + 0.418, 0.002)
     return part.build()
 
@@ -498,7 +477,7 @@ def lock_dark(material):
 ORANGE, TEAL = (0.78, 0.200, 0.020), (0.040, 0.095, 0.130)
 PAINTS = {
     "orange": lambda: painted("Orange coat", ORANGE), "teal": lambda: painted("Teal coat", TEAL, gloss=0.42), "red": lambda: painted("Red coat", (0.40, 0.030, 0.018)),
-    "cream": lambda: painted("Cream coat", (0.52, 0.42, 0.28)), "black": lambda: painted("Black coat", (0.016, 0.013, 0.016), gloss=0.5, soil=0.12, chipped=0.6),
+    "cream": lambda: painted("Cream coat", (0.52, 0.42, 0.28)), 
     "warning": lambda: painted("Stripes", ORANGE, (-9, 9), flat=True, chipped=2.0), "iron": lambda: metal("Cast", (0.145, 0.14, 0.14), (0.42, 0.66), True),
     "steel": lambda: metal("Steel", (0.42, 0.41, 0.395), (0.24, 0.46)), "dark": lambda: rubber("Rubber"), "wood": lambda: timber("Oak", False), "paper": lambda: rubber("Paper", 0.33, 0.06)}
 WARM, STATUS, EYES = ("M_SellerLight", (1.0, 0.78, 0.48), 6.0), ("M_SellerStatus", (1.0, 0.10, 0.05), 6.0), ("M_ClerkLight", (1.0, 0.72, 0.25), 6.0)
@@ -506,7 +485,7 @@ MODELS = {  # what each model is made of, what shines on it, and how wide its pi
     "Clerk": (((clerk_orange, "orange"), (clerk_cream, "cream"), (clerk_iron, "iron"), (clerk_steel, "steel"), (clerk_dark, "dark"), (clerk_red, "red"), (clerk_wood, "wood"), (clerk_paper, "paper")), ((clerk_eyes, EYES),), 2048),
     "BayGrille": (((grille_steel, "steel"),), (), 256),
     "Padlock": (((lock_orange, "orange"), (lock_steel, "steel"), (lock_dark, "dark")), (), 1024),
-    "SellerShelves": (((front_cream, "cream"), (front_iron, "iron"), (front_orange, "orange"), (front_red, "red"), (front_teal, "teal"), (front_warning, "warning"), (front_black, "black"), (front_wood, "wood"), (front_steel, "steel"), (front_dark, "dark"), (front_paper, "paper")), ((front_lights, WARM), (front_status, STATUS)), 4096),
+    "SellerShelves": (((front_cream, "cream"), (front_iron, "iron"), (front_orange, "orange"), (front_red, "red"), (front_teal, "teal"), (front_warning, "warning"), (front_wood, "wood"), (front_steel, "steel"), (front_dark, "dark"), (front_paper, "paper")), ((front_lights, WARM), (front_status, STATUS)), 4096),
     "Seller": (((shell_coat, "teal"), (shell_iron, "iron"), (shell_dark, "dark"), (shell_orange, "orange"), (shell_steel, "steel"), (shell_wood, "wood")), (), 4096)}
 VIEWS = (("front", (0, -6.6, 1.75), (0, 0, 2.05), 32), ("far", (-4.4, -5.6, 1.9), (0, 0, 1.75), 32), ("right", (5.6, -4.2, 2.3), (0.4, 0, 1.6), 32), ("back", (4.6, 5.0, 3.6), (0, 0, 1.7), 32),
     ("counter", (-1.35, -3.0, 1.75), (-1.45, 0, 1.60), 30), ("clerk", (-1.45, -1.75, 1.85), (-1.62, -0.2, 1.72), 34), ("desk", (-1.75, -2.35, 1.80), (-1.75, -1.1, 1.10), 32), ("show", (1.2, -3.2, 1.75), (1.2, 0, 1.55), 30),

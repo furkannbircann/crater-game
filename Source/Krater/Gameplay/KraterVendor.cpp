@@ -9,7 +9,6 @@
 #include "KraterNest.h"
 #include "KraterShaker.h"
 #include "KraterShapes.h"
-#include "KraterSign.h"
 #include "KraterSpeaker.h"
 #include "KraterTablet.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -21,9 +20,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Styling/CoreStyle.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -36,6 +33,11 @@ namespace
 	constexpr float WindTime = 2.7f;
 	/** How far the clerk turns before the register is in the way, in degrees. */
 	constexpr float ClerkTurn = 35;
+	// The crane on the roof and its hook, as make_showpieces.py has it
+	const FVector CranePlace(-75, 55, 303), CraneHook(145, 0, 198);
+	constexpr double CraneScale = 1.3;
+	/** How far the digger on the hook turns and leans in the wind, in degrees, and the seconds that each takes. */
+	constexpr float DiggerTurn = 7, DiggerLean = 1.4f, TurnTime = 11, LeanTime = 3.7f;
 	/** From this far the small machines are too small to see, in centimetres. */
 	constexpr float ShownFrom = 4000;
 
@@ -72,7 +74,7 @@ AKraterVendor::AKraterVendor()
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ShellModel(TEXT("/Game/Krater/Machines/SM_Seller.SM_Seller"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> FrontModel(TEXT("/Game/Krater/Machines/SM_SellerShelves.SM_SellerShelves"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FrontModel(TEXT("/Game/Krater/Camp/SM_SellerShelves.SM_SellerShelves"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ClerkModel(TEXT("/Game/Krater/Machines/SM_Clerk.SM_Clerk"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> GrilleModel(TEXT("/Game/Krater/Machines/SM_BayGrille.SM_BayGrille"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GrilleSkin(TEXT("/Game/Krater/Effects/M_BayGrilleSkin.M_BayGrilleSkin"));
@@ -96,6 +98,11 @@ AKraterVendor::AKraterVendor()
 	Add(TEXT("Shell"), ShellModel.Object);
 	Front = Add(TEXT("Front"), FrontModel.Object);
 	Clerk = Add(TEXT("Clerk"), ClerkModel.Object, ClerkPlace);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CraneModel(TEXT("/Game/Krater/Camp/SM_BigCrane.SM_BigCrane")), DiggerModel(TEXT("/Game/Krater/Camp/SM_BigDigger.SM_BigDigger"));
+	Crane = UKraterShapes::AddShowpiece(this, CraneModel.Object, CranePlace, FVector(86, 14, 162), FRotator(-52, 23, 0), 30, 500);
+	Crane->SetRelativeScale3D(FVector(CraneScale));
+	Digger = Add(TEXT("Digger"), DiggerModel.Object, CranePlace + CraneHook * CraneScale);
+	Digger->SetRelativeScale3D(FVector(CraneScale));
 	Grilles = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Grilles"));
 	Grilles->SetupAttachment(RootComponent);
 	Grilles->SetStaticMesh(GrilleModel.Object);
@@ -110,7 +117,8 @@ AKraterVendor::AKraterVendor()
 		FBox(FVector(-2.75, -1.2, 0), FVector(2.75, 1.2, 3.1)), // the container
 		FBox(FVector(-2.68, 1.2, 0), FVector(-0.18, 1.56, 1.05)), // the counter
 		FBox(FVector(-2.75, 1.2, 2.5), FVector(-0.18, 2.12, 3.0)), // the awning
-		FBox(FVector(-2.0, 1.1, 3.1), FVector(2.0, 1.27, 3.97)), // the sign
+		FBox(FVector(-1.0, 0.3, 3.1), FVector(-0.5, 0.8, 5.4)), // the crane on the roof
+		FBox(FVector(0.35, 0.1, 4.0), FVector(2.65, 1.0, 5.1)), // the digger on its hook
 		FBox(FVector(2.75, -0.98, 0), FVector(3.43, 1.2, 0.9)), // the drums and the gear
 	});
 
@@ -150,8 +158,7 @@ void AKraterVendor::BeginPlay()
 	{
 		Fill(Machine);
 	}
-
-	UKraterSign::Hang(RootComponent, NSLOCTEXT("KraterVendor", "Sign", "Makine Satıcısı"), FColor::FromHex("ff7a1c"), FVector(0, 122.5, 356), 90, 58);
+	Crane->SetMaterial(1, UKraterShapes::Paint(this, FColor::FromHex("ffd9a0"), 5, 0.5f));
 	Tablet = GetWorld()->SpawnActor<AKraterTablet>(GetActorLocation() + FVector(-88, 128, 104), FRotator::ZeroRotator);
 }
 
@@ -317,6 +324,8 @@ void AKraterVendor::Wind(int32 Machine)
 void AKraterVendor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const float Now = GetGameTimeSinceCreation() * UE_TWO_PI;
+	Digger->SetRelativeRotation(FRotator(DiggerLean * FMath::Sin(Now / LeanTime), DiggerTurn * FMath::Sin(Now / TurnTime), 0));
 	const FKraterStock& Stock = GetWorld()->GetGameStateChecked<AKraterGameState>()->Stock;
 	const bool bKept = GetGameTimeSinceCreation() < 1; // a save has opened them
 	for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)

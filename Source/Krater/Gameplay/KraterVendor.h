@@ -73,6 +73,11 @@ private:
 	TObjectPtr<UStaticMeshComponent> Front;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Clerk;
+	/** What stands on the roof, and the digger that hangs from it. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Crane;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Digger;
 	/** The pieces of all grilles: those of the first machine from the lowest up, then of the next. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UInstancedStaticMeshComponent> Grilles;
