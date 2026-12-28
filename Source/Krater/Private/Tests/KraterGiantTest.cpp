@@ -8,6 +8,7 @@
 #include "KraterField.h"
 #include "KraterGear.h"
 #include "KraterGiantHand.h"
+#include "KraterEnding.h"
 #include "KraterGiantWork.h"
 #include "KraterGround.h"
 #include "KraterHoistWork.h"
@@ -253,12 +254,60 @@ bool FKraterGiantPassOnTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("the giant looks up only from its work, with its shovel in its hands"), Pose.Near == 0 && Pose.Stuck == 0 && Pose.bGrips && !Pose.bDigs);
 		}
 	}
-	TestTrue(TEXT("once it has gone back to that"), First > 100 + Tune.GiantComes && Last - First > 4 && Last - First < 8);
+	TestTrue(TEXT("once it has gone back to that"), First > 100 + Tune.GiantComes && Last - First > 12 && Last - First < 16);
 	TestTrue(TEXT("and it digs on"), Work.GetPose(Last + 0.2, Tune).bDigs);
 	Work.Since = -1e6;
-	TestTrue(TEXT("a giant that has long dug again looks up soon"), Work.GetWonder(Lands + 3.5, Tune) == 1);
+	const auto Nobody = [&](double Now) { return Work.GetSmallGaze(Now) == 0 && Work.GetSmallNod(Now) == 0; };
+	TestTrue(TEXT("a giant that has long dug again waits for the small robots to dig on"), Work.GetWonder(Lands + 4.3, Tune) == 0 && Nobody(Lands + 4.4));
+	TestTrue(TEXT("then it looks up, for long enough to turn round and see it"), Work.GetWonder(Lands + 6.5, Tune) == 1 && Work.GetWonder(Lands + 16, Tune) == 1);
+	const FKraterGiantPose Up = Work.GetPose(Lands + 10, Tune), Digging = Work.GetPose(Lands + 30, Tune);
+	TestTrue(TEXT("with its whole body leant back"), Up.Head.Size2D() < Digging.Head.Size2D() - 100 && Digging.bDigs);
 	Work.PassedOn = -1e6;
 	TestTrue(TEXT("in a save all of that was long ago"), Work.GetSmallFire(0) == 1 && Work.GetSmallGaze(0) == 0 && Work.GetWonder(0, Tune) == 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterEndingTest, "Krater.Giant.TheStoryEndsOnceWithACardAndTheDigGoesOn", KraterTest::Kind)
+bool FKraterEndingTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterGiantWork Work;
+	TestTrue(TEXT("there is no end before the crystal is given on"), Work.GetOver(1e6, Tune) < 0);
+	Work.State = FKraterGiantWork::Given;
+	Work.Since = -1e6;
+	Work.PassOn(nullptr, 100);
+	TestTrue(TEXT("nor while the giant looks up"), Work.GetOver(115, Tune) < 0 && Work.GetWonder(115, Tune) > 0);
+	double Ends = 100;
+	while (Work.GetOver(Ends, Tune) < 0) { Ends += 0.1; }
+	TestTrue(TEXT("but as soon as it digs on"), Work.GetPose(Ends + 0.1, Tune).bDigs && Work.GetWonder(Ends - 0.3, Tune) > 0);
+
+	const auto Watch = [](FKraterEnding& Ending, double From, double Giving, double Seconds, bool bPlaying, bool bShuts)
+	{
+		int32 Begins = 0;
+		for (double Gone = 0; Gone < Seconds; Gone += 0.1) { Begins += Ending.Step(From + Gone, Giving, 0.1f, bPlaying, bShuts); }
+		return Begins;
+	};
+	FKraterEnding Ending;
+	TestTrue(TEXT("nothing before"), Watch(Ending, -5, 100, 4, true, false) == 0 && !Ending.GetShown());
+	TestTrue(TEXT("nor behind a screen"), Watch(Ending, 0, 100, 5, false, false) == 0 && !Ending.GetShown());
+	TestTrue(TEXT("it begins once, when they are back"), Watch(Ending, 5, 100, 2, true, true) == 1);
+	TestTrue(TEXT("the word cannot be shut by chance"), Ending.GetStrength() == 1);
+	Watch(Ending, 7, 100, 20, true, false);
+	TestTrue(TEXT("the card waits"), Ending.GetStrength() == 1);
+	Watch(Ending, 27, 100, 1, true, true);
+	TestFalse(TEXT("until it is shut"), Ending.GetShown().IsSet());
+	TestTrue(TEXT("and does not come back"), Watch(Ending, 28, 100, 100, true, false) == 0);
+	TestTrue(TEXT("a second crystal has an end of its own"), Watch(Ending, -1, 900, 0.5, true, false) == 0 && Watch(Ending, 0, 900, 1, true, false) == 1);
+	Watch(Ending, 1, 900, FKraterEnding::Stays + 1, true, false);
+	TestFalse(TEXT("which goes by itself"), Ending.GetShown().IsSet());
+	FKraterEnding Saved;
+	TestTrue(TEXT("a save does not tell it again"), Watch(Saved, 1e6, -1e6, 5, true, false) == 0);
+
+	const double Day = (Tune.DayMinutes + Tune.NightMinutes) * 60;
+	const auto Alone = FKraterEnding::Count(Day * 11.5, 1234567, 96.7f, { TEXT("Ada") }, Tune);
+	TestTrue(TEXT("one who digs alone sees three lines"), Alone.Num() == 3 && Alone[0].Value == TEXT("12 gün") && Alone[1].Value == TEXT("1.234 ton") && Alone[2].Value == TEXT("96 m"));
+	const auto Two = FKraterEnding::Count(0, 940, 0, { TEXT("Ada"), TEXT("Can") }, Tune);
+	TestTrue(TEXT("a crew sees its names"), Two.Num() == 4 && Two[0].Value == TEXT("1 gün") && Two[1].Value == TEXT("940 kg") && Two[3].Value == TEXT("Ada, Can"));
 	return true;
 }
 

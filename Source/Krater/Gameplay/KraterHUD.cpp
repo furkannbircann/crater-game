@@ -28,6 +28,7 @@
 #include "KraterVendor.h"
 #include "KraterWire.h"
 #include "SKraterCheats.h"
+#include "SKraterEnding.h"
 #include "SKraterFigure.h"
 #include "SKraterFriends.h"
 #include "SKraterGauges.h"
@@ -182,6 +183,7 @@ void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 	if (Gauges && View)
 	{
 		View->RemoveViewportWidgetContent(Gauges.ToSharedRef());
+		View->RemoveViewportWidgetContent(Ending.ToSharedRef());
 	}
 	Super::EndPlay(Reason);
 }
@@ -431,6 +433,8 @@ void AKraterHUD::DrawHUD()
 		Grain = SKraterGauges::PaintGrain();
 		Gauges = SNew(SKraterGauges).Core(Core).Grain(Grain).Visibility_Lambda([this] { return bShowHUD ? EVisibility::HitTestInvisible : EVisibility::Collapsed; });
 		View->AddViewportWidgetContent(Gauges.ToSharedRef(), 0);
+		Ending = SNew(SKraterEnding).Visibility_Lambda([this] { return bShowHUD && Open == EKraterShop::None ? EVisibility::HitTestInvisible : EVisibility::Collapsed; });
+		View->AddViewportWidgetContent(Ending.ToSharedRef(), 0);
 	}
 	if (!Gauges)
 	{
@@ -447,8 +451,34 @@ void AKraterHUD::DrawHUD()
 	{
 		Fill(Now, *Digger);
 	}
+	if (Digger)
+	{
+		ShowEnding(*Digger, Now.bPlaying && !Now.Coming);
+	}
 	Gauges->Now = MoveTemp(Now);
 	Gauges->Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+void AKraterHUD::ShowEnding(const AKraterDigger& Digger, bool bPlaying)
+{
+	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const double Clock = Crew.GetServerWorldTimeSeconds();
+	if (Ending->Now.Step(Crew.Giant.GetOver(Clock, Tune), Crew.Giant.PassedOn, GetWorld()->GetDeltaSeconds(), bPlaying, PlayerOwner->WasInputKeyJustPressed(EKeys::Enter)))
+	{
+		TArray<FString> Friends;
+		for (const APlayerState* Player : Crew.PlayerArray)
+		{
+			Friends.Add(Player->GetPlayerName().Left(16));
+		}
+		Friends.Sort(); // the same on every screen
+		const AKraterGround* Ground = Digger.GetGround();
+		Ending->Now.Lines = FKraterEnding::Count(Crew.DayStart + Clock, Ground ? Ground->GetField().GetGone().Kg : 0, FMath::Max(Crew.Deepest, Digger.GetDepth()), Friends, Tune);
+	}
+	if (Ending->Now.GetShown())
+	{
+		Ending->Invalidate(EInvalidateWidgetReason::Paint);
+	}
 }
 
 void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)

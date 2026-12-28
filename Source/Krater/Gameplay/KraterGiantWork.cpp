@@ -36,8 +36,10 @@ namespace
 	constexpr double SmallCatches = 0.7, SmallBurns = 1.8, SmallLooks = 0.5, SmallStays = 3.8, SmallNods = 1.1;
 	/** The hand that gives it: how long it is over the small world, and on its way there and back. */
 	constexpr double GiverLasts = 2.9, GiverReaches = 0.85;
-	/** The giant looks up so long after that, or after it has gone back to its digging, and how long it does. */
-	constexpr double Wonders = 1.6, WondersOn = 1.5, WonderStays = 6, WonderTurns = 1.4;
+	/** The giant looks up so long after that, when the small robots have nodded and nobody has to look at them any more, or after it has gone back to its digging. And how long it does: whoever stands at the altar has it behind them. */
+	constexpr double Wonders = 4.4, WondersOn = 1.5, WonderStays = 14, WonderTurns = 2;
+	/** How far its whole body leans back with that, as a share of how far it leans over the crater. It has its back to us, so that is towards us, too. */
+	constexpr double WonderLeans = 1.5;
 
 	/** Up from 0 to 1 within so many seconds, and down again before the end. */
 	double Rises(double Gone, double Lasts, double Turns)
@@ -145,7 +147,7 @@ FKraterGiantPose FKraterGiantWork::GetPose(double Now, const UKraterTuning& Tuni
 	Pose.Lean = Leans * Pose.Near;
 	const FVector Way = GiantSide(Tuning, 0);
 	const double Size = Tuning.GiantTall / OwnTall;
-	const FQuat Leaning = GetLean(Tuning, Pose.Near);
+	const FQuat Leaning = GetLean(Tuning, Pose.Near + WonderLeans * Pose.Wonders);
 	const auto Face = [&](const FQuat& Bent, const FVector& Own) { return Bent.RotateVector(FRotator(0, Pose.Yaw, 0).RotateVector(Own)) * Size; };
 	const FQuat Most = GetLean(Tuning, 1);
 	// Its feet go far down behind the mountains, to where the whole lean has its face at its place
@@ -290,6 +292,11 @@ double FKraterGiantWork::GetSmallNod(double Now) const
 
 double FKraterGiantWork::GetWonder(double Now, const UKraterTuning& Tuning) const
 {
+	return bPassedOn ? Rises(GetOver(Now, Tuning) + WonderStays, WonderStays, WonderTurns) : 0;
+}
+
+double FKraterGiantWork::GetOver(double Now, const UKraterTuning& Tuning) const
+{
 	const double Digging = Since + GiantNods + Tuning.GiantComes + GetTurning(Tuning) + TakesHold + Pulls;
-	return bPassedOn ? Rises(Now - FMath::Max(PassedOn + SmallLands + Wonders, Digging + WondersOn), WonderStays, WonderTurns) : 0;
+	return bPassedOn ? Now - FMath::Max(PassedOn + SmallLands + Wonders, Digging + WondersOn) - WonderStays : -1;
 }

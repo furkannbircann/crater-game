@@ -106,6 +106,8 @@ struct FKraterGiantWork
 	double GetSmallNod(double Now) const;
 	/** From 0 to 1: the giant stops too, and looks up at a sky of its own. It waits with that until it digs again. */
 	double GetWonder(double Now, const UKraterTuning& Tuning) const;
+	/** Seconds since it digs on after that, which is the end of the story. Below zero before. */
+	double GetOver(double Now, const UKraterTuning& Tuning) const;
 
 	/** What the light has to fall on now, if there is something. */
 	TOptional<FVector> GetTarget(double Now, const UKraterTuning& Tuning) const;

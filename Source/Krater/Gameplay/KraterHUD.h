@@ -25,6 +25,9 @@ public:
 
 private:
 	TSharedPtr<class SKraterGauges> Gauges;
+	/** Tells that the story is over. */
+	TSharedPtr<class SKraterEnding> Ending;
+	void ShowEnding(const AKraterDigger& Digger, bool bPlaying);
 	/** The gauges' pictures of the ground. */
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Core;

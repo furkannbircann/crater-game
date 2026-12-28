@@ -20,6 +20,11 @@ FKraterDay FKraterDay::At(double Seconds, const UKraterTuning& Tune)
 	return Out;
 }
 
+int32 FKraterDay::Count(double Seconds, const UKraterTuning& Tune)
+{
+	return 1 + FMath::Max(0, FMath::FloorToInt32(Seconds / ((Tune.DayMinutes + Tune.NightMinutes) * 60)));
+}
+
 bool FKraterDay::IsColourful(int64 Night)
 {
 	return Night >= 0 && Night % 3 == 1 + (MurmurFinalize32(uint32(Night / 3)) & 1);

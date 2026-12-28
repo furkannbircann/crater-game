@@ -37,7 +37,7 @@ namespace
 	constexpr double LooksAtShovel = -44;
 	constexpr float GiantTurnsSlow = 0.4f;
 	/** Degrees that it looks up at a sky of its own. */
-	constexpr double LooksUpAt = 58;
+	constexpr double LooksUpAt = 75;
 	/** Its shovel in the ground before it, from where it stands and looks as it digs: the blade down. It comes there from so far over it. In a robot's centimetres. */
 	const FTransform ShovelStuck(FRotationMatrix::MakeFromXY(FVector(0.10, 0.03, -1), FVector::RightVector).ToQuat(), FVector(34, 12, 50));
 	constexpr double StuckFrom = 34;
@@ -319,7 +319,13 @@ void AKraterLid::MoveGiant(float DeltaSeconds, AKraterDigger* Own)
 	Giant->Motion.Pitch = FMath::Lerp(Giant->Motion.Pitch, LooksUpAt, Pose.Wonders);
 	if (WasWonder == 0 && Pose.Wonders > 0)
 	{
-		Speaker->Play(EKraterSound::GiantVoice, 0.7f, 0.9f);
+		Speaker->Play(EKraterSound::GiantVoice, 1.2f, 0.9f); // whoever gave the crystal stands with their back to it
+		Speaker->Play(EKraterSound::GiantTurn, 1, 0.8f);
+	}
+	if (Own && UntilShake <= 0 && Pose.Wonders > WasWonder && Own->GetDepth() < 80) // it moves its feet for that
+	{
+		UntilShake = 0.45f;
+		Own->Jolt(0.35f);
 	}
 	WasWonder = Pose.Wonders;
 	Giant->TickComponent(DeltaSeconds * (bLooks ? GiantTurnsSlow : GiantSlow), LEVELTICK_All, nullptr);

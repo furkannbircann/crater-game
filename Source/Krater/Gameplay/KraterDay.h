@@ -25,6 +25,8 @@ struct FKraterDay
 	static FKraterDay At(double Seconds, const UKraterTuning& Tune);
 	/** Whether a night has northern lights, counted from the first night as 0: one of every three, and never the first. */
 	static bool IsColourful(int64 Night);
+	/** Which day of the dig it is, from 1 on. */
+	static int32 Count(double Seconds, const UKraterTuning& Tune);
 	/** The seconds from dawn until the clock shows this hour. */
 	static double Until(float Hour, const UKraterTuning& Tune);
 };
