@@ -52,8 +52,10 @@
    - [S] Yanında `E` (`CrystalReach`, 7,5 m): kristal küçülüp alana uçar, kemerde beşinci cepte görünür. Bütün ekibindir, herkesin kemerinde durur. Dev başını sallar, doğrulur, döner, saplı küreğini iki eliyle tutup çeker ve yeniden kazar.
    - Kristal alınana kadar dev eğik bekler. Süre ve kaybetme yoktur.
    - Kurallar `FKraterGiantWork` (`Crew.Giant`, kaydedilir, sürüm 19), devin hareketi `AKraterLid::MoveGiant`, kristal `AKraterGift`, malzeme `M_GiftCrystal`. Kristali veren el ayrı bir modeldir (`UKraterGiantHand`, `make_giant_hand.py`): robotun kendi eli tek parçadır, parmakları açılmaz.
-   - Kare süresi ölçülürken bilgisayarda başka bir oyun açıktı, sayılar yalnızca birbiriyle karşılaştırılabilir: dolu kampta ortanca, dev uzaktayken 17,9 ve 17,0 ms, eğikken 16,2 ve 16,2 ms. Bu ölçüm yeni elden öncedir, 5. adımda yinelenecek.
-5. İki oyunlu tur, bütün testler, kare süresi.
+   - Kare süresi, dolu kampta tek başına: ortanca dev uzaktayken 13,6 ms, eğikken 13,4 ms. Karelerin yüzde 99'u 28,4 ve 23,9 ms'nin altında.
+5. **Yapıldı (28 Aralık).** İki oyunlu tur, bütün testler, kare süresi.
+   - Ev sahibi aynayı tuttu, arkadaşı kristali aldı. İkisi de sahneyi aynı anda gördü.
+   - Turda bulunan hata düzeldi: oyunu birkaç saniye takılan arkadaş sahneyi 4 ile 9 saniye geç görüyordu. Paylaşılan saat artık hemen yerine gelir (`AKraterGameState::OnRep_ReplicatedWorldTimeSecondsDouble`).
 
 ## Riskler
 

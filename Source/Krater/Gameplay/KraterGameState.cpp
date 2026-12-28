@@ -33,6 +33,18 @@ void AKraterGameState::OnRep_ReplicatedHasBegunPlay()
 	Super::OnRep_ReplicatedHasBegunPlay();
 }
 
+void AKraterGameState::OnRep_ReplicatedWorldTimeSecondsDouble()
+{
+	/** So many seconds beside the host's clock a game does not get by the network alone: it stood still. */
+	constexpr double StoodStill = 1;
+	if (FMath::Abs(ReplicatedWorldTimeSecondsDouble - GetWorld()->GetTimeSeconds() - ServerWorldTimeSecondsDelta) > StoodStill)
+	{
+		SumServerWorldTimeSecondsDelta = ServerWorldTimeSecondsDelta = 0; // or the engine's mean of the last 25 seconds would show everything late for as long
+		NumServerWorldTimeSecondsDeltas = 0;
+	}
+	Super::OnRep_ReplicatedWorldTimeSecondsDouble();
+}
+
 void AKraterGameState::SeamlessTravelTransitionCheckpoint(bool bToTransitionMap)
 {
 	Super::SeamlessTravelTransitionCheckpoint(bToTransitionMap);

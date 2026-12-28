@@ -198,7 +198,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	TWeakObjectPtr<AKraterNest> HostNest;
 	TWeakObjectPtr<AKraterCatcher> HostCatcher;
 	double Farthest = 0;
-	double Until = 0;
+	double Until = 0, Clock = 0;
 	int32 Knots = 0;
 	/** What FGame::Look saw in the host's game, and what was different in a friend's when that was looked at last. */
 	TArray<double> Host;
@@ -1844,6 +1844,19 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			const FKraterSealWork& Own = Friend.Crew().Seal;
 			ASSERT_THAT(IsTrue(Own.State == FKraterSealWork::Lit && Own.GetOpening(Friend.Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) < 20));
 		});
+	}
+
+	TEST_METHOD(AGameThatStoodStillIsSoonOnTimeAgain)
+	{
+		ThenAllAreIn().UntilClient(TEXT("They have the host's clock"), 0, [this](FGame& Friend) { return Wait(Friend, 2); })
+		.ThenClient(TEXT("The friend's game stands still for a while"), 0, [this](FGame& Friend)
+		{
+			Friend.World->TimeSeconds -= 5;
+			Until = 0;
+		})
+		.UntilClient(0, [this](FGame& Friend) { return Wait(Friend, 1); })
+		.ThenServer([this](FGame& Game) { Clock = Game.Crew().GetServerWorldTimeSeconds(); })
+		.ThenClient(TEXT("What it shows is not late"), 0, [this](FGame& Friend) { ASSERT_THAT(IsNear(Clock, Friend.Crew().GetServerWorldTimeSeconds(), 0.5)); });
 	}
 
 	TEST_METHOD(TheFriendTakesTheGiantsCrystal)
