@@ -100,7 +100,7 @@ private:
 	void PlayMoon();
 	void PlayMoonGate();
 	void PlayMaze();
-	void PlayBall();
+	void PlayMoonDig();
 	void PlayCore();
 	void PlayFriends();
 	void PlayMenu();

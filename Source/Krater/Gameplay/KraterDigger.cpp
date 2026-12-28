@@ -16,6 +16,7 @@
 #include "KraterLaser.h"
 #include "KraterMaze.h"
 #include "KraterMoonGate.h"
+#include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
@@ -113,7 +114,8 @@ void AKraterDigger::BeginPlay()
 	Cave->DecayHFRatio = 0.55f;
 	Cave->ReflectionsDelay = 0.02f;
 	Cave->LateDelay = 0.03f;
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	Ground = AKraterGround::InCamp(*this);
+	Moon = AKraterMoonGround::Of(*this);
 	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
 	Bench = Cast<AKraterBench>(UGameplayStatics::GetActorOfClass(this, AKraterBench::StaticClass()));
 	Vendor = Cast<AKraterVendor>(UGameplayStatics::GetActorOfClass(this, AKraterVendor::StaticClass()));
@@ -566,7 +568,7 @@ void AKraterDigger::Embody()
 	{
 		if (FKraterMoonPlace::Holds(Place))
 		{
-			return FKraterMoonPlace::Radius * 100;
+			return Moon->GetHeight(Place) * 100;
 		}
 		const FVector At = Ground->ToField(Place);
 		return Ground->GetActorLocation().Z + 100 * Ground->GetField().TopAt(At.X, At.Y, At.Z + 0.6);
@@ -623,14 +625,15 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	if (HasAuthority())
 	{
 		Doing = Legs.Doing;
-		Crew().Deepest = FMath::Max(Crew().Deepest, GetDepth());
+		Crew().Deepest = FMath::Max(Crew().Deepest, IsOnMoon() ? 0 : GetDepth());
 	}
 
 	bCutting = bCutting && Cooldown > -Quiet;
 	FVector Hit;
-	if (bCutting && Ground->Aim(Camera->GetComponentLocation(), Sight.Vector(), GetDefault<UKraterTuning>()->Reach, Hit)) // a beam follows the eye between two bites
+	const AKraterGround& Here = *GetGroundHere();
+	if (bCutting && Here.Aim(Camera->GetComponentLocation(), Sight.Vector(), GetDefault<UKraterTuning>()->Reach, Hit)) // a beam follows the eye between two bites
 	{
-		CutAt = Ground->GetActorTransform().TransformPosition(Hit * 100);
+		CutAt = Here.GetActorTransform().TransformPosition(Hit * 100);
 	}
 	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool], !bOwn);
 	Tool->Work({ 1 - FMath::Max(0.f, Cooldown) / StrokeTime, bCutting, Legs.Does(EKraterDoing::Digs), bBounced, Hardness, CutAt, CutColour }, DeltaSeconds);
@@ -685,9 +688,12 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 		BoughtTime -= DeltaSeconds;
 		BoughtMachine = BoughtTime > 0 && !Builder->IsBuilding() ? BoughtMachine : INDEX_NONE;
 	}
-	if (IsInMaze() || IsCarrying())
+	if (IsInMaze() || IsCarrying() || IsOnMoon())
 	{
 		Builder->PutAway();
+	}
+	if (IsInMaze() || IsCarrying())
+	{
 		SetDigging(false);
 	}
 	const bool bHadAny = Builder->IsBuilding(), bHadMole = Builder->GetGuided() != nullptr, bHadGear = Builder->GetGear() != INDEX_NONE, bHadBore = Builder->GetMoved() != nullptr;
@@ -865,7 +871,8 @@ void AKraterDigger::Sound(float DeltaSeconds)
 		}
 	}
 
-	const FKraterAir Air = bMaze ? FKraterAir{ 0, 0, 0.35f } : FKraterAir::At(Shop == EKraterShop::Front ? 0 : GetDepth());
+	FKraterAir Air = bMaze ? FKraterAir{ 0, 0, 0.35f } : FKraterAir::At(Shop == EKraterShop::Front ? 0 : GetDepth());
+	Air.Wind *= !IsOnMoon();
 	const float Light = Crew().GetDay().Light;
 	Ears->Run(EKraterSound::Wind, Air.Wind * FMath::Lerp(0.45f, 1.f, Light)); // the air is still at night
 	Ears->Run(EKraterSound::Night, Air.Wind * (1 - Light));
@@ -945,12 +952,14 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
 	FVector Hit;
 	bCutting = false;
-	if (!Ground || Fuel.IsOut() || IsCarrying() || !Ground->Aim(Eye, Way, Tune.Reach, Hit))
+	AKraterGround* Here = GetGroundHere();
+	if (!Here || Fuel.IsOut() || IsCarrying() || !Here->Aim(Eye, Way, Tune.Reach, Hit))
 	{
 		return false;
 	}
 	Cooldown = StrokeTime = GetStrokeTime();
-	const double Room = GetBagCap() - Bag.Kg;
+	const bool bMoon = Here != Ground; // its ground turns into light and is not carried away
+	const double Room = bMoon ? UE_BIG_NUMBER : GetBagCap() - Bag.Kg;
 	if (Room <= 0.5)
 	{
 		Say(TEXT("Çanta dolu: fırına boşalt"), true);
@@ -961,20 +970,24 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	Cut.Radius = bSuper ? Tune.CheatToolRadius : Crew().Give(EKraterUpgrade::Tool);
 	Cut.Center = Hit + Way * Cut.Radius * Tune.BiteSink;
 	Cut.MaxLayer = bSuper ? int32(EKraterLayer::VoidGlass) : FKraterUpgrades::Breaks(Level, Tune);
-	const FVector Out = Ground->GetSlope(Hit); // before the bite changes it
-	const FKraterBiteResult Result = HasAuthority() ? Ground->Dig(Cut) : Ground->GetField().Try(Cut);
+	const FVector Out = Here->GetSlope(Hit); // before the bite changes it
+	const FKraterBiteResult Result = HasAuthority() ? Here->Dig(Cut) : Here->GetField().Try(Cut);
 	const bool bNothing = Result.Volume < 0.03 && Result.Crystals.IsEmpty();
-	const FKraterBlow New = { Ground->GetActorTransform().TransformPosition(Hit * 100), bNothing, bNothing && Result.BlockedLayer != INDEX_NONE, uint8(Blow.Count + 1) };
+	const FKraterBlow New = { Here->GetActorTransform().TransformPosition(Hit * 100), bNothing, bNothing && Result.BlockedLayer != INDEX_NONE, uint8(Blow.Count + 1) };
 	Show(New);
 	if (HasAuthority())
 	{
 		Blow = New;
 	}
 	const float Amount = FMath::Min(1.0, Result.Volume * 5) * FMath::Clamp(StrokeTime / 0.4f, 0.35f, 1.f); // a fast tool throws out less with each bite
-	Ground->GetDust()->Spray.Burst(CutAt, (Out - Way * 0.5).GetSafeNormal(), CutColour, HasAuthority() ? Amount : Amount / 2); // in a friend's game the other half comes when the ground opens
+	Here->GetDust()->Spray.Burst(CutAt, (Out - Way * 0.5).GetSafeNormal(), CutColour, HasAuthority() ? Amount : Amount / 2, Here->GetPull(Hit)); // in a friend's game the other half comes when the ground opens
 	if (bNothing)
 	{
-		if (Result.BlockedLayer == EKraterLayer::Bedrock)
+		if (bMoon)
+		{
+			Say(Result.BlockedLayer == EKraterLayer::Bedrock ? TEXT("Ayın kalbi: kabuğu kırılmıyor") : TEXT("Halkanın altı kazılmaz"), true);
+		}
+		else if (Result.BlockedLayer == EKraterLayer::Bedrock)
 		{
 			Say(TEXT("Ana kaya: daha derine inilmez"), true);
 		}
@@ -988,14 +1001,14 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 			Say(TEXT("Kazı alanının dışı"), true);
 		}
 	}
-	if (HasAuthority())
+	if (HasAuthority() && !bMoon)
 	{
 		Bag.Pack(Result.Load, !Result.Crystals.IsEmpty(), Room);
 	}
 	if (!Result.Crystals.IsEmpty() && Result.Crystals.Last() != LastCrystal) // a friend's game finds it again until the host's has dug it out
 	{
 		LastCrystal = Result.Crystals.Last();
-		const int32 Kind = Ground->GetField().GetCrystals()[LastCrystal].Kind;
+		const int32 Kind = Here->GetField().GetCrystals()[LastCrystal].Kind;
 		Say(KraterCrystalNames[Kind], false);
 		constexpr float Notes[] = { 0, 2, 4, 7, 9 }; // the dearer the higher
 		Ears->Play(EKraterSound::Crystal, 1, FMath::Pow(2.f, Notes[Kind] / 12));
@@ -1006,7 +1019,8 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 void AKraterDigger::Show(const FKraterBlow& New)
 {
 	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
-	const int32 Layer = Ground->GetField().LayerAt(Ground->ToField(New.Place));
+	const AKraterGround& Here = *GetGroundHere();
+	const int32 Layer = Here.GetField().LayerAt(Here.ToField(New.Place));
 	Cooldown = StrokeTime = GetStrokeTime();
 	bCutting = true;
 	bBounced = New.bBounced;
@@ -1865,6 +1879,11 @@ void AKraterDigger::Tap()
 	Ears->PlayFlat(EKraterSound::Click, 0.6f, 1.25f);
 }
 
+AKraterGround* AKraterDigger::GetGroundHere() const
+{
+	return IsOnMoon() && Moon && Moon->GetField().IsMade() ? Moon.Get() : Ground.Get();
+}
+
 FVector AKraterDigger::GetFeet() const
 {
 	return Ground->ToField(GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
@@ -1872,10 +1891,12 @@ FVector AKraterDigger::GetFeet() const
 
 float AKraterDigger::GetDepth() const
 {
-	return Ground ? FMath::Max(0.0, -GetFeet().Z) : 0;
+	const FVector Feet = GetActorLocation() - GetActorUpVector() * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	return IsOnMoon() ? FMath::Max(0.0, FKraterMoonPlace::Radius - FVector::Dist(Feet, FKraterMoonPlace::GetMiddle()) / 100) : Ground ? FMath::Max(0.0, -GetFeet().Z) : 0;
 }
 
 int32 AKraterDigger::GetLayer() const
 {
-	return Ground ? Ground->GetField().LayerAt(Ground->ToField(GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 20))) : 0;
+	const AKraterGround* Here = GetGroundHere();
+	return Here ? Here->GetField().LayerAt(Here->ToField(GetActorLocation() - GetActorUpVector() * (GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 20))) : 0;
 }

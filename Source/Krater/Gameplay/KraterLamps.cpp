@@ -22,7 +22,7 @@ void AKraterLamps::BeginPlay()
 {
 	Super::BeginPlay();
 	Glow = UKraterShapes::Paint(this, FColor::FromHex("ffd9a0"), 6, 0.5f);
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	Ground = AKraterGround::InCamp(*this);
 	Fallen = GetWorld()->GetGameStateChecked<AKraterGameState>()->Gear.Fallen;
 	if (Ground)
 	{

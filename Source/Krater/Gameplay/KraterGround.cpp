@@ -1,6 +1,7 @@
 #include "KraterGround.h"
 #include "KraterDust.h"
 #include "KraterLumps.h"
+#include "KraterMoonPlace.h"
 #include "KraterShapes.h"
 #include "KraterTuning.h"
 #include "Krater.h"
@@ -8,6 +9,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "TextureResource.h"
@@ -19,6 +21,7 @@ namespace
 
 	/** The colours of each layer and of the bands in it. */
 	struct FPaint { FLinearColor Base, Band; double Frequency, Sharpness; };
+	constexpr int32 WallPaint = 7;
 	const FPaint Paints[] = {
 		{ { .47f, .085f, .042f }, { .62f, .155f, .068f }, 2.3, .35 }, // dust
 		{ { .66f, .33f, .055f }, { .86f, .50f, .13f }, 1.9, .2 },     // clay
@@ -78,24 +81,6 @@ namespace
 		}
 		Texture->UpdateResource();
 		return Texture;
-	}
-
-	/** The strata: coloured bands by height, the brief's signature look, painted into a tall texture. */
-	UTexture2D* PaintLayers()
-	{
-		constexpr int32 Width = 64, Tall = 4096;
-		FRandomStream Random(1);
-		TArray<FLinearColor> Texels;
-		Texels.SetNumUninitialized(Width * Tall);
-		for (int32 Y = 0; Y < Tall; Y++)
-		{
-			const FLinearColor Row = AKraterGround::GetStrata(FMath::Lerp(FKraterField::PaintTop, FKraterField::PaintBottom, (Y + 0.5) / Tall)) * Random.FRandRange(0.96f, 1.04f);
-			for (int32 X = 0; X < Width; X++)
-			{
-				Texels[Y * Width + X] = Row;
-			}
-		}
-		return MakeTexture(MoveTemp(Texels), Width, Tall, true);
 	}
 
 	/** The soil's grain: lumps and grit in five sizes, as a repeating texture of slopes. */
@@ -191,6 +176,39 @@ namespace
 	}
 }
 
+/** The strata: coloured bands by height, the brief's signature look, painted into a tall texture. Those of a ball lie round its middle. */
+UTexture2D* AKraterGround::PaintLayers() const
+{
+	constexpr int32 Width = 64, Tall = 4096;
+	FRandomStream Random(1);
+	TArray<FLinearColor> Texels;
+	Texels.SetNumUninitialized(Width * Tall);
+	for (int32 Y = 0; Y < Tall; Y++)
+	{
+		const double Share = (Y + 0.5) / Tall, Far = Share * FKraterField::BallPaint;
+		const FLinearColor Colour = !Field.IsBall() ? GetStrata(FMath::Lerp(FKraterField::PaintTop, FKraterField::PaintBottom, Share))
+			: GetStrata(Far < FKraterField::Heart ? int32(EKraterLayer::Bedrock) : Field.ShellAt(Far), Far, Far > FKraterField::Ball - 1.2 ? 0.25 : 1);
+		const FLinearColor Row = Colour * Random.FRandRange(0.96f, 1.04f);
+		for (int32 X = 0; X < Width; X++)
+		{
+			Texels[Y * Width + X] = Row;
+		}
+	}
+	return MakeTexture(MoveTemp(Texels), Width, Tall, true);
+}
+
+AKraterGround* AKraterGround::InCamp(const UObject& Context)
+{
+	for (TActorIterator<AKraterGround> It(Context.GetWorld()); It; ++It)
+	{
+		if (!It->bOnMoon)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
 AKraterGround::AKraterGround()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -209,7 +227,7 @@ AKraterGround::AKraterGround()
 void AKraterGround::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
-	if (Field.GetDensity().IsEmpty()) // or a save was put back already
+	if (!Field.IsMade() && !bOnMoon) // or a save was put back already
 	{
 		Field.Reset(*GetDefault<UKraterTuning>());
 	}
@@ -218,8 +236,42 @@ void AKraterGround::PostInitializeComponents()
 void AKraterGround::BeginPlay()
 {
 	Super::BeginPlay();
+	if (Field.IsMade())
+	{
+		Renew();
+	}
+}
+
+void AKraterGround::Renew(bool bSlowly)
+{
+	if (!HasActorBegunPlay() && !IsActorBeginningPlay())
+	{
+		return; // that draws it
+	}
 	const double Start = FPlatformTime::Seconds();
-	UTexture2D* const Bands = PaintLayers(), * const Grain = PaintGrain(), * const Grit = PaintGrit();
+	if (bReady) // it is drawn already, as another ground
+	{
+		for (const TPair<int32, TObjectPtr<UStaticMeshComponent>>& Crystal : CrystalsShown)
+		{
+			Crystal.Value->DestroyComponent();
+		}
+		CrystalsShown.Reset();
+		if (Field.IsBall()) // whose layers may be others
+		{
+			CastChecked<UMaterialInstanceDynamic>(GroundMaterial)->SetTextureParameterValue(TEXT("Layers"), PaintLayers());
+		}
+		Redraw(true);
+		ShowCrystals(FBox(FVector(-FKraterField::Half), FVector(FKraterField::Half)));
+		return;
+	}
+	UTexture2D* const Bands = PaintLayers();
+	UTexture* Grain = nullptr, * Grit = nullptr;
+	const AKraterGround* Pit = bOnMoon ? InCamp(*this) : nullptr;
+	if (!Pit || !Pit->GroundMaterial || !Pit->GroundMaterial->GetTextureParameterValue(TEXT("Grain"), Grain) || !Pit->GroundMaterial->GetTextureParameterValue(TEXT("Grit"), Grit))
+	{
+		Grain = PaintGrain();
+		Grit = PaintGrit();
+	}
 	const auto Paint = [&](UMaterialInterface* Base)
 	{
 		Base->EnsureIsComplete(); // or the editor would draw a grey crater, while it still readies the shaders
@@ -234,8 +286,15 @@ void AKraterGround::BeginPlay()
 	GroundMaterial = Paint(BaseMaterial);
 
 	Meshes.SetNum(FKraterField::NumChunks);
-	Redraw();
-	BuildCrater(Paint(MountainMaterial));
+	bReady = bSlowly;
+	if (!bSlowly)
+	{
+		Redraw();
+	}
+	if (!Field.IsBall())
+	{
+		BuildCrater(Paint(MountainMaterial));
+	}
 	CrystalMesh = UKraterShapes::MakeCrystal(this);
 	for (const TCHAR* Colour : CrystalColours)
 	{
@@ -250,21 +309,20 @@ bool AKraterGround::Restore(const TArray<uint8>& Packed, TConstArrayView<FKrater
 {
 	Field.Reset(*GetDefault<UKraterTuning>());
 	Restored++;
-	const bool bWhole = Field.Unpack(Packed);
+	const bool bWhole = Field.Unpack(Packed) && Field.IsBall() == bOnMoon;
+	if (!bWhole && bOnMoon)
+	{
+		Field = FKraterField();
+		return false;
+	}
 	for (int32 N = 0; bWhole && N < Since.Num(); N++)
 	{
-		Field.Follow(Since[N]);
-	}
-	if (bReady) // it is drawn already, as another ground
-	{
-		for (const TPair<int32, TObjectPtr<UStaticMeshComponent>>& Crystal : CrystalsShown)
+		if (Since[N].bOnMoon == bOnMoon)
 		{
-			Crystal.Value->DestroyComponent();
+			Field.Follow(Since[N]);
 		}
-		CrystalsShown.Reset();
-		Redraw(true);
-		ShowCrystals(FBox(FVector(-FKraterField::Half), FVector(FKraterField::Half)));
 	}
+	Renew();
 	return bWhole;
 }
 
@@ -275,7 +333,7 @@ FKraterBiteResult AKraterGround::Dig(const FKraterBite& Bite, bool bSolidAtOnce)
 	ShowCrystals(Result);
 	if (Result.Changed.IsValid || !Result.Crystals.IsEmpty())
 	{
-		OnChanged.Broadcast({ Bite });
+		OnChanged.Broadcast({ Bite, false, bOnMoon });
 	}
 	return Result;
 }
@@ -285,12 +343,16 @@ void AKraterGround::Follow(TConstArrayView<FKraterChange> Changes)
 	TArray<FKraterBiteResult> Results;
 	for (const FKraterChange& Change : Changes)
 	{
+		if (Change.bOnMoon != bOnMoon || !Field.IsMade())
+		{
+			continue;
+		}
 		const FVector& Place = Change.Where.Center;
 		const FVector Out = GetSlope(Place); // before the bite changes it
 		const FKraterBiteResult& Result = Results.Add_GetRef(Field.Follow(Change));
 		if (Result.Volume > 0.03)
 		{
-			Dust->Spray.Burst(GetActorTransform().TransformPosition(Place * 100), Out, GetColour(Place), 0.5 * FMath::Min(1.0, Result.Volume * 5));
+			Dust->Spray.Burst(GetActorTransform().TransformPosition(Place * 100), Out, GetColour(Place), 0.5 * FMath::Min(1.0, Result.Volume * 5), GetPull(Place));
 		}
 	}
 	Redraw();
@@ -320,7 +382,7 @@ void AKraterGround::Loosen(const FKraterBite& Where)
 {
 	Field.Follow({ Where, true });
 	Redraw();
-	OnChanged.Broadcast({ Where, true });
+	OnChanged.Broadcast({ Where, true, bOnMoon });
 }
 
 FLinearColor AKraterGround::GetCrystalColour(int32 Kind)
@@ -366,6 +428,12 @@ FLinearColor AKraterGround::GetColour(const FVector& Place) const
 	return GetPaint(Field.LayerAt(Place));
 }
 
+FVector AKraterGround::GetPull(const FVector& Place) const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	return bOnMoon ? FKraterMoonPlace::Up(GetActorLocation() + Place * 100) * FKraterSpray::Falls * Tune.MoonGravity / Tune.Gravity : FVector(0, 0, FKraterSpray::Falls);
+}
+
 FLinearColor AKraterGround::GetPaint(int32 Layer)
 {
 	return Paints[Layer].Base;
@@ -373,9 +441,8 @@ FLinearColor AKraterGround::GetPaint(int32 Layer)
 
 FLinearColor AKraterGround::GetStrata(double Height)
 {
-	constexpr int32 Walls = 7;
 	const TArray<float>& Depths = GetDefault<UKraterTuning>()->LayerDepth;
-	int32 Layer = Height > 3 ? Walls : EKraterLayer::Dust;
+	int32 Layer = Height > 3 ? WallPaint : EKraterLayer::Dust;
 	for (int32 N = 0; N < Depths.Num() && Height < -Depths[N]; N++)
 	{
 		Layer = N + 1;
@@ -384,14 +451,15 @@ FLinearColor AKraterGround::GetStrata(double Height)
 	{
 		Layer = EKraterLayer::Bedrock;
 	}
+	return GetStrata(Layer, Height, Height > -1.6 && Height < 3 ? 0.25 : 1); // the open floor stays calm: flat ground would show the bands as wood grain
+}
+
+FLinearColor AKraterGround::GetStrata(int32 Layer, double Height, double Calm)
+{
 	const FPaint& Paint = Paints[Layer];
 	const double Turn = Height * Paint.Frequency * 0.5, Band = FMath::Floor(Turn), Within = Turn - Band;
 	const double Chance = FMath::Frac(FMath::Abs(FMath::Sin(Band * 12.9898 + Layer * 78.233) * 43758.5453)); // each band its own strength
-	double Strength = FMath::SmoothStep(0.0, Paint.Sharpness, Within) * (1 - FMath::SmoothStep(1 - Paint.Sharpness, 1.0, Within)) * (Chance > 0.3 ? 0.75 : 0.15);
-	if (Height > -1.6 && Height < 3)
-	{
-		Strength *= 0.25; // the open floor stays calm: flat ground would show the bands as wood grain
-	}
+	const double Strength = FMath::SmoothStep(0.0, Paint.Sharpness, Within) * (1 - FMath::SmoothStep(1 - Paint.Sharpness, 1.0, Within)) * (Chance > 0.3 ? 0.75 : 0.15) * Calm;
 	return FMath::Lerp(Paint.Base, Paint.Band, float(Strength));
 }
 
@@ -444,9 +512,9 @@ void AKraterGround::Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh&
 	Mesh->CreateMeshSection(0, Laid.Vertices, Laid.Triangles, Laid.Normals, Laid.UVs, Grain, {}, {}, Looseness, Tangents, true);
 }
 
-void AKraterGround::Redraw(bool bSolidAtOnce)
+void AKraterGround::Redraw(bool bSolidAtOnce, int32 Most)
 {
-	const TArray<int32> Chunks = Field.TakeDirty();
+	const TArray<int32> Chunks = Field.TakeDirty(Most);
 	if (Chunks.IsEmpty())
 	{
 		return;

@@ -11,6 +11,8 @@ class UStaticMesh;
 /** Everything one place throws into the air: bits that fall, and puffs that drift and wear away. In world centimetres and seconds. */
 struct FKraterSpray
 {
+	/** How fast bits fall in the crater: away from up, and so below zero. */
+	static constexpr double Falls = -1100;
 	static constexpr int32 MostBits = 170, MostPuffs = 128;
 
 	struct FBit
@@ -20,6 +22,8 @@ struct FKraterSpray
 		FLinearColor Colour;
 		/** How big it is, and how long until it has shrunk to nothing. */
 		float Size, Left;
+		/** How it is pulled down, in centimetres and seconds. */
+		FVector Pull;
 	};
 	struct FPuff
 	{
@@ -39,7 +43,7 @@ struct FKraterSpray
 	TFunction<void(FPuff&)> Path;
 
 	/** What a bite throws out of the ground. Away is a unit vector out of it, Amount from 0 for a few chips to 1. */
-	void Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount);
+	void Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount, const FVector& Pull = FVector(0, 0, Falls));
 	/** Adds a puff, if there is room for one more. */
 	void Add(const FPuff& Puff);
 	/** Moves everything on. Bits that come down on something solid stop there and shrink away: nothing is left lying about. */

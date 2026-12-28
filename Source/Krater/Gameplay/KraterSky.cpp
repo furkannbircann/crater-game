@@ -1,6 +1,7 @@
 #include "KraterSky.h"
 #include "KraterGameState.h"
 #include "KraterMazeShape.h"
+#include "KraterMoonPlace.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -108,7 +109,7 @@ void AKraterSky::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0);
-	const bool bAway = Eyes && FKraterMazeShape::Holds(Eyes->GetCameraLocation()); // the star labyrinth has a sky of its own, and there is only one sun, air and haze for the whole world
+	const bool bAway = Eyes && (FKraterMazeShape::Holds(Eyes->GetCameraLocation()) || FKraterMoonPlace::Holds(Eyes->GetCameraLocation())); // the star labyrinth and the moon have a sky of their own, and there is only one sun, air and haze for the whole world
 	if (RootComponent->GetVisibleFlag() == bAway)
 	{
 		RootComponent->SetVisibility(!bAway, true);

@@ -15,7 +15,7 @@
 #include "KraterMaze.h"
 #include "KraterMoon.h"
 #include "KraterMoonGate.h"
-#include "KraterMoonTrial.h"
+#include "KraterMoonGround.h"
 #include "KraterScene.h"
 #include "KraterSky.h"
 #include "KraterStation.h"
@@ -65,7 +65,7 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterMaze>();
 	World.SpawnActor<AKraterCore>();
 	World.SpawnActor<AKraterMoonGate>();
-	World.SpawnActor<AKraterMoonTrial>();
+	World.SpawnActor<AKraterMoonGround>();
 	if (World.GetNetMode() != NM_Client) // the dig belongs to the host
 	{
 		World.SpawnActor<AKraterKeeper>()->Open(*Ground);

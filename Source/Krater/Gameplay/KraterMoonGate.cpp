@@ -7,6 +7,7 @@
 #include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterMoon.h"
+#include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
 #include "KraterNest.h"
 #include "KraterShapes.h"
@@ -197,6 +198,7 @@ void AKraterMoonGate::Tick(float DeltaSeconds)
 		Wake(DeltaSeconds);
 		Watch();
 	}
+	MakeMoon();
 	const double Now = Crew().GetServerWorldTimeSeconds();
 	const float Rise = Crew().Ring.GetRise(Now, *GetDefault<UKraterTuning>());
 	if (Rise != LastRise || Rise > 0)
@@ -222,6 +224,29 @@ void AKraterMoonGate::Wake(float DeltaSeconds)
 	{
 		Of.Ring.Rise(Of.GetServerWorldTimeSeconds());
 		Of.ForceNetUpdate();
+	}
+}
+
+void AKraterMoonGate::MakeMoon()
+{
+	FKraterMoonGateWork& Ring = Crew().Ring;
+	AKraterMoonGround* Moon = Ring.State == FKraterMoonGateWork::Away ? nullptr : AKraterMoonGround::Of(*this);
+	if (!Moon || Moon->GetField().IsMade())
+	{
+		return;
+	}
+	if (GetNetMode() != NM_Client && Ring.Bands.IsEmpty())
+	{
+		Ring.Bands = Crew().Moon.Bands;
+		if (Ring.Bands.IsEmpty()) // nothing was ever sold
+		{
+			Ring.Bands.AddDefaulted_GetRef().Kg = 1;
+		}
+		Crew().ForceNetUpdate();
+	}
+	if (!Ring.Bands.IsEmpty())
+	{
+		Moon->Make(Ring.Bands);
 	}
 }
 

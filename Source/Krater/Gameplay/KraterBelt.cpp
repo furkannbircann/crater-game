@@ -82,7 +82,7 @@ AKraterBelt::AKraterBelt()
 void AKraterBelt::BeginPlay()
 {
 	Super::BeginPlay();
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	Ground = AKraterGround::InCamp(*this);
 	Furnace = Cast<AKraterFurnace>(UGameplayStatics::GetActorOfClass(this, AKraterFurnace::StaticClass()));
 }
 

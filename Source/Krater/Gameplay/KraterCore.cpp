@@ -120,7 +120,7 @@ AKraterCore::AKraterCore()
 void AKraterCore::BeginPlay()
 {
 	Super::BeginPlay();
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	Ground = AKraterGround::InCamp(*this);
 	UMaterialInterface* Light = UKraterShapes::Paint(this, FColor::FromHex("ffb95e"), 5, 0.4f);
 	for (UStaticMeshComponent* Part : { Bowl.Get(), Lid.Get(), Stand.Get() })
 	{

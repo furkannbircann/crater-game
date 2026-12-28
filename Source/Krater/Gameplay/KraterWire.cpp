@@ -3,6 +3,7 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterGuest.h"
+#include "KraterMoonGround.h"
 #include "KraterParty.h"
 #include "KraterPitGameMode.h"
 #include "KraterTuning.h"
@@ -12,7 +13,8 @@
 #include "Engine/NetConnection.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
 
 namespace
 {
@@ -33,7 +35,8 @@ UKraterWire::UKraterWire()
 void UKraterWire::BeginPlay()
 {
 	Super::BeginPlay();
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	Ground = AKraterGround::InCamp(*this);
+	Moon = AKraterMoonGround::Of(*this);
 	if (IsNetMode(NM_Client))
 	{
 		SetComponentTickEnabled(true);
@@ -71,10 +74,19 @@ void UKraterWire::ServerAsk_Implementation()
 	}
 	if (!Ground->OnChanged.IsBoundToObject(this))
 	{
-		Ground->OnChanged.AddWeakLambda(this, [this](const FKraterChange& Change) { Queue.Add(Change); });
+		for (AKraterGround* Each : TArray<AKraterGround*>({ Ground, Moon }))
+		{
+			Each->OnChanged.AddWeakLambda(this, [this](const FKraterChange& Change) { Queue.Add(Change); });
+		}
 	}
 	Queue.Reset();
-	Packing = UE::Tasks::Launch(UE_SOURCE_LOCATION, [Field = Ground->GetField()] { return Field.Pack(); });
+	Packing = UE::Tasks::Launch(UE_SOURCE_LOCATION, [Field = Ground->GetField(), Above = Moon->GetField()]
+	{
+		TArray<uint8> Pit = Field.Pack(), Ball = Above.IsMade() ? Above.Pack() : TArray<uint8>(), Both;
+		FMemoryWriter Out(Both);
+		Out << Pit << Ball;
+		return Both;
+	});
 	SetComponentTickEnabled(true);
 }
 
@@ -127,7 +139,8 @@ void UKraterWire::Send(float DeltaSeconds)
 	if (bReady && CheckIn <= 0 && Packed.IsEmpty() && Queue.IsEmpty() && IsFree())
 	{
 		CheckIn = Tune.GroundCheckSeconds;
-		ClientCheck(Ground->GetField().Hash());
+		const bool bOpen = GetWorld()->GetGameStateChecked<AKraterGameState>()->Ring.State == FKraterMoonGateWork::Lit;
+		ClientCheck(Ground->GetField().Hash(), bOpen ? Moon->GetField().Hash() : 0);
 	}
 }
 
@@ -189,7 +202,10 @@ void UKraterWire::ClientPiece_Implementation(int32 InTotal, const TArray<uint8>&
 	{
 		return;
 	}
-	const bool bWhole = Ground->Restore(Coming, Since);
+	TArray<uint8> Pit, Ball;
+	FMemoryReader In(Coming);
+	In << Pit << Ball;
+	const bool bWhole = !In.IsError() && Ground->Restore(Pit, Since) && (Ball.IsEmpty() || Moon->Restore(Ball, Since));
 	UE_LOG(LogKrater, Display, TEXT("The host's ground: %d bytes in %.1f s, %d changes since then, number %016llx"), Total, FPlatformTime::Seconds() - AskedAt, Since.Num(), Ground->GetField().Hash());
 	Coming.Empty();
 	Since.Empty();
@@ -224,22 +240,23 @@ void UKraterWire::Follow()
 	if (!Told.IsEmpty())
 	{
 		Ground->Follow(Told);
+		Moon->Follow(Told);
 		Told.Reset();
 	}
 }
 
-void UKraterWire::ClientCheck_Implementation(uint64 Hash)
+void UKraterWire::ClientCheck_Implementation(uint64 Hash, uint64 MoonHash)
 {
 	if (!Ground)
 	{
 		return;
 	}
 	Follow();
-	const uint64 Own = Ground->GetField().Hash();
-	UE_LOG(LogKrater, Verbose, TEXT("The host's number is %016llx, and this ground has %016llx"), Hash, Own);
-	if (Own != Hash && !bAsked)
+	const uint64 Own = Ground->GetField().Hash(), OwnMoon = MoonHash ? Moon->GetField().Hash() : 0;
+	UE_LOG(LogKrater, Verbose, TEXT("The host's numbers are %016llx and %016llx, and this ground has %016llx and %016llx"), Hash, MoonHash, Own, OwnMoon);
+	if ((Own != Hash || OwnMoon != MoonHash) && !bAsked)
 	{
-		UE_LOG(LogKrater, Warning, TEXT("This ground is not the host's: number %016llx and not %016llx. Asking for it again"), Own, Hash);
+		UE_LOG(LogKrater, Warning, TEXT("This ground is not the host's: numbers %016llx %016llx and not %016llx %016llx. Asking for it again"), Own, OwnMoon, Hash, MoonHash);
 		Ask();
 	}
 }

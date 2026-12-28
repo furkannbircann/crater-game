@@ -61,7 +61,7 @@ namespace KraterTest
 	};
 
 	inline AKraterGameState& CrewOf(const UWorld& World) { return *World.GetGameStateChecked<AKraterGameState>(); }
-	inline AKraterGround& GroundOf(const UWorld& World) { return *CastChecked<AKraterGround>(UGameplayStatics::GetActorOfClass(&World, AKraterGround::StaticClass())); }
+	inline AKraterGround& GroundOf(const UWorld& World) { return *AKraterGround::InCamp(World); }
 
 	template <typename T, typename P>
 	T* Build(TArray<TObjectPtr<T>>& Among, UWorld& World, const P& Place)

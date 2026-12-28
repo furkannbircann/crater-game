@@ -25,6 +25,7 @@ class AKraterLaser;
 class AKraterMachine;
 class AKraterMaze;
 class AKraterMoonGate;
+class AKraterMoonGround;
 class AKraterMole;
 class AKraterNest;
 class AKraterRig;
@@ -215,7 +216,7 @@ public:
 	void SetDesign(int32 NewDesign) { Design = NewDesign; }
 	int32 GetDesign() const { return Design; }
 
-	/** Metres under the crater floor, and the layer the feet stand in. */
+	/** Metres under the crater floor or the untouched ground of the moon, and the layer the feet stand in. */
 	float GetDepth() const;
 	int32 GetLayer() const;
 	const FKraterLoad& GetBag() const { return Bag; }
@@ -324,6 +325,8 @@ public:
 	const FString& GetNotice() const { return Notice; }
 	bool IsNoticeBad() const { return bNoticeBad; }
 	AKraterGround* GetGround() const { return Ground; }
+	/** The one that this player digs in where they are: that of the pit or of the moon. */
+	AKraterGround* GetGroundHere() const;
 	/** How loud the whole game is, from 0 to 1, and whether it is silent for now. */
 	void SetVolume(float NewVolume, bool bSilent);
 	const FKraterOptions& GetOptions() const { return Options; }
@@ -422,6 +425,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterMoonGround> Moon;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterFurnace> Furnace;
 	UPROPERTY(Transient)

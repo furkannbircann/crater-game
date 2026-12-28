@@ -25,7 +25,10 @@ class AKraterGround : public AActor
 public:
 	AKraterGround();
 
-	/** Puts back the ground of a save, or that of the host's game with what was done to it since it was packed. False when that ground cannot be used. It is untouched then. */
+	/** The ground of the pit, and not that of the moon. */
+	static AKraterGround* InCamp(const UObject& Context);
+
+	/** Puts back the ground of a save, or that of the host's game with what was done to it since it was packed: what was done to the other ground is left out, here and in Follow. False when that ground cannot be used. It is untouched then. */
 	bool Restore(const TArray<uint8>& Packed, TConstArrayView<FKraterChange> Since = {});
 	/** Does what was done in the host's game, and lets the dust of that fly. */
 	void Follow(TConstArrayView<FKraterChange> Changes);
@@ -51,10 +54,14 @@ public:
 	/** The colour of the ground, and the way straight out of it, at a place in the field's metres. */
 	FLinearColor GetColour(const FVector& Place) const;
 	FVector GetSlope(const FVector& Place) const { return Field.Slope(Place); }
+	/** How what flies up at such a place is pulled down again, in centimetres and seconds. */
+	FVector GetPull(const FVector& Place) const;
 	/** The colour of a layer. */
 	static FLinearColor GetPaint(int32 Layer);
 	/** The colour of the ground with its bands, at a height in metres from the crater floor. */
 	static FLinearColor GetStrata(double Height);
+	/** The same for one layer, wherever that lies. Calm says how weak its bands are, up to 1. */
+	static FLinearColor GetStrata(int32 Layer, double Height, double Calm);
 	/** What the ground is made of. */
 	UMaterialInterface* GetMaterial() const { return GroundMaterial; }
 	/** How often this ground has been put back from a save or from the host's game. */
@@ -73,9 +80,18 @@ public:
 protected:
 	virtual void PostInitializeComponents() override;
 	virtual void BeginPlay() override;
+	/** Draws the ground as it is now, as if it had never been drawn. Slowly, when nobody is near it yet: then Redraw has to be called until nothing is left. */
+	void Renew(bool bSlowly = false);
+	/** Draws the chunks that have changed, or so many of them. */
+	void Redraw(bool bSolidAtOnce = false, int32 Most = MAX_int32);
+
+	FKraterField Field;
+	/** Whether it is the moon's, which is only made later. */
+	bool bOnMoon = false;
 
 private:
-	void Redraw(bool bSolidAtOnce = false);
+	/** The colours of all its layers, for the material. */
+	UTexture2D* PaintLayers() const;
 	void BuildCrater(UMaterialInterface* Paint);
 	/** Gives a mesh its surface, with the fine grain of the soil laid over it from its middle, in metres. That has to stay the same however the surface changes, or the grain would jump. */
 	void Show(UProceduralMeshComponent* Mesh, const FKraterChunkMesh& Surface, const FVector& Middle) const;
@@ -111,7 +127,6 @@ private:
 	UPROPERTY(Transient)
 	TMap<int32, TObjectPtr<UStaticMeshComponent>> CrystalsShown;
 
-	FKraterField Field;
 	bool bReady = false;
 	int32 Restored = 0;
 	int32 LastRedrawChunks = 0;

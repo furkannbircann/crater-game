@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "KraterLoad.h"
+#include "KraterMoonWork.h"
 #include "KraterField.generated.h"
 
 class UKraterTuning;
@@ -72,6 +73,18 @@ struct FKraterChange
 	/** Whether the ground there was broken up, and not taken away. */
 	UPROPERTY()
 	bool bLoosens = false;
+	/** Whether it was done to the ground of the moon. */
+	UPROPERTY()
+	bool bOnMoon = false;
+};
+
+/** One layer of a ball: what it is made of, and how far from the middle it ends, in metres. */
+struct FKraterShell
+{
+	uint8 Layer = 0;
+	double Top = 0;
+
+	friend FArchive& operator<<(FArchive& Ar, FKraterShell& Shell) { return Ar << Shell.Layer << Shell.Top; }
 };
 
 /** What a bite did. */
@@ -108,7 +121,8 @@ struct FKraterChunkMesh
  * The ground as a field of voxels in chunks: 48 x 48 m wide and 70 m deep.
  * Each voxel holds its distance to the surface in metres, above zero inside the ground.
  * Plain data and rules without an actor, so it can be tested and later run on a server.
- * Implements design/game-brief.md, Features: "Chunk'lı voxel zemin".
+ * It can also be a ball that hangs free in the same space, with its layers one round the other: the moon.
+ * Implements design/game-brief.md, Features: "Chunk'lı voxel zemin", and docs/superpowers/specs/2026-12-27-ending-design.md, scene 4.
  */
 class FKraterField
 {
@@ -132,8 +146,24 @@ public:
 	static constexpr double PaintTop = 32.0;
 	static constexpr double PaintBottom = -72.0;
 
+	/** The ball: how far its ground is from its middle, where that is, and the heart in there that no tool opens. */
+	static constexpr double Ball = 20;
+	static constexpr double BallMiddle = -34;
+	static constexpr double Heart = 3;
+	/** So far around its highest point nobody digs: the ring stands there. */
+	static constexpr double BallFoot = 3.5;
+	/** How far from its middle the ball's texture reaches. */
+	static constexpr double BallPaint = 22;
+
 	/** Fills the field with untouched ground and marks every chunk to be drawn. */
 	void Reset(const UKraterTuning& Tuning);
+	/** Fills it with an untouched ball. The first of these bands lies in the middle and the last one outside, each as big as its share. Every tool breaks all of it: it is loose ground that was dug before. */
+	void ResetBall(const UKraterTuning& Tuning, TConstArrayView<FKraterMoonBand> Bands);
+	bool IsBall() const { return !Shells.IsEmpty(); }
+	/** Whether there is any ground at all. The moon has none until it is made. */
+	bool IsMade() const { return !Density.IsEmpty(); }
+	/** The layer of a ball at this distance from its middle. */
+	int32 ShellAt(double Far) const;
 
 	/**
 	 * All of it in few bytes, as it goes into the save: only what differs from untouched ground takes any room. A friend who joins could be sent the same.
@@ -186,8 +216,8 @@ public:
 	/** The middle of a chunk, in metres. */
 	static FVector MiddleOf(int32 Chunk) { return PointAt(Chunk % ChunksXY * ChunkCells, Chunk / ChunksXY % ChunksXY * ChunkCells, Chunk / (ChunksXY * ChunksXY) * ChunkCells) + FVector(ChunkCells * Cell / 2); }
 
-	/** The chunks changed since the last call. */
-	TArray<int32> TakeDirty();
+	/** The chunks changed since the last call, or so many of them: the others wait for the next one. */
+	TArray<int32> TakeDirty(int32 Most = MAX_int32);
 
 	/** Height of the first ground below this height at a place, which is under the open sky without one. */
 	double TopAt(double X, double Y, double Below = 1) const;
@@ -222,7 +252,14 @@ private:
 	};
 
 	/** What the voxel at this place in the list holds while nobody has dug there. */
-	float Untouched(int32 At) const { return Heights[At % (NXY * NXY)] - (Bottom + At / (NXY * NXY) * Cell); }
+	float Untouched(int32 At) const { return IsBall() ? BallAt(PointAt(At % NXY, At / NXY % NXY, At / (NXY * NXY))) : Heights[At % (NXY * NXY)] - (Bottom + At / (NXY * NXY) * Cell); }
+	/** How deep a place lies in the untouched ball, in metres. */
+	double BallAt(const FVector& P) const;
+	void Learn(const UKraterTuning& Tuning);
+	/** Fills the voxels with what they hold untouched. */
+	void Fill();
+	/** Whether a tool that breaks this layer finds the ground at a place too hard. */
+	bool IsTooHard(const FVector& P, int32 MaxLayer) const { return IsBall() ? FVector::DistSquared(P, FVector(0, 0, BallMiddle)) < Heart * Heart : LayerTop(MaxLayer + 1, P.X, P.Y) > P.Z; }
 	void MarkAll();
 	/** How deep a voxel lies in ground this tool cannot cut, or past the claim's edge. Zero or less is free. */
 	double KeepAt(int32 I, int32 J, int32 K, int32 MaxLayer) const;
@@ -242,8 +279,10 @@ private:
 	double Worth(double Z) const { return 1 + FMath::Max(0.0, -Z) * DepthBonus; }
 	void MarkDirty(const FCut& Cut);
 
-	/** How high the untouched ground is over each place. */
+	/** How high the untouched ground is over each place. For a ball, how far it stands out to each side: see SideOf. */
 	TArray<float> Heights;
+	/** The layers of a ball from the inside out. Empty for the pit. */
+	TArray<FKraterShell> Shells;
 	TArray<float> Density;
 	/** 1 where the ground is broken up. */
 	TArray<uint8> Loose;

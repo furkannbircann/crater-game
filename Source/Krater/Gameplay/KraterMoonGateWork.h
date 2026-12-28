@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KraterMoonWork.h"
 #include "KraterMoonGateWork.generated.h"
 
 class UKraterTuning;
@@ -35,6 +36,9 @@ struct FKraterMoonGateWork
 	/** When it came into this state, by the clock that all players share. A save does not have it: there all of it was long ago. */
 	UPROPERTY()
 	double Since = -1e6;
+	/** What the moon was made of when it came down: its ground is made of that, whatever is sold later. Empty in a dig that was opened again, whose save has the ground itself. */
+	UPROPERTY()
+	TArray<FKraterMoonBand> Bands;
 
 	/** The moon comes down and the ring up. */
 	void Rise(double Now);

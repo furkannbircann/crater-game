@@ -30,7 +30,7 @@ namespace
 	/** What a save begins with. */
 	constexpr uint32 SaveSign = 0x5254524B; // KRTR
 	/** Goes up with everything new that is kept, so that an older game, which would lose it, leaves the file alone. */
-	constexpr int32 Newest = 13;
+	constexpr int32 Newest = 14;
 
 	/** A field's name with its kind: what was once a number is not read into a list. */
 	FString NameOf(const FProperty& Field)
@@ -87,18 +87,22 @@ void FKraterSave::Give(const FKraterRecord& Record, UObject& Object) const
 	}
 }
 
-void FKraterSave::Pass(FArchive& Ar)
+void FKraterSave::Pass(FArchive& Ar, int32 Version)
 {
 	Ar << Engine;
 	Parts.Serialize(Ar);
 	Ar << Ground << Records;
+	if (Version >= 14)
+	{
+		Ar << Moon;
+	}
 }
 
 bool FKraterSave::Write(const FString& File)
 {
 	TArray<uint8> Body, Squeezed, Bytes, Written;
 	FMemoryWriter In(Body);
-	Pass(In);
+	Pass(In, Newest);
 	FOodleCompressedArray::CompressTArray(Squeezed, Body, FOodleDataCompression::ECompressor::Kraken, FOodleDataCompression::ECompressionLevel::Fast);
 	FMemoryWriter Out(Bytes);
 	uint32 Head = SaveSign, Check = FCrc::MemCrc32(Squeezed.GetData(), Squeezed.Num());
@@ -136,7 +140,7 @@ bool FKraterSave::Read(TArray<uint8> Bytes)
 		return false;
 	}
 	FMemoryReader In(Body);
-	Pass(In);
+	Pass(In, Version);
 	return !In.IsError();
 }
 

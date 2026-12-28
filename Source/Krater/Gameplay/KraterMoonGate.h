@@ -70,6 +70,8 @@ private:
 	AKraterGameState& Crew() const;
 	/** Lets it come up in the first calm night after the seed has lit the moon. Only in the host's game, as the next two. */
 	void Wake(float DeltaSeconds);
+	/** Gives the moon its ground as soon as the ring comes up. A friend who comes later gets it as it is by then: UKraterWire brings it. */
+	void MakeMoon();
 	/** Looks who walks through. */
 	void Watch();
 	void Pass(AKraterDigger& Digger, int32 From);

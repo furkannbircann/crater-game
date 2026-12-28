@@ -8,10 +8,12 @@
 #include "KraterWire.generated.h"
 
 class AKraterGround;
+class AKraterMoonGround;
 
 /**
  * The line between the host's game and one friend's, for the ground. When the friend joins it brings all of it, and from then on everything that is done to it.
  * Now and then it also brings a number for the whole ground. A friend's game that has another one asks for all of it again.
+ * The ground of the moon comes in the same way, as soon as there is any.
  * What lies on the belts comes with it once.
  * Implements docs/superpowers/specs/2026-12-25-coop-design.md, "Zemin hattı".
  */
@@ -45,9 +47,9 @@ private:
 	/** What was done to the ground next. */
 	UFUNCTION(Client, Reliable)
 	void ClientChange(const TArray<FKraterChange>& Changes);
-	/** The number of the host's ground after all that has been told. */
+	/** The numbers of the host's two grounds after all that has been told. That of the moon is zero until somebody can go there. */
 	UFUNCTION(Client, Reliable)
-	void ClientCheck(uint64 Hash);
+	void ClientCheck(uint64 Hash, uint64 MoonHash);
 	/** How far one of the belts has run, and what lies on it. */
 	UFUNCTION(Client, Reliable)
 	void ClientBelt(int32 Side, double Run, const TArray<FKraterPile>& Piles);
@@ -61,6 +63,8 @@ private:
 	/** None once that dig has ended: the player goes on to the next one with this line, and has it until the new one is there. It is silent then. */
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterMoonGround> Moon;
 	bool bReady = false;
 
 	// In the host's game

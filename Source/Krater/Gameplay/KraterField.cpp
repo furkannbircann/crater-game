@@ -1,5 +1,6 @@
 #include "KraterField.h"
 #include "KraterTuning.h"
+#include "Async/ParallelFor.h"
 #include "Compression/OodleDataCompressionUtil.h"
 #include "Hash/xxhash.h"
 #include "Serialization/MemoryReader.h"
@@ -14,13 +15,41 @@ namespace
 	}
 
 	/** Share of a voxel that is filled. */
-	double Fill(double Density)
+	double FillOf(double Density)
 	{
 		return FMath::Clamp(Density / FKraterField::Cell + 0.5, 0.0, 1.0);
 	}
 
 	/** What a cleared voxel is set to: safely outside the ground. */
 	constexpr float Cleared = -0.2f;
+
+	/** The layers of a ball roll too. */
+	double BallWobble(const FVector& P)
+	{
+		return 0.35 * FMath::Sin(P.X * 0.55 + 1.3) * FMath::Cos(P.Y * 0.47) + 0.2 * FMath::Sin((P.X + P.Z) * 0.61);
+	}
+
+	double FromMiddle(const FVector& P) { return FVector::Dist(P, FVector(0, 0, FKraterField::BallMiddle)); }
+
+	/** Every side of a ball on one square sheet from 0 to 1, without a seam: the lower half is folded out over the corners. */
+	FVector2D SideOf(const FVector& Way)
+	{
+		const double Sum = FMath::Max(FMath::Abs(Way.X) + FMath::Abs(Way.Y) + FMath::Abs(Way.Z), UE_SMALL_NUMBER);
+		FVector2D At(Way.X / Sum, Way.Y / Sum);
+		if (Way.Z < 0)
+		{
+			At = FVector2D((1 - FMath::Abs(At.Y)) * (At.X < 0 ? -1 : 1), (1 - FMath::Abs(At.X)) * (At.Y < 0 ? -1 : 1));
+		}
+		return At * 0.5 + 0.5;
+	}
+
+	/** The way to the side that lies at this place of the sheet. */
+	FVector WayOf(const FVector2D& Side)
+	{
+		const FVector2D At = Side * 2 - 1;
+		const double Up = 1 - FMath::Abs(At.X) - FMath::Abs(At.Y);
+		return (Up >= 0 ? FVector(At.X, At.Y, Up) : FVector((1 - FMath::Abs(At.Y)) * (At.X < 0 ? -1 : 1), (1 - FMath::Abs(At.X)) * (At.Y < 0 ? -1 : 1), Up)).GetUnsafeNormal();
+	}
 
 	/** A field as it is kept. */
 	struct FPackedField
@@ -30,12 +59,21 @@ namespace
 		TArray<uint32> Changes;
 		TArray<uint8> Loose;
 		TArray<FKraterCrystal> Crystals;
+		TArray<FKraterShell> Shells;
 
-		friend FArchive& operator<<(FArchive& Ar, FPackedField& Field) { return Ar << Field.Heights << Field.Changes << Field.Loose << Field.Crystals; }
+		friend FArchive& operator<<(FArchive& Ar, FPackedField& Field)
+		{
+			Ar << Field.Heights << Field.Changes << Field.Loose << Field.Crystals;
+			if (Ar.IsLoading() ? !Ar.AtEnd() : !Field.Shells.IsEmpty()) // the pit ends here, as it did before there was a ball
+			{
+				Ar << Field.Shells;
+			}
+			return Ar;
+		}
 	};
 }
 
-void FKraterField::Reset(const UKraterTuning& Tuning)
+void FKraterField::Learn(const UKraterTuning& Tuning)
 {
 	LayerDepth = Tuning.LayerDepth;
 	LayerHardness = Tuning.LayerHardness;
@@ -53,10 +91,27 @@ void FKraterField::Reset(const UKraterTuning& Tuning)
 	LooseBite = Tuning.LooseBite;
 	TidyWear = Tuning.TidyWear;
 	TidyPiece = Tuning.TidyPiece;
+}
 
-	Heights.SetNumUninitialized(NXY * NXY);
+void FKraterField::Fill()
+{
 	Density.SetNumUninitialized(NXY * NXY * NZ);
 	Loose.Init(0, NXY * NXY * NZ);
+	ParallelFor(NZ, [this](int32 K)
+	{
+		for (int32 At = K * NXY * NXY; At < (K + 1) * NXY * NXY; At++)
+		{
+			Density[At] = Untouched(At);
+		}
+	});
+	MarkAll();
+}
+
+void FKraterField::Reset(const UKraterTuning& Tuning)
+{
+	Learn(Tuning);
+	Shells.Empty();
+	Heights.SetNumUninitialized(NXY * NXY);
 	for (int32 J = 0; J < NXY; J++)
 	{
 		for (int32 I = 0; I < NXY; I++)
@@ -66,12 +121,74 @@ void FKraterField::Reset(const UKraterTuning& Tuning)
 			Heights[Index(I, J, 0)] = Flat * (0.16 * FMath::Sin(P.X * 0.7 + 0.4) * FMath::Cos(P.Y * 0.55) + 0.08 * FMath::Sin(P.X * 1.9 + P.Y * 1.3));
 		}
 	}
-	for (int32 At = 0; At < Density.Num(); At++)
-	{
-		Density[At] = Untouched(At);
-	}
-	MarkAll();
+	Fill();
 	PlaceCrystals(Tuning);
+}
+
+void FKraterField::ResetBall(const UKraterTuning& Tuning, TConstArrayView<FKraterMoonBand> Bands)
+{
+	Learn(Tuning);
+	Crystals.Empty();
+	Shells.Empty();
+	double All = 0, Within = 0;
+	for (const FKraterMoonBand& Band : Bands)
+	{
+		All += Band.Kg;
+	}
+	for (const FKraterMoonBand& Band : Bands)
+	{
+		Within += Band.Kg;
+		Shells.Add({ Band.Layer, Ball * FMath::Pow(Within / FMath::Max(All, UE_SMALL_NUMBER), 1.0 / 3) });
+	}
+	if (Shells.IsEmpty())
+	{
+		Shells.Add({ EKraterLayer::Dust, Ball });
+	}
+
+	// Shallow craters with a low rim, and none at the ring
+	struct FDent { FVector Way; double Wide, Deep; };
+	TArray<FDent> Dents;
+	FRandomStream Random(Tuning.Seed);
+	for (int32 N = 0; N < 70; N++)
+	{
+		const double Wide = 0.05 + 0.17 * FMath::Pow(Random.FRand(), 2.f);
+		Dents.Add({ FVector(Random.VRand()), Wide, 1.6 * Wide * Random.FRandRange(0.6f, 1.f) });
+	}
+	Heights.SetNumUninitialized(NXY * NXY);
+	for (int32 At = 0; At < Heights.Num(); At++)
+	{
+		const FVector Way = WayOf(FVector2D(At % NXY, At / NXY) / (NXY - 1));
+		double High = 0.07 * FMath::Sin(Way.X * 9 + 1) * FMath::Cos(Way.Y * 11) + 0.05 * FMath::Sin(Way.Z * 17 + Way.X * 6);
+		for (const FDent& Dent : Dents)
+		{
+			const double Far = FMath::Acos(FMath::Clamp(Way | Dent.Way, -1.0, 1.0)) / Dent.Wide;
+			High += Far < 1 ? Dent.Deep * (1.25 * FMath::Square(Far) - 1) : 0.25 * Dent.Deep * FMath::Square(FMath::Max(0.0, 1 - (Far - 1) / 0.5));
+		}
+		const double Foot = FMath::SmoothStep(BallFoot * 1.1, BallFoot * 1.8, FMath::Acos(FMath::Clamp(Way.Z, -1.0, 1.0)) * Ball);
+		Heights[At] = FMath::Clamp(High, -0.6, 0.3) * Foot;
+	}
+	Fill();
+}
+
+double FKraterField::BallAt(const FVector& P) const
+{
+	const FVector From = P - FVector(0, 0, BallMiddle);
+	const FVector2D Side = SideOf(From) * (NXY - 1);
+	const int32 I = FMath::Clamp(FMath::FloorToInt32(Side.X), 0, NXY - 2), J = FMath::Clamp(FMath::FloorToInt32(Side.Y), 0, NXY - 2);
+	const float* Knot = &Heights[I + NXY * J];
+	return Ball - From.Size() + FMath::Lerp(FMath::Lerp<double>(Knot[0], Knot[1], Side.X - I), FMath::Lerp<double>(Knot[NXY], Knot[NXY + 1], Side.X - I), Side.Y - J);
+}
+
+int32 FKraterField::ShellAt(double Far) const
+{
+	for (const FKraterShell& Shell : Shells)
+	{
+		if (Far < Shell.Top)
+		{
+			return Shell.Layer;
+		}
+	}
+	return Shells.Last().Layer;
 }
 
 void FKraterField::MarkAll()
@@ -84,7 +201,7 @@ void FKraterField::MarkAll()
 
 TArray<uint8> FKraterField::Pack() const
 {
-	FPackedField Field = { Heights, {}, Loose, Crystals };
+	FPackedField Field = { Heights, {}, Loose, Crystals, Shells };
 	Field.Changes.SetNumUninitialized(Density.Num());
 	for (int32 At = 0; At < Density.Num(); At++)
 	{
@@ -102,7 +219,7 @@ FKraterLoad FKraterField::GetGone() const
 	double Kg[EKraterLayer::VoidGlass + 1] = {}; // a float would lose the small bits of so many
 	for (int32 At = 0; At < Density.Num(); At++)
 	{
-		if (const double Volume = (Fill(Untouched(At)) - Fill(Density[At])) * Cell * Cell * Cell; Volume > 0)
+		if (const double Volume = (FillOf(Untouched(At)) - FillOf(Density[At])) * Cell * Cell * Cell; Volume > 0)
 		{
 			Kg[FMath::Min<int32>(LayerAt(PointAt(At % NXY, At / NXY % NXY, At / (NXY * NXY))), EKraterLayer::VoidGlass)] += Volume * KgPerCubicMetre;
 		}
@@ -127,13 +244,15 @@ bool FKraterField::Unpack(const TArray<uint8>& Packed)
 	FMemoryReader In(Bytes);
 	In << Field;
 	if (In.IsError() || Field.Heights.Num() != Heights.Num() || Field.Changes.Num() != Density.Num() || Field.Loose.Num() != Loose.Num()
-		|| Field.Crystals.ContainsByPredicate([](const FKraterCrystal& Crystal) { return Crystal.Kind >= EKraterCrystal::Count; }))
+		|| Field.Crystals.ContainsByPredicate([](const FKraterCrystal& Crystal) { return Crystal.Kind >= EKraterCrystal::Count; })
+		|| Field.Shells.ContainsByPredicate([](const FKraterShell& Shell) { return Shell.Layer >= EKraterLayer::Bedrock; }))
 	{
 		return false;
 	}
 	Heights = MoveTemp(Field.Heights);
 	Loose = MoveTemp(Field.Loose);
 	Crystals = MoveTemp(Field.Crystals);
+	Shells = MoveTemp(Field.Shells);
 	for (int32 At = 0; At < Density.Num(); At++)
 	{
 		Density[At] = FMath::AsFloat(Field.Changes[At] ^ FMath::AsUInt(Untouched(At)));
@@ -188,6 +307,11 @@ double FKraterField::LayerTop(int32 Layer, double X, double Y) const
 
 int32 FKraterField::LayerAt(const FVector& P) const
 {
+	if (IsBall())
+	{
+		const double Far = FromMiddle(P);
+		return Far < Heart ? int32(EKraterLayer::Bedrock) : ShellAt(Far + BallWobble(P));
+	}
 	for (int32 Layer = EKraterLayer::Bedrock; Layer > 0; Layer--)
 	{
 		if (P.Z < LayerTop(Layer, P.X, P.Y))
@@ -201,6 +325,10 @@ int32 FKraterField::LayerAt(const FVector& P) const
 double FKraterField::KeepAt(int32 I, int32 J, int32 K, int32 MaxLayer) const
 {
 	const FVector P = PointAt(I, J, K);
+	if (IsBall())
+	{
+		return FMath::Max(Heart - FromMiddle(P), BallFoot - FVector::Dist(P, FVector(0, 0, BallMiddle + Ball)));
+	}
 	return FMath::Max(LayerTop(MaxLayer + Loose[Index(I, J, K)] + 1, P.X, P.Y) - P.Z, FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) - Edge);
 }
 
@@ -331,6 +459,10 @@ FVector2D FKraterField::PaintUV(const FVector& P)
 
 double FKraterField::Sample(const FVector& P) const
 {
+	if (IsBall() && (FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) > Half - 0.1 || P.Z >= PointAt(0, 0, NZ - 1).Z || P.Z < Bottom))
+	{
+		return Ball - FromMiddle(P);
+	}
 	if (FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) > Half - 0.1)
 	{
 		return CraterHeight(P.X, P.Y) - P.Z;
@@ -384,7 +516,7 @@ bool FKraterField::Ray(const FVector& From, const FVector& Direction, double Rea
 void FKraterField::Lower(int32 I, int32 J, int32 K, float To, FCut& Cut)
 {
 	float& Value = Density[Index(I, J, K)];
-	const double Volume = FMath::Max(0.0, Fill(Value) - Fill(To)) * Cell * Cell * Cell, Kg = Volume * KgPerCubicMetre;
+	const double Volume = FMath::Max(0.0, FillOf(Value) - FillOf(To)) * Cell * Cell * Cell, Kg = Volume * KgPerCubicMetre;
 	const FVector P = PointAt(I, J, K);
 	Cut.Volume += Volume;
 	const int32 Layer = LayerAt(P);
@@ -415,13 +547,13 @@ void FKraterField::ForCut(const FKraterBite& Bite, int32& OutBlockedLayer, TFunc
 				}
 				const int32 Layer = LayerAt(P), MaxLayer = Bite.MaxLayer + Eased;
 				const double Jag = 1 + BiteJag * FMath::Sin(P.X * 5.1 + P.Z * 3.7) * FMath::Cos(P.Y * 4.3);
-				const double Ball = Distance - Radius * LayerHardness[FMath::Clamp<int32>(Layer - Eased, 0, EKraterLayer::VoidGlass)] * Jag;
+				const double Cut = Distance - Radius * LayerHardness[FMath::Clamp<int32>(Layer - Eased, 0, EKraterLayer::VoidGlass)] * Jag;
 				const float Now = Density[Index(I, J, K)];
-				if (Now > 0 && Ball < 0 && LayerTop(MaxLayer + 1, P.X, P.Y) > P.Z)
+				if (Now > 0 && Cut < 0 && IsTooHard(P, MaxLayer))
 				{
 					OutBlockedLayer = FMath::Min<int32>(FMath::Max(Layer, MaxLayer + 1), EKraterLayer::Bedrock);
 				}
-				const float Next = FMath::Max(Ball, KeepAt(I, J, K, Bite.MaxLayer));
+				const float Next = FMath::Max(Cut, KeepAt(I, J, K, Bite.MaxLayer));
 				if (Next < Now)
 				{
 					Visit(I, J, K, Next);
@@ -434,7 +566,7 @@ void FKraterField::ForCut(const FKraterBite& Bite, int32& OutBlockedLayer, TFunc
 FKraterBiteResult FKraterField::Try(const FKraterBite& Bite) const
 {
 	FKraterBiteResult Result;
-	ForCut(Bite, Result.BlockedLayer, [&](int32 I, int32 J, int32 K, float To) { Result.Volume += FMath::Max(0.0, Fill(Density[Index(I, J, K)]) - Fill(To)) * Cell * Cell * Cell; });
+	ForCut(Bite, Result.BlockedLayer, [&](int32 I, int32 J, int32 K, float To) { Result.Volume += FMath::Max(0.0, FillOf(Density[Index(I, J, K)]) - FillOf(To)) * Cell * Cell * Cell; });
 	for (int32 N = 0; N < Crystals.Num(); N++)
 	{
 		if (!Crystals[N].bDug && Reaches(Bite, Crystals[N]))
@@ -627,9 +759,15 @@ void FKraterField::MarkDirty(const FCut& Cut)
 	}
 }
 
-TArray<int32> FKraterField::TakeDirty()
+TArray<int32> FKraterField::TakeDirty(int32 Most)
 {
 	TArray<int32> Chunks = Dirty.Array();
+	if (Chunks.Num() > Most)
+	{
+		Dirty = TSet<int32>(TArrayView<int32>(Chunks).RightChop(Most));
+		Chunks.SetNum(Most);
+		return Chunks;
+	}
 	Dirty.Reset();
 	return Chunks;
 }
@@ -693,7 +831,7 @@ void FKraterField::BuildChunk(int32 Chunk, FKraterChunkMesh& Out) const
 				const FVector P = (FVector(Origin) + FVector(I, J, K) + Sum / Crossings) * Cell + FVector(-Half, -Half, Bottom);
 				VertexOf[CellAt(I, J, K)] = Out.Vertices.Add(P * 100);
 				Out.Normals.Add(Normal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
-				Out.UVs.Add(PaintUV(P));
+				Out.UVs.Add(IsBall() ? FVector2D((P.X * 0.8 + P.Y * 0.6) / 8, (FromMiddle(P) + BallWobble(P) + 0.1 * FMath::PerlinNoise3D(P * 1.7)) / BallPaint) : PaintUV(P));
 				Out.Loose.Add(float(Broken) / Inside);
 			}
 		}

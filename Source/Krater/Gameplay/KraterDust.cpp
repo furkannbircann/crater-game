@@ -7,22 +7,23 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
-void FKraterSpray::Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount)
+void FKraterSpray::Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount, const FVector& Pull)
 {
+	const FVector Up = -Pull.GetSafeNormal();
 	const int32 NewBits = FMath::RoundToInt32(5 + 21 * Amount), NewPuffs = FMath::RoundToInt32(2 + 4 * Amount);
 	const FLinearColor Dust = (FMath::Lerp(Colour, FLinearColor(0.9f, 0.55f, 0.33f), 0.35f) * 2.3f).GetClamped(); // light goes through it, so only a pale one is as bright as the ground
 	for (int32 N = 0; N < NewBits && Bits.Num() < MostBits; N++)
 	{
 		const FVector Side = FMath::VRand();
 		const float Luck = FMath::FRand();
-		Bits.Add({ Place + Away * 8 + Side * FMath::FRandRange(0.f, 14 + 22 * Amount), Away * FMath::FRandRange(110.f, 380.f) + Side * 140 + FVector(0, 0, FMath::FRandRange(60.f, 260.f)),
+		Bits.Add({ Place + Away * 8 + Side * FMath::FRandRange(0.f, 14 + 22 * Amount), Away * FMath::FRandRange(110.f, 380.f) + Side * 140 + Up * FMath::FRandRange(60.f, 260.f),
 			FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0), FRotator(FMath::FRandRange(-700.f, 700.f), FMath::FRandRange(-500.f, 500.f), 0),
-			Colour * FMath::FRandRange(0.3f, 1.1f), 2 + 7 * Luck * Luck * Luck, FMath::FRandRange(0.8f, 1.3f) }); // many small ones, a few big ones
+			Colour * FMath::FRandRange(0.3f, 1.1f), 2 + 7 * Luck * Luck * Luck, FMath::FRandRange(0.8f, 1.3f), Pull }); // many small ones, a few big ones
 	}
 	for (int32 N = 0; N < NewPuffs; N++)
 	{
 		const FVector Side = FMath::VRand();
-		Add({ Place + Away * 10 + Side * 16, Away * FMath::FRandRange(50.f, 130.f) + Side * 45 + FVector(0, 0, 25), Dust, FMath::FRandRange(24.f, 40.f), FMath::FRandRange(80.f, 130.f), 0.35f + 0.25f * Amount, FMath::FRandRange(0.8f, 1.4f) });
+		Add({ Place + Away * 10 + Side * 16, Away * FMath::FRandRange(50.f, 130.f) + Side * 45 + Up * 25, Dust, FMath::FRandRange(24.f, 40.f), FMath::FRandRange(80.f, 130.f), 0.35f + 0.25f * Amount, FMath::FRandRange(0.8f, 1.4f) });
 	}
 }
 
@@ -43,9 +44,9 @@ void FKraterSpray::Step(float DeltaSeconds, const TFunction<bool(const FVector&)
 		{
 			continue;
 		}
-		Bit.Speed.Z -= 1100 * DeltaSeconds;
+		Bit.Speed += Bit.Pull * DeltaSeconds;
 		const FVector Next = Bit.Place + Bit.Speed * DeltaSeconds;
-		if (Bit.Speed.Z < 0 && IsSolid && IsSolid(Next))
+		if ((Bit.Speed | Bit.Pull) > 0 && IsSolid && IsSolid(Next))
 		{
 			Bit.Speed = FVector::ZeroVector;
 			Bit.Left = FMath::Min(Bit.Left, 0.35f);

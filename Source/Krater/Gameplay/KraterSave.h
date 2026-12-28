@@ -48,6 +48,8 @@ struct FKraterSave
 {
 	/** What FKraterField::Pack gave. */
 	TArray<uint8> Ground;
+	/** The same for the moon, or nothing while that has no ground. */
+	TArray<uint8> Moon;
 	/** Everything else, in any order. */
 	TArray<FKraterRecord> Records;
 
@@ -63,7 +65,7 @@ struct FKraterSave
 private:
 	/** False when these bytes are no whole save, or one of a newer game. */
 	bool Read(TArray<uint8> Bytes);
-	void Pass(FArchive& Ar);
+	void Pass(FArchive& Ar, int32 Version);
 
 	/** The engine that wrote it, for a later one to know how to read it. */
 	FPackageFileVersion Engine = GPackageFileUEVersion;

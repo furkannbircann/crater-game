@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "KraterMoonGround.h"
 #include "KraterTestGround.h"
 #include "KraterDigger.h"
 #include "KraterMachine.h"
@@ -360,6 +361,43 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(AreNotEqual(Number, Friend.Number()));
 		})
 		.UntilClients(TEXT("It is right again"), [this](FGame& Friend) { return Friend.Number() == Number; });
+	}
+
+	TEST_METHOD(TheMoonIsTheSameForAllAndForWhoComesLater)
+	{
+		GetMutableDefault<UKraterTuning>()->GroundCheckSeconds = 1;
+		const auto MoonOf = [](const FGame& Game) -> AKraterMoonGround& { return *AKraterMoonGround::Of(*Game.World); };
+		const auto Cut = [MoonOf](const FGame& Game, double X) { MoonOf(Game).Dig({ FVector(X, 0, FKraterField::BallMiddle - 19.5), 1.2f, EKraterLayer::VoidGlass }); };
+		ThenAllAreIn().ThenServer(TEXT("The ring comes up"), [](FGame& Host)
+		{
+			FKraterLoad Sold;
+			Sold.Ground[EKraterLayer::Clay] = 500;
+			Host.Crew().Moon.Add(Sold, *GetDefault<UKraterTuning>());
+			Host.Crew().Ring.Rise(Host.Crew().GetServerWorldTimeSeconds());
+		})
+		.UntilServer(TEXT("The host's moon has its ground"), [this, MoonOf](FGame& Host)
+		{
+			Number = MoonOf(Host).GetField().Hash();
+			return MoonOf(Host).GetField().IsMade();
+		})
+		.UntilClients(TEXT("The friend has the same moon"), [this, MoonOf](FGame& Friend) { return MoonOf(Friend).GetField().IsMade() && MoonOf(Friend).GetField().Hash() == Number; })
+		.ThenServer(TEXT("It is dug"), [this, MoonOf, Cut](FGame& Host)
+		{
+			Host.Crew().Ring.State = FKraterMoonGateWork::Lit;
+			Cut(Host, 1);
+			Cut(Host, 2);
+			Host.Bite(3);
+			Number = MoonOf(Host).GetField().Hash();
+		})
+		.UntilClients(TEXT("The friend sees that"), [this, MoonOf](FGame& Friend) { return MoonOf(Friend).GetField().Hash() == Number; })
+		.ThenClients(TEXT("Theirs goes wrong"), [this, MoonOf, Cut](FGame& Friend)
+		{
+			Cut(Friend, -2);
+			ASSERT_THAT(AreNotEqual(Number, MoonOf(Friend).GetField().Hash()));
+		})
+		.UntilClients(TEXT("It is right again"), [this, MoonOf](FGame& Friend) { return MoonOf(Friend).GetField().Hash() == Number; })
+		.ThenClientJoins();
+		ThenAllAreIn().ThenClients(TEXT("Who comes later has it too"), [this, MoonOf](FGame& Friend) { ASSERT_THAT(AreEqual(Number, MoonOf(Friend).GetField().Hash())); });
 	}
 
 	TEST_METHOD(TheMoneyAndWhatItBoughtAreShared)

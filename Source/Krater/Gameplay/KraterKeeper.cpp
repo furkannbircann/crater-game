@@ -10,6 +10,7 @@
 #include "KraterHoist.h"
 #include "KraterLaser.h"
 #include "KraterMole.h"
+#include "KraterMoonGround.h"
 #include "KraterNest.h"
 #include "KraterScene.h"
 #include "KraterShaker.h"
@@ -73,7 +74,7 @@ void AKraterKeeper::Open(AKraterGround& NewGround)
 		return;
 	}
 	const double Start = FPlatformTime::Seconds();
-	const EKraterOpening Opening = Save.Open(File, [this] { return Ground->Restore(Save.Ground); });
+	const EKraterOpening Opening = Save.Open(File, [this] { return Ground->Restore(Save.Ground) && (Save.Moon.IsEmpty() || AKraterMoonGround::Of(*this)->Restore(Save.Moon)); });
 	UE_LOG(LogKrater, Display, TEXT("Save %s: opening %d, %.0f ms"), *File, int32(Opening), (FPlatformTime::Seconds() - Start) * 1000);
 	switch (Opening)
 	{
@@ -275,10 +276,11 @@ TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 	{
 		Copies.Emplace(*Object);
 	}
-	return [To, Field = Ground->GetField(), Copies = MoveTemp(Copies)]
+	return [To, Field = Ground->GetField(), Moon = AKraterMoonGround::Of(*this)->GetField(), Copies = MoveTemp(Copies)]
 	{
 		FKraterSave New;
 		New.Ground = Field.Pack();
+		New.Moon = Moon.IsMade() ? Moon.Pack() : TArray<uint8>();
 		for (const FKraterCopy& Copy : Copies)
 		{
 			New.Records.Add(Copy.Write());

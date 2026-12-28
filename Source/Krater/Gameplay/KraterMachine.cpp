@@ -16,7 +16,7 @@ AKraterMachine::AKraterMachine()
 void AKraterMachine::BeginPlay()
 {
 	Super::BeginPlay();
-	Ground = Cast<AKraterGround>(UGameplayStatics::GetActorOfClass(this, AKraterGround::StaticClass()));
+	Ground = AKraterGround::InCamp(*this);
 	if (IsTold())
 	{
 		GetWorld()->GetGameStateChecked<AKraterGameState>()->Enlist(*this, true);
