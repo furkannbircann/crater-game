@@ -53,7 +53,10 @@ void AKraterGameState::SeamlessTravelTransitionCheckpoint(bool bToTransitionMap)
 void AKraterGameState::Sell(const FKraterLoad& Load)
 {
 	Money += Load.Value * Give(EKraterUpgrade::Furnace);
-	Moon.Add(Load, *GetDefault<UKraterTuning>());
+	if (Star.State != FKraterStarWork::Empty) // what is left of the moon grows no more
+	{
+		Moon.Add(Load, *GetDefault<UKraterTuning>());
+	}
 }
 
 TArray<FKraterRimHopper> AKraterGameState::GetHoppers() const

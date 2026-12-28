@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterMoonGround.h"
+#include "KraterMoonPlace.h"
 #include "KraterTestGround.h"
 #include "KraterDigger.h"
 #include "KraterMachine.h"

@@ -846,6 +846,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 10))
 	float QuakeLasts = 90;
 
+	/** Seconds from when the last one is home until the moon bursts, so that everybody can look up. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float BurstWaits = 4;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

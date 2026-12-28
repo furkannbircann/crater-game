@@ -80,8 +80,8 @@ private:
 	void ShowStones(double Now);
 	/** The pale light that falls from the moon, the dust and the trembling while the stones come up. */
 	void ShowComing(float DeltaSeconds, double Now);
-	/** What the breaking moon throws up round the player, and the light over the ring that shows the way home. */
-	void ShowQuake(float DeltaSeconds, double Now);
+	/** The light over the ring that shows the way home while the moon breaks. */
+	void ShowBeacon(double Now);
 	/** The light of the small world on its way, and in the ring. */
 	void ShowLight(float DeltaSeconds, double Now);
 
@@ -114,5 +114,5 @@ private:
 	float Calm = 0;
 	/** What this game showed a moment ago: below zero, nothing yet. */
 	float LastRise = -1, LastFill = -1, Shown = 0;
-	float StreamTime = 0, DustTime = 0, QuakeTime = 0;
+	float StreamTime = 0, DustTime = 0;
 };

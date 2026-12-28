@@ -22,6 +22,17 @@ namespace
 	constexpr float MoonRoom = 1.6f;
 	constexpr int32 ChartTall = 1024;
 
+	/** Seconds after the flash when what is left of it begins to climb, and when it is up. */
+	constexpr float ClimbsFrom = 7, ClimbsTo = 34;
+
+	/** The share of the way down at which it stands now. */
+	float GetHeight(const AKraterGameState& Crew)
+	{
+		const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+		const double Now = Crew.GetServerWorldTimeSeconds();
+		return Crew.Ring.GetSink(Now, Tune) * (1 - FMath::SmoothStep(ClimbsFrom, ClimbsTo, Crew.Star.GetBurst(Now, Tune) - FKraterStarWork::Still));
+	}
+
 	/** The way from the crater to it. */
 	FRotator GetMoonWay(float Sunk)
 	{
@@ -35,6 +46,8 @@ AKraterMoon::AKraterMoon()
 	PrimaryActorTick.bCanEverTick = true;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Flat(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Look(TEXT("/Game/Krater/Effects/M_MoonHeart.M_MoonHeart"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Left(TEXT("/Game/Krater/Effects/M_MoonShell.M_MoonShell"));
+	Crescent = Left.Object;
 	Sheet = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Sheet"));
 	RootComponent = Sheet;
 	Sheet->SetStaticMesh(Flat.Object);
@@ -52,6 +65,17 @@ FVector AKraterMoon::GetMiddle(float Sunk)
 	return GetMoonWay(Sunk).Vector() * MoonFar;
 }
 
+FVector AKraterMoon::GetMiddle(const AKraterGameState& Crew)
+{
+	return GetMiddle(GetHeight(Crew));
+}
+
+float AKraterMoon::GetFullWidth(const AKraterGameState& Crew, float Sunk)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	return Tune.MoonWide * Crew.Moon.GetSize(Tune) * FMath::Lerp(1.f, Tune.MoonGrows, Sunk);
+}
+
 FVector AKraterMoon::ToFace(const FVector& Way, float Sunk)
 {
 	const FRotationMatrix Eye(GetMoonWay(Sunk));
@@ -61,12 +85,17 @@ FVector AKraterMoon::ToFace(const FVector& Way, float Sunk)
 void AKraterMoon::BeginPlay()
 {
 	Super::BeginPlay();
-	Sheet->GetMaterial(0)->EnsureIsComplete(); // or the editor would draw a grey square, while it still readies the shaders
-	Paint = Sheet->CreateDynamicMaterialInstance(0);
 	Chart = UTexture2D::CreateTransient(1, ChartTall, PF_B8G8R8A8);
 	Chart->AddressX = Chart->AddressY = TA_Clamp;
-	Paint->SetTextureParameterValue(TEXT("Bands"), Chart);
-	Paint->SetScalarParameterValue(TEXT("Room"), MoonRoom);
+	for (UMaterialInterface* Look : { Sheet->GetMaterial(0), Crescent.Get() })
+	{
+		Look->EnsureIsComplete(); // or the editor would draw a grey square, while it still readies the shaders
+		Paints.Add(UMaterialInstanceDynamic::Create(Look, this));
+		Paints.Last()->SetTextureParameterValue(TEXT("Bands"), Chart);
+		Paints.Last()->SetScalarParameterValue(TEXT("Room"), MoonRoom);
+	}
+	Paint = Paints[0];
+	Sheet->SetMaterial(0, Paint);
 }
 
 void AKraterMoon::PaintBands()
@@ -89,16 +118,24 @@ void AKraterMoon::Tick(float DeltaSeconds)
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	Core = Core ? Core.Get() : Cast<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()));
 	const float Burns = Core && Core->GetFlight() == 1 ? 1 : 0;
-	if (const float Sinks = Crew.Ring.GetSink(Crew.GetServerWorldTimeSeconds(), Tune); Sinks != Sunk)
+	if (const float Sinks = GetHeight(Crew); Sinks != Sunk)
 	{
 		Sunk = Sinks;
 		const FRotationMatrix Eye(GetMoonWay(Sunk));
 		SetActorLocationAndRotation(GetMiddle(Sunk), FRotationMatrix::MakeFromZX(-Eye.GetScaledAxis(EAxis::X), Eye.GetScaledAxis(EAxis::Y)).Rotator());
 	}
 	Heart = bKnown ? FMath::FInterpConstantTo(Heart, Burns, DeltaSeconds, 0.3f) : Burns;
-	const float To = Tune.MoonWide * Crew.Moon.GetSize(Tune) * FMath::Lerp(1.f, Tune.MoonGrows, Sunk);
+	const float To = GetFullWidth(Crew, Crew.Ring.GetSink(Crew.GetServerWorldTimeSeconds(), Tune));
 	Width = bKnown ? FMath::FInterpTo(Width, To, DeltaSeconds, 1.5f) : To;
 	bKnown = true;
+	const float Burst = Crew.Star.GetBurst(Crew.GetServerWorldTimeSeconds(), Tune);
+	if (const bool bNow = Burst >= FKraterStarWork::Still; bNow != bBroken)
+	{
+		bBroken = bNow;
+		Paint = Paints[bBroken];
+		Sheet->SetMaterial(0, Paint);
+	}
+	const float Drawn = bBroken ? 0 : FMath::SmoothStep(0.f, FKraterStarWork::Still, Burst); // the light goes into it, and it shrinks a little
 	const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	const bool bSeen = Width > 0.01f && !(Eyes && (FKraterMazeShape::Holds(Eyes->GetCameraLocation()) || FKraterMoonPlace::Holds(Eyes->GetCameraLocation()))); // or one is on it
 	Sheet->SetVisibility(bSeen);
@@ -107,7 +144,7 @@ void AKraterMoon::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	Sheet->SetWorldScale3D(FVector(2 * MoonFar * FMath::Tan(FMath::DegreesToRadians(Width / 2)) * MoonRoom / 100));
+	Sheet->SetWorldScale3D(FVector(2 * MoonFar * FMath::Tan(FMath::DegreesToRadians(Width / 2)) * (1 - 0.07 * Drawn) * MoonRoom / 100));
 	if (const double Kg = Crew.Moon.GetKg(); Kg != Painted && Wait <= 0)
 	{
 		PaintBands();
@@ -117,5 +154,6 @@ void AKraterMoon::Tick(float DeltaSeconds)
 	const FKraterDay Day = Crew.GetDay();
 	Paint->SetVectorParameterValue(TEXT("Sun"), FLinearColor(ToFace(-FRotator(-Day.Height, Day.Heading, 0).Vector(), Sunk)));
 	Paint->SetScalarParameterValue(TEXT("Day"), Day.Light);
-	Paint->SetScalarParameterValue(TEXT("Heart"), FMath::SmoothStep(0.f, 1.f, Heart) * FMath::Lerp(0.8f, 0.3f, Day.Light) * (0.88f + 0.12f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.9f))); // it breathes, and leaves the rock its colours
+	Paint->SetScalarParameterValue(TEXT("Heart"), (bBroken ? 0 : 1 - 0.95f * Drawn) * FMath::SmoothStep(0.f, 1.f, Heart) * FMath::Lerp(0.8f, 0.3f, Day.Light) * (0.88f + 0.12f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.9f))); // it breathes, and leaves the rock its colours
+	Paint->SetScalarParameterValue(TEXT("Heat"), bBroken ? 0.10f + FMath::Exp(-0.03f * (Burst - FKraterStarWork::Still)) : 0); // the wound cools
 }

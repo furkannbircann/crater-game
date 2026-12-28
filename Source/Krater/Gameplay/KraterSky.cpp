@@ -33,7 +33,7 @@ AKraterSky::AKraterSky()
 		New->SetMobility(EComponentMobility::Movable);
 		New->SetAtmosphereSunLight(true);
 		New->SetAtmosphereSunLightIndex(Index);
-		New->SetForwardShadingPriority(1 - Index);
+		New->SetForwardShadingPriority(2 - Index); // before the flash of the moon
 		return New;
 	};
 	Sun = Light(TEXT("Sun"), 0);

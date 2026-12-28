@@ -451,7 +451,7 @@ else
 return float4(Colour.rgb * s, saturate(cover));
 """, {"Colour": (0.6, 0.4, 0.2, 1)}, {"Long": 0.0, "Kind": 0.0, "Shut": 1.0}, True, sheet=True)
 # The moon of all sold ground, on a flat sheet Room times as wide as it is. Bands gives the colour at each share of its volume, from the bottom up. Sun is the way to the sun: right, up, and to the eye. Heart is the light deep in it, which shines through the rock, most of all where a dent has made it thin.
-material("M_MoonHeart", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE.replace("} Noise;", """	// How high the ground lies: dents with a rim, in three sizes, on rough rock
+MOON = NOISE.replace("} Noise;", """	// How high the ground lies: dents with a rim, in three sizes, on rough rock
 	float Land(float2 p)
 	{
 		float land = Cloud(p * 5) * 0.030 + Cloud(p * 17 + 4) * 0.010;
@@ -494,7 +494,80 @@ float veil = Day * Haze * (1 - 0.65 * lit);
 float glow = pow(saturate((Room - r) / (Room - 1)), 3) * (1 - disc) * saturate(0.35 + dot(q / max(r, 0.01), Sun.xy) * 0.6 + Sun.z * 0.35) * (1 - Day * 0.8) * Halo;
 float warm = Heart * pow(saturate((Room - r) / (Room - 1)), 3) * (1 - disc) * lerp(0.10, 0.5, Day);
 return float4(light * disc * (1 - veil * 0.5) + glow * float3(0.9, 0.75, 0.6) + warm * float3(1, 0.5, 0.18), disc * (1 - veil));
-""", {"Sun": (0.5, 0.5, 0.7, 0)}, {"Long": 0.0, "Room": 1.6, "Day": 0.0, "Night": 2.2, "Noon": 5.0, "Dim": 0.10, "Haze": 0.62, "Halo": 0.10, "Heart": 0.0}, True, chart="Bands", use_translucency_vertex_fog=False)
+"""
+MOON_NUMBERS = {"Long": 0.0, "Room": 1.6, "Day": 0.0, "Night": 2.2, "Noon": 5.0, "Dim": 0.10, "Haze": 0.62, "Halo": 0.10, "Heart": 0.0}
+material("M_MoonHeart", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, MOON, {"Sun": (0.5, 0.5, 0.7, 0)}, MOON_NUMBERS, True, chart="Bands", use_translucency_vertex_fog=False)
+
+
+def changed(code, *pairs):
+    """The code with each old text, which is in it once, replaced by the new one."""
+    for old, new in pairs:
+        assert code.count(old) == 1, old
+        code = code.replace(old, new)
+    return code
+
+
+# What the burst leaves of it: a crescent, open to the upper right, with a ragged rim and the bands on its broken inside. Heat is how much its wound still glows.
+material("M_MoonShell", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, changed(MOON,
+    ("float3 up = normalize(float3(0.27", """float2 o = q - float2(0.44, 0.24);
+float far = length(o), through = far - 0.90 - 0.16 * (Noise.Cloud(q * 4 + 3) - 0.5) - 0.07 * (Noise.Cloud(q * 13 + 1) - 0.5);
+float in_ = far - 1.09 - 0.20 * (Noise.Cloud(q * 5 + 17) - 0.5) - 0.06 * (Noise.Cloud(q * 17 + 9) - 0.5);
+bool wall = in_ < 0;
+float keep = saturate(through / max(fwidth(through), 0.002) + 0.5), deep = saturate(-in_ / max(through - in_, 0.01));
+float edge = saturate(1 - abs(in_) * 16) + (wall ? saturate(1 - through * 14) : 0);
+float3 at = wall ? float3(q, n.z * (1 - 1.5 * deep)) : n;
+float3 up = normalize(float3(0.27"""),
+    ("float h = dot(n, up)", "float h = dot(at, up)"),
+    ("float2 m = n.xy / (1 + n.z) * 2;", "float2 m = wall ? q * 1.7 + 5 : n.xy / (1 + n.z) * 2;"),
+    ("float wave = clamp(", "if (wall) { n = normalize(float3(-o / far, 0.45)); b = normalize(n - float3(slope, 0) * 0.7); }\nfloat wave = clamp("),
+    ("float veil = Day", """float crack = pow(saturate(1 - abs(Noise.Cloud(m * 3.1 + 11) - 0.5) * 11), 2);
+light += Heat * lerp(1, 5, Day) * (wall ? 0.10 + 1.3 * crack + 1.1 * edge : 0.7 * edge * edge) * lerp(float3(1, 0.22, 0.03), float3(1, 0.62, 0.22), saturate(edge * 0.6 + crack * 0.4));
+disc *= keep;
+float veil = Day"""),
+    ("* (1 - disc) * saturate(0.35", "* (1 - disc) * pow(min(r, 1), 8) * saturate(0.35"),
+), {"Sun": (0.5, 0.5, 0.7, 0)}, {**MOON_NUMBERS, "Heat": 0.0}, True, chart="Bands", use_translucency_vertex_fog=False)
+# The burst itself, on a sheet Room times as wide as the moon. Age is the seconds since the flash: before it, light falls into the moon; after it a ring of light runs out, with rays and glowing dust behind it.
+material("M_MoonWave", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + """
+float2 q = float2(P.x, -P.y) * 0.02 * Room;
+float r = max(length(q), 0.001);
+float2 d = q / r;
+float3 s = 0;
+float cover = 0;
+if (Age < 0)
+{
+	float k = saturate(1 + Age / 1.5), n = Noise.Cloud(d * 23 + 40);
+	float dash = pow(frac(log(r) * 0.9 + (Age + 1.5) * (0.9 + k) + n * 9), 5);
+	s = float3(1, 0.62, 0.22) * dash * smoothstep(0.46, 0.66, Noise.Cloud(d * 31 + 7)) * smoothstep(0, 0.25, k) * smoothstep(0.85, 1.25, r) * exp(-(r - 1) * 0.75) * 1.6;
+	s += float3(1, 0.8, 0.5) * exp(-r * r * lerp(9, 60, k)) * k * k * 3;
+}
+else
+{
+	float flash = saturate(Age / 0.06) * exp(-Age * 1.5);
+	s = float3(1, 0.94, 0.84) * flash * (26 * exp(-r * r * 0.7) + 2.4 / (0.3 + r * r));
+	float R = 0.9 + 5.2 * (1 - exp(-Age * 0.30)), w = 0.05 + 0.030 * Age, n = Noise.Cloud(d * 4 + 20 + Age * 0.05), x = (r - R) / w;
+	float ring = exp(-x * x) * (x > 0 ? 1 : 0.8) + 0.30 * exp(-abs(r - R) * 2.2) * step(r, R);
+	s += lerp(float3(1, 0.86, 0.62), float3(1, 0.50, 0.20), saturate(Age * 0.12)) * ring * (0.35 + 1.3 * n) * exp(-Age * 0.20) * 1.5;
+	float ray = pow(saturate(Noise.Cloud(d * 11 + 3) * 1.5 - 0.35), 3);
+	s += float3(1, 0.70, 0.36) * ray * exp(-r * 0.55) * exp(-Age * 0.65) * 3.2 * smoothstep(0, 0.2, Age);
+	float wide = 1.1 + 2.6 * (1 - exp(-Age * 0.25)), cloud = Noise.Cloud(q * 2.4 / wide + d * 0.35 + 9), fine = Noise.Cloud(q * 7 / wide + 31);
+	float dust = smoothstep(0.38, 0.75, cloud * 0.75 + fine * 0.3) * exp(-r * r / (wide * wide) * 1.6) * smoothstep(0, 0.8, Age) * exp(-Age * 0.10);
+	s += dust * lerp(float3(0.85, 0.36, 0.16), float3(0.42, 0.22, 0.36), saturate(r / wide)) * 0.75;
+	cover = dust * 0.45;
+}
+float out_ = smoothstep(Room, Room * 0.72, r) * (Age > 0 ? 1 - smoothstep(18, 25, Age) : 1);
+return float4(s * lerp(1, 3.2, Day) * out_, cover * out_);
+""", {}, {"Long": 0.0, "Room": 6.5, "Day": 0.0, "Age": -9.0}, True, use_translucency_vertex_fog=False)
+# A piece of it, in the colour of its ground. It is too far for the lights of the place, so it is shaded here as the moon is. Hot is how much it still glows.
+material("M_MoonShard", unreal.BlendMode.BLEND_OPAQUE, """
+float3 n = normalize(N);
+float k = saturate(dot(Skin.rgb, float3(0.6, 0.6, 0.6)));
+float3 rock = float3(R, G, B) * (0.25 + 1.5 * k);
+float lit = saturate(dot(n, normalize(Sun.xyz)) * 1.1 + 0.08), fire = saturate(-dot(n, Middle.xyz) * 0.3 + 0.55);
+float3 light = rock * (lit * lerp(2.2, 5.0, Day) * float3(1, 0.95, 0.88) + lerp(float3(0.10, 0.11, 0.15), 0.9, Day));
+light += Hot * lerp(1, 4, Day) * float3(1, 0.30, 0.05) * (0.25 + 2.2 * pow(saturate(1 - k * 1.6), 3)) * fire;
+return float4(light, 1);
+""", {"Sun": (0, 0, 1, 0), "Middle": (1, 0, 0, 0)}, {"Long": 0.0, "Day": 0.0, "Hot": 0.0}, each=("R", "G", "B"),
+    skin=("/Game/Krater/Machines/T_MoonBoulder_Color", "/Game/Krater/Machines/T_MoonBoulder_Normal"))
 
 # The cloth of the flags round the claim. It hangs on its pole at X 0 and waves the more, the further from it.
 material("M_Pennant", unreal.BlendMode.BLEND_OPAQUE, """

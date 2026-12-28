@@ -32,7 +32,8 @@
 
 1. **Bitti.** Beş damar, yıldız düzeni, eski kayıtlar (`FKraterVeinWork`). Halkanın altıncı taşı kalbindir.
 2. **Bitti.** Deprem, uyarı, dönüş, süre (`FKraterStarWork`, `QuakeLasts`). Halkanın üstünde yolu gösteren ışık direği vardır; deprem başlayınca yukarı çıkılmaz.
-3. Patlama, parçalar, hilal.
+   - Deprem kullanıcının isteğiyle sertleşti (`AKraterQuake`): 6 saniyeden 2 saniyeye sıklaşan şoklar, kopan kayalar, parlayan yarıklar, ışık fışkırmaları.
+3. Patlama, parçalar, hilal. **Bitti:** son oyuncu döndükten 4 saniye sonra başlar (`BurstWaits`), 52 büyük ve 230 küçük parça 28 saniyede uzaklaşır. Hilal patlamadan sonra tepenin arkasından yükselir, yoksa kamptan yarısı görünmüyordu.
 4. Hava dalgası, bozulma ve tamir; on makinenin her biri için test.
 5. Yıldızın birleşmesi, hile düğmesi "Ayı patlat", iki oyunlu tur, bütün testler, derlemeler, kare süresi.
 

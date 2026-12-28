@@ -909,7 +909,7 @@ void AKraterDigger::SetVolume(float NewVolume, bool bSilent)
 	bMuted = bSilent;
 	if (FAudioDeviceHandle Device = GetWorld()->GetAudioDevice())
 	{
-		Device->SetTransientPrimaryVolume(bMuted ? 0 : Options.Volume);
+		Device->SetTransientPrimaryVolume(bMuted ? 0 : Options.Volume * Hushed);
 	}
 }
 

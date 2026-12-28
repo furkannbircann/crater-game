@@ -37,6 +37,14 @@ struct FKraterStarWork
 
 	/** Seconds that are left to go home. */
 	float GetLeft(double Now, const UKraterTuning& Tuning) const;
-	/** How hard it quakes, from 0 to 1. It begins gently. */
+	/** Seconds for which the light is drawn into the moon and all is still, before the flash. */
+	static constexpr float Still = 1.5f;
+	/** Seconds since the moon began to burst, with the stillness first. Below zero as long as it does not. */
+	float GetBurst(double Now, const UKraterTuning& Tuning) const;
+	/** Whether only the crescent is left of the moon. */
+	bool IsBroken(double Now, const UKraterTuning& Tuning) const { return GetBurst(Now, Tuning) >= Still; }
+	/** How hard it quakes, from 0 to 1. It gets worse until the time is over. */
 	float GetStrength(double Now, const UKraterTuning& Tuning) const;
+	/** How much of the last hard shock is left, from 0 to 1, and which one it was. They come faster and faster. */
+	float GetShock(double Now, const UKraterTuning& Tuning, int32& Nth) const;
 };

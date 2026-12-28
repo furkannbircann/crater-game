@@ -5,6 +5,7 @@
 #include "KraterMoon.generated.h"
 
 class AKraterCore;
+class AKraterGameState;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class UTexture2D;
@@ -24,6 +25,12 @@ public:
 
 	/** Where its middle is in the world. It comes down once the ring that leads to it comes up: by this share of the way. */
 	static FVector GetMiddle(float Sunk = 0);
+	/** Where its middle is now. What the burst leaves of it climbs back to where the moon once stood, out from behind the crater's wall. */
+	static FVector GetMiddle(const AKraterGameState& Crew);
+	/** How wide it is once it has all its ground, in degrees. */
+	static float GetFullWidth(const AKraterGameState& Crew, float Sunk);
+	/** Whether only a crescent of it is left. */
+	bool IsBroken() const { return bBroken; }
 	/** How wide it is in the sky now, in degrees. */
 	float GetWidth() const { return Width; }
 	/** How bright the light in it is, from 0 to 1. It burns from when the seed has come out of the core. */
@@ -42,6 +49,11 @@ private:
 	TObjectPtr<UStaticMeshComponent> Sheet;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Paint;
+	/** The looks of the whole moon and of what the burst leaves of it. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> Crescent;
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Chart;
 	UPROPERTY(Transient)
@@ -53,6 +65,7 @@ private:
 	/** How far down it was drawn last: below zero, nowhere yet. */
 	float Sunk = -1;
 	float Heart = 0;
+	bool bBroken = false;
 	/** The first moon that is seen has its size at once. */
 	bool bKnown = false;
 };

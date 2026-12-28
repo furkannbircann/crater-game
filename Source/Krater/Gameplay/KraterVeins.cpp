@@ -241,11 +241,6 @@ void UKraterVeins::Tell(double Now)
 			}
 		}
 	}
-	if (Own && bQuake)
-	{
-		const float Time = GetWorld()->GetTimeSeconds(), Wave = FMath::Square(FMath::Sin(Time * 1.3f)) * FMath::Square(FMath::Sin(Time * 0.47f)); // it comes and goes, or one would get used to it
-		Own->Jolt(Star.GetStrength(Now, Tune) * (0.4f + 0.45f * Wave));
-	}
 	bLastQuake = bQuake;
 	LastLeft = Left;
 	if (Own && Crack > 0 && Crack < 1)
@@ -324,7 +319,7 @@ void UKraterVeins::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		HeartLamp->SetRelativeLocation(FKraterMoonPlace::Up(Eyes->GetCameraLocation()) * (FKraterField::Heart + 0.9) * 100); // before it on the player's side: out of its middle it would not reach the ground that lies on it
 	}
 	HeartLamp->SetIntensity(1.2f * Crack * (0.6f + 0.4f * Beat) + 7 * Glow * (0.9f + 0.1f * Beat));
-	HeartSpeaker->Run(EKraterSound::Quake, bHere ? 0.35f * (Quake > 0) + 0.65f * Quake : 0);
+	HeartSpeaker->Run(EKraterSound::Quake, bHere ? 0.45f * (Quake > 0) + 0.85f * Quake : 0);
 	HeartSpeaker->Run(EKraterSound::MazeHeart, bHere ? 0.25f + 0.4f * Crack + 0.35f * Glow : 0, 0.7f);
 }
 

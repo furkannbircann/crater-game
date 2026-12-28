@@ -225,7 +225,7 @@ void AKraterMoonGate::Tick(float DeltaSeconds)
 	}
 	ShowComing(DeltaSeconds, Now);
 	ShowLight(DeltaSeconds, Now);
-	ShowQuake(DeltaSeconds, Now);
+	ShowBeacon(Now);
 	LastRise = Rise;
 }
 
@@ -415,24 +415,12 @@ void AKraterMoonGate::ShowComing(float DeltaSeconds, double Now)
 	DustTime = DustTime <= 0 ? 0.22f : DustTime;
 }
 
-void AKraterMoonGate::ShowQuake(float DeltaSeconds, double Now)
+void AKraterMoonGate::ShowBeacon(double Now)
 {
 	const float Quake = Crew().Star.GetStrength(Now, *GetDefault<UKraterTuning>());
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	const AKraterDigger* Own = Player ? Cast<AKraterDigger>(Player->GetPawn()) : nullptr;
-	const bool bHere = Quake > 0 && Own && Own->IsOnMoon();
-	Beacon->SetVisibility(bHere);
-	const AKraterMoonGround* Moon = bHere ? AKraterMoonGround::Of(*this) : nullptr;
-	if (!Moon || !Moon->GetField().IsMade())
-	{
-		return;
-	}
-	for (QuakeTime += DeltaSeconds * (2 + 7 * Quake); QuakeTime > 0; QuakeTime -= 1)
-	{
-		const FVector Up = FKraterMoonPlace::Up(Own->GetActorLocation() + FMath::VRand() * FMath::FRandRange(250.f, 1100.f)); // sand and stones jump up round the player
-		const FVector Place = FKraterMoonPlace::GetMiddle() + Up * Moon->GetHeight(FKraterMoonPlace::GetMiddle() + Up * (FKraterMoonPlace::Radius + 1) * 100) * 100;
-		Dust->Spray.Burst(Place, Up, AKraterGround::GetPaint(EKraterLayer::Dust), 0.3f + 0.6f * Quake * FMath::FRand(), -Up * 260);
-	}
+	Beacon->SetVisibility(Quake > 0 && Own && Own->IsOnMoon());
 }
 
 void AKraterMoonGate::ShowLight(float DeltaSeconds, double Now)

@@ -50,6 +50,9 @@
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "Slate/SceneViewport.h"
 #include "UnrealClient.h"
+#include "DynamicRHI.h"
+#include "RHIStats.h"
+#include "RenderTimer.h"
 #include "Widgets/SViewport.h"
 
 AKraterDemo::AKraterDemo()
@@ -3088,6 +3091,7 @@ void AKraterDemo::PlayMoonDig()
 		if (bHost && Pressed == 0 && StepTime > 3)
 		{
 			Pressed = 1;
+			if (float Hour = 0; FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour)) { Crew.DayStart = FKraterDay::Until(Hour, Tune) - Crew.GetServerWorldTimeSeconds(); }
 			for (const int32 Layer : { 0, 1, 0, 2, 1, 3, 4, 5, 2, 0 }) // as a crew sells
 			{
 				FKraterLoad Sold;
@@ -3227,6 +3231,12 @@ void AKraterDemo::PlayMoonDig()
 		}
 		if (bHost) { LookAt(FVector(0, 0, FKraterField::Ball + 2)); }
 		ShootAt(2.5f, TEXT("ring-lit"));
+		if (static bool bProfiled = false; !bProfiled && StepTime > 1.5f && FParse::Param(FCommandLine::Get(), TEXT("KraterProfile")))
+		{
+			bProfiled = true;
+			GEngine->Exec(GetWorld(), TEXT("r.ProfileGPU.ShowUI 0"));
+			GEngine->Exec(GetWorld(), TEXT("ProfileGPU"));
+		}
 		if (bHost && Pressed == 1 && StepTime > 3.5f) // a third of the way round, where one still sees the light over the ring
 		{
 			Pressed = 2;
@@ -3234,8 +3244,12 @@ void AKraterDemo::PlayMoonDig()
 			const FVector Side = FRotator(35, 90, 0).Vector();
 			Digger->PutAt(FKraterMoonPlace::GetMiddle() + Side * 2130, FKraterMoonPlace::Stand(FKraterMoonPlace::GetMiddle() + Side).Rotator());
 		}
-		if (bHost && StepTime > 3.5f) { LookAt(FVector(0, 0, FKraterField::Ball + 9)); }
+		if (bHost && StepTime > 3.5f) { LookAt(FVector(0, 0, FKraterField::Ball + (StepTime > 6.5f ? -2 : 9))); }
+		ShootAt(4.6f, TEXT("quake-1"));
 		ShootAt(5.5f, TEXT("quake"));
+		if (bHost && Crew.Star.State == FKraterStarWork::Quakes && StepTime > 5.6f && Crew.Star.GetLeft(Crew.GetServerWorldTimeSeconds(), Tune) > 20) { Crew.Star.Since = Crew.GetServerWorldTimeSeconds() - Tune.QuakeLasts + 18; } // near its end
+		ShootAt(6.3f, TEXT("quake-2"));
+		ShootAt(6.9f, TEXT("quake-3"));
 		const FTransform Upper = AKraterMoonGate::GetFoot(AKraterMoonGate::OnMoon);
 		if (bHost && (Pressed == 2 || Pressed == 3) && StepTime > (Pressed == 2 ? 7 : 9)) // both walk home, one after the other
 		{
@@ -3246,10 +3260,32 @@ void AKraterDemo::PlayMoonDig()
 		if (bBefore) { LookAt(FVector(0, 0, FKraterField::Ball + 1.6)); }
 		Hold(EKeys::W, bBefore);
 		if (StepTime > (bCoop ? 15 : 10) && Pressed < 9) { Pressed = 9; Check(TEXT("everybody is home, and the ring is out"), !Digger->IsOnMoon() && Crew.Star.State == FKraterStarWork::Empty); }
-		if (StepTime > 9 && !Digger->IsOnMoon()) { Digger->GetController()->SetControlRotation((AKraterMoonGate::GetFoot(AKraterMoonGate::InCamp).GetLocation() + FVector(0, 0, 200) - Digger->GetPawnViewLocation()).Rotation()); }
-		ShootAt(bCoop ? 15.5f : 10.5f, TEXT("home"));
-		if (StepTime > (bCoop ? 25 : 12)) // both have done by then, and all of it was told
+		const float Burst = Crew.Star.GetBurst(Crew.GetServerWorldTimeSeconds(), Tune);
+		if (Burst > -3 && !Digger->IsOnMoon()) { Digger->GetController()->SetControlRotation((AKraterMoon::GetMiddle(1) - Digger->GetPawnViewLocation()).Rotation() + FRotator(5, 0, 0)); }
+		else if (StepTime > 9 && !Digger->IsOnMoon()) { Digger->GetController()->SetControlRotation((AKraterMoonGate::GetFoot(AKraterMoonGate::InCamp).GetLocation() + FVector(0, 0, 200) - Digger->GetPawnViewLocation()).Rotation()); }
+		if (bCoop) { ShootAt(10.5f, TEXT("home")); }
+		if (IsMeasured() && StepTime > 1 && GetWorld()->GetDeltaSeconds() > 0.03f) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: at %.2f s, %.2f s into the burst, a frame took %.0f ms: game %.0f, draw %.0f, card %.0f"), StepTime, Burst, GetWorld()->GetDeltaSeconds() * 1000, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())); }
+		if (bHost && Burst > -3 && Pressed == 9) // to where most of the camp is seen as well
 		{
+			Pressed = 10;
+			Digger->PutAt(FVector(420, -2150, 110), FRotator(8, -55, 0));
+		}
+		if (Burst > 37.5f && !Lens) // what is left of the moon from nearby
+		{
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			Lens->GetCameraComponent()->SetFieldOfView(30);
+			Lens->SetActorLocationAndRotation(FVector(0, 0, 2500), (AKraterMoon::GetMiddle(Crew) - FVector(0, 0, 2500)).Rotation());
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		int32 Nth = 0;
+		for (const float At : { -0.5f, 1.2f, 1.62f, 2.f, 3.f, 5.f, 9.f, 16.f, 37.f, 38.5f }) // before, the stillness, the flash, the pieces, and what is left
+		{
+			ShootAt(StepTime - Burst + At, *FString::Printf(TEXT("burst-%d"), ++Nth));
+		}
+		if (Burst > 39)
+		{
+			Check(TEXT("a crescent is left"), CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(this, AKraterMoon::StaticClass()))->IsBroken());
 			Tell(TEXT("at last"));
 			if (!bHost || !bCoop) { Step = Over; }
 		}

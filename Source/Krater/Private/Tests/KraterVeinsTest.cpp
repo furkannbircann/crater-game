@@ -1,6 +1,11 @@
+#include "Kismet/GameplayStatics.h"
+#include "KraterShards.h"
+#include "KraterMoon.h"
+#include "KraterBurst.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
+#include "KraterQuake.h"
 #include "KraterScanner.h"
 #include "KraterTestPit.h"
 #include "KraterVeins.h"
@@ -146,6 +151,11 @@ bool FKraterQuakeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("nothing ends before it began"), Star.Finish(false, 0, Tune));
 	TestTrue(TEXT("it begins once"), Star.Begin(100) && !Star.Begin(110));
 	TestTrue(TEXT("and grows"), Star.GetStrength(105, Tune) > 0 && Star.GetStrength(105, Tune) < Star.GetStrength(100 + Tune.QuakeLasts - 1, Tune));
+	int32 First = -1, Later = -1, Many = -1;
+	const float Hard = Star.GetShock(100.01, Tune, First), Weak = Star.GetShock(103, Tune, Later);
+	Star.GetShock(100 + Tune.QuakeLasts - 0.1, Tune, Many);
+	TestTrue(TEXT("a hard shock begins it and fades"), First == 0 && Later == 0 && Hard > 0.9f && Weak < 0.1f);
+	TestTrue(TEXT("and they come faster and faster"), Many > 1.5f * Tune.QuakeLasts / 6);
 	TestFalse(TEXT("it waits for who is up there"), Star.Finish(true, 100 + Tune.QuakeLasts - 1, Tune));
 	TestTrue(TEXT("but not for ever"), Star.Finish(true, 100 + Tune.QuakeLasts, Tune) && Star.State == FKraterStarWork::Empty);
 
@@ -164,6 +174,8 @@ bool FKraterQuakeTest::RunTest(const FString& Parameters)
 		Crew.Veins.bHeart = true;
 		Pit.Run(0.3);
 		TestTrue(TEXT("then it quakes, and the player is told"), Crew.Star.State == FKraterStarWork::Quakes && Digger.GetNotice().Contains(TEXT("Hemen kampa dön")));
+		const AKraterQuake& Quake = *CastChecked<AKraterQuake>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterQuake::StaticClass()));
+		TestTrue(TEXT("rocks tear loose round the player"), Quake.GetRocks() > 5);
 		if (bWalks)
 		{
 			const FTransform Ring = AKraterMoonGate::GetFoot(AKraterMoonGate::OnMoon);
@@ -183,9 +195,56 @@ bool FKraterQuakeTest::RunTest(const FString& Parameters)
 		Digger.SetActorLocation(Camp.TransformPosition(FVector(0, -30, 95)));
 		Pit.Run(0.3);
 		TestFalse(TEXT("the ring leads there no more"), Digger.IsOnMoon());
+		TestEqual(TEXT("and none fly in the camp"), Quake.GetRocks(), 0);
 		Pit.EndPlayInTestWorld();
 		Pit.ForwardErrorMessages(this);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterBurstTest, "Krater.Veins.TheEmptyMoonBurstsAndLeavesACrescent", KraterTest::Kind)
+bool FKraterBurstTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const TArray<FKraterShard> Shards = FKraterShard::Make();
+	const float End = FKraterShard::Lasts, Far = (AKraterMoon::GetMiddle().Size()) / 100;
+	TestTrue(TEXT("there are many of them"), Shards.Num() == FKraterShard::Large + FKraterShard::Small && Far > 0);
+	for (const FKraterShard& One : Shards)
+	{
+		const FTransform First = One.At(0), Mid = One.At(8);
+		TestTrue(TEXT("each begins in the moon"), First.GetLocation().Size() < 1);
+		TestTrue(TEXT("flies out of it"), Mid.GetLocation().Size() > 1.2 && One.At(9).GetLocation().Size() > Mid.GetLocation().Size());
+		TestTrue(TEXT("stays high when it comes over the crater"), One.Way.X >= 0.15 || One.Way.Z > 0.25);
+		TestTrue(TEXT("and is gone at last"), First.GetScale3D().X > 0 && FMath::IsNearlyZero(One.At(End).GetScale3D().X, 1e-4));
+	}
+
+	FPit Pit;
+	Pit.Join();
+	Pit.Run(0.2);
+	AKraterGameState& Crew = Pit.Crew();
+	FKraterLoad Sold;
+	Sold.Ground[EKraterLayer::Clay] = 500;
+	Crew.Sell(Sold);
+	const AKraterMoon& Moon = *CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterMoon::StaticClass()));
+	const AKraterBurst& Burst = *CastChecked<AKraterBurst>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterBurst::StaticClass()));
+	Crew.Star.Begin(Crew.GetServerWorldTimeSeconds());
+	Crew.Star.Finish(false, Crew.GetServerWorldTimeSeconds(), Tune);
+	Pit.Run(Tune.BurstWaits + FKraterStarWork::Still - 0.3);
+	TestTrue(TEXT("it is whole until the flash"), !Moon.IsBroken() && Burst.GetPieces() == 0);
+	Pit.Run(0.6);
+	TestTrue(TEXT("then it is a crescent, and the pieces fly"), Moon.IsBroken() && Burst.GetPieces() == Shards.Num());
+	const double Kg = Crew.Moon.GetKg();
+	const double Money = Crew.Money;
+	Crew.Sell(Sold);
+	TestTrue(TEXT("what is sold from now on does not mend it"), Crew.Moon.GetKg() == Kg && Crew.Money >= Money);
+	Crew.Star.Since = FKraterStarWork().Since; // as a save has it
+	Pit.Run(0.2);
+	TestTrue(TEXT("in a dig that is opened again it burst long ago"), Moon.IsBroken() && Burst.GetPieces() == 0);
+	Crew.Star = FKraterStarWork();
+	Pit.Run(0.2);
+	TestFalse(TEXT("a new moon is whole"), Moon.IsBroken());
+	Pit.EndPlayInTestWorld();
+	Pit.ForwardErrorMessages(this);
 	return true;
 }
 

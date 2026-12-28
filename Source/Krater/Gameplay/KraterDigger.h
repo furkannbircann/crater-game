@@ -293,8 +293,10 @@ public:
 
 	/** The E key: empties the bag into the furnace and plugs in what is there to fill up, all that is in reach, or steps up to a shop or fills the bag from a hopper or an automatic drill. Walking away stops all but the last. */
 	void Use();
-	/** Shakes the view for a moment, by a strength up to 1. */
-	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.f, Strength)); }
+	/** Lets everything sound as loud as this share of what the player has set. */
+	void Hush(float To) { if (Hushed != To) { Hushed = To; SetVolume(Options.Volume, bMuted); } }
+	/** Shakes the view for a moment, by a strength of up to 1, or more when the moon breaks. */
+	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.7f, Strength)); }
 	/** Takes off the lamp that is looked at, or takes down the machine in reach. What is in that is sold. */
 	void TakeDown();
 	/** Takes one of an EKraterGear into the hand, or says that there is none. */
@@ -528,6 +530,7 @@ private:
 
 	FKraterOptions Options;
 	bool bMuted = false;
+	float Hushed = 1;
 	/** How hard the ground being cut is for the tool, and what the ear makes of it. */
 	float Hardness = 0;
 	float Strain = 0;
