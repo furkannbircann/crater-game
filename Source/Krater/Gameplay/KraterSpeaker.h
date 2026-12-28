@@ -11,7 +11,7 @@ class USoundWave;
 /** Every sound of the game, from make_sounds.py, cut_sounds.py and cut_made.py in tools/asset-pipeline. The ones from Drill on run until they are stopped. */
 enum class EKraterSound : uint8
 {
-	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare, Depart, Reserve, PowerDown, Refuel, Scan, LampOn, LampOff, Plug, Switch, LampLow, GateOpen, GatePass, DroneDraw, DroneDrop, StoneFall, StoneCatch, StoneCrush, OrbitAim, GlassStep, MazeTile, MazeSwitch, MazeDoor, MazeSeal, CoreOpen, CoreLift, CoreDown, DustRise, SeedFly, MoonKindle, BridgeStep, MoonStones, MoonFill, VeinLight, HeartCrack, HeartLight, MoonBurst, StarBorn,
+	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare, Depart, Reserve, PowerDown, Refuel, Scan, LampOn, LampOff, Plug, Switch, LampLow, GateOpen, GatePass, DroneDraw, DroneDrop, StoneFall, StoneCatch, StoneCrush, OrbitAim, GlassStep, MazeTile, MazeSwitch, MazeDoor, MazeSeal, CoreOpen, CoreLift, CoreDown, DustRise, SeedFly, MoonKindle, BridgeStep, MoonStones, MoonFill, VeinLight, HeartCrack, HeartLight, MoonBurst, StarBorn, BlastWave, MachineBreak, MachineMend,
 	Drill, GateHum, DroneFly, OrbitBeam, Grind, Bore, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Pump, Charge, Mole, Fire, Wind, Deep, Night, MazeAir, MazeHeart, TinyPick, BridgeRoll, Quake,
 	Count
 };
@@ -45,6 +45,9 @@ public:
 
 	/** Keeps a sound running at this volume. Zero stops it. Below, if it is given, is the highest pitch that comes through, in hertz: ground swallows what is above. */
 	void Run(EKraterSound Sound, float Volume, float Pitch = 1, float Below = 0);
+
+	/** Stops all that runs. */
+	void Silence();
 
 	/** One take of a sound, or null when there is no such take. */
 	static USoundWave* Find(EKraterSound Sound, int32 Take);

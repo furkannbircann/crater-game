@@ -1278,6 +1278,29 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		.UntilServer(TEXT("It is in their bag"), [](FGame& Game) { return Game.Crew().Catchers[0]->GetWork().Hopper.Kg < 50; });
 	}
 
+	TEST_METHOD(AFriendMendsWhatTheWaveOfAirBroke)
+	{
+		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>()); // where BuildOne puts it
+		ThenAllAreIn().ThenServer(TEXT("The moon has burst, the wave is close, and the line is slow"), [this](FGame& Game)
+		{
+			const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+			ASSERT_THAT(IsTrue(KraterTest::BuildOne(*Game.World, EKraterMachine::Hoist) && KraterTest::BuildOne(*Game.World, EKraterMachine::Belt) && KraterTest::BuildOne(*Game.World, EKraterMachine::Laser)));
+			Game.Crew().Star.State = FKraterStarWork::Empty;
+			Game.Crew().Star.Since = Game.Crew().GetServerWorldTimeSeconds() - Tune.BurstWaits - FKraterStarWork::Still - Tune.BlastWaits - 2;
+			BeSlow(Game, 100);
+		})
+		.UntilClient(TEXT("All three are broken in the friend's game as well"), 0, [](FGame& Friend) { return Friend.Crew().Star.bBlown && Friend.Crew().Star.Struck == 3 && Friend.Crew().CountBroken() == 3; }, FTimespan::FromSeconds(15));
+		PutFriend(FVector(Spot.Hopper, 1.1) * 100 + FVector(0, -190, 0), FRotator(0, 90, 0));
+		Network.ThenClient(TEXT("They take the wrench"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetBrokenInReach().Machine == Friend.Crew().Hoists[0]));
+			Friend.Digger()->Use();
+		})
+		.UntilClient(TEXT("They see it get better"), 0, [](FGame& Friend) { return FMath::IsWithin(Friend.Crew().Hoists[0]->GetDamage().Mended, 0.2f, 0.9f); })
+		.UntilClient(TEXT("Until it runs again"), 0, [](FGame& Friend) { return !Friend.Crew().Hoists[0]->IsBroken() && Friend.Crew().CountBroken() == 2; }, FTimespan::FromSeconds(10))
+		.ThenServer(TEXT("As it does for the host"), [this](FGame& Game) { ASSERT_THAT(IsTrue(!Game.Crew().Hoists[0]->IsBroken() && Game.Crew().Belt.Damage.bBroken && Game.Crew().Lasers[0]->IsBroken())); });
+	}
+
 	TEST_METHOD(ADroneCarriesADrillForAFriend)
 	{
 		ThenAllAreIn().ThenServer(TEXT("A drill with a shaker stands on ground that is too hard for both, and there is a nest"), [this](FGame& Game)

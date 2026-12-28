@@ -95,6 +95,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void Place(const FKraterStand& NewStand) override;
+	virtual void Halt(bool bOn) override;
+	/** Lets the drones that are in the air come down, with what hangs under them. */
+	virtual void Idle(float DeltaSeconds) override;
 
 private:
 	AKraterGameState& Crew() const;

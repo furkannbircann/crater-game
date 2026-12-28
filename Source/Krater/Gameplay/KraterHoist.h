@@ -76,6 +76,7 @@ public:
 	virtual FVector2D GetBoomEnd() const { return Spot.Bucket; }
 
 	virtual int32 GetKind() const override { return EKraterMachine::Hoist; }
+	virtual FVector GetHurt() const override { return GetActorTransform().TransformPosition(FVector(98, -232, 194)); } // on a leg of the hopper, where whoever comes sees it
 	virtual bool IsInReach(const FVector& Place) const override;
 	virtual FKraterLoad* GetStore() override { return &Work.Hopper; }
 	virtual FKraterLoad TakeAll() override;

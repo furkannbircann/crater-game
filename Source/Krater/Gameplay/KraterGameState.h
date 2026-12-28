@@ -100,6 +100,10 @@ public:
 	bool HasUseForBelt() const { return Stock.Held[EKraterMachine::Belt] < GetHoppersWithoutBelt() + Stock.Held[EKraterMachine::Hoist] + Stock.Held[EKraterMachine::Mole] + Stock.Held[EKraterMachine::Bridge]; }
 	/** Where the machines in the pit stand, in the field's metres. */
 	TArray<FVector> GetFeet() const;
+	/** Every machine that stands, but the belts. */
+	TArray<AKraterMachine*> GetMachines() const;
+	/** How many are broken. The belts count as one. */
+	int32 CountBroken() const;
 	/** Puts a machine on its list below, or takes it off. */
 	void Enlist(AKraterMachine& Machine, bool bStands);
 

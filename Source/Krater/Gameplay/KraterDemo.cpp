@@ -16,6 +16,7 @@
 #include "KraterCore.h"
 #include "KraterMaze.h"
 #include "KraterMoon.h"
+#include "KraterBlast.h"
 #include "KraterStar.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
@@ -324,6 +325,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterReturn")))
 	{
 		PlayReturn();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBlast")))
+	{
+		PlayBlast();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStar")))
@@ -4032,6 +4038,146 @@ void AKraterDemo::PlayCrowd()
 			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && IsAll(EKraterMachine::Nest, Crew->Nests.Num()) && IsAll(EKraterMachine::Catcher, Crew->Catchers.Num()) && IsAll(EKraterMachine::Laser, Burn) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
 		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
 	}
+}
+
+/** The moon bursts over a camp with all the machines in it: the wave of air breaks them, hands mend one, and then all of them work again. Alone, or for the host and a friend at once. */
+void AKraterDemo::PlayBlast()
+{
+#if UE_WITH_CHEAT_MANAGER
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const bool bHost = Crew.HasAuthority(), bCoop = FParse::Param(FCommandLine::Get(), TEXT("KraterCoop"));
+	const auto Check = [bHost](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %s: %s"), bHost ? TEXT("host") : TEXT("friend"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const double Now = Crew.GetServerWorldTimeSeconds();
+	const float Age = Crew.Star.GetBurst(Now, Tune) - FKraterStarWork::Still, Front = Crew.Star.GetFront(Now, Tune);
+	TArray<AKraterDigger*> People;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { People.Add(*It); }
+	const auto Watch = [this](const FVector& From, const FVector& At)
+	{
+		Lens = Lens ? Lens.Get() : GetWorld()->SpawnActor<ACameraActor>();
+		Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+		Lens->SetActorLocationAndRotation(From, (At - From).Rotation());
+		GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+	};
+	AKraterHoist* Hoist = nullptr; // the first along the rim: a friend's game may have them in another order
+	for (AKraterHoist* Each : Crew.Hoists) { Hoist = Each->GetKind() == EKraterMachine::Hoist && (!Hoist || Each->GetSpot().Along < Hoist->GetSpot().Along) ? Each : Hoist; }
+	const int32 All = Crew.GetMachines().Num() + Crew.Belt.IsLaid();
+	switch (Step)
+	{
+	case 0:
+		if (bHost && Highest == 0) // not by the time: the first frame can be a long one
+		{
+			Highest = 1;
+			float Hour = 13;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour);
+			Crew.DayStart = FKraterDay::Until(Hour, Tune) - Now;
+			for (const int32 Layer : { 0, 1, 0, 2, 1, 3, 4, 5, 2, 0 }) // as a crew sells
+			{
+				FKraterLoad Sold;
+				Sold.Ground[Layer] = 40000;
+				Crew.Moon.Add(Sold, Tune);
+			}
+			for (const double Y : { -8, 14 })
+			{
+				AKraterBridge* Bridge = GetWorld()->SpawnActor<AKraterBridge>();
+				Bridge->Start(FKraterBridgeWork::Plan(FVector2D(27, Y), Tune, [](const FVector2D&) { return false; }));
+				Crew.Hoists.Add(Bridge);
+			}
+		}
+		if (bHost && Pressed < CrowdParts && StepTime > 1 + Pressed * 0.4f) { AddToCrowd(Pressed++); }
+		if (bHost && Pressed == CrowdParts && StepTime > 18 && (!bCoop || People.Num() > 1))
+		{
+			Pressed++;
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Burst);
+		}
+		if (Crew.Star.State == FKraterStarWork::Empty) { Highest = 0; Next(TEXT("lit")); }
+		break;
+	case 1: // from where the player stands
+	{
+		int32 Nth = 0;
+		const float Past = Front - float(Digger->GetActorLocation() / 100 | AKraterBlast::GetWay());
+		for (const float At : { -60.f, -25.f, -5.f, 6.f, 25.f, 100.f }) // where the front is, seen from the player
+		{
+			ShootAt(StepTime + (At - Past) / Tune.BlastSpeed, *FString::Printf(TEXT("wave-%d"), ++Nth));
+		}
+		if (Front > 100)
+		{
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %d of %d machines are broken, %d were struck, and the push took the player %.1f m"), bHost ? TEXT("host") : TEXT("friend"), Crew.CountBroken(), All, Crew.Star.Struck, FVector::Dist2D(StepStart, Digger->GetActorLocation()) / 100);
+			Check(TEXT("all machines are broken"), All > 25 && Crew.CountBroken() == All && Crew.Star.Struck == All);
+			Next(TEXT("the wave"));
+		}
+		break;
+	}
+	case 2: // what is broken
+	{
+		const struct { const TCHAR* Name; FVector From, At; } Views[] = {
+			{ TEXT("broken-rim"), FVector(-2350, -2350, 500), FVector(0, 0, -300) }, { TEXT("broken-camp"), FVector(650, -1700, 200), FVector(615, -2700, 200) }, { TEXT("broken-nest"), FVector(-3850, 1350, 480), FVector(-1700, 0, 420) },
+			{ TEXT("broken-hoist"), Hoist->GetActorTransform().TransformPosition(FVector(420, -640, 190)), Hoist->GetActorTransform().TransformPosition(FVector(0, -150, 230)) } };
+		const int32 View = FMath::FloorToInt32(StepTime / 2.5f);
+		if (View < UE_ARRAY_COUNT(Views))
+		{
+			Watch(Views[View].From, Views[View].At);
+			ShootAt(View * 2.5f + 2, Views[View].Name);
+			break;
+		}
+		GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+		Next(TEXT("broken"));
+		break;
+	}
+	case 3: // the hands of all of them, on the first plain hoist
+	{
+		const FKraterHoistSpot& Spot = Hoist->GetSpot();
+		const FVector Hopper = FVector(Spot.Hopper, 0) * 100, Out = FVector(Spot.Hopper - Spot.Stand, 0).GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : FVector(Spot.Hopper - Spot.Stand, 0).GetSafeNormal2D();
+		if (bHost && Pressed == 0)
+		{
+			Pressed = 1;
+			for (int32 N = 0; N < People.Num(); N++)
+			{
+				const FVector Place = Hopper + Out * 190 + FVector::CrossProduct(FVector::UpVector, Out) * (N * 130 - 60) + FVector(0, 0, 110);
+				People[N]->PutAt(Place, (Hopper + FVector(0, 0, 130) - Place).Rotation());
+			}
+		}
+		ShootAt(1.2f, TEXT("mend-1"));
+		Hold(EKeys::E, StepTime > 1.5f && Hoist->IsBroken());
+		ShootAt(2.8f, TEXT("mend-2"));
+		if (!Hoist->IsBroken() && Highest == 0)
+		{
+			Highest = StepTime;
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %d pairs of hands have mended it %.1f s after they began"), bHost ? TEXT("host") : TEXT("friend"), People.Num(), StepTime - 1.5f);
+		}
+		ShootAt(6.5f, TEXT("mend-3"));
+		if (StepTime > 7.5f)
+		{
+			Check(TEXT("one is mended"), !Hoist->IsBroken() && Crew.CountBroken() == All - 1);
+			Next(TEXT("mended"));
+		}
+		break;
+	}
+	case 4: // all work again, and the star joins over them
+		if (bHost && Pressed == 0)
+		{
+			Pressed = 1;
+			for (AKraterMachine* Machine : Crew.GetMachines()) { Machine->GetDamage().Mend(1); }
+			Crew.Belt.Damage.Mend(1);
+			Crew.ForceNetUpdate();
+		}
+		Watch(FVector(-2350, -2350, 500), FVector(0, 0, -300));
+		ShootAt(6, TEXT("works"));
+		if (StepTime > 8)
+		{
+			Check(TEXT("nothing is broken"), Crew.CountBroken() == 0);
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+			Next(TEXT("all work again"));
+		}
+		break;
+	case 5:
+		Digger->GetController()->SetControlRotation((AKraterMoon::GetMiddle(Crew) - Digger->GetPawnViewLocation()).Rotation() + FRotator(2, 12, 0));
+		if (bCoop || Age > Tune.StarWaits + Tune.StarJoins + 3) { Next(TEXT("the star")); }
+		break;
+	default:
+		if (StepTime > (bHost && bCoop ? 4 : 0)) { Step = Over; } // the friend leaves first
+	}
+#endif
 }
 
 /** The host puts the crowd up and a friend joins while it works. Then both look at it from the same places at the same time. */

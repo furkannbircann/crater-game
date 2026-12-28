@@ -29,6 +29,7 @@ public:
 	/** The ground it works on, in the field's metres. */
 	virtual FVector GetWorkPlace() const { return Stand.Foot; }
 	virtual bool IsInReach(const FVector& Place) const override;
+	virtual FVector GetHurt() const override { return GetActorTransform().TransformPosition(FVector(0, 0, Bulk.Tall * 100)); }
 	/** Whether a drone has it: it neither works nor stands on the ground then, and nobody reaches it. */
 	virtual bool IsHeld() const { return false; }
 	/** Whether a line of sight, in world centimetres, runs into it. */
@@ -36,6 +37,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Idle(float DeltaSeconds) override;
 
 	/** Adds a part of the model that nothing bumps into; for the constructor. */
 	UStaticMeshComponent* AddPart(const TCHAR* Name, UStaticMesh* Model, USceneComponent* Parent = nullptr);

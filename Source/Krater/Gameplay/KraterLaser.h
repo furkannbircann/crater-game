@@ -43,6 +43,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	virtual void Halt(bool bOn) override;
 	/** Whether nobody is in its circle, at any height. */
 	bool IsClear() const;
 	/** Sells what has come up. */

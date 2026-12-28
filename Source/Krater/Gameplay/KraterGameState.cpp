@@ -162,6 +162,30 @@ void AKraterGameState::Enlist(AKraterMachine& Machine, bool bStands)
 	Put(Lasers);
 }
 
+TArray<AKraterMachine*> AKraterGameState::GetMachines() const
+{
+	TArray<AKraterMachine*> All;
+	All.Append(Hoists);
+	All.Append(Shakers);
+	All.Append(Bores);
+	All.Append(Moles);
+	All.Append(Gates);
+	All.Append(Nests);
+	All.Append(Catchers);
+	All.Append(Lasers);
+	return All;
+}
+
+int32 AKraterGameState::CountBroken() const
+{
+	int32 Count = Belt.Damage.bBroken;
+	for (const AKraterMachine* Machine : GetMachines())
+	{
+		Count += Machine->IsBroken();
+	}
+	return Count;
+}
+
 TArray<FVector> AKraterGameState::GetFeet() const
 {
 	TArray<FVector> Feet;

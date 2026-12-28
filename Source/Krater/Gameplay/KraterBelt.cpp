@@ -379,6 +379,8 @@ void AKraterBelt::Tick(float DeltaSeconds)
 	const FKraterBeltPower Power = FKraterBeltPower::At(Crew.Upgrades.Level[EKraterUpgrade::Belt], Tune);
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	const FVector Ears = Player && Player->PlayerCameraManager ? Player->PlayerCameraManager->GetCameraLocation() / 100 : FVector::ZeroVector;
+	const bool bBroken = Crew.Belt.Damage.bBroken, bTurns = bBroken != bWasBroken && GetGameTimeSinceCreation() > 1;
+	bWasBroken = bBroken;
 	for (int32 Side = 0; Side < 2; Side++)
 	{
 		FKraterBeltLine& Line = Crew.Belt.Lines[Side];
@@ -422,9 +424,13 @@ void AKraterBelt::Tick(float DeltaSeconds)
 			}
 			continue;
 		}
-		Model.Pace = FMath::FInterpConstantTo(Model.Pace, bLoaded ? 1.f : 0.f, DeltaSeconds, 1.f);
+		if (bTurns)
+		{
+			Model.Speaker->Play(bBroken ? EKraterSound::MachineBreak : EKraterSound::MachineMend);
+		}
+		Model.Pace = bBroken ? 0 : FMath::FInterpConstantTo(Model.Pace, bLoaded ? 1.f : 0.f, DeltaSeconds, 1.f);
 		const double Metres = Power.Speed * Model.Pace * FMath::Min(DeltaSeconds, 0.1f);
-		const FKraterLoad Fallen = Line.Move(Metres, Power.Pile, Hoppers);
+		const FKraterLoad Fallen = bBroken ? FKraterLoad() : Line.Move(Metres, Power.Pile, Hoppers);
 		if (Fallen.Kg > 0 && Furnace)
 		{
 			Furnace->Burn(Fallen);
@@ -435,7 +441,7 @@ void AKraterBelt::Tick(float DeltaSeconds)
 			DrawPiles(Side, Metres);
 		}
 		Model.Lamp->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor::FromSRGBColor(FColor::FromHex(Model.Pace > 0 ? "3dff7a" : "ffa02e")));
-		Model.Lamp->SetScalarParameterValue(TEXT("EmissiveStrength"), Model.Pace > 0 ? 6.f : 1.5f);
+		Model.Lamp->SetScalarParameterValue(TEXT("EmissiveStrength"), bBroken ? 0 : Model.Pace > 0 ? 6.f : 1.5f);
 
 		// It is heard from the part of it that is nearest
 		const double Along = KraterRing::Nearest(FVector2D(Ears));

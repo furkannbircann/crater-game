@@ -1,6 +1,6 @@
 # 5. sahne: ay patlar, yıldız doğar
 
-**Durum:** 28 Aralık 2026'da onaylandı ("Başla"). Oyunun sonunun (`2026-12-27-ending-design.md`) 5. sahnesidir. [S] kullanıcının isteği, [Ö] öneri olarak onaylanan.
+**Durum:** 28 Aralık 2026'da onaylandı ("Başla"), aynı gün beş adımı da bitti. Oyunun sonunun (`2026-12-27-ending-design.md`) 5. sahnesidir. [S] kullanıcının isteği, [Ö] öneri olarak onaylanan.
 
 ## Oyuncu ne yaşar
 
@@ -34,7 +34,13 @@
 2. **Bitti.** Deprem, uyarı, dönüş, süre (`FKraterStarWork`, `QuakeLasts`). Halkanın üstünde yolu gösteren ışık direği vardır; deprem başlayınca yukarı çıkılmaz.
    - Deprem kullanıcının isteğiyle sertleşti (`AKraterQuake`): 6 saniyeden 2 saniyeye sıklaşan şoklar, kopan kayalar, parlayan yarıklar, ışık fışkırmaları.
 3. Patlama, parçalar, hilal. **Bitti:** son oyuncu döndükten 4 saniye sonra başlar (`BurstWaits`), 52 büyük ve 230 küçük parça 28 saniyede uzaklaşır. Hilal patlamadan sonra tepenin arkasından yükselir, yoksa kamptan yarısı görünmüyordu.
-4. **Sırada.** Hava dalgası, bozulma ve tamir; on makinenin her biri için test. En dolu kampta kare süresi burada, patlama ve yıldızla birlikte ölçülür.
+4. **Bitti.** Hava dalgası (`AKraterBlast`), bozulma ve tamir (`FKraterDamage`), on makinenin her biri için test.
+   - Dalga parlamadan 3 saniye sonra 120 metre ötede belirir, saniyede 28 metre yaklaşır (`BlastWaits`, `BlastFar`, `BlastSpeed`). Önünden geçtiği makine o anda bozulur, bantlar tek makine sayılır.
+   - Donma tek yerdedir (`AKraterMachine::TickActor`): bozuk makinenin `Tick`i çağrılmaz, saati durur, tamirden sonra kaldığı yerden sürer. Havadaki dronlar yere iner, geçidin ışığı ve lazerin ışını söner.
+   - Bozuk makine sökülmez, yoksa söküp kurmak bedava tamir olurdu. `E` önce tamir eder; yükü tamirden sonra alınır.
+   - Bırakılan tamir kaldığı yerde durur. "Kim tamir edebilir" kuralı `AKraterDigger::CanMend`.
+   - Dalgadan önce alınan kayıt açılınca makineler yine bozulur. Kayıt sürümü 16.
+   - En dolu kampta (34 makine, iki köprü vinciyle) patlama, dalga ve yıldızla kare ortancası 13,4 ms, karelerin %99'u 18,6-19,8 ms içinde (`measure.py blast`, 2 koşu).
 5. **Bitti**, 4. adımdan önce yapıldı. Yıldızın birleşmesi (`AKraterStar`, `M_MoonStar`), hile düğmesi "Ayı patlat", iki oyunlu tur, bütün testler, derlemeler, kare süresi.
    - İskelet parlamadan sonra belirir, 12. saniyeye kadar asılı durur (`StarWaits`), 40 saniyede birleşir (`StarJoins`). Doğuş sesinin en gür anı birleşmeye denk gelir.
    - Boş kampta patlamadan yıldıza kadar kare ortancası 10,3 ms, karelerin %99'u 12,6 ms içinde (`measure.py star`, 2 koşu).

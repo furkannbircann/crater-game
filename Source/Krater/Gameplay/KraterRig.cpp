@@ -34,6 +34,12 @@ void AKraterRig::BeginPlay()
 	}
 }
 
+void AKraterRig::Idle(float DeltaSeconds)
+{
+	Super::Idle(DeltaSeconds);
+	Settle(FMath::Clamp(DeltaSeconds, 0.001f, 0.1f), 1.5); // the ground under it can still be dug away
+}
+
 void AKraterRig::Wire(UStaticMeshComponent* Part, int32 Count)
 {
 	for (int32 N = 0; N < Count; N++)

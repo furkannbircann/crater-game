@@ -850,6 +850,24 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
 	float BurstWaits = 4;
 
+	/** Seconds after the flash until the wall of dust shows, how many metres from the camp's middle that is, and how many it comes nearer each second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 0))
+	float BlastWaits = 3;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 50))
+	float BlastFar = 120;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float BlastSpeed = 28;
+
+	/** Metres a second that it pushes whoever stands in the open. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 0))
+	float BlastPush = 3.5f;
+
+	/** Seconds that one player needs to mend a broken machine. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.1))
+	float MendSeconds = 4;
+
 	/** Seconds after the flash for which the heart and the veins hang there, and until they have joined to a star. */
 	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 0))
 	float StarWaits = 12;

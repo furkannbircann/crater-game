@@ -246,6 +246,16 @@ void AKraterCatcher::Tick(float DeltaSeconds)
 	Shine(Work.Hopper.Kg / Power.Cap, Work.State == FKraterCatcherWork::Full);
 }
 
+void AKraterCatcher::Halt(bool bOn)
+{
+	Super::Halt(bOn);
+	Stone->SetHiddenInGame(bOn && Work.State == FKraterCatcherWork::Falls); // or it would hang in the sky
+	for (UStaticMeshComponent* Part : { Heat.Get(), Trail.Get(), Beam.Get() })
+	{
+		Part->SetHiddenInGame(bOn);
+	}
+}
+
 void AKraterCatcher::ShowStone(double Share, float DeltaSeconds)
 {
 	const bool bFalls = Work.State == FKraterCatcherWork::Falls, bGrinds = Work.State == FKraterCatcherWork::Grinds;

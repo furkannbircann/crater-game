@@ -89,6 +89,7 @@ private:
 
 	/** Where an end leads to. */
 	FText GetSign(int32 End) const;
+	virtual void Halt(bool bOn) override;
 	/** Shows and sounds what the gate does. */
 	void Glow(float DeltaSeconds);
 

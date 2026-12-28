@@ -113,6 +113,13 @@ void AKraterLaser::Sell(const FKraterLoad& Load)
 	GetWorld()->GetGameStateChecked<AKraterGameState>()->Sell(Load); // the satellite pays what the furnace would
 }
 
+void AKraterLaser::Halt(bool bOn)
+{
+	Super::Halt(bOn);
+	Column->SetHiddenInGame(bOn);
+	Beam->SetHiddenInGame(bOn, true);
+}
+
 void AKraterLaser::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

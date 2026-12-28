@@ -290,6 +290,7 @@ void UKraterCheats::BurstMoon() const
 	LightRing();
 	Crew.Veins.Awake = (1 << FKraterVeinWork::Count) - 1;
 	Crew.Veins.bHeart = true;
+	Crew.Star = FKraterStarWork(); // pressed again, the wave of air comes again too
 	Crew.Star.State = FKraterStarWork::Empty;
 	Crew.Star.Since = Crew.GetServerWorldTimeSeconds();
 	Crew.ForceNetUpdate();
@@ -352,14 +353,13 @@ void UKraterCheats::Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) con
 	}
 	const AKraterGameState& Crew = *World->GetGameStateChecked<AKraterGameState>();
 	TArray<AActor*> Machines;
-	Machines.Append(Crew.Hoists);
-	Machines.Append(Crew.Shakers);
-	Machines.Append(Crew.Bores);
-	Machines.Append(Crew.Moles);
-	Machines.Append(Crew.Gates);
-	Machines.Append(Crew.Nests);
-	Machines.Append(Crew.Catchers);
-	Machines.Append(Crew.Lasers);
+	for (AKraterMachine* Machine : Crew.GetMachines())
+	{
+		if (!Machine->IsBroken())
+		{
+			Machines.Add(Machine);
+		}
+	}
 	for (TActorIterator<AKraterBelt> It(World); It; ++It)
 	{
 		Machines.Add(*It);

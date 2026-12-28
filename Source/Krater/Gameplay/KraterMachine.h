@@ -2,11 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "KraterDamage.h"
 #include "KraterLoad.h"
 #include "KraterStock.h"
 #include "KraterMachine.generated.h"
 
 class AKraterGround;
+class UMaterialInstanceDynamic;
+class USceneComponent;
 
 /** A number or a place that the host's game tells now and then. Shown like this it goes evenly from one telling to the next, a little behind, and never jumps. */
 template <typename T>
@@ -52,6 +55,15 @@ public:
 	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 
+	/** Lets it work, unless it is broken: then nothing of it moves, whatever its own Tick does. */
+	virtual void TickActor(float DeltaSeconds, ELevelTick Type, FActorTickFunction& Function) override;
+
+	bool IsBroken() const { return Damage.bBroken; }
+	FKraterDamage& GetDamage() { return Damage; }
+	const FKraterDamage& GetDamage() const { return Damage; }
+	/** Where a broken one smokes, in the world. */
+	virtual FVector GetHurt() const { return GetActorLocation() + FVector(0, 0, 200); }
+
 	/** Which EKraterMachine it is. */
 	virtual int32 GetKind() const PURE_VIRTUAL(AKraterMachine::GetKind, return INDEX_NONE;);
 	/** Whether somebody here can take its load, or take it down. */
@@ -68,6 +80,10 @@ protected:
 	void Go();
 	/** Whether this is the host's machine, in a friend's game. */
 	bool IsTold() const { return !HasAuthority(); }
+	/** It has just broken, or runs again: its lamps, lights and sounds go out, or come back. For what else would stay in the air. */
+	virtual void Halt(bool bOn);
+	/** What a broken one still does. */
+	virtual void Idle(float DeltaSeconds);
 	/** Moves its clock on, first thing in every Tick, for a machine that goes by it: such a one tells what it does and since when, and every game works out the rest. */
 	void Wind(float DeltaSeconds);
 	/** Seconds by its clock: the one that all games share, and what it has hurried ahead of that. */
@@ -77,6 +93,12 @@ protected:
 	TObjectPtr<AKraterGround> Ground;
 
 private:
+	UPROPERTY(SaveGame, Replicated)
+	FKraterDamage Damage;
+	/** Whether it has worked here at all, and whether it stands still now. */
+	bool bRan = false, bHalted = false;
+	/** How bright its lamps were when it broke. */
+	TArray<TPair<TWeakObjectPtr<UMaterialInstanceDynamic>, float>> Dimmed;
 	/** How far its clock is ahead of the shared one. */
 	UPROPERTY(Transient, Replicated)
 	double Hurried = 0;

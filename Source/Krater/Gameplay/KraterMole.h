@@ -42,6 +42,7 @@ public:
 	/** Kilos the hopper takes. */
 	double GetHopperCap() const;
 	virtual int32 GetKind() const override { return EKraterMachine::Mole; }
+	virtual FVector GetHurt() const override { return GetActorTransform().TransformPosition(FVector(98, -232, 194)); }
 	/** Whether somebody here is at the station. */
 	virtual bool IsInReach(const FVector& Place) const override;
 	virtual FKraterLoad* GetStore() override { return &Work.Hopper; }

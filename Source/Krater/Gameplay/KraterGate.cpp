@@ -227,6 +227,16 @@ void AKraterGate::Tick(float DeltaSeconds)
 	Glow(Seconds);
 }
 
+void AKraterGate::Halt(bool bOn)
+{
+	Super::Halt(bOn);
+	Were.Reset(); // nobody has walked through it meanwhile
+	for (const FKraterGateEnd& End : Rings)
+	{
+		End.Disc->SetHiddenInGame(bOn);
+	}
+}
+
 void AKraterGate::Glow(float DeltaSeconds)
 {
 	if (!Rings[InCamp].Ring->IsVisible()) // it stands: from now on there are two of it

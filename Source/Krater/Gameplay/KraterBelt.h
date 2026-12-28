@@ -89,4 +89,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterFurnace> Furnace;
 	bool bPreview = false;
+	/** Whether it was broken at the last look. */
+	bool bWasBroken = false;
 };

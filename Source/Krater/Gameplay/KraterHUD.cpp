@@ -246,6 +246,11 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 			return !Digger.IsOnMoon() ? Line(TEXT("Ay dağılıyor: yukarıdakilerin dönmesi bekleniyor"))
 				: Line(FString::Printf(TEXT("Ay dağılıyor! Işığın altındaki halkaya koş: %.0f m, %.0f sn"), FVector::Dist(Digger.GetActorLocation(), AKraterMoonGate::GetFoot(AKraterMoonGate::OnMoon).GetLocation()) / 100, FMath::CeilToFloat(Crew.Star.GetLeft(Now, Tune))));
 		}
+		if (const int32 Broken = Crew.Star.State == FKraterStarWork::Empty ? Crew.CountBroken() : 0)
+		{
+			const int32 All = FMath::Max(Crew.Star.Struck, Broken);
+			return Line(FString::Printf(TEXT("Bozuk makineler: %d/%d onarıldı"), All - Broken, All));
+		}
 		if (Crew.Ring.State == FKraterMoonGateWork::Lit && !Crew.Veins.bHeart)
 		{
 			const int32 Awake = Crew.Veins.GetAwake();
@@ -561,6 +566,12 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 			return { { Left, TEXT("Seç") }, Drop };
 		}
 		return Builder.GetInHand() == EKraterMachine::Hoist ? TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, { TEXT("R"), TEXT("Kolu çevir") }, Drop } : TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, Drop };
+	}
+	if (const FKraterBroken Broken = Digger.GetBrokenInReach())
+	{
+		const float Mended = Digger.GetDamageOf(Broken)->Mended;
+		const TCHAR* Name = KraterMachineNames[Broken.bBelt ? int32(EKraterMachine::Belt) : Broken.Machine->GetKind()];
+		return { { TEXT("E"), TEXT("Basılı tut: tamir et") }, { None, Mended > 0 ? FString::Printf(TEXT("%s: %%%d onarıldı"), Name, FMath::FloorToInt32(Mended * 100)) : FString::Printf(TEXT("%s bozuk"), Name) } };
 	}
 	const bool bLamp = Digger.GetLampInSight() != INDEX_NONE;
 	const FKraterKeyLine LampOff = { TEXT("X"), TEXT("Feneri sök") };

@@ -102,6 +102,7 @@ private:
 	void PlayMaze();
 	void PlayMoonDig();
 	void PlayStar();
+	void PlayBlast();
 	void PlayCore();
 	void PlayFriends();
 	void PlayMenu();

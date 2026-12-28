@@ -280,6 +280,44 @@ void AKraterNest::Tick(float DeltaSeconds)
 	}
 }
 
+void AKraterNest::Halt(bool bOn)
+{
+	Super::Halt(bOn);
+	for (FKraterDroneModel& Model : Models)
+	{
+		Model.Beam->SetHiddenInGame(bOn);
+		Model.Still = FKraterDroneModel::Moves;
+		Model.Speed = FVector::ZeroVector;
+	}
+}
+
+void AKraterNest::Idle(float DeltaSeconds)
+{
+	Super::Idle(DeltaSeconds);
+	const float Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
+	for (int32 N = 0; N < FKraterNestWork::Most; N++)
+	{
+		const FKraterDrone& Drone = Work.Drones[N];
+		FKraterDroneModel& Model = Models[N];
+		if (Drone.State == FKraterDrone::Rests || !Model.bAny)
+		{
+			continue;
+		}
+		AKraterBore* Bore = Drone.Holds() && Drone.State != FKraterDrone::Lifts ? Cast<AKraterBore>(Drone.Cargo) : nullptr;
+		const FVector Here = Ground->ToField(Model.Place);
+		const double Floor = (Ground->GetField().TopAt(Here.X, Here.Y, Here.Z) + (Bore ? FKraterNestWork::Height : 0.35)) * 100, Falls = FMath::Min(Model.Speed.Z, 0.0) + FKraterSpray::Falls * Seconds;
+		const double Was = Model.Place.Z;
+		Model.Place.Z = FMath::Min(Was, FMath::Max(Floor, Was + Falls * Seconds));
+		Model.Speed = FVector(0, 0, Model.Place.Z > Floor ? Falls : 0);
+		Model.Behind += FVector(0, 0, Model.Place.Z - Was); // it climbs back softly
+		Model.Hull->SetWorldLocationAndRotation(Model.Place, FRotator(0, Model.Face, Model.Place.Z > Floor ? 0 : 9).Quaternion());
+		if (Bore)
+		{
+			Bore->Hang(Model.Place + Model.Below, Model.Tilt);
+		}
+	}
+}
+
 void AKraterNest::Haul()
 {
 	for (FKraterDrone& Drone : Work.Drones)

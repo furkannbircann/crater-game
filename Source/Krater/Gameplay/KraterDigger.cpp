@@ -212,6 +212,14 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		}
 	});
 	Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Use(); });
+	Input->BindActionValueLambda(UseAction, ETriggerEvent::Completed, [this](const FInputActionValue&)
+	{
+		if (bMending)
+		{
+			bMending = false;
+			ServerMend(nullptr, false);
+		}
+	});
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetDigging(false); });
 	const auto OnPress = [&](std::initializer_list<FKey> Pressed, TFunction<void()> Then)
 	{
@@ -312,7 +320,7 @@ void AKraterDigger::Build()
 
 bool AKraterDigger::CanMove(const AKraterBore& Bore) const
 {
-	return !Crew().Nests.IsEmpty() && Bore.IsStuck() && !Bore.IsCalled() && !Bore.IsHeld() && FKraterNestWork::IsOpen(Ground->GetField(), Bore.GetStand().Foot);
+	return Crew().Nests.ContainsByPredicate([](const AKraterNest* Nest) { return !Nest->IsBroken(); }) && !Bore.IsBroken() && Bore.IsStuck() && !Bore.IsCalled() && !Bore.IsHeld() && FKraterNestWork::IsOpen(Ground->GetField(), Bore.GetStand().Foot);
 }
 
 void AKraterDigger::ServerMoveBore_Implementation(AKraterBore* Bore, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
@@ -457,6 +465,11 @@ void AKraterDigger::ServerSend_Implementation(AKraterMole* Mole, FVector_NetQuan
 		ClientTell(TEXT("Bu köstebek az önce söküldü"), true);
 		return;
 	}
+	if (Mole->IsBroken())
+	{
+		ClientTell(TEXT("Köstebek bozuk: önce istasyonunda tamir et"), true);
+		return;
+	}
 	const FKraterMoleWay Way = Mole->Plan(Target);
 	const FString Problem = Way.Explain(Mole->GetPower().Reach);
 	if (Problem.IsEmpty())
@@ -592,6 +605,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Sell(DeltaSeconds);
 	Fill(DeltaSeconds);
+	Mend(DeltaSeconds);
 	Burn(DeltaSeconds);
 	const float Light = Fuel.IsOut() || Shop == EKraterShop::Front ? 0 : Battery.GetLight(*GetDefault<UKraterTuning>());
 	Lamp->SetVisibility(Light > 0);
@@ -1392,6 +1406,12 @@ void AKraterDigger::Use()
 		}
 		return;
 	}
+	if (const FKraterBroken Broken = GetBrokenInReach())
+	{
+		bMending = true;
+		ServerMend(Broken.Machine, Broken.bBelt);
+		return;
+	}
 	if (AKraterGate* Gate = GetGateInSight())
 	{
 		ServerOpen(Gate);
@@ -1618,6 +1638,11 @@ void AKraterDigger::ServerTakeDown_Implementation(AKraterMachine* Machine)
 	{
 		return;
 	}
+	if (Machine->IsBroken()) // or putting it up again would mend it
+	{
+		ClientTell(TEXT("Bozuk makine sökülmez: önce tamir et"), true);
+		return;
+	}
 	const int32 Kind = Machine->GetKind();
 	FKraterLoad Left = Machine->TakeAll();
 	Crew().Enlist(*Machine, false);
@@ -1628,6 +1653,7 @@ void AKraterDigger::ServerTakeDown_Implementation(AKraterMachine* Machine)
 		Ways[FKraterBelts::SideOf(Other.Along)].Add(FKraterBelts::WayOf(Other.Along));
 	}
 	const int32 Belts = Crew().Belt.Lines[0].TakeUp(Ways[0], Left) + Crew().Belt.Lines[1].TakeUp(Ways[1], Left); // the lengths that no hopper needs any more
+	Crew().Belt.Damage = Crew().Belt.IsLaid() ? Crew().Belt.Damage : FKraterDamage();
 	Crew().Stock.Held[Kind]++;
 	Crew().Stock.Held[EKraterMachine::Belt] += Belts;
 	if (Left.Kg > 0 && Furnace)
@@ -1646,6 +1672,76 @@ AKraterVendor* AKraterDigger::GetVendorInReach() const
 AKraterGearShop* AKraterDigger::GetGearShopInReach() const
 {
 	return GearShop && GearShop->IsInReach(GetActorLocation()) ? GearShop : nullptr;
+}
+
+FKraterBroken AKraterDigger::GetBrokenInReach() const
+{
+	if (!CanMend() || IsInMaze() || IsOnMoon() || IsCarrying() || GetCoreInSight() || GetRingInReach())
+	{
+		return {};
+	}
+	const AKraterGate* Gate = GetGateInSight();
+	if (Gate && Gate->IsBroken())
+	{
+		return { GetGateInSight() };
+	}
+	if (Gate || GetPlaceInSight())
+	{
+		return {};
+	}
+	FKraterBroken Found;
+	double Near = MAX_dbl;
+	for (AKraterMachine* Machine : Crew().GetMachines())
+	{
+		const double Far = FVector::DistSquared2D(Machine->GetHurt(), GetActorLocation());
+		if (Machine->IsBroken() && Far < Near && Machine->IsInReach(GetActorLocation()))
+		{
+			Near = Far;
+			Found.Machine = Machine;
+		}
+	}
+	Found.bBelt = !Found.Machine && Crew().Belt.Damage.bBroken && Crew().Belt.IsInReach(GetActorLocation());
+	return Found;
+}
+
+FKraterDamage* AKraterDigger::GetDamageOf(const FKraterBroken& Broken) const
+{
+	return Broken.bBelt ? &Crew().Belt.Damage : IsValid(Broken.Machine) ? &Broken.Machine->GetDamage() : nullptr;
+}
+
+void AKraterDigger::ServerMend_Implementation(AKraterMachine* Machine, bool bBelt)
+{
+	Mended = Machine;
+	bMendsBelt = bBelt && !Machine;
+	UntilWrench = 0;
+}
+
+void AKraterDigger::Mend(float DeltaSeconds)
+{
+	if (!HasAuthority() || (!Mended.IsValid() && !bMendsBelt))
+	{
+		return;
+	}
+	const FKraterBroken What = { Mended.Get(), bMendsBelt };
+	FKraterDamage* Damage = GetDamageOf(What);
+	const bool bHere = What.bBelt ? Crew().Belt.IsInReach(GetActorLocation()) : What.Machine->IsInReach(GetActorLocation());
+	if (!Damage || !Damage->bBroken || !bHere || !CanMend() || Fuel.IsOut() || IsCarrying())
+	{
+		Mended = nullptr;
+		bMendsBelt = false;
+		return;
+	}
+	UntilWrench -= DeltaSeconds;
+	if (UntilWrench <= 0)
+	{
+		UntilWrench = 0.8f;
+		MulticastPlay(uint8(EKraterSound::Buy), 0.7f, 0.9f);
+	}
+	if (Damage->Mend(DeltaSeconds / GetDefault<UKraterTuning>()->MendSeconds))
+	{
+		ClientTell(FString::Printf(TEXT("%s onarıldı"), KraterMachineNames[What.bBelt ? int32(EKraterMachine::Belt) : What.Machine->GetKind()]), false);
+		What.bBelt ? Crew().ForceNetUpdate() : What.Machine->ForceNetUpdate();
+	}
 }
 
 AKraterGate* AKraterDigger::GetGateInSight() const
@@ -1706,7 +1802,7 @@ void AKraterDigger::Dazzle(const FLinearColor& Colour)
 
 void AKraterDigger::ServerOpen_Implementation(AKraterGate* Gate)
 {
-	if (!CanReach(Gate) || Gate->IsOpen() || Gate->Open())
+	if (!CanReach(Gate) || Gate->IsBroken() || Gate->IsOpen() || Gate->Open())
 	{
 		return;
 	}
@@ -1733,7 +1829,7 @@ AKraterBridge* AKraterDigger::GetPostInReach() const
 
 void AKraterDigger::ServerMoveBridge_Implementation(AKraterBridge* Bridge, bool bTurn)
 {
-	if (!CanReach(Bridge))
+	if (!CanReach(Bridge) || Bridge->IsBroken())
 	{
 		return;
 	}

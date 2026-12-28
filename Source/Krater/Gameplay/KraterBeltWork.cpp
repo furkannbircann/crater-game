@@ -110,3 +110,25 @@ FVector FKraterBelts::At(int32 Side, double Way, FVector& OutOutward)
 	OutOutward = FVector(Ahead, -Rise * 6 * Share * (1 - Share) / 1.9).GetSafeNormal();
 	return FVector(Place, Low + Rise * FMath::SmoothStep(0.0, 1.0, Share));
 }
+
+bool FKraterBelts::IsInReach(const FVector& Place) const
+{
+	const double Along = KraterRing::Nearest(FVector2D(Place) / 100), Way = WayOf(Along);
+	const int32 Side = SideOf(Along);
+	FVector Out;
+	return Lines[Side].GetReach() > 0 && Lines[Side].Serves(Way) && FVector::Dist2D(At(Side, Way, Out) * 100, Place) < 230 && FMath::Abs(Place.Z) < 300;
+}
+
+TArray<FVector> FKraterBelts::GetHurts() const
+{
+	TArray<FVector> Places;
+	for (int32 Side = 0; Side < 2; Side++)
+	{
+		if (const double Reach = Lines[Side].GetReach(); Reach > 0)
+		{
+			FVector Out;
+			Places.Add((At(Side, Reach / 2, Out) * FVector(1, 1, 0) + FVector(0, 0, 1.5)) * 100);
+		}
+	}
+	return Places;
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "KraterDamage.h"
 #include "KraterLoad.h"
 #include "KraterBeltWork.generated.h"
 
@@ -78,10 +79,18 @@ struct FKraterBelts
 
 	UPROPERTY(SaveGame)
 	FKraterBeltLine Lines[2];
+	/** Both break and are mended as one. */
+	UPROPERTY(SaveGame)
+	FKraterDamage Damage;
 
 	/** Which of the two runs past a place on the ring, and how far it is from there to the furnace. */
 	static int32 SideOf(double Along);
 	static double WayOf(double Along);
+	bool IsLaid() const { return !Lines[0].Ends.IsEmpty() || !Lines[1].Ends.IsEmpty(); }
+	/** Whether somebody here, in world centimetres, stands beside a belt. */
+	bool IsInReach(const FVector& Place) const;
+	/** Where a broken one smokes, in the world. */
+	TArray<FVector> GetHurts() const;
 	bool Serves(double Along) const { return Lines[SideOf(Along)].Serves(WayOf(Along)); }
 
 	/** The line the rubber follows, in metres: its place, and the way out from the furnace. */

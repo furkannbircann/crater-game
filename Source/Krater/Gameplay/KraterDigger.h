@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "KraterDamage.h"
 #include "KraterField.h"
 #include "KraterFuel.h"
 #include "KraterMoleWork.h"
@@ -54,6 +55,15 @@ enum class EKraterShop : uint8 { None, Bench, Machines, Gear, Cheats, Friends, F
 /** What a player asks of the star labyrinth: in, out, and back to the start of the ring they are in. */
 UENUM()
 enum class EKraterMazeWish : uint8 { Enter, Leave, Restart };
+
+/** Something broken that a player can mend: a machine, or the crew's belts. */
+struct FKraterBroken
+{
+	AKraterMachine* Machine = nullptr;
+	bool bBelt = false;
+
+	explicit operator bool() const { return Machine || bBelt; }
+};
 
 /** A stroke of a tool into the ground, as the others are shown it. */
 USTRUCT()
@@ -153,6 +163,15 @@ public:
 	void ServerTakeFrom(AKraterMachine* Machine);
 	UFUNCTION(Server, Reliable)
 	void ServerTakeDown(AKraterMachine* Machine);
+	/** That these hands begin to mend it, or with neither of them that they let go. */
+	UFUNCTION(Server, Reliable)
+	void ServerMend(AKraterMachine* Machine, bool bBelt);
+	/** What is broken here and has the E key for it, the nearest first. */
+	FKraterBroken GetBrokenInReach() const;
+	/** How it stands with it, or null when it is gone. */
+	FKraterDamage* GetDamageOf(const FKraterBroken& Broken) const;
+	/** Who can mend at all. For now everybody; the role that does it later is asked for here, and nowhere else. */
+	bool CanMend() const { return true; }
 	/** That it opens for everybody. */
 	UFUNCTION(Server, Reliable)
 	void ServerOpen(AKraterGate* Gate);
@@ -370,6 +389,8 @@ private:
 	void ServerSell();
 	/** The bag runs out into the furnace. */
 	void Sell(float DeltaSeconds);
+	/** What these hands mend gets better. Only in the host's game. */
+	void Mend(float DeltaSeconds);
 	/** Plugs in the hose or cable of an EKraterStation, when it is in reach and there is something to fill. */
 	UFUNCTION(Server, Reliable)
 	void ServerPlug(uint8 Kind);
@@ -477,6 +498,12 @@ private:
 	UPROPERTY(Replicated)
 	double Selling = 0;
 	bool bSold = false;
+	/** What is being mended, in the host's game, and the seconds until the wrench is heard again. */
+	TWeakObjectPtr<AKraterMachine> Mended;
+	bool bMendsBelt = false;
+	float UntilWrench = 0;
+	/** Whether the E key is down for that. */
+	bool bMending = false;
 	/** EKraterDoing bits for the others. The legs of the player's own game have them first. */
 	UPROPERTY(Replicated)
 	uint8 Doing = 0;

@@ -48,6 +48,7 @@ protected:
 	virtual void Place(const FKraterStand& NewStand) override;
 
 private:
+	virtual void Halt(bool bOn) override;
 	void ShowStone(double Share, float DeltaSeconds);
 	void ShowClaws(double Share, float DeltaSeconds);
 
