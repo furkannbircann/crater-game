@@ -22,6 +22,8 @@ namespace
 	const FLinearColor SealGold(1, 0.55f, 0.16f);
 	/** Half of how wide a line's strip is, and how far it lies over the ground, in metres. */
 	constexpr double StripHalf = 0.26, StripOver = 0.045;
+	/** The same on the land, where they are seen from far away. */
+	constexpr double LandHalf = 0.6, LandOver = 0.1;
 	/** A lamp stays behind the light every so many metres of its way. */
 	constexpr double LampEvery = 11;
 	constexpr int32 LampsMost = 9;
@@ -117,9 +119,9 @@ void AKraterSeal::BeginPlay()
 			const FVector& At = Change.Where.Center;
 			const double Near = Change.Where.Radius + 1;
 			bMoved |= FVector::Dist2D(At, Crew().Seal.Room) < Near;
-			for (int32 Line = 0; ChangedAt < 0 && Line < FKraterSealWork::Lines; Line++)
+			for (int32 Line = 0; ChangedAt < 0 && Line < 2 * FKraterSealWork::Lines; Line++)
 			{
-				if (Knots[Line].ContainsByPredicate([&](const FKraterSealKnot& Knot) { return FVector::DistSquared(Knot.Place, At) < Near * Near; }))
+				if ((Line < FKraterSealWork::Lines ? Knots[Line] : Land[Line - FKraterSealWork::Lines]).ContainsByPredicate([&](const FKraterSealKnot& Knot) { return FVector::DistSquared(Knot.Place, At) < Near * Near; }))
 				{
 					ChangedAt = 0;
 				}
@@ -169,51 +171,27 @@ void AKraterSeal::Lay()
 	{
 		return;
 	}
-	if (!Strips.IsValidIndex(Next))
-	{
-		UProceduralMeshComponent* New = NewObject<UProceduralMeshComponent>(this);
-		New->SetupAttachment(RootComponent);
-		New->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		New->SetCastShadow(false);
-		New->SetMaterial(0, LinePaint);
-		New->RegisterComponent();
-		Strips.Add(New);
-	}
 	const FKraterField& Field = Ground->GetField();
-	TArray<FKraterSealKnot>& Line = Knots[Next];
-	if (Long > 0)
+	const int32 Which = Next % FKraterSealWork::Lines;
+	if (Next < FKraterSealWork::Lines)
 	{
-		Work.Follow(Field, Next, Line);
+		Knots[Which].Reset();
+		if (Long > 0)
+		{
+			Work.Follow(Field, Which, Knots[Which]);
+		}
+		Draw(Next, Knots[Which], StripHalf, StripOver);
 	}
 	else
 	{
-		Line.Reset();
-	}
-	TArray<FVector> Places, Normals;
-	TArray<FVector2D> Sheet;
-	TArray<int32> Triangles;
-	for (int32 N = 0; N < Line.Num(); N++)
-	{
-		const FKraterSealKnot& Knot = Line[N];
-		const FVector Back = N > 0 && !Knot.bFirst ? Line[N - 1].Place : Knot.Place, Ahead = N + 1 < Line.Num() && !Line[N + 1].bFirst ? Line[N + 1].Place : Knot.Place;
-		const FVector Across = FVector::CrossProduct(Knot.Out, Ahead - Back).GetSafeNormal(1e-4, FVector::ZeroVector);
-		for (const double Way : { -1.0, 0.0, 1.0 }) // each side lies on the ground by itself
+		Land[Which].Reset();
+		if (Long > 0)
 		{
-			const FVector Over = Knot.Place + Across * Way * StripHalf + Knot.Out * 0.35;
-			FVector Hit = Over;
-			const bool bHit = Way != 0 && Field.Sample(Over) < 0 && Field.Ray(Over, -Knot.Out, 0.7, Hit);
-			Places.Add(((bHit ? Hit : Knot.Place + Across * Way * StripHalf) + Knot.Out * StripOver) * 100);
-			Normals.Add(Knot.Out);
-			Sheet.Add(FVector2D(Knot.Along, (Way + 1) / 2));
+			Work.Scatter(Field, Which, Knots[Which], Land[Which]);
 		}
-		if (N > 0 && !Knot.bFirst)
-		{
-			const int32 A = 3 * (N - 1), B = 3 * N;
-			Triangles.Append({ A, B, A + 1, A + 1, B, B + 1, A + 1, B + 1, A + 2, A + 2, B + 1, B + 2 });
-		}
+		Draw(Next, Land[Which], LandHalf, LandOver);
 	}
-	Strips[Next]->CreateMeshSection(0, Places, Triangles, Normals, Sheet, {}, {}, false);
-	if (++Next == FKraterSealWork::Lines)
+	if (++Next == 2 * FKraterSealWork::Lines)
 	{
 		Next = INDEX_NONE;
 		Top = -1e6;
@@ -225,6 +203,45 @@ void AKraterSeal::Lay()
 			}
 		}
 	}
+}
+
+void AKraterSeal::Draw(int32 Strip, TConstArrayView<FKraterSealKnot> Line, double Half, double Over)
+{
+	while (!Strips.IsValidIndex(Strip))
+	{
+		UProceduralMeshComponent* New = NewObject<UProceduralMeshComponent>(this);
+		New->SetupAttachment(RootComponent);
+		New->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		New->SetCastShadow(false);
+		New->SetMaterial(0, LinePaint);
+		New->RegisterComponent();
+		Strips.Add(New);
+	}
+	const FKraterField& Field = Ground->GetField();
+	TArray<FVector> Places, Normals;
+	TArray<FVector2D> Sheet;
+	TArray<int32> Triangles;
+	for (int32 N = 0; N < Line.Num(); N++)
+	{
+		const FKraterSealKnot& Knot = Line[N];
+		const FVector Back = N > 0 && !Knot.bFirst ? Line[N - 1].Place : Knot.Place, Ahead = N + 1 < Line.Num() && !Line[N + 1].bFirst ? Line[N + 1].Place : Knot.Place;
+		const FVector Across = FVector::CrossProduct(Knot.Out, Ahead - Back).GetSafeNormal(1e-4, FVector::ZeroVector);
+		for (const double Side : { -1.0, 0.0, 1.0 }) // each side lies on the ground by itself
+		{
+			const FVector High = Knot.Place + Across * Side * Half + Knot.Out * 0.35;
+			FVector Hit = High;
+			const bool bHit = Side != 0 && Field.Sample(High) < 0 && Field.Ray(High, -Knot.Out, 0.7, Hit);
+			Places.Add(((bHit ? Hit : Knot.Place + Across * Side * Half) + Knot.Out * Over) * 100);
+			Normals.Add(Knot.Out);
+			Sheet.Add(FVector2D(Knot.Along, (Side + 1) / 2));
+		}
+		if (N > 0 && !Knot.bFirst)
+		{
+			const int32 A = 3 * (N - 1), B = 3 * N;
+			Triangles.Append({ A, B, A + 1, A + 1, B, B + 1, A + 1, B + 1, A + 2, A + 2, B + 1, B + 2 });
+		}
+	}
+	Strips[Strip]->CreateMeshSection(0, Places, Triangles, Normals, Sheet, {}, {}, false);
 }
 
 void AKraterSeal::Show(double Now)
@@ -240,7 +257,7 @@ void AKraterSeal::Show(double Now)
 	}
 	const float Fill = Work.GetFill(Now, Tuning), Time = GetWorld()->GetTimeSeconds();
 	const double Front = Work.GetFront(Now, Tuning), Long = Work.GetLong();
-	const bool bClimbs = Work.State == FKraterSealWork::Lit && Now - Work.Since < Tuning.SealFills * 0.7 + Tuning.SealClimbs;
+	const bool bClimbs = Work.State == FKraterSealWork::Lit && Work.GetOpening(Now, Tuning) < 0;
 	Floor->SetVisibility(Fill > 0);
 	GlowPaint->SetScalarParameterValue(TEXT("Fill"), Fill);
 	FloorPaint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp(Fill * 1.6f - 0.6f, 0.f, 1.f));

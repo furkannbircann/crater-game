@@ -52,6 +52,8 @@ namespace EKraterCheat
 		Burst,
 		/** The star's light down to the seal: a shaft, three mirrors, and the seal wakes. */
 		Seal,
+		/** All of that, and the lines have been over the land: they run up the sky, and it opens. */
+		Sky,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
 		/** Into the star labyrinth, and on where the crew left it. */

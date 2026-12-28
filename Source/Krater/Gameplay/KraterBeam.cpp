@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 TConstArrayView<FKraterBeamLook> FKraterBeamLook::All()
@@ -126,6 +127,8 @@ UKraterBeam::UKraterBeam()
 {
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	Point = Cone.Object;
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Bright(TEXT("/Game/Krater/Effects/M_BeamSolid.M_BeamSolid"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Soft(TEXT("/Game/Krater/Effects/M_BeamGlow.M_BeamGlow"));
 	Rod = Cylinder.Object;
@@ -164,6 +167,26 @@ UStaticMeshComponent* UKraterBeam::AddPiece(UStaticMesh* Mesh, UMaterialInterfac
 	return Piece;
 }
 
+void UKraterBeam::Widen(UProceduralMeshComponent& Far) const
+{
+	constexpr int32 Sides = 24;
+	TArray<FVector> Corners, Normals;
+	TArray<int32> Triangles;
+	for (int32 N = 0; N <= Sides; N++)
+	{
+		const double Turn = UE_DOUBLE_TWO_PI * N / Sides;
+		const FVector Out(FMath::Cos(Turn), FMath::Sin(Turn), 0);
+		Corners.Append({ Out * 50 * Spread - FVector(0, 0, 50), Out * 50 + FVector(0, 0, 50) });
+		Normals.Append({ Out, Out });
+		if (N < Sides)
+		{
+			const int32 A = 2 * N;
+			Triangles.Append({ A, A + 1, A + 2, A + 2, A + 1, A + 3 });
+		}
+	}
+	Far.CreateMeshSection(0, Corners, Triangles, Normals, {}, {}, {}, false);
+}
+
 void UKraterBeam::Dress(int32 Cutter)
 {
 	const TConstArrayView<FKraterBeamLook> All = FKraterBeamLook::All();
@@ -178,6 +201,8 @@ void UKraterBeam::Dress(const FKraterBeamLook& NewLook)
 		Core = AddPiece(Rod, Solid);
 		Hole = AddPiece(Ball, Solid);
 		Halo = AddPiece(Rod, Glow);
+		CoreTail = AddPiece(Point, Solid);
+		HaloTail = AddPiece(Point, Glow);
 		Flare = AddPiece(Ball, Glow);
 		Muzzle = AddPiece(Ball, Glow);
 		Lines = Free(NewObject<UInstancedStaticMeshComponent>(GetOwner()), this);
@@ -194,21 +219,21 @@ void UKraterBeam::Dress(const FKraterBeamLook& NewLook)
 	}
 
 	const FLinearColor Colour = FLinearColor::FromSRGBColor(Look.Colour), Heart = FLinearColor::FromSRGBColor(Look.Heart);
-	const auto Paint = [this](UStaticMeshComponent* Piece, UMaterialInterface* Base, bool bLong)
+	const auto Paint = [this](UMeshComponent* Piece, UMaterialInterface* Base, bool bLong)
 	{
 		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Base, this);
 		Paint->SetScalarParameterValue(TEXT("Long"), bLong ? 1.f : 0.f);
 		Piece->SetMaterial(0, Paint);
 		return Paint;
 	};
-	const auto Shine = [&](UStaticMeshComponent* Piece, bool bLong, const FLinearColor& Middle, float Sharp)
+	const auto Shine = [&](UMeshComponent* Piece, bool bLong, const FLinearColor& Middle, float Sharp)
 	{
 		UMaterialInstanceDynamic* Coat = Paint(Piece, Solid, bLong);
 		Coat->SetVectorParameterValue(TEXT("Edge"), Colour * 2.5f);
 		Coat->SetVectorParameterValue(TEXT("Middle"), Middle * 4);
 		Coat->SetScalarParameterValue(TEXT("Sharp"), Sharp);
 	};
-	const auto Haze = [&](UStaticMeshComponent* Piece, bool bLong, float Strength, float Soft)
+	const auto Haze = [&](UMeshComponent* Piece, bool bLong, float Strength, float Soft)
 	{
 		UMaterialInstanceDynamic* Coat = Paint(Piece, Glow, bLong);
 		Coat->SetVectorParameterValue(TEXT("Colour"), Colour * Strength);
@@ -220,7 +245,26 @@ void UKraterBeam::Dress(const FKraterBeamLook& NewLook)
 	Shine(Core, true, Heart, bBlack ? 0.35f : 5.f);
 	Shine(Hole, false, FLinearColor::Black, 0.35f);
 	Shine(Lines, true, FMath::Lerp(Colour, FLinearColor::White, Look.Width > 0 ? 0.16f : 0.75f), 1.4f); // bare sparks are white-hot
+	Shine(CoreTail, true, Heart, bBlack ? 0.35f : 5.f);
 	HaloPaint = Haze(Halo, true, 1.1f, 2.2f);
+	Haze(HaloTail, true, 1.1f, 2.2f);
+	if (Look.Near > 0 && !CoreFar)
+	{
+		CoreFar = Free(NewObject<UProceduralMeshComponent>(GetOwner()), this);
+		HaloFar = Free(NewObject<UProceduralMeshComponent>(GetOwner()), this);
+		for (UProceduralMeshComponent* Far : { CoreFar.Get(), HaloFar.Get() })
+		{
+			Far->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Far->SetCastShadow(false);
+			Far->RegisterComponent();
+		}
+	}
+	if (CoreFar)
+	{
+		Shine(CoreFar, true, Heart, bBlack ? 0.35f : 5.f);
+		Haze(HaloFar, true, 1.1f, 2.2f);
+		Spread = 0;
+	}
 	HaloPaint->SetScalarParameterValue(TEXT("Speed"), Look.Rings > 0 ? -5.f : 7.f); // towards the lens when it pulls
 	Haze(Flare, false, 2.2f, 2.6f);
 	Haze(Muzzle, false, 1.6f, 2.6f);
@@ -248,7 +292,14 @@ void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float D
 	const bool bBlack = Look.Hole > 0; // haze in front of it would hide how black it is
 	Hole->SetVisibility(bSeen && bBlack);
 	Halo->SetVisibility(bSeen && !bBlack);
-	Flare->SetVisibility(bSeen && !bBlack);
+	Flare->SetVisibility(bSeen && !bBlack && !Look.bFades);
+	CoreTail->SetVisibility(bSeen && Look.bFades);
+	HaloTail->SetVisibility(bSeen && Look.bFades);
+	if (CoreFar)
+	{
+		CoreFar->SetVisibility(bSeen && Look.Near > 0);
+		HaloFar->SetVisibility(bSeen && Look.Near > 0);
+	}
 	Lines->SetVisibility(bSeen && !Look.IsPlain());
 	if (!bSeen)
 	{
@@ -258,16 +309,37 @@ void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float D
 	const FVector Way = End - From;
 	const FQuat Along = FRotationMatrix::MakeFromZ(Way).ToQuat();
 	const double Beat = Power * (Look.IsPlain() ? 1 + 0.04 * FMath::Sin(Time * 2.3) : 1 + 0.10 * FMath::Sin(Time * 57) + 0.06 * FMath::Sin(Time * 91)); // light alone is calm, only what cuts trembles
-	const auto Lay = [&](USceneComponent* Rod, double Radius) { Rod->SetWorldTransform(FTransform(Along, From + Way / 2, FVector(Radius / 50, Radius / 50, Way.Size() / 100))); }; // the engine's shapes are a metre across
+	constexpr double Fades = 0.45; // the share of a fading beam that thins out
+	const FVector Starts = Look.Near > 0 ? End - Way.GetClampedToMaxSize(Look.Near) : From, Stops = Look.bFades ? End - Way * Fades : End;
+	const auto Between = [&](USceneComponent* Piece, const FVector& A, const FVector& B, double Radius) { Piece->SetWorldTransform(FTransform(Along, (A + B) / 2, FVector(Radius / 50, Radius / 50, FVector::Dist(A, B) / 100))); }; // the engine's shapes are a metre across
+	const auto Lay = [&](USceneComponent* Rod, USceneComponent* Tail, double Radius)
+	{
+		Between(Rod, Starts, Stops, Radius);
+		if (Look.bFades)
+		{
+			Between(Tail, Stops, End, Radius);
+		}
+	};
 	const auto Set = [&](USceneComponent* Ball, const FVector& Place, double Radius) { Ball->SetWorldTransform(FTransform(Along, Place, FVector(Radius / 50))); };
-	Lay(Core, Look.Core * Beat * Thin);
-	Lay(Halo, Look.Halo * Beat * Thin);
+	Lay(Core, CoreTail, Look.Core * Beat * Thin);
+	Lay(Halo, HaloTail, Look.Halo * Beat * Thin);
+	if (Look.Near > 0)
+	{
+		if (const double Now = FMath::Max(1.0, Way.Size() / Look.Near); FMath::Abs(Now - Spread) > 0.05 * Now) // not a cone with its point at the end: one that long, right before the eye, is drawn beside its place
+		{
+			Spread = Now;
+			Widen(*CoreFar);
+			Widen(*HaloFar);
+		}
+		Between(CoreFar, From, Starts, Look.Core * Beat * Thin);
+		Between(HaloFar, From, Starts, Look.Halo * Beat * Thin);
+	}
 	HaloPaint->SetScalarParameterValue(TEXT("Waves"), Way.Size() / (38 * Look.Scale));
 	Set(Flare, End, Look.Halo * Look.Flare * Beat);
 	Set(Muzzle, From, Look.Halo * 0.9 * Beat);
 	Set(Hole, End, FMath::Max(0.1, Look.Hole * Beat));
 	Lamp->SetWorldLocation(End - Way.GetClampedToMaxSize(90 * Look.Scale) * 0.8); // off the ground, or it burns a white spot into it
-	Lamp->SetIntensity(Look.Lamp * Beat);
+	Lamp->SetIntensity(Look.bFades ? 0 : Look.Lamp * Beat);
 
 	if (Look.IsPlain())
 	{

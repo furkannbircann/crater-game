@@ -84,8 +84,23 @@ float FKraterSealWork::GetFill(double Now, const UKraterTuning& Tuning) const
 
 double FKraterSealWork::GetFront(double Now, const UKraterTuning& Tuning) const
 {
-	constexpr double Beyond = 15; // the lines take the way over the floor too
-	return State == Lit ? FMath::Clamp((Now - Since - Tuning.SealFills * 0.7) / Tuning.SealClimbs, 0.0, 1.0) * (GetLong() + Beyond) : 0;
+	constexpr double Beyond = 15, Land = 130; // the lines take the way over the floor too, and wind on the land
+	if (State != Lit)
+	{
+		return 0;
+	}
+	const double Climbs = (Now - Since - Tuning.SealFills * 0.7) / Tuning.SealClimbs;
+	return FMath::Clamp(Climbs, 0.0, 1.0) * (GetLong() + Beyond) + FMath::Clamp((Climbs - 1) * Tuning.SealClimbs / Tuning.SealScatters, 0.0, 1.0) * Land;
+}
+
+float FKraterSealWork::GetRise(double Now, const UKraterTuning& Tuning) const
+{
+	return State == Lit ? FMath::Clamp(float(GetOpening(Now, Tuning) / Tuning.SealRises) + 1, 0.f, 1.f) : 0;
+}
+
+double FKraterSealWork::GetOpening(double Now, const UKraterTuning& Tuning) const
+{
+	return State == Lit ? Now - Since - Tuning.SealFills * 0.7 - Tuning.SealClimbs - Tuning.SealScatters - Tuning.SealRises : -1e6;
 }
 
 double FKraterSealWork::GetLong() const
@@ -165,6 +180,53 @@ void FKraterSealWork::Follow(const FKraterField& Field, int32 Line, TArray<FKrat
 		if (Field.Ray(On, Look, Reach, Hit))
 		{
 			Add(Hit, Gone + Along - Eye);
+		}
+	}
+}
+
+void FKraterSealWork::Scatter(const FKraterField& Field, int32 Line, TConstArrayView<FKraterSealKnot> From, TArray<FKraterSealKnot>& Out) const
+{
+	constexpr int32 Branches = 3;
+	constexpr double Step = 0.6, Crest = 87, Over = 34, Hole = 1.5, Forks[Branches] = { 0, 0.16, 0.34 };
+	Out.Reset();
+	if (Way.Num() < 2)
+	{
+		return;
+	}
+	const bool bUp = !From.IsEmpty() && From.Last().Place.Z > -Hole; // one that ended in the pit comes out beside the mirror
+	const FVector2D Begins(bUp ? From.Last().Place : Way.Last());
+	const double Begun = bUp ? From.Last().Along : GetLong();
+	const auto At = [&](int32 Branch, double Share)
+	{
+		const double Fork = Forks[Branch], Own = FMath::Clamp((Share - Fork) / (1 - Fork), 0.0, 1.0);
+		const auto Goal = [&](int32 Which) { const double Turn = UE_DOUBLE_TWO_PI * (Line + double(Which) / Branches) / Lines; return FVector2D(FMath::Cos(Turn), FMath::Sin(Turn)) * Crest; };
+		const FVector2D End = FMath::Lerp(Goal(0), Goal(Branch), FMath::SmoothStep(0.0, 0.7, Own)), Ahead = (End - Begins).GetSafeNormal();
+		const double Winds = 3.2 * FMath::Sin(Share * 15 + Line * 2.1) * FMath::Min(1.0, Share * 5) * (1 - Share) + (Branch ? 1.6 * FMath::Sin(Own * 19 + Branch * 2 + Line) * FMath::Min(1.0, Own * 6) : 0);
+		return FMath::Lerp(Begins, End, Share) + FVector2D(-Ahead.Y, Ahead.X) * Winds;
+	};
+	for (int32 Branch = 0; Branch < Branches; Branch++)
+	{
+		const double Far = FVector2D::Distance(Begins, At(0, 1));
+		double Along = Begun;
+		FVector2D Last = Begins;
+		bool bFirst = true;
+		for (double Share = 0; Share <= 1; Share += Step / Far)
+		{
+			const FVector2D Flat = At(Branch, Share);
+			Along += FVector2D::Distance(Last, Flat);
+			Last = Flat;
+			FVector Hit;
+			if (Share < Forks[Branch])
+			{
+				continue;
+			}
+			if (!Field.Ray(FVector(Flat, Over), FVector::DownVector, Over + Hole, Hit)) // over a pit it is not seen, and goes on behind it
+			{
+				bFirst = true;
+				continue;
+			}
+			Out.Add({ Hit, Field.Slope(Hit), Along, bFirst });
+			bFirst = false;
 		}
 	}
 }

@@ -594,7 +594,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 1))
 	float MirrorApart = 1.5f;
 
-	/** Metres that the star's light goes from one mirror until it has faded. */
+	/** Metres that the star's light goes from one mirror until it has faded. There is no end to it once the sky is open. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 5))
 	float LightReach = 30.f;
 
@@ -604,6 +604,27 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 1))
 	float SealClimbs = 16;
+
+	/** Seconds in which the lines run from the pit over all of the land, and in which they then run up the sky. */
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 1))
+	float SealScatters = 14;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 1))
+	float SealRises = 6;
+
+	/** Seconds in which the lid of the sky opens then, and how many degrees. */
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 4))
+	float SkyOpens = 14;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 10, ClampMax = 85))
+	float SkyWide = 72;
+
+	/** How far from the crater the giant stands, and how tall it is, in metres. */
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 200, ClampMax = 900))
+	float GiantFar = 620;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 300, ClampMax = 1500))
+	float GiantTall = 1300;
 
 	/** Brightness of a hanging lamp in candelas, and how many metres its light goes. 24 of them were measured with these. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0))

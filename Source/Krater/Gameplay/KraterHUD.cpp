@@ -263,8 +263,11 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 		{
 			if (Crew.Seal.State == FKraterSealWork::Lit)
 			{
-				const bool bClimbs = Crew.GetServerWorldTimeSeconds() - Crew.Seal.Since < Tune.SealFills + Tune.SealClimbs;
-				return Line(bClimbs ? TEXT("Mühür uyandı: altın çizgiler yukarı koşuyor") : TEXT("Dip parlıyor: altın çizgileri yukarı izle"));
+				const double Now = Crew.GetServerWorldTimeSeconds(), Opens = Crew.Seal.GetOpening(Now, Tune);
+				return Line(Opens > Tune.SkyOpens ? TEXT("Gök açıldı: yukarı bak")
+					: Opens > 0 ? TEXT("Gök açılıyor")
+					: Opens > -Tune.SealRises - Tune.SealScatters ? TEXT("Altın çizgiler dört yana dağılıyor")
+					: TEXT("Mühür uyandı: altın çizgiler yukarı koşuyor"));
 			}
 			const AKraterMirrors* Mirrors = AKraterMirrors::Of(*this);
 			const double Down = Mirrors ? Mirrors->GetLight().GetDepth() : 0;

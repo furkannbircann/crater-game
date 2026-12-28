@@ -25,6 +25,8 @@ public:
 
 	/** The way from the crater to where it comes to rest, once it is whole. Nothing before that: only then it gives light. */
 	static TOptional<FVector> GetWay(const AKraterGameState& Crew);
+	/** Its middle in the world, there where it comes to rest. */
+	static FVector GetRest(const AKraterGameState& Crew);
 	/** Whether it is in the sky now. */
 	bool IsSeen() const;
 

@@ -72,6 +72,11 @@ TOptional<FVector> AKraterStar::GetWay(const AKraterGameState& Crew)
 	return Crew.Star.GetJoin(Crew.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) >= 1 ? GetPlace(Crew, 1).GetSafeNormal() : TOptional<FVector>();
 }
 
+FVector AKraterStar::GetRest(const AKraterGameState& Crew)
+{
+	return GetPlace(Crew, 1);
+}
+
 bool AKraterStar::IsSeen() const
 {
 	return Sheet->IsVisible();

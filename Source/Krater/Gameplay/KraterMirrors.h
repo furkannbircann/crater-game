@@ -75,4 +75,6 @@ private:
 	bool bPreview = false;
 	bool bDug = false;
 	bool bKnown = false;
+	/** Whether the sky is open, and light goes on without an end. */
+	bool bSkyOpen = false;
 };

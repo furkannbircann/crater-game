@@ -29,7 +29,7 @@ FKraterLight FKraterLight::Trace(const FKraterField& Field, TConstArrayView<FKra
 	{
 		const FVector From = Mirrors[Next[At]].GetGlass(), Way = Mirrors[Next[At]].Way;
 		FKraterRay Ray = { From, From + Way * Reach, Next[At] };
-		Ray.bGround = Field.Ray(From, Way, Reach, Hit);
+		Ray.bGround = Field.Ray(From, Way, FMath::Min(Reach, SkyFar), Hit);
 		double Far = Ray.bGround ? FVector::Dist(From, Hit) : Reach;
 		Ray.To = From + Way * Far;
 		for (int32 N = 0; N < Mirrors.Num(); N++)

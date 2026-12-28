@@ -20,6 +20,7 @@
 #include "KraterStar.h"
 #include "KraterMirrors.h"
 #include "KraterSeal.h"
+#include "KraterLid.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
@@ -337,6 +338,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStar")))
 	{
 		PlayStar();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterLid")))
+	{
+		PlayLid();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSeal")))
@@ -3464,6 +3470,80 @@ void AKraterDemo::PlayMirrors()
 #endif
 }
 
+void AKraterDemo::PlayLid()
+{
+#if UE_WITH_CHEAT_MANAGER
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const double Now = Crew.GetServerWorldTimeSeconds(), Opens = Crew.Seal.GetOpening(Now, Tune);
+	const float Away = AKraterLid::GetHinge(Tune).Rotation().Yaw + 180; // where the giant is
+	const FVector Seen(3000, -1400, 110);
+	const auto ShootWhen = [&](double Seconds, const TCHAR* Name) { if (Opens > Seconds) { ShootAt(StepTime - 0.01f, Name); } };
+	switch (Step)
+	{
+	case 0:
+		if (Pressed == 0 && StepTime > 3)
+		{
+			Pressed = 1;
+			float Hour = 11;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour);
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Sky);
+			Crew.DayStart = FKraterDay::Until(Hour, Tune) - Crew.GetServerWorldTimeSeconds();
+			Crew.Seal.Since += 9; // the lines have only just begun to run over the land
+		}
+		if (Pressed == 1 && StepTime > 4) { Check(TEXT("the seal is awake"), Crew.Seal.State == FKraterSealWork::Lit); Next(TEXT("cheat")); }
+		break;
+	case 1: // over the land
+		if (Pressed == 0) { Pressed = 1; Digger->GetCharacterMovement()->SetMovementMode(MOVE_Flying); }
+		Put(FVector(3600, -2600, 1500));
+		Look(130, -22);
+		if (Opens > -10) { ShootAt(0, TEXT("land-1")); }
+		if (Opens > -6.3) { Next(TEXT("land")); }
+		break;
+	case 2: // up the sky
+		if (Pressed == 0) { Pressed = 1; Put(Seen); Digger->GetCharacterMovement()->SetMovementMode(MOVE_Walking); }
+		Look(Away, 22);
+		if (Opens > -2.5) { ShootAt(0, TEXT("rises")); }
+		if (Opens > -0.3) { Next(TEXT("rises")); }
+		break;
+	case 3: case 4: case 5: case 6: case 7: // it opens
+	{
+		const double Shares[] = { 0.18, 0.42, 0.54, 0.68, 1.12 };
+		Look(Away, Step < 7 ? 26 : 34);
+		if (Opens > Shares[Step - 3] * Tune.SkyOpens - 0.4) { ShootAt(0, *FString::Printf(TEXT("opens-%d"), Step - 2)); }
+		if (Opens > Shares[Step - 3] * Tune.SkyOpens) { Next(TEXT("opens")); }
+		break;
+	}
+	case 8: // all round, from the camp and from the pit
+		if (StepTime < 2) { Put(FVector(0, -900, 110)); Look(-90, 8); }
+		else if (StepTime < 4) { Look(Tune.MoonHeading, 20); }
+		else if (StepTime < 11) { Look(Away, 44); }
+		else { Put(FVector(3900, 100, 110)); Look(170, 2); }
+		ShootAt(1.5f, TEXT("camp"));
+		ShootAt(3.5f, TEXT("star"));
+		ShootAt(5.5f, TEXT("up-1")); // four moments of one bite
+		ShootAt(7, TEXT("up-2"));
+		ShootAt(8.5f, TEXT("up-3"));
+		ShootAt(10, TEXT("up-4"));
+		ShootAt(12.5f, TEXT("land-2"));
+		if (StepTime > 13)
+		{
+			const AKraterLid* Lid = Cast<AKraterLid>(UGameplayStatics::GetActorOfClass(this, AKraterLid::StaticClass()));
+			Check(TEXT("the giant is there"), Lid && Lid->IsGiantSeen());
+			Next(TEXT("round"));
+		}
+		break;
+	case 9: // from the bottom, over the seal
+		if (Pressed == 0) { Pressed = 1; Digger->PutAt(Digger->GetGround()->GetActorTransform().TransformPosition((Crew.Seal.Way[0] + FVector(0, -1, 1.4)) * 100), FRotator(80, Away, 0)); }
+		Look(Away, 80);
+		ShootAt(2, TEXT("from-the-seal"));
+		if (StepTime > 2.5f) { Step = Over; }
+		break;
+	}
+#endif
+}
+
 void AKraterDemo::PlaySeal()
 {
 #if UE_WITH_CHEAT_MANAGER
@@ -4158,6 +4238,13 @@ void AKraterDemo::PlayCrowd()
 			Crew->Hoists.Add(Bridge);
 		}
 	}
+#if UE_WITH_CHEAT_MANAGER
+	if (Step == 0 && !Pressed && Crew->Seal.State != FKraterSealWork::Lit && FParse::Param(FCommandLine::Get(), TEXT("KraterOpen"))) // under an open sky, with the giant in it
+	{
+		CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Sky);
+		Crew->Seal.Since -= 60;
+	}
+#endif
 	if (Step == 0 && !Actor && FParse::Param(FCommandLine::Get(), TEXT("KraterCrew")))
 	{
 		for (int32 N = 0; N < 3; N++)
@@ -4170,6 +4257,12 @@ void AKraterDemo::PlayCrowd()
 	switch (Step == 0 && StepTime > 8 ? 1 : Step % 3) // the first look at all of them does not count
 	{
 	case 1: // over a corner of the pit, as by the jetpack, with all of it in view
+		if (FParse::Param(FCommandLine::Get(), TEXT("KraterUp"))) // or from the other corner, with as much of the sky as of the pit
+		{
+			Put(FVector(2350, -2350, 500));
+			Look(130 + 18 * FMath::Sin(StepTime), 12);
+			break;
+		}
 		Put(FVector(-2350, -2350, 500));
 		Look(45 + 18 * FMath::Sin(StepTime), -20);
 		break;

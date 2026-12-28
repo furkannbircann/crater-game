@@ -8,6 +8,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
+class UProceduralMeshComponent;
 class UStaticMeshComponent;
 
 /** One short bright stroke of a beam: of its lightning, its coils, its rings or its sparks. In world centimetres. */
@@ -29,6 +30,10 @@ struct FKraterBeamLook
 	double Halo = 4;
 	/** How many times wider than that the glow is where it ends. */
 	double Flare = 2.6;
+	/** It is as wide as that only this close to its end, and farther away the wider, so that it is seen all the way to a star. 0 for one that is as wide everywhere. */
+	double Near = 0;
+	/** Whether it thins out towards its end, where there is nothing that it falls on. */
+	bool bFades = false;
 	/** Lightning that jumps along it and over the ground. */
 	int32 Arcs = 0;
 	/** Strands that wind round it. */
@@ -81,11 +86,15 @@ public:
 
 private:
 	UStaticMeshComponent* AddPiece(UStaticMesh* Mesh, UMaterialInterface* Material);
+	/** Gives a piece its shape: a metre long, and Spread times as wide where it begins. */
+	void Widen(UProceduralMeshComponent& Far) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> Rod;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> Ball;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> Point;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Solid;
 	UPROPERTY(Transient)
@@ -95,6 +104,18 @@ private:
 	TObjectPtr<UStaticMeshComponent> Core;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Halo;
+	/** What of a fading one thins out. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> CoreTail;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> HaloTail;
+	/** What of it is farther away than its look's Near, and grows wider up there. */
+	UPROPERTY(Transient)
+	TObjectPtr<UProceduralMeshComponent> CoreFar;
+	UPROPERTY(Transient)
+	TObjectPtr<UProceduralMeshComponent> HaloFar;
+	/** How many times as wide as here that is at its far end. */
+	double Spread = 0;
 	/** The light at its end and at the lens. */
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Flare;

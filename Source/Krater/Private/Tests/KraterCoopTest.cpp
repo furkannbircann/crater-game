@@ -97,6 +97,7 @@ bool FKraterCoopTempoTest::RunTest(const FString& Parameters)
 #include "KraterMovement.h"
 #include "KraterPitGameMode.h"
 #include "KraterRobot.h"
+#include "KraterLid.h"
 #include "KraterSeal.h"
 #include "KraterTool.h"
 #include "KraterWire.h"
@@ -1829,6 +1830,19 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(IsTrue(Knots > 500));
 			ASSERT_THAT(IsTrue(FMath::Abs(Seal->CountKnots() - Knots) <= Knots / 100));
 			ASSERT_THAT(AreEqual(4, Friend.Crew().Seal.Way.Num()));
+		})
+		.ThenServer(TEXT("The sky opens"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(CastChecked<UKraterCheats>(Game.Digger()->GetController<APlayerController>()->CheatManager)->Use(EKraterCheat::Sky)));
+			Game.Crew().Seal.Since -= 14; // it has just begun to
+			Game.Crew().ForceNetUpdate();
+		})
+		.UntilServer([](FGame& Game) { return CastChecked<AKraterLid>(UGameplayStatics::GetActorOfClass(Game.World, AKraterLid::StaticClass()))->IsGiantSeen(); })
+		.UntilClient(TEXT("The friend sees the giant too"), 0, [](FGame& Friend) { return CastChecked<AKraterLid>(UGameplayStatics::GetActorOfClass(Friend.World, AKraterLid::StaticClass()))->IsGiantSeen(); })
+		.ThenClient(TEXT("And it is as far open there"), 0, [this](FGame& Friend)
+		{
+			const FKraterSealWork& Own = Friend.Crew().Seal;
+			ASSERT_THAT(IsTrue(Own.State == FKraterSealWork::Lit && Own.GetOpening(Friend.Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) < 20));
 		});
 	}
 

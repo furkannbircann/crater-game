@@ -105,6 +105,8 @@ private:
 	void PlayMirrors();
 	/** The golden seal, how the star's light wakes it, and its lines on their way up. */
 	void PlaySeal();
+	/** The golden lines over all of the land, the lid of the sky, and the giant behind it. */
+	void PlayLid();
 	void PlayBlast();
 	void PlayCore();
 	void PlayFriends();

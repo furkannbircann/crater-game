@@ -6,6 +6,7 @@
 #include "KraterCheats.h"
 #include "KraterCoreWork.h"
 #include "KraterGear.h"
+#include "KraterLid.h"
 #include "KraterLight.h"
 #include "KraterSeal.h"
 #include "KraterSealWork.h"
@@ -165,6 +166,85 @@ bool FKraterSealPitTest::RunTest(const FString& Parameters)
 	Pit.Run(0.5);
 	TestTrue(TEXT("it wakes once more, by the same mirrors"), Crew.Seal.State == FKraterSealWork::Lit && Crew.Gear.Mirrors.Num() == 3);
 	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSealLandTest, "Krater.Seal.ItsLinesGoOverAllOfTheLandAndUpTheSky", KraterTest::Kind)
+bool FKraterSealLandTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterSealWork Seal;
+	FKraterMirror Mirror;
+	FKraterField Field = MakeSealPit(Seal, Mirror);
+	Field.Dig({ FVector(12, 8, 0), 3.f, EKraterLayer::VoidGlass }); // a pit in their way
+	Seal.State = FKraterSealWork::Lit;
+	Seal.Since = 100;
+	Seal.Way = { Seal.GetPlace(Field), Mirror.GetGlass() };
+	TArray<FKraterSealKnot> Knots, Land;
+	int32 Off = 0, Early = 0, Torn = 0, InPit = 0;
+	bool Sides[12] = {};
+	double Farthest = 0;
+	for (int32 Line = 0; Line < FKraterSealWork::Lines; Line++)
+	{
+		Seal.Follow(Field, Line, Knots);
+		Seal.Scatter(Field, Line, Knots, Land);
+		for (int32 N = 0; N < Land.Num(); N++)
+		{
+			const FVector& Place = Land[N].Place;
+			Off += FMath::Abs(Field.Sample(Place)) > 0.1;
+			Early += Land[N].Along < Knots.Last().Along - 0.01;
+			Torn += N > 0 && !Land[N].bFirst && FVector::Dist(Place, Land[N - 1].Place) > 2.5;
+			InPit += Place.Z < -1.6;
+			Farthest = FMath::Max(Farthest, Land[N].Along);
+			if (Place.Size2D() > 80)
+			{
+				Sides[FMath::Clamp(FMath::FloorToInt32((FMath::Atan2(Place.Y, Place.X) / UE_DOUBLE_TWO_PI + 0.5) * 12), 0, 11)] = true;
+			}
+		}
+	}
+	TestEqual(TEXT("all of it on the ground"), Off, 0);
+	TestEqual(TEXT("none before the light has come up"), Early, 0);
+	TestEqual(TEXT("none jumps"), Torn, 0);
+	TestEqual(TEXT("none hangs over a pit"), InPit, 0);
+	for (const bool bSide : Sides)
+	{
+		TestTrue(TEXT("up the mountains on every side"), bSide);
+	}
+	const double Opens = Seal.Since - Seal.GetOpening(Seal.Since, Tune);
+	TestTrue(TEXT("the light has been everywhere when the sky opens"), Seal.GetFront(Opens, Tune) >= Farthest);
+	TestTrue(TEXT("and up the sky, after the land"), Seal.GetRise(Opens, Tune) == 1 && Seal.GetRise(Opens - Tune.SealRises, Tune) == 0);
+	Seal.State = FKraterSealWork::Waits;
+	TestTrue(TEXT("a seal that sleeps opens nothing"), Seal.GetOpening(1e5, Tune) < 0 && Seal.GetRise(1e5, Tune) == 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterLidTest, "Krater.Seal.TheSkyOpensBeforeTheGiantAndNotOverTheStar", KraterTest::Kind)
+bool FKraterLidTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FVector Hinge = AKraterLid::GetHinge(Tune), Head = AKraterLid::GetHeadWay(Tune);
+	TestTrue(TEXT("shut at first"), AKraterLid::GetAngle(-5, Tune) == 0 && AKraterLid::Covers(Head, Hinge, 0));
+	TestTrue(TEXT("a crack, then all of it"), AKraterLid::GetAngle(2, Tune) > 1 && AKraterLid::GetAngle(2, Tune) < 8 && FMath::IsNearlyEqual(AKraterLid::GetAngle(1e4, Tune), double(Tune.SkyWide), 0.01));
+	double Last = 0;
+	for (double Seconds = 0; Seconds < Tune.SkyOpens + 2; Seconds += 0.1)
+	{
+		const double Angle = AKraterLid::GetAngle(Seconds, Tune);
+		TestTrue(TEXT("it never falls back"), Angle >= Last - 1e-9);
+		Last = Angle;
+		for (double Up = Tune.MoonLow - 6; Up < Tune.MoonHigh + 12; Up += 3)
+		{
+			for (double Aside = -15; Aside <= 15; Aside += 5)
+			{
+				if (!AKraterLid::Covers(FRotator(Up, Tune.MoonHeading + Aside, 0).Vector(), Hinge, Angle))
+				{
+					AddError(FString::Printf(TEXT("the star is hidden at %.0f degrees, %.0f up and %.0f aside"), Angle, Up, Aside));
+					return false;
+				}
+			}
+		}
+	}
+	TestFalse(TEXT("the giant's head is seen"), AKraterLid::Covers(Head, Hinge, Tune.SkyWide));
+	TestTrue(TEXT("high up"), Head.Z > 0.7 && Head.Z < 0.95);
 	return true;
 }
 

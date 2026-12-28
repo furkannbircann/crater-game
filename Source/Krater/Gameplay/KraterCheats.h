@@ -50,6 +50,8 @@ private:
 	void BurstMoon() const;
 	/** Leads the star's light down to the seal, and takes the player there. */
 	void WakeSeal() const;
+	/** Lets the sky open a few seconds from now, and puts the player where it is seen best. */
+	void OpenSky() const;
 	/** Has the ring stand open, as in a save where all of it was long ago. */
 	void LightRing() const;
 	/** Opens the ring with whatever was sold so far, and puts the player onto the moon. */

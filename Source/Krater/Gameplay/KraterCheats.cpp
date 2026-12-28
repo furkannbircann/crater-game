@@ -1,4 +1,7 @@
 #include "KraterCheats.h"
+#include "KraterLid.h"
+#include "KraterLight.h"
+#include "KraterStar.h"
 #include "KraterBelt.h"
 #include "KraterBore.h"
 #include "KraterCatcher.h"
@@ -175,6 +178,11 @@ bool UKraterCheats::Use(int32 Cheat)
 		if (Cheat == EKraterCheat::Burst)
 		{
 			BurstMoon();
+			break;
+		}
+		if (Cheat == EKraterCheat::Sky)
+		{
+			OpenSky();
 			break;
 		}
 		if (Cheat == EKraterCheat::Seal)
@@ -393,6 +401,25 @@ void UKraterCheats::WakeSeal() const
 	}
 	Crew.ForceNetUpdate();
 	Digger.PutAt(Ground.GetActorTransform().TransformPosition((Seal.GetPlace(Ground.GetField()) + FVector(0, -2.2, 1.2)) * 100), FRotator(-24, 90, 0));
+}
+
+void UKraterCheats::OpenSky() const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterDigger& Digger = *GetDigger();
+	const FKraterField& Field = Digger.GetGround()->GetField();
+	if (Crew.Seal.State != FKraterSealWork::Lit)
+	{
+		WakeSeal();
+		Crew.Seal.Wake(Field, FKraterLight::Trace(Field, Crew.Gear.Mirrors, AKraterStar::GetWay(Crew), Tune.LightReach), Crew.GetServerWorldTimeSeconds());
+	}
+	constexpr double Before = 8; // seconds, for the last of the lines on the land
+	Crew.Seal.Since = Crew.GetServerWorldTimeSeconds();
+	Crew.Seal.Since += Crew.Seal.GetOpening(Crew.Seal.Since, Tune) + Tune.SealRises + Before;
+	Crew.ForceNetUpdate();
+	const FVector Way = -AKraterLid::GetHinge(Tune);
+	Digger.PutAt(FVector(3000, -1400, 110), FRotator(16, Way.Rotation().Yaw, 0));
 }
 
 void UKraterCheats::OpenRing() const

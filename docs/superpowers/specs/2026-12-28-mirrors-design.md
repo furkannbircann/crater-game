@@ -37,11 +37,17 @@
    - Işık mührün 1,5 m yakınına düşünce mühür uyanır ve hep uyanık kalır; aynalar sonradan sökülebilir. Nişan mühre de oturur.
    - Mühür 3,5 saniyede dolar, on altın çizgi 16 saniyede ışığın yolu boyunca krater tabanına çıkar (`SealFills`, `SealClimbs`). Çizgiler kazılan zemine yeniden oturur.
    - Kurallar `FKraterSealWork`, görünüş `AKraterSeal`. Işığın yolu kaydedilir ve arkadaşlara gider; çizgileri her oyun kendi çizer.
-3. Göğün açılması ve arkası dönük dev.
+3. **Yapıldı (28 Aralık).** Göğün açılması ve arkası dönük dev.
+   - [S] Yüzeye çıkan altın çizgiler bütün haritaya dağılır ve açılışı tetikler. On çizgi üçer kola ayrılıp dağların sırtına koşar (14 saniye), oradan gökte kaburga olarak tepeye çıkar (6 saniye). Sonra gök çatlar ve 14 saniyede 72 derece açılır (`SealScatters`, `SealRises`, `SkyOpens`, `SkyWide`).
+   - Kapağın menteşesi yıldızın altındadır: yıldız ve hilal hep kapağın önünde kalır, ışığı kesilmez.
+   - Dev 1.300 m boyunda, 620 m uzaktadır (`GiantTall`, `GiantFar`). Oyuncunun robot tasarımını giyer. Sırtı 38 derece yana dönüktür, kazdığı kürek böyle görünür.
+   - Işığın ışını artık yıldızın kendisinden başlar. Boşlukta biten ışık incelerek söner. Gök açılınca 30 metre sınırı kalkar.
+   - Kurallar `FKraterSealWork` (`Scatter`, `GetRise`, `GetOpening`) ve `AKraterLid` (`GetAngle`, `Covers`), malzemeler `M_SkyVault` ve `M_SkyGiant`. Yeni kayıt alanı yoktur: her şey mührün uyandığı andan hesaplanır.
+   - Dolu kampta ortanca kare (ikişer koşu): önce 13,8 ve 12,5 ms, gök açıkken 13,8 ve 13,9 ms.
 4. Kürek, dönüş, yüz, "Aa.", düşen kristal.
 5. İki oyunlu tur, bütün testler, kare süresi.
 
 ## Riskler
 
 - Dar ve kıvrımlı çukurda ayna sayısı artar.
-- Devin kare süresi 3. adımda ölçülür.
+- Dar bir kuyunun dibinden dev görünmez: başı ufuktan yaklaşık 60 derece yukarıdadır. Geniş çukurun dibinden görünmesi denenmedi.

@@ -108,7 +108,7 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 	{
 		return;
 	}
-	if (GlassSlot != INDEX_NONE)
+	if (GlassSlot != INDEX_NONE && Lamp >= 0) // less than nothing: its owner paints it
 	{
 		Glass->SetScalarParameterValue(TEXT("Glow"), Lamp);
 		SetMaterial(GlassSlot, Lamp < 1 ? Glass.Get() : nullptr); // at its brightest it is the design's own

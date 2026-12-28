@@ -156,7 +156,7 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         for channel, on in zip("rgba", (False, False, False, True)):
             cover.set_editor_property(channel, on)
         edit.connect_material_expressions(shade, "", cover, "")
-        assert edit.connect_material_property(cover, "", unreal.MaterialProperty.MP_OPACITY)
+        assert edit.connect_material_property(cover, "", unreal.MaterialProperty.MP_OPACITY_MASK if blend == unreal.BlendMode.BLEND_MASKED else unreal.MaterialProperty.MP_OPACITY)
     edit.recompile_material(m)
     unreal.EditorAssetLibrary.save_loaded_asset(m)
     unreal.log(f"MADE {path}: {edit.get_num_material_expressions(m)} nodes")
@@ -852,6 +852,100 @@ float veins = smoothstep(0.055, 0.01, net) * (0.5 + 0.8 * wave) + exp(-net * 12)
 float haze = 0.05 + 0.10 * wave * fade;
 return float4(Colour.rgb * ((veins + haze) * lit * 1.6 + ring_ * (0.7 + 3 * smoothstep(0.1, 0, net))) * fade * Bright, saturate(veins * lit * fade * 0.6));
 """, {"Colour": (1.0, 0.46, 0.09, 1)}, {"Long": 0.0, "Fill": 0.0, "Bright": 1.6}, True, sheet=True, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
+# The sky is the lid of a shell as wide as 1, in whose middle the crater lies. It turns up round its hinge on the horizon by Angle. Over gives how high over the lid's lip one
+# sees it that way, or less than nothing where it leaves the view free. KraterLid.cpp has the same sum.
+LID = """
+struct FLid
+{
+	float3 At, Up;
+	float Over(float3 d, float3 hinge, float angle)
+	{
+		float s = sin(angle), c = cos(angle);
+		float3 middle = hinge * (1 - c) + float3(0, 0, s);
+		Up = float3(0, 0, c) + hinge * s;
+		At = 0;
+		float b = dot(d, middle), q = b * b - dot(middle, middle) + 1;
+		if (q < 0) return -1;
+		At = d * (b - sqrt(q)) - middle;
+		if (b > sqrt(q) && dot(At, Up) >= 0) return dot(At, Up);
+		At = d * (b + sqrt(q)) - middle;
+		return b + sqrt(q) > 0 ? dot(At, Up) : -1;
+	}
+	// how far it is to the next rib or ring on the inside of a lid
+	float Ribs(float3 at, float3 up, float3 hinge)
+	{
+		float3 x = normalize(cross(hinge, up)), y = cross(up, x);
+		float high = dot(at, up), turn = atan2(dot(at, y), dot(at, x)) / 6.2831853 * 10;
+		float rib = abs(frac(turn) - 0.5) / 10 * 6.2831853 * sqrt(saturate(1 - high * high));
+		float ring_ = asin(clamp(high, -1, 1)) / 0.2094 - 0.17;
+		return min(high > 0.90 ? 1 : rib, abs(frac(ring_) - 0.5) * 0.2094);
+	}
+} Lid;
+"""
+# The ball on which that is seen: the golden lines that run up the sky and meet over the crater (Rise), then the lip of the lid, and behind it the world that ours lies in.
+material("M_SkyVault", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE + LID + """
+float3 d = -normalize(V), hinge = Hinge.xyz;
+float h = Lid.Over(d, hinge, Angle), lid = smoothstep(-0.003, 0.003, h), bright = lerp(0.8, 4.2, Day), over = smoothstep(-0.03, 0.01, d.z);
+float3 gold = float3(1, 0.50, 0.11), light = 0;
+float cover = 0;
+[branch] if (lid > 0 && Rise > 0)
+{
+	float dist = Lid.Ribs(Lid.At, Lid.Up, hinge);
+	float behind = Rise * 1.12 - h, lit = smoothstep(0, 0.05, behind), head = lit * exp(-max(behind, 0) * 9) * step(Rise, 0.999);
+	float run = pow(0.5 + 0.5 * sin(6.2831853 * (h * 1.6 - T * 0.4)), 4);
+	float rib = smoothstep(0.0065, 0.0025, dist) + exp(-dist * 70) * 0.35 + exp(-dist * 16) * 0.07;
+	float knob = exp(-max(0, 1 - h) * 55) * smoothstep(0.9, 1.0, Rise);
+	light = gold * bright * (rib * lit * Glow * (0.55 + 0.5 * run) + head * (rib * 2.5 + 0.10) + knob * Glow * 1.6);
+	cover = saturate(rib * lit * Glow * 0.5);
+	float lip = smoothstep(0.052, 0.046, h) * smoothstep(0, 0.02, Angle);
+	float groove = 0.55 + 0.45 * sin(saturate(h / 0.05) * 9.4 + 0.6);
+	float3 x = normalize(cross(hinge, Lid.Up)), y = cross(Lid.Up, x);
+	float turn = atan2(dot(Lid.At, y), dot(Lid.At, x)) / 6.2831853 * 90, bead = smoothstep(0.24, 0.12, length(float2(frac(turn) - 0.5, (h - 0.026) * 14)));
+	float3 metal = lerp(float3(0.16, 0.075, 0.020), float3(0.95, 0.52, 0.16), groove * (0.6 + 0.4 * Noise.Soft(float2(turn * 0.7, h * 90)))) * bright * 0.55 + bead * float3(1, 0.78, 0.42) * bright * 1.6;
+	light = lerp(light, metal, lip);
+	cover = lerp(cover, 1, lip);
+}
+[branch] if (lid < 1 && Angle > 0)
+{
+	float turn = atan2(d.y, d.x), high = d.z;
+	float3 low = float3(1.0, 0.55, 0.27), middle = float3(0.62, 0.27, 0.40), top = float3(0.075, 0.070, 0.24);
+	float3 far = lerp(lerp(low, middle, smoothstep(0.05, 0.45, high)), top, smoothstep(0.35, 0.95, high));
+	float2 p = d.xy / (high + 0.35) * 1.3 + float2(0.0016, 0.0007) * T;
+	float2 bend = float2(Noise.Cloud(p + 3), Noise.Cloud(p + 17)) - 0.5;
+	float cloud = smoothstep(0.42, 0.78, Noise.Cloud(p * float2(0.9, 1.9) + bend * 1.3 + 7) * 0.75 + Noise.Cloud(p * 4 + bend * 2) * 0.25);
+	far = lerp(far, lerp(float3(1.0, 0.62, 0.42), float3(0.42, 0.24, 0.46), smoothstep(0.2, 0.9, high)), cloud * 0.65);
+	float2 star = d.xy / (high + 0.6) * 26, cell = floor(star);
+	float luck = Noise.Any(cell + 51);
+	far += (luck > 0.86) * exp(-length(frac(star) - 0.5 - 0.3 * (float2(Noise.Any(cell), Noise.Any(cell + 9)) - 0.5)) * 13) * smoothstep(0.35, 0.8, high) * (1 - cloud) * float3(1, 0.86, 0.66) * 2.4;
+	float bar = Lid.Ribs(d, float3(0, 0, 1), hinge);
+	far += gold * (smoothstep(0.006, 0.002, bar) * 0.30 + exp(-bar * 60) * 0.10) * (1 - 0.7 * cloud) * smoothstep(0.90, 0.80, high); // that world has a lid too
+	float wall = 0.30 + 0.05 * sin(turn * 3 + 1) + 0.03 * sin(turn * 7) + 0.012 * Noise.Cloud(float2(turn * 22, 3)); // the rim of that world's crater, with the layers of ours
+	float deep = saturate((wall - high) / 0.32) * 6 + 0.35 * (Noise.Cloud(float2(turn * 9, high * 16)) - 0.5);
+	float3 ground = deep < 1 ? float3(0.78, 0.30, 0.14) : deep < 2 ? float3(0.88, 0.58, 0.16) : deep < 3 ? float3(0.42, 0.55, 0.70) : deep < 4 ? float3(0.36, 0.14, 0.62) : deep < 5 ? float3(0.12, 0.50, 0.40) : float3(0.72, 0.08, 0.32);
+	ground *= 0.55 + 0.75 * Noise.Cloud(float2(turn * 14 + high * 5, high * 30));
+	ground = lerp(ground, low, 0.58);
+	far = lerp(far, ground, smoothstep(wall + 0.002, wall - 0.002, high));
+	float sun = saturate(dot(d, Sun.xyz));
+	far += Day * float3(1, 0.86, 0.62) * (pow(sun, 900) * 9 + pow(sun, 40) * 0.5);
+	far *= bright * Far;
+	far += gold * bright * exp(-saturate(-h) * 26) * 0.55; // the light of the lip
+	light = lerp(far, light, lid);
+	cover = lerp(1, cover, lid);
+}
+return float4(light * over, saturate(cover) * over);
+""", {"Hinge": (1, 0, 0, 0), "Sun": (0, 0, 1, 0)}, {"Long": 0.0, "Angle": 0.0, "Rise": 0.0, "Glow": 1.0, "Day": 1.0, "Far": 0.3}, True, two_sided=True, use_translucency_vertex_fog=False)
+# The robot of that world, a kilometre tall. No light of ours reaches it, so it is shaded here: its own low sun, the sky, and from below the gold that shines out of our crater. The lid hides it as long as it is before it.
+material("M_SkyGiant", unreal.BlendMode.BLEND_MASKED, LID + """
+float3 d = -normalize(V), n = normalize(N);
+float free_ = Lid.Over(d, Hinge.xyz, Angle) < 0 ? 1 : 0;
+float3 own = lerp(Texture2DSample(Skin, SkinSampler, U).rgb, 1, Bare) * Tint.rgb;
+float bright = lerp(0.8, 4.2, Day);
+float key = saturate(dot(n, normalize(-Hinge.xyz * 0.35 + cross(Hinge.xyz, float3(0, 0, 1)) * 0.8 + float3(0, 0, 0.55)))), under = pow(saturate(0.45 - 0.55 * n.z), 2), rim = pow(1 - saturate(dot(n, V)), 3);
+float3 light = float3(1.0, 0.74, 0.50) * key * 1.25 + float3(0.30, 0.22, 0.36) * (0.6 + 0.4 * n.z) + float3(1, 0.48, 0.10) * under * 0.75;
+float3 seen = own * light + rim * float3(1.0, 0.52, 0.28) * 0.45 + Shine.rgb;
+seen = lerp(seen, float3(0.92, 0.48, 0.30), lerp(Haze, Haze * 0.25, smoothstep(0.1, 0.8, d.z)));
+return float4(seen * bright * Far, free_);
+""", {"Hinge": (1, 0, 0, 0), "Tint": (1, 1, 1, 1), "Shine": (0, 0, 0, 0)}, {"Long": 0.0, "Angle": 0.0, "Bare": 0.0, "Day": 1.0, "Far": 0.3, "Haze": 0.35}, sheet=True, chart="Skin", used_with_skeletal_mesh=True)
 # The heart of the moon: dark rock, on a ball. Crack opens it, and Glow lets the light behind the cracks burn through all of it.
 material("M_MoonHeartRock", unreal.BlendMode.BLEND_OPAQUE, CRACKS.replace("float loose = saturate(C.r);", "").replace("float3 bent = Cracks.Bent(P), big, small;", "") + """
 float3 big, small, p = P * 0.085;

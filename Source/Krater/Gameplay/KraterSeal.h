@@ -41,6 +41,8 @@ private:
 	void Watch(double Now);
 	/** Draws one line after the other, one in each frame, once it is awake and when the ground beside them has changed. */
 	void Lay();
+	/** Makes the strip of a line, so many metres wide to each side and so far over the ground. */
+	void Draw(int32 Strip, TConstArrayView<FKraterSealKnot> Line, double Half, double Over);
 	void Show(double Now);
 
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -80,9 +82,9 @@ private:
 	TObjectPtr<AKraterGround> Ground;
 
 	/** The lines as they lie. */
-	TArray<FKraterSealKnot> Knots[FKraterSealWork::Lines];
+	TArray<FKraterSealKnot> Knots[FKraterSealWork::Lines], Land[FKraterSealWork::Lines];
 	double Top = 0;
-	/** The line that is laid next, or none, and when the ground beside them was changed. */
+	/** The line that is laid next, those on the land after those in the pit, or none, and when the ground beside them was changed. */
 	int32 Next = INDEX_NONE;
 	double ChangedAt = -1;
 	/** Where the seal lies, looked up again when the ground changes. */

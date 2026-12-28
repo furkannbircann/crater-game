@@ -70,6 +70,13 @@ struct FKraterSealWork
 	double GetLong() const;
 	FVector GetOnWay(double Along) const;
 
+	/** How far the light has run up the sky, from 0 to 1, once it has been over all of the land. */
+	float GetRise(double Now, const UKraterTuning& Tuning) const;
+	/** Seconds since the lid of the sky began to open. Less than nothing before that. */
+	double GetOpening(double Now, const UKraterTuning& Tuning) const;
+
 	/** Lays one of the lines: over the floor to the wall, and up beside the way of the light, wherever there is ground. */
 	void Follow(const FKraterField& Field, int32 Line, TArray<FKraterSealKnot>& Out) const;
+	/** Leads a line that came up on over the land in several branches, up to the crest of the mountains. All lines together go to every side. */
+	void Scatter(const FKraterField& Field, int32 Line, TConstArrayView<FKraterSealKnot> From, TArray<FKraterSealKnot>& Out) const;
 };
