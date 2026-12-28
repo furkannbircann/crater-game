@@ -188,7 +188,8 @@ UTexture2D* AKraterGround::PaintLayers() const
 		const double Share = (Y + 0.5) / Tall, Far = Share * FKraterField::BallPaint;
 		const FLinearColor Colour = !Field.IsBall() ? GetStrata(FMath::Lerp(FKraterField::PaintTop, FKraterField::PaintBottom, Share))
 			: GetStrata(Far < FKraterField::Heart ? int32(EKraterLayer::Bedrock) : Field.ShellAt(Far), Far, Far > FKraterField::Ball - 1.2 ? 0.25 : 1);
-		const FLinearColor Row = Colour * Random.FRandRange(0.96f, 1.04f);
+		const double Dent = Field.IsBall() && Far > FKraterField::Ball - 1.3 ? FMath::Lerp(0.42, 1.25, FMath::SmoothStep(FKraterField::Ball - 1.0, FKraterField::Ball + 0.3, Far)) : 1; // dark in the craters and light on their rims, or they are lost on so round a ground
+		const FLinearColor Row = Colour * float(Dent) * Random.FRandRange(0.96f, 1.04f);
 		for (int32 X = 0; X < Width; X++)
 		{
 			Texels[Y * Width + X] = Row;

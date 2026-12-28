@@ -8,6 +8,7 @@
 #include "KraterGateWork.h"
 #include "KraterMazeWork.h"
 #include "KraterMoonGateWork.h"
+#include "KraterVeinWork.h"
 #include "KraterMoonWork.h"
 #include "KraterGear.h"
 #include "KraterStock.h"
@@ -50,7 +51,9 @@ namespace EKraterCheat
 		/** Into the star labyrinth, and on where the crew left it. */
 		Maze,
 		/** To the core in its room, with its seal broken. */
-		Core, Count
+		Core,
+		/** Through the ring, which opens for that, onto the moon. */
+		Ring, Count
 	};
 }
 
@@ -154,6 +157,9 @@ public:
 	/** The ring that leads up to it. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterMoonGateWork Ring;
+	/** The light in the moon's ground. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterVeinWork Veins;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

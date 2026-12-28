@@ -1,6 +1,7 @@
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
 #include "KraterTuning.h"
+#include "KraterVeins.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -25,16 +26,19 @@ AKraterMoonGround::AKraterMoonGround()
 
 	const FVector Middle(0, 0, FKraterField::BallMiddle * 100);
 	constexpr double R = FKraterField::Ball * 100;
-	const FVector Sides[] = { FVector::UpVector, FVector::DownVector, FVector::ForwardVector, FVector::BackwardVector, FVector::RightVector, FVector::LeftVector };
+	const FVector Sides[] = { FVector(0.75, -0.45, 0.5), // the sun stands low over the ring, so that the craters have shadows
+		FVector(0.58, 0.58, 0.58), FVector(-0.58, -0.58, 0.58), FVector(-0.58, 0.58, -0.58), FVector(0.58, -0.58, -0.58) }; // and a little light comes from all round
 	for (int32 N = 0; N < UE_ARRAY_COUNT(Sides); N++)
 	{
 		UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Light%d"), N));
 		Light->SetupAttachment(RootComponent);
-		Light->SetRelativeLocation(Middle + (Sides[N] + FVector(0.35, 0.2, 0.3)) * R * 2.4);
+		Light->SetRelativeLocation(Middle + Sides[N] * R * 2.4);
 		Light->bUseInverseSquaredFalloff = false;
 		Light->LightFalloffExponent = 1;
-		Light->SetIntensity(N == 0 ? 6 : 2.2f);
+		Light->SetIntensity(N == 0 ? 12 : 2.6f);
 		Light->SetAttenuationRadius(R * 5);
+		Light->SetShadowBias(1); // or its shadows leave stripes on walls that it only grazes
+		Light->SetShadowSlopeBias(1);
 		Light->SetCastShadows(true); // or it would be as bright down in a hole as outside
 	}
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
@@ -49,6 +53,9 @@ AKraterMoonGround::AKraterMoonGround()
 	Space->SetAffectDistanceFieldLighting(false);
 	Space->SetVisibleInRayTracing(false);
 	Space->SetTranslucentSortPriority(-10);
+	Veins = CreateDefaultSubobject<UKraterVeins>(TEXT("Veins"));
+	Veins->SetupAttachment(RootComponent);
+	Veins->SetRelativeLocation(Middle);
 }
 
 AKraterMoonGround* AKraterMoonGround::Of(const UObject& Context)
@@ -64,10 +71,10 @@ void AKraterMoonGround::BeginPlay()
 	Space->CreateDynamicMaterialInstance(0)->SetScalarParameterValue(TEXT("Clouds"), 0.45f);
 }
 
-void AKraterMoonGround::Make(TConstArrayView<FKraterMoonBand> Bands)
+void AKraterMoonGround::Make(TConstArrayView<FKraterMoonBand> Bands, bool bAtOnce)
 {
 	Field.ResetBall(*GetDefault<UKraterTuning>(), Bands);
-	Renew(true);
+	Renew(!bAtOnce);
 }
 
 double AKraterMoonGround::GetHeight(const FVector& World) const

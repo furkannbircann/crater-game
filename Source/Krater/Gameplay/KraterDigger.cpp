@@ -17,6 +17,7 @@
 #include "KraterMaze.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
+#include "KraterVeins.h"
 #include "KraterMoonPlace.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
@@ -434,7 +435,13 @@ void AKraterDigger::Scan()
 		}
 		return;
 	}
-	if (!Ground || !Scanner->Scan(*Ground, Ground->ToField(Camera->GetComponentLocation())))
+	if (IsOnMoon() && Moon && Scanner->Spend())
+	{
+		Ears->Play(EKraterSound::Scan);
+		Say(Moon->GetVeins().Show(Camera->GetComponentLocation()), false, 4);
+		return;
+	}
+	if (!Ground || IsOnMoon() || !Scanner->Scan(*Ground, Ground->ToField(Camera->GetComponentLocation())))
 	{
 		Say(FString::Printf(TEXT("Tarayıcı %d sn sonra hazır"), FMath::CeilToInt32(Scanner->GetWait())), true);
 		return;
@@ -934,7 +941,7 @@ void AKraterDigger::ChangeVolume(float Step)
 float AKraterDigger::GetStrokeTime() const
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	return Crew().bCheat[EKraterCheat::Tool] ? Tune.CheatToolTime : Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Crew().Upgrades.Level[EKraterUpgrade::Tool], Tune.ToolTime.Num()) - 1];
+	return Crew().bCheat[EKraterCheat::Tool] ? Tune.CheatToolTime : (Tune.ToolTime.IsEmpty() ? 0.5f : Tune.ToolTime[FMath::Min(Crew().Upgrades.Level[EKraterUpgrade::Tool], Tune.ToolTime.Num()) - 1]) * (IsOnMoon() ? Tune.MoonToil : 1.f);
 }
 
 void AKraterDigger::ServerBite_Implementation(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
@@ -968,7 +975,7 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	const bool bSuper = Crew().bCheat[EKraterCheat::Tool] != 0;
 	FKraterBite Cut;
 	Cut.Radius = bSuper ? Tune.CheatToolRadius : Crew().Give(EKraterUpgrade::Tool);
-	Cut.Center = Hit + Way * Cut.Radius * Tune.BiteSink;
+	Cut.Center = Hit + Way * Cut.Radius * (bMoon ? Tune.MoonSink : Tune.BiteSink);
 	Cut.MaxLayer = bSuper ? int32(EKraterLayer::VoidGlass) : FKraterUpgrades::Breaks(Level, Tune);
 	const FVector Out = Here->GetSlope(Hit); // before the bite changes it
 	const FKraterBiteResult Result = HasAuthority() ? Here->Dig(Cut) : Here->GetField().Try(Cut);
@@ -985,7 +992,7 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	{
 		if (bMoon)
 		{
-			Say(Result.BlockedLayer == EKraterLayer::Bedrock ? TEXT("Ayın kalbi: kabuğu kırılmıyor") : TEXT("Halkanın altı kazılmaz"), true);
+			Say(Result.BlockedLayer == EKraterLayer::Bedrock ? Crew().Veins.GetAwake() < FKraterVeinWork::Count ? TEXT("Ayın kalbi uyuyor: önce altı damarı uyandır") : TEXT("Ayın kalbi: kabuğu kazılmaz") : TEXT("Halkanın altı kazılmaz"), true);
 		}
 		else if (Result.BlockedLayer == EKraterLayer::Bedrock)
 		{
@@ -1390,7 +1397,7 @@ void AKraterDigger::Use()
 		ServerOpen(Gate);
 		return;
 	}
-	if (GetRingInReach())
+	if (GetRingInReach() || IsAtMoonHeart())
 	{
 		ServerLight();
 		return;
@@ -1663,11 +1670,21 @@ AKraterMoonGate* AKraterDigger::GetRingInReach() const
 
 void AKraterDigger::ServerLight_Implementation()
 {
-	if (GetRingInReach() && !Fuel.IsOut())
+	if (Fuel.IsOut())
 	{
-		Crew().Ring.Light(Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
+		return;
+	}
+	const double Now = Crew().GetServerWorldTimeSeconds();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	if (GetRingInReach() ? Crew().Ring.Light(Now, Tune) : IsAtMoonHeart() && Crew().Veins.LightHeart(Now, Tune))
+	{
 		Crew().ForceNetUpdate();
 	}
+}
+
+bool AKraterDigger::IsAtMoonHeart() const
+{
+	return IsOnMoon() && Moon && Moon->GetVeins().IsHeartInReach(GetActorLocation());
 }
 
 void AKraterDigger::FillUp()

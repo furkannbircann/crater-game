@@ -660,3 +660,68 @@ float3 all = lerp(light * gold * Bright, view + Colour.rgb * (pow(strands, 2) * 
 float torn = smoothstep(1.0, 0.95, r + 0.05 * m); // ends inside the stones, not in a cut line
 return float4(all * torn, saturate(max(gold * 0.75, seen)) * torn);
 """, {"Colour": (1.0, 0.42, 0.07, 1)}, {"Long": 0.0, "Fill": 0.0, "Show": 0.0, "Bright": 2.0, "Home": 0.0}, True, use_translucency_vertex_fog=False)
+
+# The veins of light in the moon, on a tube: U.x runs from the tip to the heart. Flow is how far the light has come. Before that it only glimmers.
+VEIN = """
+float lit = Flow >= 1 ? 1 : 1 - smoothstep(Flow * 1.1 - 0.08, Flow * 1.1, U.x);
+float front = Flow > 0 && Flow < 1 ? exp(-pow((U.x - Flow * 1.1 + 0.04) * 22, 2)) : 0;
+float run = pow(0.5 + 0.5 * sin(6.2831853 * (U.x * 9 - T * 0.9)), 3);
+"""
+material("M_MoonVein", unreal.BlendMode.BLEND_OPAQUE, VEIN + """
+float glimmer = 0.10 + 0.16 * pow(0.5 + 0.5 * sin(T * 1.6 + U.x * 30), 2);
+return float4(Colour.rgb * (glimmer * (0.4 + 0.6 * f) + lit * (0.9 + 1.4 * run) * (0.5 + f) + front * 9) * Bright, 1);
+""", {"Colour": (1.0, 0.42, 0.07, 1)}, {"Long": 0.0, "Flow": 0.0, "Bright": 2.0}, True, sheet=True)
+# The same seen through the ground, for a scanner and while the light runs down.
+material("M_MoonVeinThrough", unreal.BlendMode.BLEND_TRANSLUCENT, VEIN + """
+float show = saturate(0.35 + 0.35 * run + lit * 0.4 + front) * Show * smoothstep(0, 0.02, U.x);
+return float4(Colour.rgb * (0.8 + 1.2 * lit + 5 * front) * (0.6 + 0.4 * f) * Bright, show * Cover);
+""", {"Colour": (1.0, 0.50, 0.12, 1)}, {"Long": 0.0, "Flow": 0.0, "Show": 1.0, "Cover": 0.75, "Bright": 1.3}, True, sheet=True, disable_depth_test=True)
+# Cracks in the ground over a vein's tip, laid onto it from above. They run out from the middle, and light comes out of them.
+material("M_MoonCrack", unreal.BlendMode.BLEND_TRANSLUCENT, NOISE + """
+float2 p = (U - 0.5) * 2;
+float r = length(p), a = atan2(p.y, p.x);
+float2 s = p * 3.2 + Seed;
+float2 bent = p + 0.22 * (float2(Noise.Cloud(s), Noise.Cloud(s + 7)) - 0.5);
+float a2 = atan2(bent.y, bent.x) / 6.2831853 + 0.5;
+float way = a2 * 7 + Seed, line_ = abs(frac(way) - 0.5) * 2;
+float wide = 0.05 * (1 - r) * Wide, off = (1 - line_) * length(bent) * 0.45;
+float2 c = floor(s * 1.6), q = frac(s * 1.6);
+float near1 = 9, near2 = 9;
+for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+{
+	float2 o = float2(x, y), at = o + float2(Noise.Any(c + o), Noise.Any(c + o + 31)) - q;
+	float d = length(at);
+	if (d < near1) { near2 = near1; near1 = d; } else near2 = min(near2, d);
+}
+float net = near2 - near1;
+float core = smoothstep(wide, 0, off) + smoothstep(0.10 * Wide, 0, net) * smoothstep(0.75, 0.15, r);
+float halo = exp(-off * 14) * 0.25 + exp(-net * 9) * 0.12 * smoothstep(0.8, 0.1, r);
+float edge = smoothstep(1.0, 0.45, r);
+return float4(Colour.rgb * (core * 3 + halo) * edge * Glow * Bright, saturate(core * edge));
+""", {"Colour": (1.0, 0.42, 0.07, 1)}, {"Long": 0.0, "Glow": 1.0, "Bright": 2.5, "Seed": 0.0, "Wide": 1.0}, sheet=True, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
+# The heart of the moon: dark rock, on a ball. Crack opens it, and Glow lets the light behind the cracks burn through all of it.
+material("M_MoonHeartRock", unreal.BlendMode.BLEND_OPAQUE, CRACKS.replace("float loose = saturate(C.r);", "").replace("float3 bent = Cracks.Bent(P), big, small;", "") + """
+float3 big, small, p = P * 0.085;
+p += 0.25 * sin(p.yzx * 2.3 + 1);
+float a = Cracks.Near(p, big).w, b = Cracks.Near(p * 2.7 + 5, small).w / 2.7;
+float open = 0.055 * Crack + 0.03 * Glow;
+float gap = smoothstep(open, open * 0.3, a) + 0.7 * smoothstep(open * 0.45, 0, b);
+float halo = exp(-a * 16) * 0.35;
+float3 ember = Colour.rgb * (gap * 5 + halo) * Crack * (0.75 + 0.45 * Beat);
+float3 fire = lerp(Colour.rgb, float3(1, 0.86, 0.55), 0.45) * (1.6 + 1.2 * pow(f, 1.5) + 0.5 * sin(a * 18 - T * 2));
+float3 rock = float3(0.030, 0.026, 0.034) * (0.35 + 1.3 * Cracks.Any(big).x) * (0.35 + 0.65 * f);
+return float4((rock * (1 - Glow) + ember + fire * Glow * 2.4) * Bright, 1);
+""", {"Colour": (1.0, 0.40, 0.06, 1)}, {"Long": 0.0, "Crack": 0.0, "Glow": 0.0, "Beat": 0.0, "Bright": 1.0}, True)
+# Laid over a stone of the ring whose vein is awake.
+material("M_MoonStoneLight", unreal.BlendMode.BLEND_ADDITIVE, "return float4(Colour.rgb * Glow * (0.22 + 1.3 * pow(1 - f, 2)), 1);", {"Colour": (1.0, 0.42, 0.07, 1)}, {"Long": 0.0, "Glow": 0.0})
+# Laid over the moon's heart once it burns: slow bubbles of fire, dark between them. Glow lets them in.
+material("M_MoonHeartFire", unreal.BlendMode.BLEND_ADDITIVE, CRACKS.replace("float loose = saturate(C.r);", "").replace("float3 bent = Cracks.Bent(P), big, small;", "") + """
+float3 big, small, p = P * 0.075;
+p += 0.35 * sin(p.yzx * 1.9 + T * 0.35) + 0.16 * sin(p.zxy * 4.7 - T * 0.6);
+float a = Cracks.Near(p, big).w, b = Cracks.Near(p * 2.6 + 0.3 * sin(T * 0.4), small).w;
+float hot = smoothstep(0.02, 0.45, a) * (0.55 + 0.45 * sin(T * 1.3 + 6.28 * Cracks.Any(big).x)), grain = smoothstep(0, 0.4, b);
+float heat = saturate(0.18 + 0.62 * hot + 0.30 * grain * hot);
+float3 fire = lerp(float3(0.55, 0.05, 0.004), Colour.rgb, smoothstep(0.1, 0.6, heat));
+fire = lerp(fire, float3(1.0, 0.72, 0.30), smoothstep(0.62, 1.0, heat));
+return float4(fire * (0.35 + 1.5 * heat * heat) * (0.75 + 0.6 * pow(1 - f, 2)) * Glow * Bright, 1);
+""", {"Colour": (1.0, 0.30, 0.03, 1)}, {"Long": 0.0, "Glow": 0.0, "Bright": 1.0}, True)

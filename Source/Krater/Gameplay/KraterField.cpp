@@ -151,8 +151,8 @@ void FKraterField::ResetBall(const UKraterTuning& Tuning, TConstArrayView<FKrate
 	FRandomStream Random(Tuning.Seed);
 	for (int32 N = 0; N < 70; N++)
 	{
-		const double Wide = 0.05 + 0.17 * FMath::Pow(Random.FRand(), 2.f);
-		Dents.Add({ FVector(Random.VRand()), Wide, 1.6 * Wide * Random.FRandRange(0.6f, 1.f) });
+		const double Wide = 0.06 + 0.20 * FMath::Pow(Random.FRand(), 2.f);
+		Dents.Add({ FVector(Random.VRand()), Wide, 3.6 * Wide * Random.FRandRange(0.6f, 1.f) });
 	}
 	Heights.SetNumUninitialized(NXY * NXY);
 	for (int32 At = 0; At < Heights.Num(); At++)
@@ -165,7 +165,7 @@ void FKraterField::ResetBall(const UKraterTuning& Tuning, TConstArrayView<FKrate
 			High += Far < 1 ? Dent.Deep * (1.25 * FMath::Square(Far) - 1) : 0.25 * Dent.Deep * FMath::Square(FMath::Max(0.0, 1 - (Far - 1) / 0.5));
 		}
 		const double Foot = FMath::SmoothStep(BallFoot * 1.1, BallFoot * 1.8, FMath::Acos(FMath::Clamp(Way.Z, -1.0, 1.0)) * Ball);
-		Heights[At] = FMath::Clamp(High, -0.6, 0.3) * Foot;
+		Heights[At] = FMath::Clamp(High, -1.2, 0.45) * Foot;
 	}
 	Fill();
 }
@@ -547,7 +547,7 @@ void FKraterField::ForCut(const FKraterBite& Bite, int32& OutBlockedLayer, TFunc
 				}
 				const int32 Layer = LayerAt(P), MaxLayer = Bite.MaxLayer + Eased;
 				const double Jag = 1 + BiteJag * FMath::Sin(P.X * 5.1 + P.Z * 3.7) * FMath::Cos(P.Y * 4.3);
-				const double Cut = Distance - Radius * LayerHardness[FMath::Clamp<int32>(Layer - Eased, 0, EKraterLayer::VoidGlass)] * Jag;
+				const double Cut = Distance - Radius * (IsBall() ? 1 : LayerHardness[FMath::Clamp<int32>(Layer - Eased, 0, EKraterLayer::VoidGlass)]) * Jag; // the moon is as hard all through, or a shallow bite would miss its harder layers
 				const float Now = Density[Index(I, J, K)];
 				if (Now > 0 && Cut < 0 && IsTooHard(P, MaxLayer))
 				{

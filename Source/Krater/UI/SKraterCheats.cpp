@@ -162,6 +162,7 @@ FText SKraterCheats::GetName(int32 Cheat)
 	case EKraterCheat::Camp: return LOCTEXT("Camp", "Kamp");
 	case EKraterCheat::Maze: return LOCTEXT("Maze", "Yıldız labirenti");
 	case EKraterCheat::Core: return LOCTEXT("Core", "Çekirdek");
+	case EKraterCheat::Ring: return LOCTEXT("Ring", "Ayın üstü");
 	default: return FText::FromString(KraterLayerNames[EKraterLayer::Dust + Cheat - EKraterCheat::Camp]);
 	}
 }
@@ -203,6 +204,7 @@ FText SKraterCheats::Describe(int32 Cheat) const
 	case EKraterCheat::Camp: return LOCTEXT("CampDoes", "Fırının önü.");
 	case EKraterCheat::Maze: return LOCTEXT("MazeDoes", "Çekirdeğin mühür odası. Çıkınca buraya dönersin.");
 	case EKraterCheat::Core: return LOCTEXT("CoreDoes", "Mührü kırılır, seni odasında bekler.");
+	case EKraterCheat::Ring: return LOCTEXT("RingDoes", "Halka açılır, onun ayağına inersin.");
 	default:
 	{
 		const int32 Layer = EKraterLayer::Dust + Cheat - EKraterCheat::Camp;

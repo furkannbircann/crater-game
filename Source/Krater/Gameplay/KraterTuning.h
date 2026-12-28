@@ -820,6 +820,28 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 2, ClampMax = 10))
 	float RingReach = 5;
 
+	/** How many times as long a bite takes on the moon as in the pit. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1, ClampMax = 6))
+	float MoonToil = 2;
+
+	/** The same as BiteSink on the moon: a bite only scrapes it, so that it is dug slowly with a tool that is as wide as ever. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = -0.85, ClampMax = 1))
+	float MoonSink = -0.75f;
+
+	/** Metres from the moon's ground down to where a vein of light ends. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 2, ClampMax = 12))
+	float VeinDeep = 6;
+
+	/** Seconds: until the light of a vein has run down to the heart, until the heart's shell has cracked, and until the heart burns. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float VeinFlows = 3.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float HeartCracks = 4;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float HeartWakes = 5;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

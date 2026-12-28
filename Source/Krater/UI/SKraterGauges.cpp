@@ -171,7 +171,7 @@ void SKraterGauges::PaintDepth(FKraterPen& Pen) const
 {
 	constexpr float Shortest = 4; // or it would not look like a core. All of this is dust, which lies open
 	const FLinearColor Edge = Ink(FKraterLook::Dark), Cream = Ink(FKraterLook::Cream);
-	const float Long = FMath::Clamp(Now.Deepest, Shortest, Bed) * Metre, Right = CoreLeft + CoreWide;
+	const float Long = (Now.Shells.IsEmpty() ? FMath::Clamp(Now.Deepest, Shortest, Bed) : Now.Shells.Last().Value) * Metre, Right = CoreLeft + CoreWide;
 	Pen.Write(Now.Clock, CoreLeft - 4, 24, FKraterLook::Letters(EKraterLetters::Regular, 22, FKraterLook::Rim), Cream);
 
 	constexpr float Teeth[] = { -5, 1, -4, 3, -2, 5, 1, -3, 4, -1, -5 };
@@ -186,7 +186,21 @@ void SKraterGauges::PaintDepth(FKraterPen& Pen) const
 	Round.Insert(Upper[0], 0);
 	Round.Append({ Upper.Last(), Upper[0], Lower[0] });
 	Pen.Line(MoveTemp(Round), Edge, 7);
-	Pen.Fill(Upper, Lower, FLinearColor::White, &Core, FBox2f(FVector2f(CoreLeft, CoreTop), FVector2f(Right, CoreTop + Bed * Metre)));
+	if (Now.Shells.IsEmpty())
+	{
+		Pen.Fill(Upper, Lower, FLinearColor::White, &Core, FBox2f(FVector2f(CoreLeft, CoreTop), FVector2f(Right, CoreTop + Bed * Metre)));
+	}
+	TArray<FVector2f> High = Upper;
+	for (int32 Shell = 0; Shell < Now.Shells.Num(); Shell++)
+	{
+		TArray<FVector2f> Low = Lower;
+		for (int32 N = 0; N < Low.Num() && Shell < Now.Shells.Num() - 1; N++)
+		{
+			Low[N].Y = FMath::Min(Low[N].Y, CoreTop + Now.Shells[Shell].Value * Metre + 1.2f * FMath::Sin(N * 0.9f + Shell));
+		}
+		Pen.Fill(High, Low, AKraterGround::GetPaint(Now.Shells[Shell].Key) * Sunlight * (GrainLight * 1.1f), &Grain, FBox2f(FVector2f(CoreLeft, CoreTop), FVector2f(CoreLeft + GlassWide, CoreTop + GlassTall * 2)));
+		High = MoveTemp(Low);
+	}
 	Pen.Line({ Upper[0], Upper.Last() }, Ink(TEXT("ffb27a")), 3);
 
 	const float Mine = CoreTop + FMath::Clamp(Now.Depth, 0.f, Bed) * Metre;

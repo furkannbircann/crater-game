@@ -169,7 +169,7 @@ public:
 	void ServerPress(int32 Ring, int32 Cell);
 	/** Lets the light of the small world into the ring to the moon. */
 	UFUNCTION(Server, Reliable)
-	void ServerLight();
+	void ServerLight(); // the ring or the moon's heart, whichever is here
 	/** This player has just gone into the star labyrinth or to the moon, or out of it. */
 	UFUNCTION(Client, Reliable)
 	void ClientDazzle(FLinearColor Colour = FLinearColor(0.10f, 0.75f, 0.62f));
@@ -266,6 +266,8 @@ public:
 	void Dazzle(const FLinearColor& Colour = FLinearColor(0.10f, 0.75f, 0.62f));
 	/** The ring to the moon, when it is near and waits for light. */
 	AKraterMoonGate* GetRingInReach() const;
+	/** Whether the moon's heart can be lit from here. */
+	bool IsAtMoonHeart() const;
 	const AKraterMoonGate* GetMoonGate() const { return MoonGate; }
 	/** Fills the tank and the battery. Only for the host's game. */
 	void FillUp();
@@ -299,6 +301,8 @@ public:
 	void TakeGear(int32 Gear);
 	/** Looks through the ground for ore, if the scanner is ready. */
 	void Scan();
+	/** Seconds that a stroke of the crew's tool takes. */
+	float GetStrokeTime() const;
 	const UKraterScanner& GetScanner() const { return *Scanner; }
 	/** What the left button does with something in hand: builds the machine, hangs the lamp, or sends the mole. */
 	void Build();
@@ -375,8 +379,6 @@ private:
 	void UseHands(float DeltaSeconds);
 	/** Dresses the robot, and moves the lamp, the tool and the sounds from the player's eyes to it. */
 	void Embody();
-	/** Seconds that a stroke of the crew's tool takes. */
-	float GetStrokeTime() const;
 	/** Fills the bag out of a machine. */
 	void TakeFrom(AKraterMachine& Machine);
 	/** Takes the machine that was bought last into the hand, once this game has heard of it. */

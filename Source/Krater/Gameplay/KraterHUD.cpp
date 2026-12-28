@@ -12,6 +12,7 @@
 #include "KraterGround.h"
 #include "KraterCore.h"
 #include "KraterMoonGate.h"
+#include "KraterMoonGround.h"
 #include "KraterMaze.h"
 #include "KraterHoist.h"
 #include "KraterLaser.h"
@@ -239,6 +240,12 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 		{
 			return Line(TEXT("Ay inecek yer arıyor: sunağın yanındaki makineyi sök"));
 		}
+		if (Crew.Ring.State == FKraterMoonGateWork::Lit && !Crew.Veins.bHeart)
+		{
+			const int32 Awake = Crew.Veins.GetAwake();
+			return !Digger.IsOnMoon() ? Line(TEXT("Halkadan geç: ay seni bekliyor"))
+				: Awake < FKraterVeinWork::Count ? Line(FString::Printf(TEXT("Işık sızan çatlakları bul, altlarını kaz: %d/%d damar uyandı"), Awake, FKraterVeinWork::Count)) : Line(TEXT("Ayın kalbi çatladı: ortaya kadar kaz ve onu yak"));
+		}
 		return Crew.Ring.State != FKraterMoonGateWork::Risen ? TOptional<FKraterKeyLine>()
 			: Crew.Ring.IsDull(Crew.GetServerWorldTimeSeconds(), Tune) ? Line(TEXT("Sunağın yanında sönük bir halka var: ona ışık ver")) : Line(TEXT("Ay alçalıyor: sunağın yanına bak"));
 	case FKraterCoreWork::Hidden:
@@ -406,9 +413,22 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	Now.Deepest = FMath::Max(Crew.Deepest, Now.Depth);
 	Now.Layer = KraterLayerNames[Digger.GetLayer()];
 	Now.Clock = KraterText::Clock(Crew.GetDay().Hour);
+	const AKraterMoonGround* Moon = Digger.IsOnMoon() ? AKraterMoonGround::Of(*this) : nullptr;
+	if (Moon && Moon->GetField().IsMade())
+	{
+		const TArray<FKraterShell>& Shells = Moon->GetField().GetShells();
+		for (int32 N = Shells.Num() - 1; N >= 0; N--) // the innermost is the first of them
+		{
+			const double Ends = FMath::Max(N > 0 ? Shells[N - 1].Top : 0.0, FKraterField::Heart);
+			if (Shells[N].Top > Ends)
+			{
+				Now.Shells.Emplace(Shells[N].Layer, FKraterField::Ball - Ends);
+			}
+		}
+	}
 	for (const APlayerState* Player : Crew.PlayerArray)
 	{
-		if (const AKraterDigger* Friend = Player ? Player->GetPawn<AKraterDigger>() : nullptr; Friend && Friend != &Digger)
+		if (const AKraterDigger* Friend = Player ? Player->GetPawn<AKraterDigger>() : nullptr; Friend && Friend != &Digger && Friend->IsOnMoon() == Digger.IsOnMoon()) // depth is another thing there
 		{
 			Now.Friends.Add({ Player->GetPlayerName().Left(16), Friend->GetDepth() });
 		}
@@ -499,6 +519,10 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	if (Digger.GetRingInReach())
 	{
 		return { { TEXT("E"), TEXT("Minik dünyanın ışığını halkaya akıt") } };
+	}
+	if (Digger.IsAtMoonHeart())
+	{
+		return { { TEXT("E"), TEXT("Ayın kalbini yak") } };
 	}
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	if (Builder.IsBuilding())

@@ -11,7 +11,10 @@
 #include "KraterKeeper.h"
 #include "KraterLaser.h"
 #include "KraterMole.h"
+#include "KraterMoonGate.h"
+#include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
+#include "Components/CapsuleComponent.h"
 #include "KraterNest.h"
 #include "KraterShaker.h"
 #include "KraterTuning.h"
@@ -169,6 +172,11 @@ bool UKraterCheats::Use(int32 Cheat)
 			ShowCore();
 			break;
 		}
+		if (Cheat == EKraterCheat::Ring)
+		{
+			OpenRing();
+			break;
+		}
 		if (Cheat >= EKraterCheat::Camp)
 		{
 			Jump(EKraterLayer::Dust + Cheat - EKraterCheat::Camp);
@@ -238,21 +246,56 @@ void UKraterCheats::ShowCore() const
 	Digger.PutAt(Ground.GetActorTransform().TransformPosition((Middle + FVector(0, 1.9, 0)) * 100), FRotator(-24, -90, 0)); // before its latch
 }
 
-void UKraterCheats::GrowMoon() const
+void UKraterCheats::FeedMoon() const
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterLoad More;
+	for (int32 Layer = EKraterLayer::Dust; Layer <= EKraterLayer::VoidGlass; Layer++)
+	{
+		More.Ground[Layer] = Tune.CheatMoon / (EKraterLayer::VoidGlass - EKraterLayer::Dust + 1);
+	}
+	GetWorld()->GetGameStateChecked<AKraterGameState>()->Moon.Add(More, Tune);
+}
+
+void UKraterCheats::OpenRing() const
+{
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	AKraterDigger& Digger = *GetDigger();
 	if (Digger.GetShop() != EKraterShop::None)
 	{
 		Digger.LeaveShop();
 	}
-	FKraterLoad More;
-	for (int32 Layer = EKraterLayer::Dust; Layer <= EKraterLayer::VoidGlass; Layer++)
+	if (Crew.Ring.State != FKraterMoonGateWork::Lit)
 	{
-		More.Ground[Layer] = Tune.CheatMoon / (EKraterLayer::VoidGlass - EKraterLayer::Dust + 1);
+		if (Crew.Moon.Bands.IsEmpty())
+		{
+			FeedMoon();
+		}
+		Crew.Maze.Done = FKraterMaze::Rings;
+		Crew.Core = {};
+		Crew.Core.State = FKraterCoreWork::Stands;
+		Crew.Ring.State = FKraterMoonGateWork::Lit; // as in a save, where all of it was long ago
 	}
-	Crew.Moon.Add(More, Tune);
+	if (AKraterMoonGround& Moon = *AKraterMoonGround::Of(*this); !Moon.GetField().IsMade())
+	{
+		Crew.Ring.Bands = Crew.Moon.Bands;
+		Moon.Make(Crew.Ring.Bands, true); // before the player is on it
+	}
+	Crew.ForceNetUpdate();
+	const FTransform Out = AKraterMoonGate::GetWayOut(AKraterMoonGate::OnMoon, Digger.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	Digger.PutAt(Out.GetLocation(), Out.Rotator());
+	Digger.FillUp();
+}
+
+void UKraterCheats::GrowMoon() const
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterDigger& Digger = *GetDigger();
+	if (Digger.GetShop() != EKraterShop::None)
+	{
+		Digger.LeaveShop();
+	}
+	FeedMoon();
 	Crew.Maze.Done = FKraterMaze::Rings;
 	Crew.Core.Take(&Digger);
 	Crew.ForceNetUpdate();

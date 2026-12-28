@@ -32,6 +32,7 @@ ONCE = {
     "GlassStep": (8, 0.35), "MazeTile": (1, 1.2, 40), "MazeSwitch": (1, 1.8, 30), "MazeDoor": (1, 2.4, 40), "MazeSeal": (1, 4.5, 45), "CoreOpen": (1, 4.0, 45), "CoreLift": (1, 1.8, 40), "CoreDown": (1, 1.8, 40),
     "DustRise": (1, 2.6, 45), "SeedFly": (1, 5.4, 45), "MoonKindle": (1, 5.0, 45),
     "BridgeStep": (1, 1.2, 35), "MoonStones": (1, 11.0, 70), "MoonGateFill": (1, 6.0, 60),
+    "VeinLight": (1, 4.8, 60), "HeartCrack": (1, 5.0, 60), "HeartLight": (1, 8.0, 70),
 }
 LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight", "DroneFly", "MazeAir", "MazeHeart", "TinyPick", "BridgeRun")
 

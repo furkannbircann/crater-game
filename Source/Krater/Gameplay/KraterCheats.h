@@ -44,6 +44,10 @@ private:
 	void ShowCore() const;
 	/** Adds a lot of every layer to the moon, and puts the player before the stand with the core in the hands. */
 	void GrowMoon() const;
+	/** Adds a lot of every layer to the moon. */
+	void FeedMoon() const;
+	/** Opens the ring with whatever was sold so far, and puts the player onto the moon. */
+	void OpenRing() const;
 	/** Lets every machine work on, as often as it takes to make them that much faster. */
 	void Rush(UWorld* World, ELevelTick Kind, float DeltaSeconds) const;
 

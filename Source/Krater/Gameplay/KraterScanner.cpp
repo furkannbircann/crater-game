@@ -56,8 +56,23 @@ bool UKraterScanner::Scan(const AKraterGround& InGround, const FVector& Place)
 	return true;
 }
 
+bool UKraterScanner::Spend()
+{
+	if (GetWait() > 0)
+	{
+		return false;
+	}
+	Look.Found.Reset();
+	Look.Age = 0;
+	return true;
+}
+
 void UKraterScanner::Draw()
 {
+	if (Shapes.IsEmpty())
+	{
+		return;
+	}
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const TArray<FKraterCrystal>& Crystals = Ground->GetField().GetCrystals();
 	TArray<FTransform> Poses[EKraterCrystal::Count];

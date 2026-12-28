@@ -65,7 +65,7 @@ bool FKraterBallTest::RunTest(const FString& Parameters)
 		High = FMath::Max(High, FVector::Dist(Hit, BallMiddle));
 		TestTrue(TEXT("whose way out is away from the middle"), (Field.Slope(Hit) | Way) > 0.6);
 	}
-	TestTrue(FString::Printf(TEXT("nearly even, with shallow craters: %.2f to %.2f m"), Low, High), Low > FKraterField::Ball - 0.75 && High < FKraterField::Ball + 0.4 && High - Low > 0.2);
+	TestTrue(FString::Printf(TEXT("nearly even, with shallow craters: %.2f to %.2f m"), Low, High), Low > FKraterField::Ball - 1.3 && High < FKraterField::Ball + 0.55 && High - Low > 0.6);
 	TestTrue(TEXT("the sold first lies in the middle"), Field.LayerAt(BallMiddle + FVector(8, 0, 0)) == EKraterLayer::Clay && Field.LayerAt(BallMiddle + FVector(0, -16, 0)) == EKraterLayer::Basalt && Field.LayerAt(BallMiddle + FVector(0, 0, -19)) == EKraterLayer::Dust);
 	TestEqual(TEXT("round the heart"), Field.LayerAt(BallMiddle), int32(EKraterLayer::Bedrock));
 	TestTrue(TEXT("and it has no crystals"), Field.GetCrystals().IsEmpty());

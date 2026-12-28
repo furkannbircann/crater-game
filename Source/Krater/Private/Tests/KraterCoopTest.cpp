@@ -387,9 +387,11 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Cut(Host, 1);
 			Cut(Host, 2);
 			Host.Bite(3);
+			Host.Crew().Veins.Wake(4, Host.Crew().GetServerWorldTimeSeconds());
 			Number = MoonOf(Host).GetField().Hash();
 		})
 		.UntilClients(TEXT("The friend sees that"), [this, MoonOf](FGame& Friend) { return MoonOf(Friend).GetField().Hash() == Number; })
+		.UntilClients(TEXT("And the vein whose light runs"), [](FGame& Friend) { return Friend.Crew().Veins.IsAwake(4) && Friend.Crew().Veins.GetFlow(4, Friend.Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) > 0; })
 		.ThenClients(TEXT("Theirs goes wrong"), [this, MoonOf, Cut](FGame& Friend)
 		{
 			Cut(Friend, -2);
@@ -397,7 +399,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		})
 		.UntilClients(TEXT("It is right again"), [this, MoonOf](FGame& Friend) { return MoonOf(Friend).GetField().Hash() == Number; })
 		.ThenClientJoins();
-		ThenAllAreIn().ThenClients(TEXT("Who comes later has it too"), [this, MoonOf](FGame& Friend) { ASSERT_THAT(AreEqual(Number, MoonOf(Friend).GetField().Hash())); });
+		ThenAllAreIn().ThenClients(TEXT("Who comes later has it too"), [this, MoonOf](FGame& Friend) { ASSERT_THAT(AreEqual(Number, MoonOf(Friend).GetField().Hash())); ASSERT_THAT(IsTrue(Friend.Crew().Veins.IsAwake(4))); });
 	}
 
 	TEST_METHOD(TheMoneyAndWhatItBoughtAreShared)

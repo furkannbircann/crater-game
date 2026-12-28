@@ -94,6 +94,11 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> BeamPaint;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> StonePaint;
+	/** What lies over a stone whose vein is awake, one for each vein. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> StoneLight;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> StoneLights;
 
 	/** Where everybody was a moment ago. */
 	TMap<TWeakObjectPtr<AKraterDigger>, FVector> Were;

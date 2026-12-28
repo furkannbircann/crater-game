@@ -4,6 +4,7 @@
 #include "KraterGround.h"
 #include "KraterMoonGround.generated.h"
 
+class UKraterVeins;
 class UPostProcessComponent;
 
 /**
@@ -23,10 +24,12 @@ public:
 	/** The one of this game. */
 	static AKraterMoonGround* Of(const UObject& Context);
 
-	/** Makes it untouched, out of these. */
-	void Make(TConstArrayView<FKraterMoonBand> Bands);
+	/** Makes it untouched, out of these. It is drawn over the next moments, unless somebody has to stand on it at once. */
+	void Make(TConstArrayView<FKraterMoonBand> Bands, bool bAtOnce = false);
 	/** Metres from its middle to the ground under a place that is over it, both in the world. */
 	double GetHeight(const FVector& World) const;
+	/** The light in it. */
+	UKraterVeins& GetVeins() const { return *Veins; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -36,4 +39,6 @@ private:
 	TObjectPtr<UPostProcessComponent> Eye;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Space;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterVeins> Veins;
 };

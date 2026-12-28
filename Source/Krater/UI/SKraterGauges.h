@@ -12,6 +12,8 @@ struct FKraterGauges
 	/** Metres under the crater floor, and the deepest that anybody of the crew has been. */
 	float Depth = 0, Deepest = 0;
 	FString Layer, Clock;
+	/** On the moon: its layers from the ground down, each with how many metres down it ends. Empty in the pit. */
+	TArray<TPair<int32, float>> Shells;
 	struct FFriend { FString Name; float Depth; };
 	TArray<FFriend> Friends;
 

@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "KraterMoonGround.h"
 #include "KraterTestPit.h"
 #include "KraterCheats.h"
 #include "KraterCore.h"
@@ -327,6 +328,26 @@ bool FKraterCheatMoonTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("it stands"), Crew.Core.State == FKraterCoreWork::Stands);
 		Pit.Run(13);
 		TestEqual(TEXT("and the seed has flown"), Core.GetFlight(), 1.f);
+	}
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCheatRingTest, "Krater.Cheat.OneIsOnTheMoonAsOftenAsOneLikes", KraterTest::Kind)
+bool FKraterCheatRingTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	const AKraterMoonGround& Moon = *AKraterMoonGround::Of(*Pit.GetTestWorld());
+	uint64 Made = 0;
+	for (int32 Time = 1; Time <= 2; Time++)
+	{
+		TestTrue(TEXT("pressed"), CheatsOf(Digger).Use(EKraterCheat::Ring));
+		Pit.Run(1.5);
+		TestTrue(FString::Printf(TEXT("the player stands on the moon: %d, %.2f m deep, at %s"), Digger.IsOnMoon(), Digger.GetDepth(), *Digger.GetActorLocation().ToCompactString()), Digger.IsOnMoon() && Moon.GetField().IsMade() && FMath::IsNearlyEqual(Digger.GetDepth(), 0, 0.5));
+		TestTrue(TEXT("whose veins all sleep"), Pit.Crew().Veins.GetAwake() == 0 && Pit.Crew().Ring.State == FKraterMoonGateWork::Lit);
+		Made = Time == 1 ? Moon.GetField().Hash() : Made;
+		TestTrue(TEXT("it stays the same one"), Moon.GetField().Hash() == Made);
 	}
 	Pit.ForwardErrorMessages(this);
 	return true;

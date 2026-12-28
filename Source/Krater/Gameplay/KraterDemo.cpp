@@ -980,7 +980,7 @@ void AKraterDemo::PlayCheats()
 #if UE_WITH_CHEAT_MANAGER
 	constexpr double Mark = 300; // the money by which the dig before the cheats is known
 	constexpr float Once = 0.5f; // where that column is across the view
-	const auto Row = [](int32 Nth) { return 0.2532f + 0.0796f * Nth; };
+	const auto Row = [](int32 Nth) { return 0.2125f + 0.0796f * Nth; };
 	const TArray<FKey> Word = { EKeys::H, EKeys::I, EKeys::L, EKeys::E };
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
@@ -3070,6 +3070,15 @@ void AKraterDemo::PlayMoonDig()
 			KraterLayerNames[Digger->GetLayer()], Digger->GetBag().Kg, Moon.GetLastRedrawChunks(), Moon.GetLastRedrawMs(), Moon.GetField().IsMade() ? Moon.GetField().Hash() : 0);
 		Next(What);
 	};
+	/** Looks at a place in metres from the moon's middle. */
+	const auto LookAt = [this](const FVector& Metres) { Digger->GetController()->SetControlRotation((FKraterMoonPlace::GetMiddle() + Metres * 100 - Digger->GetPawnViewLocation()).Rotation()); };
+	/** Puts somebody on the ground so many metres beside the tip of a vein. */
+	const auto PutOver = [](AKraterDigger& Who, int32 Vein, double Beside)
+	{
+		const FVector Way = FKraterVeinWork::GetWay(Vein), Side = (Way + (FVector::UpVector ^ Way).GetSafeNormal() * Beside / FKraterField::Ball).GetSafeNormal();
+		Who.PutAt(FKraterMoonPlace::GetMiddle() + Side * 2130, FKraterMoonPlace::Stand(FKraterMoonPlace::GetMiddle() + Side).Rotator());
+		Who.FillUp();
+	};
 	AKraterDigger* Other = nullptr;
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Other = *It != Digger ? *It : Other; }
 	switch (Step)
@@ -3116,32 +3125,88 @@ void AKraterDemo::PlayMoonDig()
 		Turn(StepTime < 4 ? -14 : -35, StepTime < 4 ? 40 : 150);
 		ShootAt(3, TEXT("ground"));
 		ShootAt(5.4f, TEXT("ground-ring"));
-		if (StepTime > 6) { Tell(TEXT("stands there")); }
-		break;
-	case 2: // straight down
-		Turn(-86, 0);
-		Digger->SetDigging(StepTime > 0.5f);
-		ShootAt(2, TEXT("dig"));
-		if (Digger->GetDepth() > 9) { ShootAt(2.05f, TEXT("shaft-down")); }
-		if (Digger->GetDepth() > FKraterField::Ball - FKraterField::Heart - 0.8 || StepTime > 60)
+		if (StepTime > 6) // all of it, from above
 		{
+			const FVector High = FRotator(12, 40, 0).Vector() * 52;
+			if (Pressed == 0 && !bCoop) { Pressed = 1; Digger->PutAt(FKraterMoonPlace::GetMiddle() + High * 100, FKraterMoonPlace::Stand(FKraterMoonPlace::GetMiddle() + High).Rotator()); }
+			Digger->GetController()->SetControlRotation((FKraterMoonPlace::GetMiddle() - Digger->GetPawnViewLocation()).Rotation());
+			ShootAt(6.8f, TEXT("moon"));
+		}
+		if (StepTime > 7.2f) { Tell(TEXT("stands there")); }
+		break;
+	case 2: // over the first vein, as a player finds it: its cracks, the scanner, and down
+	{
+		const int32 Vein = bHost ? 0 : 1;
+		if (Pressed == 0)
+		{
+			Pressed = 1;
+			if (bHost) { PutOver(*Digger, 0, 4); if (Other) { PutOver(*Other, 1, 4); } }
+		}
+		if (StepTime < 5)
+		{
+			LookAt(StepTime < 2 ? FKraterVeinWork::GetWay(Vein) * FKraterField::Ball : FKraterVeinWork::GetPlace(Vein, 0.2, Tune));
+			ShootAt(1.5f, TEXT("cracks"));
+			if (Pressed == 1 && StepTime > 2) { Pressed = 2; Digger->Scan(); }
+			ShootAt(3.5f, TEXT("scanned"));
+			return;
+		}
+		if (Pressed == 2) { Pressed = 3; if (bHost) { PutOver(*Digger, 0, 0); if (Other) { PutOver(*Other, 1, 0); } } }
+		Turn(-88, 0);
+		Digger->SetDigging(StepTime > 6);
+		ShootAt(8, TEXT("dig"));
+		if (Crew.Veins.IsAwake(Vein) || StepTime > 60)
+		{
+			Digger->SetDigging(false);
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: a vein %.1f m deep took %.1f s to dig free"), Tune.VeinDeep, StepTime - 6);
+			Check(TEXT("dug a vein free"), Crew.Veins.IsAwake(Vein));
+			Tell(TEXT("woke a vein"));
+		}
+		break;
+	}
+	case 3: // its light runs down, and the others are woken
+		LookAt(FKraterVeinWork::GetPlace(bHost ? 0 : 1, 0.3, Tune));
+		ShootAt(0.8f, TEXT("flow"));
+		ShootAt(2.2f, TEXT("flow-down"));
+		if (bHost && Pressed == 0 && StepTime > (bCoop ? 9 : 5)) // the friend is through by then as well
+		{
+			Pressed = 1;
+			for (int32 N = 0; N < FKraterVeinWork::Count; N++) { Crew.Veins.Wake(N, Crew.GetServerWorldTimeSeconds()); }
+			Crew.ForceNetUpdate();
+		}
+		if (Crew.Veins.GetCrack(Crew.GetServerWorldTimeSeconds(), Tune) == 1) { Tell(TEXT("the shell has cracked")); }
+		break;
+	case 4: // down to the heart
+		Turn(-88, 0);
+		Digger->SetDigging(true);
+		if (Digger->GetDepth() > 11) { ShootAt(0, TEXT("shaft-down")); }
+		if (Digger->GetDepth() > FKraterField::Ball - FKraterField::Heart - 0.8 || StepTime > 90)
+		{
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: from the vein to the heart took %.1f s"), StepTime);
 			Check(TEXT("dug down to the heart"), Digger->GetDepth() > FKraterField::Ball - FKraterField::Heart - 0.8);
 			Check(TEXT("the bag is empty"), Digger->GetBag().Kg == 0);
 			Tell(TEXT("at the heart"));
 		}
 		break;
-	case 3:
-		Digger->SetDigging(StepTime < 2);
-		if (StepTime > 2) { Turn(80, 0); }
-		ShootAt(1.5f, TEXT("heart"));
-		ShootAt(3.5f, TEXT("shaft-up"));
-		if (StepTime > 4)
+	case 5:
+		Turn(StepTime < 9 ? -80 : 80, 0);
+		Digger->SetDigging(StepTime < (bCoop ? 0 : 1.5f));
+		ShootAt(2, TEXT("heart-cracked"));
+		if (Pressed == 0 && StepTime > (bCoop ? 6 : 2.5f))
 		{
+			Pressed = 1;
+			Check(TEXT("the heart can be lit"), Digger->IsAtMoonHeart() || Crew.Veins.bHeart);
+			if (!bCoop || !bHost) { Digger->Use(); } // with two it is the friend who does it
+		}
+		ShootAt(8.5f, TEXT("heart-lit"));
+		ShootAt(11, TEXT("shaft-up"));
+		if (StepTime > (bCoop ? 16 : 12))
+		{
+			Check(TEXT("the heart burns"), Crew.Veins.bHeart);
 			Check(TEXT("the heart holds"), Digger->GetDepth() < FKraterField::Ball - FKraterField::Heart + 0.2);
 			Tell(TEXT("looked up"));
 		}
 		break;
-	case 4:
+	case 6:
 		Turn(0, 0);
 		if (bHost && Pressed == 0) { Pressed = 1; Digger->FillUp(); if (Other) { Other->FillUp(); } }
 		Hold(EKeys::SpaceBar, StepTime < 0.1f || StepTime > 0.2f);
@@ -3152,7 +3217,15 @@ void AKraterDemo::PlayMoonDig()
 			Tell(TEXT("out"));
 		}
 		break;
-	case 5:
+	case 7:
+		if (bHost && Pressed == 0) // the ring up there, with its six lit stones
+		{
+			Pressed = 1;
+			const FVector Side = FRotator(74, 90, 0).Vector();
+			Digger->PutAt(FKraterMoonPlace::GetMiddle() + Side * 2130, FKraterMoonPlace::Stand(FKraterMoonPlace::GetMiddle() + Side).Rotator());
+		}
+		if (bHost) { LookAt(FVector(0, 0, FKraterField::Ball + 2)); }
+		ShootAt(2.5f, TEXT("ring-lit"));
 		if (StepTime > (bCoop ? 25 : 6)) // both have done by then, and all of it was told
 		{
 			Tell(TEXT("at last"));

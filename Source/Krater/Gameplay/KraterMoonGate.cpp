@@ -51,6 +51,8 @@ AKraterMoonGate::AKraterMoonGate()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Inside(TEXT("/Game/Krater/Effects/M_MoonGate.M_MoonGate"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Pillar(TEXT("/Game/Krater/Effects/M_SkyLight.M_SkyLight"));
 	StonePaint = Rock.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/Game/Krater/Effects/M_MoonStoneLight.M_MoonStoneLight"));
+	StoneLight = Lit.Object;
 	for (int32 End = 0; End < Ends; End++)
 	{
 		FKraterMoonRing& Ring = Rings[End];
@@ -152,6 +154,10 @@ void AKraterMoonGate::BeginPlay()
 			const FVector Hangs((FKraterMoonGateWork::Radius + Random.FRandRange(0.35f, 0.9f)) * FMath::Cos(Turn), Random.FRandRange(-0.4f, 0.4f), FKraterMoonGateWork::Middle + (FKraterMoonGateWork::Radius + Random.FRandRange(0.3f, 0.7f)) * FMath::Abs(FMath::Sin(Turn)));
 			Ring.Crumbs->AddInstance(FTransform(Random.VRand().ToOrientationQuat(), (N % 3 ? Lies : Hangs) * 100, FVector(Size)));
 		}
+	}
+	for (int32 N = 0; N < FKraterMoonGateWork::Stones; N++)
+	{
+		StoneLights.Add(UMaterialInstanceDynamic::Create(StoneLight, this));
 	}
 	Rings[InCamp].Lamp->SetLightColor(FColor::FromHex("ffb04a"));
 	Rings[OnMoon].Lamp->SetLightColor(FColor::FromHex("ffb04a"));
@@ -307,6 +313,9 @@ void AKraterMoonGate::ShowStones(double Now)
 			const FRotator Turn(37 * N + (1 - Up) * 70 + 3 * FMath::Sin(Time * 0.31f + N), 71 * N + (1 - Up) * 160 + 4 * FMath::Sin(Time * 0.23f + 2 * N), 53 * N);
 			Ring.Stones[N]->SetRelativeTransform(FTransform(Turn, Place, FVector(0.86 + 0.05 * (N * 2 % 5))));
 			Ring.Stones[N]->SetVisibility(Up > 0);
+			const float Flow = Crew().Veins.GetFlow(N, Now, Tune); // a stone for each vein
+			StoneLights[N]->SetScalarParameterValue(TEXT("Glow"), Flow);
+			Ring.Stones[N]->SetOverlayMaterial(Flow > 0 ? StoneLights[N] : nullptr);
 		}
 		Ring.Crumbs->SetVisibility(Rise > 0.8f);
 	}

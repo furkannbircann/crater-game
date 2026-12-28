@@ -230,6 +230,8 @@ public:
 
 	/** Every crystal of this dig, the ones already dug included. */
 	const TArray<FKraterCrystal>& GetCrystals() const { return Crystals; }
+	/** The layers of a ball, the innermost first. */
+	const TArray<FKraterShell>& GetShells() const { return Shells; }
 
 	static int32 Index(int32 I, int32 J, int32 K) { return I + NXY * (J + NXY * K); }
 	static FVector PointAt(int32 I, int32 J, int32 K) { return FVector(I * Cell - Half, J * Cell - Half, K * Cell + Bottom); }

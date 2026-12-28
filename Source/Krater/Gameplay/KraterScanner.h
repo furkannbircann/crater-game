@@ -24,6 +24,8 @@ public:
 
 	/** Looks through the ground from a place in the field's metres. False while the last look is too fresh. */
 	bool Scan(const AKraterGround& InGround, const FVector& Place);
+	/** For a look at something else than ore: it finds none, and has to wait after it as well. False while the last look is too fresh. */
+	bool Spend();
 	/** What the last look found. */
 	const FKraterScan& GetLook() const { return Look; }
 	/** Seconds until it can look again, and that as a share of the whole wait. */
