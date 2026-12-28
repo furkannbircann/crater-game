@@ -992,7 +992,7 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	{
 		if (bMoon)
 		{
-			Say(Result.BlockedLayer == EKraterLayer::Bedrock ? Crew().Veins.GetAwake() < FKraterVeinWork::Count ? TEXT("Ayın kalbi uyuyor: önce altı damarı uyandır") : TEXT("Ayın kalbi: kabuğu kazılmaz") : TEXT("Halkanın altı kazılmaz"), true);
+			Say(Result.BlockedLayer == EKraterLayer::Bedrock ? Crew().Veins.GetAwake() < FKraterVeinWork::Count ? TEXT("Ayın kalbi uyuyor: önce beş damarı uyandır") : TEXT("Ayın kalbi: kabuğu kazılmaz") : TEXT("Halkanın altı kazılmaz"), true);
 		}
 		else if (Result.BlockedLayer == EKraterLayer::Bedrock)
 		{

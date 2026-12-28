@@ -842,6 +842,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
 	float HeartWakes = 5;
 
+	/** Seconds that everybody has to leave the moon once its heart burns. Whoever is still there then is taken home. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 10))
+	float QuakeLasts = 90;
+
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoney = 1000000.f;

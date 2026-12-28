@@ -240,6 +240,12 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 		{
 			return Line(TEXT("Ay inecek yer arıyor: sunağın yanındaki makineyi sök"));
 		}
+		if (Crew.Star.State == FKraterStarWork::Quakes)
+		{
+			const double Now = Crew.GetServerWorldTimeSeconds();
+			return !Digger.IsOnMoon() ? Line(TEXT("Ay dağılıyor: yukarıdakilerin dönmesi bekleniyor"))
+				: Line(FString::Printf(TEXT("Ay dağılıyor! Işığın altındaki halkaya koş: %.0f m, %.0f sn"), FVector::Dist(Digger.GetActorLocation(), AKraterMoonGate::GetFoot(AKraterMoonGate::OnMoon).GetLocation()) / 100, FMath::CeilToFloat(Crew.Star.GetLeft(Now, Tune))));
+		}
 		if (Crew.Ring.State == FKraterMoonGateWork::Lit && !Crew.Veins.bHeart)
 		{
 			const int32 Awake = Crew.Veins.GetAwake();

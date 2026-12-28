@@ -402,6 +402,50 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		ThenAllAreIn().ThenClients(TEXT("Who comes later has it too"), [this, MoonOf](FGame& Friend) { ASSERT_THAT(AreEqual(Number, MoonOf(Friend).GetField().Hash())); ASSERT_THAT(IsTrue(Friend.Crew().Veins.IsAwake(4))); });
 	}
 
+	TEST_METHOD(TheBreakingMoonLetsNobodyBehind)
+	{
+		GetMutableDefault<UKraterTuning>()->QuakeLasts = 10;
+		const auto CountUp = [](const FGame& Game)
+		{
+			int32 Up = 0;
+			for (TActorIterator<AKraterDigger> It(Game.World); It; ++It)
+			{
+				Up += It->IsOnMoon();
+			}
+			return Up;
+		};
+		ThenAllAreIn().ThenServer(TEXT("Both are on the moon"), [](FGame& Host)
+		{
+			AKraterGameState& Crew = Host.Crew();
+			FKraterLoad Sold;
+			Sold.Ground[EKraterLayer::Clay] = 500;
+			Crew.Moon.Add(Sold, *GetDefault<UKraterTuning>());
+			Crew.Ring.State = FKraterMoonGateWork::Lit;
+			int32 Nth = 0;
+			for (TActorIterator<AKraterDigger> It(Host.World); It; ++It)
+			{
+				const FVector Up = FRotator(20, 40 * Nth++, 0).Vector(), Place = FKraterMoonPlace::GetMiddle() + Up * (FKraterMoonPlace::Radius * 100 + 130);
+				It->PutAt(Place, FKraterMoonPlace::Stand(Place).Rotator());
+			}
+		})
+		.UntilClients(TEXT("The friend sees both there"), [CountUp](FGame& Friend) { return CountUp(Friend) == 2; })
+		.ThenServer(TEXT("The heart burns"), [](FGame& Host) { Host.Crew().Veins.bHeart = true; })
+		.UntilClients(TEXT("It quakes for the friend as well"), [](FGame& Friend) { return Friend.Crew().Star.GetStrength(Friend.Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) > 0.1f; })
+		.ThenServer(TEXT("The host walks home, and that is not the end of it"), [this](FGame& Host)
+		{
+			for (TActorIterator<AKraterDigger> It(Host.World); It; ++It)
+			{
+				if (It->IsLocallyControlled())
+				{
+					It->PutAt(FVector(0, -1500, 100), FRotator::ZeroRotator);
+				}
+			}
+			ASSERT_THAT(IsTrue(Host.Crew().Star.State == FKraterStarWork::Quakes));
+		})
+		.UntilServer(TEXT("Once the time is over the friend is fetched"), [CountUp](FGame& Host) { return Host.Crew().Star.State == FKraterStarWork::Empty && CountUp(Host) == 0; }, FTimespan::FromSeconds(15))
+		.UntilClients(TEXT("And sees it so"), [CountUp](FGame& Friend) { return Friend.Crew().Star.State == FKraterStarWork::Empty && CountUp(Friend) == 0; });
+	}
+
 	TEST_METHOD(TheMoneyAndWhatItBoughtAreShared)
 	{
 		ThenAllAreIn().ThenServer(TEXT("The host's crew has something"), [this](FGame& Host)

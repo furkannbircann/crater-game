@@ -10,6 +10,14 @@ FKraterVeinWork::FKraterVeinWork()
 	}
 }
 
+void FKraterVeinWork::PostSerialize(const FArchive& Ar)
+{
+	if (Ar.IsLoading() && Awake >> Count != 0)
+	{
+		Awake = (1 << FMath::Min(GetAwake(), Count)) - 1;
+	}
+}
+
 bool FKraterVeinWork::Wake(int32 Vein, double Now)
 {
 	if (IsAwake(Vein))
@@ -58,8 +66,7 @@ float FKraterVeinWork::GetGlow(double Now, const UKraterTuning& Tuning) const
 
 FVector FKraterVeinWork::GetWay(int32 Vein)
 {
-	constexpr double Yaws[Count] = { 0, 68, 114, 185, 231, 304 }, Heights[Count] = { 28, -22, 24, -58, 20, -30 };
-	return FRotator(Heights[Vein], Yaws[Vein], 0).Vector();
+	return FRotator(0, 360.0 / Count * Vein, 0).Vector();
 }
 
 FVector FKraterVeinWork::GetPlace(int32 Vein, double Share, const UKraterTuning& Tuning)

@@ -1,0 +1,45 @@
+# 5. sahne: ay patlar, yıldız doğar
+
+**Durum:** 28 Aralık 2026'da onaylandı ("Başla"). Oyunun sonunun (`2026-12-27-ending-design.md`) 5. sahnesidir. [S] kullanıcının isteği, [Ö] öneri olarak onaylanan.
+
+## Oyuncu ne yaşar
+
+1. **Beş damar, beş köşe.** [S] Damar 6'dan 5'e iner, her biri yıldızın bir köşesidir ve bulununca yanık kalır. [Ö] Beşi ayın belinde, halkadan eşit uzakta, 72 derece arayla durur: ikisini bulan ötekilerin yerini çözer.
+2. **Deprem.** [S] Kalp yanınca ay sarsılır, ekrana "Ay dağılıyor! Hemen kampa dön!" gelir. [Ö] Sarsıntı giderek artar, zeminden toz ve ışık çıkar, halkanın yönü gösterilir.
+3. **Süre.** [Ö] Ölüm yok. 90 saniyede dönmeyeni halka kendisi kampa çeker. Patlama herkesin dönmesini bekler, en çok bu süre kadar.
+4. **Patlama.** [S] Herkes kampa dönünce ay patlar, parçaları uzaya dağılır. [Ö] Önce 1,5 saniye sessizlik ve içe çekilen ışık, sonra tek beyaz parlama, katmanlarının renginde büyük taşlar, genişleyen ışık halkası. Kamera oyuncudan alınmaz.
+5. **Hilal.** (Seçildi.) Ayın bir yanı kurtulur, kalan kabuk hilal biçimindedir. Halka söner, aya bir daha gidilmez.
+6. **Hava dalgası.** [S] Ses ve dalga makineleri durdurup bozar. [Ö] Parlamadan 3 saniye sonra ufuktan toz duvarı gelir, oyuncuyu hafifçe iter, makineler sırayla susar ve duman çıkarır.
+7. **Yıldız.** [S] Beş damar ve çekirdek yavaş yavaş birleşip yıldıza dönüşür. [Ö] Altın iskelet olarak asılı kalır, 40 saniyede birbirine çekilir, hilalin açık yanına oturur. Yazı: "Işığı aşağı indir."
+
+## Bozulan makineler ve tamir
+
+- Kurulu on makine türünün hepsi durur. Yükü, yeri ve seviyesi kalır. Fırın, tezgâh, yakıt ve şarj bozulmaz.
+- Tamir: makinenin yanında `E` basılı, 4 saniye, bedava. İki kişi yan yana iki kat hızlı.
+- **Şimdilik herkes tamir eder.** (Seçildi.) "Kim tamir edebilir" tek bir kuralda durur; roller gelince o kural Operatör'e bağlanır. Tek kişilik oyunda oyuncu her zaman tamir eder.
+- Bozuk makine duman ve kıvılcım çıkarır, kırmızı yanar. Hedef yazısı "Bozuk makineler: 3/8 onarıldı" der.
+- Yalnızca bu patlamada, bir kez bozulur.
+
+## Yapılış
+
+- **Parçalar:** 40-60 hazır taş, yolu formülle. Her oyun aynı saatten hesaplar, co-op'ta aynı görünür, fizik yükü yoktur. Chaos ve Niagara seçilmedi: oyunda ikisi de kullanılmıyor.
+- **Bozulma:** `AKraterMachine` içinde tek kayıtlı alan. Makinelerin `Tick`leri ayrı olduğu için onunun da durduğu tek tek sınanır.
+- **Durum:** tek sıra (sakin, deprem, patladı, yıldız). Kaydedilir ve paylaşılır.
+- **Eski kayıt:** uyanmış damar sayısı en çok 5 olarak taşınır. Kalbi yanmış kayıtta oyuncu kampta açılır, patlama biraz sonra oynar.
+- Sesler Astra ile: deprem, patlama, hava dalgası, bozulma, tamir, yıldızın doğuşu.
+
+## Adımlar
+
+1. **Bitti.** Beş damar, yıldız düzeni, eski kayıtlar (`FKraterVeinWork`). Halkanın altıncı taşı kalbindir.
+2. **Bitti.** Deprem, uyarı, dönüş, süre (`FKraterStarWork`, `QuakeLasts`). Halkanın üstünde yolu gösteren ışık direği vardır; deprem başlayınca yukarı çıkılmaz.
+3. Patlama, parçalar, hilal.
+4. Hava dalgası, bozulma ve tamir; on makinenin her biri için test.
+5. Yıldızın birleşmesi, hile düğmesi "Ayı patlat", iki oyunlu tur, bütün testler, derlemeler, kare süresi.
+
+6\. sahne (aynalar) ayrı planla gelir.
+
+## Riskler
+
+- Tek başına oynayanda tamir uzayabilir: 20 makine 80 saniye tutma ve yürüme demektir. Süre ayarlanabilir tutulur.
+- Parlama ışığa duyarlı oyuncuyu rahatsız edebilir: tek parlama, hızlı yanıp sönme yok.
+- Gökte ay büyüklüğünde patlamanın başarımı için kaynak bulunamadı; 3. adımda ölçülür.

@@ -8,6 +8,7 @@
 #include "KraterGateWork.h"
 #include "KraterMazeWork.h"
 #include "KraterMoonGateWork.h"
+#include "KraterStarWork.h"
 #include "KraterVeinWork.h"
 #include "KraterMoonWork.h"
 #include "KraterGear.h"
@@ -160,6 +161,9 @@ public:
 	/** The light in the moon's ground. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterVeinWork Veins;
+	/** What becomes of the moon after that. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterStarWork Star;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

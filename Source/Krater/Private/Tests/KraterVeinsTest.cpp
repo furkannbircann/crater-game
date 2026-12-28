@@ -1,3 +1,4 @@
+#include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
 #include "KraterScanner.h"
@@ -65,7 +66,7 @@ bool FKraterVeinShapeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterVeinOrderTest, "Krater.Veins.TheHeartOpensAfterAllSix", KraterTest::Kind)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterVeinOrderTest, "Krater.Veins.TheHeartOpensAfterAllFive", KraterTest::Kind)
 bool FKraterVeinOrderTest::RunTest(const FString& Parameters)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -106,8 +107,8 @@ bool FKraterVeinDugTest::RunTest(const FString& Parameters)
 		Free(Moon, 1);
 		Pit.Run(0.2);
 		TestEqual(TEXT("the one that was dug free is awake"), int32(Work.Awake), 1 << 1);
-		TestTrue(TEXT("and the player is told"), Digger.GetNotice().Contains(TEXT("1/6")));
-		for (const int32 N : { 0, 2, 3, 4, 5 })
+		TestTrue(TEXT("and the player is told"), Digger.GetNotice().Contains(TEXT("1/5")));
+		for (const int32 N : { 0, 2, 3, 4 })
 		{
 			Free(Moon, N);
 		}
@@ -123,6 +124,7 @@ bool FKraterVeinDugTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("now it can be lit"), Digger.IsAtMoonHeart());
 		Digger.Use();
 		TestTrue(TEXT("and is"), Work.bHeart && !Digger.IsAtMoonHeart());
+		Work.Awake = 63; // as a save had it when there were six
 		Pit.EndPlayInTestWorld();
 		Pit.ForwardErrorMessages(this);
 	}
@@ -133,6 +135,57 @@ bool FKraterVeinDugTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the next game finds all of it lit"), Kept.bHeart && Kept.GetAwake() == FVeins::Count && Kept.GetGlow(Again.Crew().GetServerWorldTimeSeconds(), Tune) == 1);
 	Again.EndPlayInTestWorld();
 	Again.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterQuakeTest, "Krater.Veins.TheLitHeartSendsEverybodyHome", KraterTest::Kind)
+bool FKraterQuakeTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterStarWork Star;
+	TestFalse(TEXT("nothing ends before it began"), Star.Finish(false, 0, Tune));
+	TestTrue(TEXT("it begins once"), Star.Begin(100) && !Star.Begin(110));
+	TestTrue(TEXT("and grows"), Star.GetStrength(105, Tune) > 0 && Star.GetStrength(105, Tune) < Star.GetStrength(100 + Tune.QuakeLasts - 1, Tune));
+	TestFalse(TEXT("it waits for who is up there"), Star.Finish(true, 100 + Tune.QuakeLasts - 1, Tune));
+	TestTrue(TEXT("but not for ever"), Star.Finish(true, 100 + Tune.QuakeLasts, Tune) && Star.State == FKraterStarWork::Empty);
+
+	for (const bool bWalks : { true, false })
+	{
+		FPit Pit;
+		AKraterDigger& Digger = Pit.Join();
+		Pit.Run(0.2);
+		OpenMoon(Pit);
+		AKraterGameState& Crew = Pit.Crew();
+		Crew.Ring.State = FKraterMoonGateWork::Lit;
+		Crew.Ring.Since -= 100; // the light filled it long ago
+		StandOver(Digger, FVeins::GetWay(1), 21.1);
+		Pit.Run(0.5);
+		TestTrue(TEXT("calm as long as the heart sleeps"), Crew.Star.State == FKraterStarWork::Calm);
+		Crew.Veins.bHeart = true;
+		Pit.Run(0.3);
+		TestTrue(TEXT("then it quakes, and the player is told"), Crew.Star.State == FKraterStarWork::Quakes && Digger.GetNotice().Contains(TEXT("Hemen kampa dön")));
+		if (bWalks)
+		{
+			const FTransform Ring = AKraterMoonGate::GetFoot(AKraterMoonGate::OnMoon);
+			Digger.PutAt(Ring.TransformPosition(FVector(0, 30, 95)), FRotator::ZeroRotator);
+			Pit.Run(0.1);
+			Digger.SetActorLocation(Ring.TransformPosition(FVector(0, -30, 95)));
+		}
+		else
+		{
+			Crew.Star.Since -= Tune.QuakeLasts;
+		}
+		Pit.Run(0.3);
+		TestTrue(TEXT("everybody is home, and the moon is empty"), !Digger.IsOnMoon() && Crew.Star.State == FKraterStarWork::Empty);
+		const FTransform Camp = AKraterMoonGate::GetFoot(AKraterMoonGate::InCamp);
+		Digger.PutAt(Camp.TransformPosition(FVector(0, 30, 95)), FRotator::ZeroRotator);
+		Pit.Run(0.1);
+		Digger.SetActorLocation(Camp.TransformPosition(FVector(0, -30, 95)));
+		Pit.Run(0.3);
+		TestFalse(TEXT("the ring leads there no more"), Digger.IsOnMoon());
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+	}
 	return true;
 }
 

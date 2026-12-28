@@ -31,7 +31,7 @@ namespace
 	constexpr int32 Threads = 4, Rounds = 72, Corners = 6;
 }
 
-static_assert(FKraterVeinWork::Count == 6); // as many as UKraterVeins::Veins
+static_assert(FKraterVeinWork::Count == 5); // as many as UKraterVeins::Veins
 
 UKraterVeins::UKraterVeins()
 {
@@ -198,7 +198,9 @@ void UKraterVeins::Tell(double Now)
 {
 	const FKraterVeinWork& Work = Crew().Veins;
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	const float Crack = Work.GetCrack(Now, Tune);
+	const FKraterStarWork& Star = Crew().Star;
+	const float Crack = Work.GetCrack(Now, Tune), Left = Star.GetLeft(Now, Tune);
+	const bool bQuake = Star.State == FKraterStarWork::Quakes;
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	AKraterDigger* Own = Player ? Cast<AKraterDigger>(Player->GetPawn()) : nullptr;
 	Own = Own && Own->IsOnMoon() ? Own : nullptr;
@@ -226,12 +228,26 @@ void UKraterVeins::Tell(double Now)
 		if (Work.bHeart && !bLastHeart)
 		{
 			HeartSpeaker->Play(EKraterSound::HeartLight);
-			if (Own)
+		}
+		if (Own && bQuake && !bLastQuake)
+		{
+			Own->Say(TEXT("Ay dağılıyor! Hemen kampa dön!"), true, 8);
+		}
+		for (const int32 Seconds : { 30, 10 })
+		{
+			if (Own && bQuake && LastLeft > Seconds && Left <= Seconds)
 			{
-				Own->Say(TEXT("Ayın kalbi yandı"), false, 5);
+				Own->Say(FString::Printf(TEXT("Son %d saniye: halkaya koş!"), Seconds), true, 4);
 			}
 		}
 	}
+	if (Own && bQuake)
+	{
+		const float Time = GetWorld()->GetTimeSeconds(), Wave = FMath::Square(FMath::Sin(Time * 1.3f)) * FMath::Square(FMath::Sin(Time * 0.47f)); // it comes and goes, or one would get used to it
+		Own->Jolt(Star.GetStrength(Now, Tune) * (0.4f + 0.45f * Wave));
+	}
+	bLastQuake = bQuake;
+	LastLeft = Left;
 	if (Own && Crack > 0 && Crack < 1)
 	{
 		Own->Jolt(0.4f * (1 - Crack));
@@ -256,7 +272,7 @@ void UKraterVeins::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 	Tell(Now);
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FKraterVeinWork& Work = Crew().Veins;
-	const float Crack = Work.GetCrack(Now, Tune), Glow = Work.GetGlow(Now, Tune), Time = GetWorld()->GetTimeSeconds();
+	const float Crack = Work.GetCrack(Now, Tune), Glow = Work.GetGlow(Now, Tune), Quake = Crew().Star.GetStrength(Now, Tune), Time = GetWorld()->GetTimeSeconds();
 	const bool bHere = !GetOwner()->IsHidden();
 	TrimTime -= DeltaTime;
 	if (bHere && TrimTime <= 0)
@@ -291,7 +307,7 @@ void UKraterVeins::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		Vein.ThroughPaint->SetScalarParameterValue(TEXT("Flow"), Flow);
 		Vein.ThroughPaint->SetVectorParameterValue(TEXT("Colour"), Flow > 0 ? FLinearColor(1, 0.30f, 0.035f) : FLinearColor(1.1f, 2.4f, 2.8f)); // the scanner's look is cold, so that it is seen on any ground
 		Vein.RootPaint->SetScalarParameterValue(TEXT("Flow"), Flow);
-		Vein.CrackPaint->SetScalarParameterValue(TEXT("Glow"), Flow > 0 ? 2.2f : 0.8f * Beat);
+		Vein.CrackPaint->SetScalarParameterValue(TEXT("Glow"), Flow > 0 ? 2.2f + 5 * Quake * Beat : 0.8f * Beat);
 		Vein.ThroughPaint->SetScalarParameterValue(TEXT("Bright"), Flow > 0 ? 3 : 1.2f); // it has to outshine the ground that its lamp lights
 		Vein.Lamp->SetIntensity(Flow > 0 ? 4 * FMath::Min(1.f, Flow * 8) + 40 * Flow * FMath::Exp(-Flow * 9) : 0); // a flash first
 		Vein.Speaker->Run(EKraterSound::GateHum, bHere ? Flow > 0 ? 0.30f : 0.16f * Beat : 0, Flow > 0 ? 0.8f : 0.55f, Flow > 0 ? 0 : 900);
@@ -308,6 +324,7 @@ void UKraterVeins::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		HeartLamp->SetRelativeLocation(FKraterMoonPlace::Up(Eyes->GetCameraLocation()) * (FKraterField::Heart + 0.9) * 100); // before it on the player's side: out of its middle it would not reach the ground that lies on it
 	}
 	HeartLamp->SetIntensity(1.2f * Crack * (0.6f + 0.4f * Beat) + 7 * Glow * (0.9f + 0.1f * Beat));
+	HeartSpeaker->Run(EKraterSound::Quake, bHere ? 0.35f * (Quake > 0) + 0.65f * Quake : 0);
 	HeartSpeaker->Run(EKraterSound::MazeHeart, bHere ? 0.25f + 0.4f * Crack + 0.35f * Glow : 0, 0.7f);
 }
 

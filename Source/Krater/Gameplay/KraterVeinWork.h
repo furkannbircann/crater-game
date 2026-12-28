@@ -6,8 +6,8 @@
 class UKraterTuning;
 
 /**
- * The six veins of light in the moon and its heart, without their looks. A vein wakes when its tip is dug free, and its light runs down into the heart.
- * Once all six have done so the heart's shell cracks, and somebody who has dug down to it can light it.
+ * The five veins of light in the moon and its heart, without their looks. They lie round its waist like the points of a star. A vein wakes when its tip is dug free, and its light runs down into the heart.
+ * Once all five have done so the heart's shell cracks, and somebody who has dug down to it can light it.
  * Implements the veins of docs/superpowers/specs/2026-12-27-ending-design.md, scene 4.
  */
 USTRUCT()
@@ -15,7 +15,7 @@ struct FKraterVeinWork
 {
 	GENERATED_BODY()
 
-	static constexpr int32 Count = 6;
+	static constexpr int32 Count = 5;
 
 	FKraterVeinWork();
 
@@ -36,6 +36,9 @@ struct FKraterVeinWork
 	/** Lights the heart. False, and nothing has changed, when it is shut or was lit. */
 	bool LightHeart(double Now, const UKraterTuning& Tuning);
 
+	/** Brings up a save from when there were six: as many are awake as were then. */
+	void PostSerialize(const FArchive& Ar);
+
 	bool IsAwake(int32 Vein) const { return (Awake >> Vein & 1) != 0; }
 	int32 GetAwake() const { return FMath::CountBits(uint64(Awake)); }
 	/** How far down to the heart the light of a vein has come, from 0 to 1. */
@@ -45,10 +48,16 @@ struct FKraterVeinWork
 	/** How brightly the heart burns, from 0 to 1. */
 	float GetGlow(double Now, const UKraterTuning& Tuning) const;
 
-	/** The way from the moon's middle to where a vein ends. None lies near the ring, which stands on top. */
+	/** The way from the moon's middle to where a vein ends. All are as far from the ring, which stands on top, and from each other: who has found two can tell where the others are. */
 	static FVector GetWay(int32 Vein);
 	/** Where a vein runs, in metres from the moon's middle: from its tip at 0 to the heart at 1. */
 	static FVector GetPlace(int32 Vein, double Share, const UKraterTuning& Tuning);
 	/** The vein that still sleeps whose tip is nearest to a place, in metres from the moon's middle. INDEX_NONE when all are awake. */
 	int32 FindAsleep(const FVector& Place, const UKraterTuning& Tuning) const;
+};
+
+template <>
+struct TStructOpsTypeTraits<FKraterVeinWork> : TStructOpsTypeTraitsBase2<FKraterVeinWork>
+{
+	enum { WithPostSerialize = true };
 };

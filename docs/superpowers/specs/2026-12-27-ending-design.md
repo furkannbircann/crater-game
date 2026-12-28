@@ -14,8 +14,8 @@ Resimli pano: `2026-12-27-ending-story.jpg` (bu klasörde). Resimleri Astra çiz
 | 1 | Yıldız labirenti biter, çekirdek madalyon gibi açılır. İçinde çukurun minyatürü ve bir ışık tohumu vardır | "Biri kazıyor." |
 | 2 | Oyuncu onu yukarı taşır. Minik robot çok hızlı çalışır, fırını sönüktür | "Yavaş." |
 | 3 | Minik dünya oyuncunun fırınının yanına yerleşir ve orada kalır. Işık tohumu aya uçar | |
-| 4 | Ay iner. Oyuncu onu kazar, altı ışık damarını ve kalbini yakar | |
-| 5 | Ayın kalbi yıldız olur, hilalle buluşur | "Işığı aşağı indir." |
+| 4 | Ay iner. Oyuncu onu kazar, beş ışık damarını ve kalbini yakar | |
+| 5 | Ay sarsılır, oyuncu kampa döner, ay patlar; hava dalgası makineleri bozar. Kalan kabuk hilal, damarlar ve kalp yıldız olur (`2026-12-28-star-design.md`) | "Işığı aşağı indir." |
 | 6 | Işık aynalarla dibe iner. Yıldızların arkasında dev bir krater kenarı belirir | |
 | 7 | Dev robot eğilip bakar, bir kristal bırakır, kazmaya döner | "Aa." |
 | 8 | Oyuncu kristali minik dünyaya bırakır. Minik fırın yanar, minik robot bakar, kazmaya döner | |

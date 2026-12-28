@@ -97,13 +97,19 @@ AKraterMoonGate::AKraterMoonGate()
 		}
 		UKraterShapes::AddWalls(this, Walls, Ring.Foot);
 	}
-	Beam = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Beam"));
-	Beam->SetupAttachment(Rings[InCamp].Foot);
-	Beam->SetStaticMesh(UKraterShapes::GetForm(FKraterShape::Cylinder));
-	Beam->SetMaterial(0, Pillar.Object);
-	Beam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Beam->SetCastShadow(false);
-	Beam->SetVisibility(false);
+	const auto Column = [&](const TCHAR* Name, int32 End)
+	{
+		UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Part->SetupAttachment(Rings[End].Foot);
+		Part->SetStaticMesh(UKraterShapes::GetForm(FKraterShape::Cylinder));
+		Part->SetMaterial(0, Pillar.Object);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(false);
+		Part->SetVisibility(false);
+		return Part;
+	};
+	Beam = Column(TEXT("Beam"), InCamp);
+	Beacon = Column(TEXT("Beacon"), OnMoon);
 	Dust = CreateDefaultSubobject<UKraterDust>(TEXT("Dust"));
 	Dust->SetupAttachment(RootComponent);
 	Stream = CreateDefaultSubobject<UKraterDust>(TEXT("Stream"));
@@ -163,6 +169,11 @@ void AKraterMoonGate::BeginPlay()
 	Rings[OnMoon].Lamp->SetLightColor(FColor::FromHex("ffb04a"));
 	Beam->SetRelativeTransform(FTransform(FRotator::ZeroRotator, FVector(0, 0, 3000), FVector(4, 4, 60)));
 	BeamPaint = Beam->CreateDynamicMaterialInstance(0);
+	Beacon->SetRelativeTransform(FTransform(FRotator::ZeroRotator, FVector(0, 0, 3000), FVector(2.4, 2.4, 60))); // so high that it is seen from half way round
+	BeaconPaint = Beacon->CreateDynamicMaterialInstance(0);
+	BeaconPaint->SetVectorParameterValue(TEXT("Colour"), FLinearColor(1.f, 0.42f, 0.08f) * 0.5f);
+	BeaconPaint->SetScalarParameterValue(TEXT("Dim"), 0);
+	BeaconPaint->SetScalarParameterValue(TEXT("Flow"), 0.9f);
 	BeamPaint->SetVectorParameterValue(TEXT("Colour"), FLinearColor::Black);
 	BeamPaint->SetScalarParameterValue(TEXT("Dim"), 0);
 	BeamPaint->SetScalarParameterValue(TEXT("Flow"), -0.7f);
@@ -203,6 +214,7 @@ void AKraterMoonGate::Tick(float DeltaSeconds)
 	{
 		Wake(DeltaSeconds);
 		Watch();
+		Empty();
 	}
 	MakeMoon();
 	const double Now = Crew().GetServerWorldTimeSeconds();
@@ -213,6 +225,7 @@ void AKraterMoonGate::Tick(float DeltaSeconds)
 	}
 	ShowComing(DeltaSeconds, Now);
 	ShowLight(DeltaSeconds, Now);
+	ShowQuake(DeltaSeconds, Now);
 	LastRise = Rise;
 }
 
@@ -259,7 +272,7 @@ void AKraterMoonGate::MakeMoon()
 void AKraterMoonGate::Watch()
 {
 	const AKraterGameState& Of = Crew();
-	const bool bOpen = Of.Ring.IsOpen(Of.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
+	const bool bOpen = Of.Star.State != FKraterStarWork::Empty && Of.Ring.IsOpen(Of.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
 	TMap<TWeakObjectPtr<AKraterDigger>, FVector> Are;
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
 	{
@@ -283,8 +296,43 @@ void AKraterMoonGate::Watch()
 	Were = MoveTemp(Are);
 }
 
+void AKraterMoonGate::Empty()
+{
+	AKraterGameState& Of = Crew();
+	const double Now = Of.GetServerWorldTimeSeconds();
+	if (Of.Veins.bHeart && Of.Star.Begin(Now))
+	{
+		Of.ForceNetUpdate();
+	}
+	if (Of.Star.State != FKraterStarWork::Quakes)
+	{
+		return;
+	}
+	TArray<AKraterDigger*> There;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+	{
+		if (It->IsOnMoon())
+		{
+			There.Add(*It);
+		}
+	}
+	if (Of.Star.Finish(There.Num() > 0, Now, *GetDefault<UKraterTuning>()))
+	{
+		for (AKraterDigger* Digger : There)
+		{
+			Pass(*Digger, OnMoon);
+		}
+		Of.ForceNetUpdate();
+	}
+}
+
 void AKraterMoonGate::Pass(AKraterDigger& Digger, int32 From)
 {
+	if (From == InCamp && Crew().Star.State == FKraterStarWork::Quakes)
+	{
+		Digger.ClientTell(TEXT("Ay dağılıyor: yukarı çıkılmaz"), true);
+		return;
+	}
 	if (Digger.IsCarrying())
 	{
 		Digger.ClientTell(TEXT("Çekirdek geçitten geçmez"), true);
@@ -313,7 +361,7 @@ void AKraterMoonGate::ShowStones(double Now)
 			const FRotator Turn(37 * N + (1 - Up) * 70 + 3 * FMath::Sin(Time * 0.31f + N), 71 * N + (1 - Up) * 160 + 4 * FMath::Sin(Time * 0.23f + 2 * N), 53 * N);
 			Ring.Stones[N]->SetRelativeTransform(FTransform(Turn, Place, FVector(0.86 + 0.05 * (N * 2 % 5))));
 			Ring.Stones[N]->SetVisibility(Up > 0);
-			const float Flow = Crew().Veins.GetFlow(N, Now, Tune); // a stone for each vein
+			const float Flow = Crew().Star.State == FKraterStarWork::Empty ? 0 : N < FKraterVeinWork::Count ? Crew().Veins.GetFlow(N, Now, Tune) : Crew().Veins.GetGlow(Now, Tune); // a stone for each vein, and one for the heart
 			StoneLights[N]->SetScalarParameterValue(TEXT("Glow"), Flow);
 			Ring.Stones[N]->SetOverlayMaterial(Flow > 0 ? StoneLights[N] : nullptr);
 		}
@@ -367,11 +415,32 @@ void AKraterMoonGate::ShowComing(float DeltaSeconds, double Now)
 	DustTime = DustTime <= 0 ? 0.22f : DustTime;
 }
 
+void AKraterMoonGate::ShowQuake(float DeltaSeconds, double Now)
+{
+	const float Quake = Crew().Star.GetStrength(Now, *GetDefault<UKraterTuning>());
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const AKraterDigger* Own = Player ? Cast<AKraterDigger>(Player->GetPawn()) : nullptr;
+	const bool bHere = Quake > 0 && Own && Own->IsOnMoon();
+	Beacon->SetVisibility(bHere);
+	const AKraterMoonGround* Moon = bHere ? AKraterMoonGround::Of(*this) : nullptr;
+	if (!Moon || !Moon->GetField().IsMade())
+	{
+		return;
+	}
+	for (QuakeTime += DeltaSeconds * (2 + 7 * Quake); QuakeTime > 0; QuakeTime -= 1)
+	{
+		const FVector Up = FKraterMoonPlace::Up(Own->GetActorLocation() + FMath::VRand() * FMath::FRandRange(250.f, 1100.f)); // sand and stones jump up round the player
+		const FVector Place = FKraterMoonPlace::GetMiddle() + Up * Moon->GetHeight(FKraterMoonPlace::GetMiddle() + Up * (FKraterMoonPlace::Radius + 1) * 100) * 100;
+		Dust->Spray.Burst(Place, Up, AKraterGround::GetPaint(EKraterLayer::Dust), 0.3f + 0.6f * Quake * FMath::FRand(), -Up * 260);
+	}
+}
+
 void AKraterMoonGate::ShowLight(float DeltaSeconds, double Now)
 {
 	const FKraterMoonGateWork& Work = Crew().Ring;
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	const float Fill = Work.GetFill(Now, Tune);
+	const bool bOut = Crew().Star.State == FKraterStarWork::Empty;
+	const float Fill = bOut ? 0 : Work.GetFill(Now, Tune);
 	if (LastFill < 0) // a dig that is opened again, or a friend who comes later
 	{
 		Shown = Fill == 1 ? 1 : 0;
@@ -382,7 +451,7 @@ void AKraterMoonGate::ShowLight(float DeltaSeconds, double Now)
 	}
 	LastFill = Fill;
 	Shown = FMath::FInterpConstantTo(Shown, Fill == 1 ? 1.f : 0.f, DeltaSeconds, 0.55f);
-	const float Dull = Slowly(0.8f, 1.f, Work.GetRise(Now, Tune)) * (Fill > 0 ? 0 : 1);
+	const float Dull = Slowly(0.8f, 1.f, Work.GetRise(Now, Tune)) * (Fill > 0 || bOut ? 0 : 1);
 	const float Beats = 0.9f + 0.1f * FMath::Sin(GetWorld()->GetTimeSeconds() * 1.7f);
 	for (int32 End = 0; End < Ends; End++)
 	{

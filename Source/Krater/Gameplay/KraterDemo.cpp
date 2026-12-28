@@ -3218,7 +3218,8 @@ void AKraterDemo::PlayMoonDig()
 		}
 		break;
 	case 7:
-		if (bHost && Pressed == 0) // the ring up there, with its six lit stones
+	{
+		if (bHost && Pressed == 0) // the ring up there, with its lit stones
 		{
 			Pressed = 1;
 			const FVector Side = FRotator(74, 90, 0).Vector();
@@ -3226,12 +3227,34 @@ void AKraterDemo::PlayMoonDig()
 		}
 		if (bHost) { LookAt(FVector(0, 0, FKraterField::Ball + 2)); }
 		ShootAt(2.5f, TEXT("ring-lit"));
-		if (StepTime > (bCoop ? 25 : 6)) // both have done by then, and all of it was told
+		if (bHost && Pressed == 1 && StepTime > 3.5f) // a third of the way round, where one still sees the light over the ring
+		{
+			Pressed = 2;
+			Check(TEXT("the moon quakes"), Crew.Star.State == FKraterStarWork::Quakes);
+			const FVector Side = FRotator(35, 90, 0).Vector();
+			Digger->PutAt(FKraterMoonPlace::GetMiddle() + Side * 2130, FKraterMoonPlace::Stand(FKraterMoonPlace::GetMiddle() + Side).Rotator());
+		}
+		if (bHost && StepTime > 3.5f) { LookAt(FVector(0, 0, FKraterField::Ball + 9)); }
+		ShootAt(5.5f, TEXT("quake"));
+		const FTransform Upper = AKraterMoonGate::GetFoot(AKraterMoonGate::OnMoon);
+		if (bHost && (Pressed == 2 || Pressed == 3) && StepTime > (Pressed == 2 ? 7 : 9)) // both walk home, one after the other
+		{
+			if (AKraterDigger* Who = Pressed == 2 ? Digger.Get() : Other) { Who->PutAt(Upper.TransformPosition(FVector(0, 260, 95)), FRotator(0, -90, 0)); }
+			Pressed++;
+		}
+		const bool bBefore = Digger->IsOnMoon() && StepTime > 7 && FVector::Dist(Digger->GetActorLocation(), Upper.GetLocation()) < 450;
+		if (bBefore) { LookAt(FVector(0, 0, FKraterField::Ball + 1.6)); }
+		Hold(EKeys::W, bBefore);
+		if (StepTime > (bCoop ? 15 : 10) && Pressed < 9) { Pressed = 9; Check(TEXT("everybody is home, and the ring is out"), !Digger->IsOnMoon() && Crew.Star.State == FKraterStarWork::Empty); }
+		if (StepTime > 9 && !Digger->IsOnMoon()) { Digger->GetController()->SetControlRotation((AKraterMoonGate::GetFoot(AKraterMoonGate::InCamp).GetLocation() + FVector(0, 0, 200) - Digger->GetPawnViewLocation()).Rotation()); }
+		ShootAt(bCoop ? 15.5f : 10.5f, TEXT("home"));
+		if (StepTime > (bCoop ? 25 : 12)) // both have done by then, and all of it was told
 		{
 			Tell(TEXT("at last"));
 			if (!bHost || !bCoop) { Step = Over; }
 		}
 		break;
+	}
 	default:
 		if (StepTime > 4) { Step = Over; } // the friend leaves first
 	}

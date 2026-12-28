@@ -349,6 +349,11 @@ bool FKraterCheatRingTest::RunTest(const FString& Parameters)
 		Made = Time == 1 ? Moon.GetField().Hash() : Made;
 		TestTrue(TEXT("it stays the same one"), Moon.GetField().Hash() == Made);
 	}
+	Pit.Crew().Veins.bHeart = true;
+	Pit.Crew().Star.State = FKraterStarWork::Empty;
+	TestTrue(TEXT("pressed after the end"), CheatsOf(Digger).Use(EKraterCheat::Ring));
+	Pit.Run(1.5);
+	TestTrue(TEXT("there is a moon again that sleeps"), Digger.IsOnMoon() && !Pit.Crew().Veins.bHeart && Pit.Crew().Star.State == FKraterStarWork::Calm);
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

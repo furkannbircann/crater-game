@@ -276,7 +276,13 @@ void UKraterCheats::OpenRing() const
 		Crew.Core.State = FKraterCoreWork::Stands;
 		Crew.Ring.State = FKraterMoonGateWork::Lit; // as in a save, where all of it was long ago
 	}
-	if (AKraterMoonGround& Moon = *AKraterMoonGround::Of(*this); !Moon.GetField().IsMade())
+	const bool bAgain = Crew.Veins.bHeart || Crew.Star.State != FKraterStarWork::Calm; // the heart was lit: a new moon, whose veins sleep
+	if (bAgain)
+	{
+		Crew.Veins = FKraterVeinWork();
+		Crew.Star = FKraterStarWork();
+	}
+	if (AKraterMoonGround& Moon = *AKraterMoonGround::Of(*this); bAgain || !Moon.GetField().IsMade())
 	{
 		Crew.Ring.Bands = Crew.Moon.Bands;
 		Moon.Make(Crew.Ring.Bands, true); // before the player is on it

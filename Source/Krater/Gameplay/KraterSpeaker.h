@@ -12,7 +12,7 @@ class USoundWave;
 enum class EKraterSound : uint8
 {
 	Dig, Clank, Step, Land, Crystal, Coin, Buy, Sale, No, Click, Pour, Dump, Shutter, Build, Strike, Flare, Depart, Reserve, PowerDown, Refuel, Scan, LampOn, LampOff, Plug, Switch, LampLow, GateOpen, GatePass, DroneDraw, DroneDrop, StoneFall, StoneCatch, StoneCrush, OrbitAim, GlassStep, MazeTile, MazeSwitch, MazeDoor, MazeSeal, CoreOpen, CoreLift, CoreDown, DustRise, SeedFly, MoonKindle, BridgeStep, MoonStones, MoonFill, VeinLight, HeartCrack, HeartLight,
-	Drill, GateHum, DroneFly, OrbitBeam, Grind, Bore, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Pump, Charge, Mole, Fire, Wind, Deep, Night, MazeAir, MazeHeart, TinyPick, BridgeRoll,
+	Drill, GateHum, DroneFly, OrbitBeam, Grind, Bore, Laser, Ion, Gravity, Singularity, Jet, Winch, Belt, Pump, Charge, Mole, Fire, Wind, Deep, Night, MazeAir, MazeHeart, TinyPick, BridgeRoll, Quake,
 	Count
 };
 

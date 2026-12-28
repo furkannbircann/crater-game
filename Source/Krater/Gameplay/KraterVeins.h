@@ -76,7 +76,7 @@ private:
 	void Tell(double Now);
 
 	UPROPERTY()
-	FKraterVein Veins[6];
+	FKraterVein Veins[5];
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Heart;
 	UPROPERTY()
@@ -100,5 +100,7 @@ private:
 	/** What this game knew a moment ago. Nothing before the first look. */
 	uint8 LastAwake = 0;
 	float LastCrack = -1;
-	bool bLastHeart = false;
+	bool bLastHeart = false, bLastQuake = false;
+	/** Seconds that were left to go home a moment ago. */
+	float LastLeft = 0;
 };
