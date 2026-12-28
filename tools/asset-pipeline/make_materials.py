@@ -946,6 +946,17 @@ float3 seen = own * light + rim * float3(1.0, 0.52, 0.28) * 0.45 + Shine.rgb;
 seen = lerp(seen, float3(0.92, 0.48, 0.30), lerp(Haze, Haze * 0.25, smoothstep(0.1, 0.8, d.z)));
 return float4(seen * bright * Far, free_);
 """, {"Hinge": (1, 0, 0, 0), "Tint": (1, 1, 1, 1), "Shine": (0, 0, 0, 0)}, {"Long": 0.0, "Angle": 0.0, "Bare": 0.0, "Day": 1.0, "Far": 0.3, "Haze": 0.35}, sheet=True, chart="Skin", used_with_skeletal_mesh=True)
+# The crystal that the giant lets fall: clear and deep, with light in its heart and along its edges. The sheet goes from 0 at an edge to 1 in the middle of a face.
+material("M_GiftCrystal", unreal.BlendMode.BLEND_OPAQUE, NOISE + """
+float high = saturate(P.z / 100), edge = U.y, pulse = 0.85 + 0.15 * sin(T * 1.7 + high * 5);
+float3 in_ = P * 0.09 - reflect(V, N) * 0.9; // what is inside moves against its skin as one walks round it
+float veil = Noise.Cloud(in_.xy * 1.3 + in_.z * 0.6 + float2(0, T * 0.03)), crack = smoothstep(0.035, 0.0, abs(Noise.Cloud(in_.xz * 0.8 + in_.y) - 0.5));
+float line_ = smoothstep(0.07, 0.015, edge) + exp(-edge * 7) * 0.35;
+float heart = pow(f, 1.6) * (0.35 + 0.65 * veil) * smoothstep(1.0, 0.25, high);
+float3 deep = Colour.rgb * float3(0.10, 0.22, 0.34), pale = lerp(Colour.rgb, 1, 0.55);
+float3 light = deep * (0.5 + 0.8 * veil) + Colour.rgb * heart * 0.75 * pulse + pale * (line_ * 0.8 + crack * 0.28 * f) + pale * pow(1 - f, 3) * 0.45;
+return float4(light * Glow, 1);
+""", {"Colour": (0.06, 0.80, 0.76, 1)}, {"Long": 0.0, "Glow": 1.0}, True, lit=True, glass=0.08, sheet=True)
 # The heart of the moon: dark rock, on a ball. Crack opens it, and Glow lets the light behind the cracks burn through all of it.
 material("M_MoonHeartRock", unreal.BlendMode.BLEND_OPAQUE, CRACKS.replace("float loose = saturate(C.r);", "").replace("float3 bent = Cracks.Bent(P), big, small;", "") + """
 float3 big, small, p = P * 0.085;

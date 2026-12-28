@@ -107,6 +107,8 @@ private:
 	void PlaySeal();
 	/** The golden lines over all of the land, the lid of the sky, and the giant behind it. */
 	void PlayLid();
+	/** Light on the giant's shovel and face, its crystal on the crater floor, and that in the pocket. */
+	void PlayGift();
 	void PlayBlast();
 	void PlayCore();
 	void PlayFriends();

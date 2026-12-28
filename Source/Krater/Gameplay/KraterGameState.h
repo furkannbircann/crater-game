@@ -9,6 +9,7 @@
 #include "KraterMazeWork.h"
 #include "KraterMoonGateWork.h"
 #include "KraterSealWork.h"
+#include "KraterGiantWork.h"
 #include "KraterStarWork.h"
 #include "KraterVeinWork.h"
 #include "KraterMoonWork.h"
@@ -54,6 +55,8 @@ namespace EKraterCheat
 		Seal,
 		/** All of that, and the lines have been over the land: they run up the sky, and it opens. */
 		Sky,
+		/** The light has been on the giant's face: it bends down and lets its crystal fall. */
+		Giant,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
 		/** Into the star labyrinth, and on where the crew left it. */
@@ -97,6 +100,8 @@ public:
 	TArray<FKraterRimHopper> GetHoppers() const;
 	/** Where something stands on the ring: those hoppers, and the other feet of the bridges. */
 	TArray<double> GetRimPlaces() const;
+	/** What stands on the crater floor behind the belts, with the metres that each takes as Z. */
+	TArray<FVector> GetFloorFeet() const;
 	/** All that the next machine has to fit in with. */
 	FKraterSite GetSite() const;
 	/** How many of them are not over a belt. */
@@ -180,6 +185,9 @@ public:
 	/** What its light is to wake far down. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterSealWork Seal;
+	/** What the giant behind the sky does, and whether the crew has its crystal. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterGiantWork Giant;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

@@ -180,6 +180,11 @@ bool UKraterCheats::Use(int32 Cheat)
 			BurstMoon();
 			break;
 		}
+		if (Cheat == EKraterCheat::Giant)
+		{
+			CallGiant();
+			break;
+		}
 		if (Cheat == EKraterCheat::Sky)
 		{
 			OpenSky();
@@ -357,6 +362,7 @@ void UKraterCheats::WakeSeal() const
 	}
 	const bool bAgain = Seal.State == FKraterSealWork::Lit;
 	Seal.State = FKraterSealWork::Waits;
+	Crew.Giant = FKraterGiantWork();
 	Seal.Way.Reset();
 	if (!bAgain) // or the light still falls on it, and wakes it again
 	{
@@ -414,12 +420,31 @@ void UKraterCheats::OpenSky() const
 		WakeSeal();
 		Crew.Seal.Wake(Field, FKraterLight::Trace(Field, Crew.Gear.Mirrors, AKraterStar::GetWay(Crew), Tune.LightReach), Crew.GetServerWorldTimeSeconds());
 	}
+	Crew.Giant = FKraterGiantWork();
 	constexpr double Before = 8; // seconds, for the last of the lines on the land
 	Crew.Seal.Since = Crew.GetServerWorldTimeSeconds();
 	Crew.Seal.Since += Crew.Seal.GetOpening(Crew.Seal.Since, Tune) + Tune.SealRises + Before;
 	Crew.ForceNetUpdate();
 	const FVector Way = -AKraterLid::GetHinge(Tune);
 	Digger.PutAt(FVector(3000, -1400, 110), FRotator(16, Way.Rotation().Yaw, 0));
+}
+
+void UKraterCheats::CallGiant() const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const double Now = Crew.GetServerWorldTimeSeconds();
+	if (Crew.Seal.GetOpening(Now, Tune) < Tune.SkyOpens)
+	{
+		OpenSky();
+		Crew.Seal.Since -= 60;
+	}
+	Crew.Giant.State = FKraterGiantWork::Comes;
+	Crew.Giant.FindLanding(Crew.GetFloorFeet(), Tune);
+	Crew.Giant.Since = Now;
+	Crew.ForceNetUpdate();
+	const FVector Way = -AKraterLid::GetHinge(Tune);
+	GetDigger()->PutAt(FVector(3000, -1400, 110), FRotator(24, Way.Rotation().Yaw, 0));
 }
 
 void UKraterCheats::OpenRing() const
@@ -437,6 +462,7 @@ void UKraterCheats::OpenRing() const
 		Crew.Veins = FKraterVeinWork();
 		Crew.Star = FKraterStarWork();
 		Crew.Seal = FKraterSealWork();
+		Crew.Giant = FKraterGiantWork();
 	}
 	if (AKraterMoonGround& Moon = *AKraterMoonGround::Of(*this); bAgain || !Moon.GetField().IsMade())
 	{

@@ -37,6 +37,8 @@ struct FKraterSite
 	TArray<FVector2D> Buckets;
 	/** The feet of the gates, of the drones' nests, of the asteroid catchers, and the posts of the orbital lasers. */
 	TArray<FVector> Gates, Nests, Catchers, Lasers;
+	/** Where the giant's crystal comes down or lies, while there is one. */
+	TOptional<FVector> Crystal;
 	/** The booms of the hoists, and the bridges of the bridge cranes. */
 	TArray<FKraterBeam> Booms, Bridges;
 
@@ -65,6 +67,8 @@ struct FKraterSite
 	/** Why no bridge can go through here, or null when one can. */
 	const TCHAR* BridgeProblem(const FKraterBeam& Bridge) const;
 
+	/** How many metres round their middle a nest and an asteroid catcher take, to their corners. */
+	static const double NestRound, CatcherRound;
 	/** Whether something that stands or hangs here is right over a drill's deck. */
 	static bool IsOver(const FVector& Bore, const FVector2D& Place) { return FVector2D::Distance(FVector2D(Bore), Place) < 0.4; }
 

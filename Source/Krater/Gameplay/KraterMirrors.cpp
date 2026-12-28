@@ -23,8 +23,6 @@ namespace
 	constexpr double NearBeam = 250, Finest = 0.12;
 	/** So far in front of a glass its light begins and ends, or the glow there would come out of the mirror's back. */
 	constexpr double OffGlass = 14;
-	/** Metres that light goes when the sky is open. */
-	constexpr double SkyReach = 1500;
 
 	/** The star's light. The one that comes down from the sky is finer: it is seen from everywhere. Only on the ground it ends in a wide glow, which would stand out behind a mirror. */
 	FKraterBeamLook LookOf(bool bFromStar, bool bGround, bool bInAir)
@@ -130,6 +128,7 @@ void AKraterMirrors::ShowBeams(float DeltaSeconds)
 		Dressed.Add(INDEX_NONE);
 	}
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const TOptional<FVector> Giant = bSkyOpen ? Crew.Giant.GetTarget(Crew.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) : TOptional<FVector>();
 	const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	const FVector Eye = Eyes ? Eyes->GetCameraLocation() : FVector(0, 0, 1e6);
 	for (int32 N = 0; N < Beams.Num(); N++)
@@ -140,13 +139,19 @@ void AKraterMirrors::ShowBeams(float DeltaSeconds)
 			continue;
 		}
 		const FKraterRay& Ray = Light.Rays[N];
-		if (const int32 Kind = Ray.Source == INDEX_NONE ? 0 : Ray.bGround ? 1 : Ray.Mirror != INDEX_NONE ? 2 : 3; Dressed[N] != Kind)
+		const bool bOnGiant = Giant && FKraterGiantWork::Touches(Ray, *Giant);
+		if (const int32 Kind = Ray.Source == INDEX_NONE || bOnGiant ? 0 : Ray.bGround ? 1 : Ray.Mirror != INDEX_NONE ? 2 : 3; Dressed[N] != Kind)
 		{
 			Dressed[N] = Kind;
 			Beams[N]->Dress(LookOf(Kind == 0, Kind == 1, Kind == 3));
 		}
 		const FVector Off = (Ray.To - Ray.From).GetSafeNormal() * OffGlass;
 		const FVector From = Ray.Source == INDEX_NONE ? AKraterStar::GetRest(Crew) : Ray.From * 100 + Off, To = Ray.To * 100 - (Ray.Mirror == INDEX_NONE ? FVector::ZeroVector : Off);
+		if (bOnGiant) // the other way round, or it would be too fine to be seen up there
+		{
+			Beams[N]->Fire(true, *Giant * 100, From, DeltaSeconds, FMath::Clamp(FMath::PointDistToSegment(Eye, From, *Giant * 100) / NearBeam, Finest, 1.0));
+			continue;
+		}
 		Beams[N]->Fire(true, From, To, DeltaSeconds, FMath::Clamp(FMath::PointDistToSegment(Eye, From, To) / NearBeam, Finest, 1.0));
 	}
 }
@@ -208,7 +213,7 @@ void AKraterMirrors::Tick(float DeltaSeconds)
 	bSkyOpen = bOpen;
 	if (bChanged)
 	{
-		Light = FKraterLight::Trace(Ground->GetField(), Shown, Star, bOpen ? SkyReach : Tune.LightReach);
+		Light = FKraterLight::Trace(Ground->GetField(), Shown, Star, bOpen ? FKraterLight::SkyReach : Tune.LightReach);
 	}
 	for (int32 N = 0; N < FMath::Max(Shown.Num(), Models.Num()); N++)
 	{

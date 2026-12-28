@@ -198,6 +198,8 @@ public:
 	void ServerPress(int32 Ring, int32 Cell);
 	/** Lets the light of the small world into the ring to the moon. */
 	UFUNCTION(Server, Reliable)
+	void ServerTakeGift();
+	UFUNCTION(Server, Reliable)
 	void ServerLight(); // the ring or the moon's heart, whichever is here
 	/** This player has just gone into the star labyrinth or to the moon, or out of it. */
 	UFUNCTION(Client, Reliable)
@@ -295,6 +297,8 @@ public:
 	void Dazzle(const FLinearColor& Colour = FLinearColor(0.10f, 0.75f, 0.62f));
 	/** The ring to the moon, when it is near and waits for light. */
 	AKraterMoonGate* GetRingInReach() const;
+	/** Whether the giant's crystal can be taken from here. */
+	bool IsAtGift() const;
 	/** Whether the moon's heart can be lit from here. */
 	bool IsAtMoonHeart() const;
 	const AKraterMoonGate* GetMoonGate() const { return MoonGate; }

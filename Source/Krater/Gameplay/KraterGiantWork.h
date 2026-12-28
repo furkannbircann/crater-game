@@ -1,0 +1,113 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "KraterGiantWork.generated.h"
+
+class AKraterDigger;
+class UKraterTuning;
+struct FKraterLight;
+struct FKraterRay;
+
+/** Where the giant is: its feet, how far it leans over towards the crater, and which way it looks. In the world's metres and degrees. */
+struct FKraterGiantPose
+{
+	FTransform Feet;
+	/** The way it looks before it leans. */
+	double Yaw = 0;
+	/** From 0 upright to 1 bent over the crater, and from 0 with its hands on the shovel to 1 with one over the crater. */
+	double Near = 0, Gives = 0;
+	/** How far the lean goes, in degrees. */
+	double Lean = 0;
+	bool bDigs = false;
+	/** From 0 with its shovel as it digs to 1 when that is stuck in the ground beside it, and whether its hands are on it. */
+	double Stuck = 0;
+	bool bGrips = false;
+	/** How far the hand is open that has the crystal, from 0 to 1. */
+	double Open = 0;
+	/** How far that hand has swung to where the crystal comes down, in metres. */
+	double Swings = 0;
+	/** The middle of its head. */
+	FVector Head = FVector::ZeroVector;
+};
+
+/**
+ * What the giant behind the sky does: the star's light on its shovel makes it turn round, light on its face lets it see the player. It bends down over the mountains, lets a crystal fall
+ * into the crater, and digs on once that is taken. Every game works out the rest from when that began.
+ * Implements docs/superpowers/specs/2026-12-28-mirrors-design.md, "Oyuncu ne yaşar", 5 and 6.
+ */
+USTRUCT()
+struct FKraterGiantWork
+{
+	GENERATED_BODY()
+
+	enum EState : uint8
+	{
+		/** Its back to us. */
+		Digs,
+		/** It has seen the glint on its shovel: it turns, and looks for where that came from. */
+		Turns,
+		/** It has seen the player. */
+		Comes,
+		/** The crew has the crystal. */
+		Given
+	};
+
+	UPROPERTY(SaveGame)
+	uint8 State = Digs;
+	/** Which way it lets the crystal down, in degrees to the right of its own way: where nothing stood when it saw the player. */
+	UPROPERTY(SaveGame)
+	float Aside = 25;
+	/** When that began, by the clock that all players share. A save does not have it: there it was long ago. */
+	UPROPERTY()
+	double Since = -1e6;
+	/** When the giant had seen the player, once the crystal is taken: its hand may still be on its way back then. */
+	UPROPERTY()
+	double Came = -1e6;
+	/** Who took the crystal, to whom it flies. */
+	UPROPERTY()
+	TObjectPtr<AKraterDigger> Taker;
+
+	/** How tall the crystal is where it lies, and how far the earth that it throws up goes from its middle, in metres. */
+	static constexpr double Tall = 22, Wide = 5;
+	/** Seconds after the giant has seen the player: it starts to come, its hand reaches over the crater, and lets go. */
+	static constexpr double Starts = 1.6, Reaches = 1.8, Holds = 3.4;
+
+	/** What the light has to fall on now, if there is something. */
+	TOptional<FVector> GetTarget(double Now, const UKraterTuning& Tuning) const;
+	/** Whether light that is lost in the sky goes there. */
+	static bool Touches(const FKraterRay& Ray, const FVector& Target);
+	static bool Touches(const FKraterLight& Light, const FVector& Target);
+	/** Goes on with the light as it is now. True when something new has begun. Only the host's game does this. */
+	bool Step(const FKraterLight& Light, double Now, float Seconds, const UKraterTuning& Tuning);
+
+	FKraterGiantPose GetPose(double Now, const UKraterTuning& Tuning) const;
+	/** Where its shovel sticks in the ground: the ground there, and the way that it looks as it digs. */
+	static FTransform GetDigging(const UKraterTuning& Tuning);
+	/** Where the tips of its fingers hold the crystal: behind the place where that comes to stand, so that one sees it fall straight down. */
+	FVector GetHand(const UKraterTuning& Tuning) const;
+	/** How much of the crystal's height hangs under those tips. */
+	static constexpr double Hangs = 0.93;
+
+	/** Where the crystal comes to stand: on the crater floor on the giant's side, away from the pit and its machines. */
+	FVector GetLanding(const UKraterTuning& Tuning) const;
+	/** Finds the place for that nearest to its usual one where nothing stands, or the one with the most room. Feet has places on the crater floor, with the metres that each takes as Z. */
+	void FindLanding(TConstArrayView<FVector> Feet, const UKraterTuning& Tuning);
+	/** Whether something that takes so many metres round this place would be in the crystal's way, or stand in it. */
+	bool Needs(const FVector2D& Place, double Metres, const UKraterTuning& Tuning) const;
+	/** Seconds since the crystal was let go. Less than nothing while the giant has it. */
+	double GetFall(double Now, const UKraterTuning& Tuning) const;
+	/** The foot of the falling crystal, so many seconds after it left the hand at From. */
+	FVector GetFalling(double Seconds, const FVector& From, const UKraterTuning& Tuning) const;
+	bool IsLying(double Now, const UKraterTuning& Tuning) const { return State == Comes && GetFall(Now, Tuning) >= GetFallLasts(Tuning); }
+	/** Whether somebody at that place can take it. */
+	bool IsInReach(const FVector& Place, double Now, const UKraterTuning& Tuning) const;
+	/** Takes it. False when there is nothing to take. */
+	bool Take(AKraterDigger* By, double Now, const UKraterTuning& Tuning);
+
+private:
+	static double GetFallLasts(const UKraterTuning& Tuning);
+	/** From 0 to 1: its hand over the crater, so many seconds after it has seen the player. */
+	static double GetGives(double Gone, const UKraterTuning& Tuning);
+	/** For how long the light has been on what it has to fall on. */
+	float Lit = 0;
+};

@@ -44,7 +44,15 @@
    - Işığın ışını artık yıldızın kendisinden başlar. Boşlukta biten ışık incelerek söner. Gök açılınca 30 metre sınırı kalkar.
    - Kurallar `FKraterSealWork` (`Scatter`, `GetRise`, `GetOpening`) ve `AKraterLid` (`GetAngle`, `Covers`), malzemeler `M_SkyVault` ve `M_SkyGiant`. Yeni kayıt alanı yoktur: her şey mührün uyandığı andan hesaplanır.
    - Dolu kampta ortanca kare (ikişer koşu): önce 13,8 ve 12,5 ms, gök açıkken 13,8 ve 13,9 ms.
-4. Kürek, dönüş, yüz, "Aa.", düşen kristal.
+4. **Yapıldı (28 Aralık).** Kürek, dönüş, yüz, "Aa.", düşen kristal.
+   - Işık küreğin 3 derece yakınında 0,7 saniye kalınca dev parıltıyı görür. Küreğini toprağa saplar, sapından elini çeker, döner: hepsi 9 saniye (`GiantTurns`). Kürek saplandığı yerde durur. Sonra ışık yüzünde aynı süre kalınca bizi görür. Nişan ikisine de kendiliğinden oturur.
+   - [S] Dev hikâye resmindeki gibi çok yaklaşır: 6 saniyede (`GiantComes`) dağların üstünden eğilir, yüzü 430 m uzağa ve 280 m yükseğe, solda bir yere gelir. Sol eli yüzünün sağında, 200 m uzakta ve 155 m yüksekte durur: yüzünü örtmez, bütünü görünür.
+   - [S] Kristali başparmağıyla işaret parmağının arasında tutar. Eli hafifçe bize doğru sallanır, parmakları açılır, kristal 3,5 saniyede (`CrystalFalls`) düşer, krater zemininde 22 m boyunda durur. Yeri devin tarafında, merkezden 37,5 m uzaktadır: kazılan alanın dışında, bayrakların içinde.
+   - [S] Düşeceği yerde makine, ayna ya da fener varsa dev bizi gördüğü anda en yakın boş yeri seçer, eli de oraya göre durur (`FKraterGiantWork::FindLanding`). Kristal alınana kadar oraya bir şey kurulamaz. Hiç boş yer kalmamışsa en geniş aralığa düşer.
+   - [S] Yanında `E` (`CrystalReach`, 7,5 m): kristal küçülüp alana uçar, kemerde beşinci cepte görünür. Bütün ekibindir, herkesin kemerinde durur. Dev başını sallar, doğrulur, döner, saplı küreğini iki eliyle tutup çeker ve yeniden kazar.
+   - Kristal alınana kadar dev eğik bekler. Süre ve kaybetme yoktur.
+   - Kurallar `FKraterGiantWork` (`Crew.Giant`, kaydedilir, sürüm 19), devin hareketi `AKraterLid::MoveGiant`, kristal `AKraterGift`, malzeme `M_GiftCrystal`. Kristali veren el ayrı bir modeldir (`UKraterGiantHand`, `make_giant_hand.py`): robotun kendi eli tek parçadır, parmakları açılmaz.
+   - Kare süresi ölçülürken bilgisayarda başka bir oyun açıktı, sayılar yalnızca birbiriyle karşılaştırılabilir: dolu kampta ortanca, dev uzaktayken 17,9 ve 17,0 ms, eğikken 16,2 ve 16,2 ms. Bu ölçüm yeni elden öncedir, 5. adımda yinelenecek.
 5. İki oyunlu tur, bütün testler, kare süresi.
 
 ## Riskler

@@ -520,7 +520,11 @@ void AKraterDigger::Turn(float DeltaSeconds)
 	SetDigging(false);
 	const TArray<FKraterMirror>& Mirrors = Crew().Gear.Mirrors;
 	const int32 Was = TurnTo;
-	const FVector Way = FKraterLight::Aim(Ground->GetField(), Mirrors, Which, Ground->ToField(Camera->GetComponentLocation()), Sight.Vector(), GetDefault<UKraterTuning>()->LightReach, TurnTo, Crew().Seal.State != FKraterSealWork::Away ? Crew().Seal.GetPlace(Ground->GetField()) : TOptional<FVector>());
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const double Now = Crew().GetServerWorldTimeSeconds();
+	const bool bOpen = Crew().Seal.GetOpening(Now, Tune) > 0;
+	const FVector Way = FKraterLight::Aim(Ground->GetField(), Mirrors, Which, Ground->ToField(Camera->GetComponentLocation()), Sight.Vector(), bOpen ? FKraterLight::SkyReach : Tune.LightReach, TurnTo, Crew().Seal.State != FKraterSealWork::Away ? Crew().Seal.GetPlace(Ground->GetField()) : TOptional<FVector>(),
+		bOpen ? Crew().Giant.GetTarget(Now, Tune) : TOptional<FVector>());
 	if (TurnTo != Was && TurnTo != INDEX_NONE)
 	{
 		Ears->Play(EKraterSound::Click, 0.6f, 1.5f);
@@ -1565,6 +1569,11 @@ void AKraterDigger::Use()
 		ServerOpen(Gate);
 		return;
 	}
+	if (IsAtGift())
+	{
+		ServerTakeGift();
+		return;
+	}
 	if (GetRingInReach() || IsAtMoonHeart())
 	{
 		ServerLight();
@@ -1926,6 +1935,19 @@ void AKraterDigger::ServerLight_Implementation()
 	const double Now = Crew().GetServerWorldTimeSeconds();
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	if (GetRingInReach() ? Crew().Ring.Light(Now, Tune) : IsAtMoonHeart() && Crew().Veins.LightHeart(Now, Tune))
+	{
+		Crew().ForceNetUpdate();
+	}
+}
+
+bool AKraterDigger::IsAtGift() const
+{
+	return !IsInMaze() && !IsOnMoon() && Crew().Giant.IsInReach(GetActorLocation() / 100, Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
+}
+
+void AKraterDigger::ServerTakeGift_Implementation()
+{
+	if (!Fuel.IsOut() && IsAtGift() && Crew().Giant.Take(this, Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()))
 	{
 		Crew().ForceNetUpdate();
 	}

@@ -1,7 +1,9 @@
 #include "KraterLid.h"
 #include "KraterDigger.h"
 #include "KraterGameState.h"
+#include "KraterGiantHand.h"
 #include "KraterMazeShape.h"
+#include "KraterMirrors.h"
 #include "KraterMoonPlace.h"
 #include "KraterRobot.h"
 #include "KraterSpeaker.h"
@@ -22,10 +24,6 @@ namespace
 {
 	/** How wide the ball is, in metres: before the moon, the star and the clouds, and behind the giant. */
 	constexpr double DomeWide = 3500;
-	/** The giant's ground is so far under ours, in metres: the crater lies in a shell that lies on it. */
-	constexpr double GiantDown = 270;
-	/** Degrees that its back is turned aside, so that one sees the shovel that it digs with. */
-	constexpr double TurnsAside = 38;
 	/** How tall a robot is, in metres. */
 	constexpr double RobotTall = 1.8;
 	/** How much slower than a player it moves: something so big would look like a toy otherwise. */
@@ -33,17 +31,30 @@ namespace
 	/** Seconds from one bite of its shovel to the next, and degrees that it looks down at its work. */
 	constexpr double BiteLasts = 5.5;
 	constexpr double LooksDown = -24;
+	/** Degrees that it looks down at the crater when it has turned round, and how slowly it moves then. */
+	constexpr double LooksAtUs = -50, LooksWhenNear = -20;
+	/** And at its shovel when it sticks that in the ground, or takes hold of it. */
+	constexpr double LooksAtShovel = -44;
+	constexpr float GiantTurnsSlow = 0.4f;
+	/** Its shovel in the ground before it, from where it stands and looks as it digs: the blade down. It comes there from so far over it. In a robot's centimetres. */
+	const FTransform ShovelStuck(FRotationMatrix::MakeFromXY(FVector(0.10, 0.03, -1), FVector::RightVector).ToQuat(), FVector(34, 12, 50));
+	constexpr double StuckFrom = 34;
+	/** How slowly its hands go to it and back, for the gait. */
+	constexpr double GiantGrabs = 1.5;
+	/** The way out of its right palm then, from where it stands as it digs: over the bar at the end of the shaft, and not round it from ahead. */
+	const FVector PalmOnBar(0.6, 0, -0.8);
+	/** So far up the shaft the left hand goes for that, or it would not reach. */
+	constexpr double SlidesUp = 38;
+	/** How its left hand is held up beside its face: degrees down, and turned in to us. */
+	constexpr double HandDown = 20, HandIn = 35;
+	/** The glass of its lamp, and its eyes. */
+	const FLinearColor LampShines(3, 2.4f, 1.5f), EyesShine(0.1f, 1.1f, 1);
 	/** What it digs. */
 	const FLinearColor SoilColour(0.55f, 0.22f, 0.09f);
 	/** How bright that world is beside ours, and how much of the giant's feet is lost in its haze. */
 	constexpr float FarBright = 0.24f, FarHaze = 0.16f;
 	/** The first crack in degrees, how fast it comes, and how long the lid waits after it. */
 	constexpr double Crack = 3.5, CrackLasts = 0.7, CrackWaits = 2.6;
-
-	FVector GetGiantWay(const UKraterTuning& Tuning)
-	{
-		return FRotator(0, Tuning.MoonHeading + 180, 0).Vector();
-	}
 }
 
 FVector AKraterLid::GetHinge(const UKraterTuning& Tuning)
@@ -72,7 +83,7 @@ bool AKraterLid::Covers(const FVector& Way, const FVector& Hinge, double Angle)
 
 FVector AKraterLid::GetHeadWay(const UKraterTuning& Tuning)
 {
-	return (GetGiantWay(Tuning) * Tuning.GiantFar + FVector(0, 0, Tuning.GiantTall - GiantDown)).GetSafeNormal();
+	return FKraterGiantWork().GetPose(0, Tuning).Head.GetSafeNormal();
 }
 
 AKraterLid::AKraterLid()
@@ -109,8 +120,6 @@ void AKraterLid::BeginPlay()
 	DomePaint = Dome->CreateDynamicMaterialInstance(0);
 	DomePaint->SetScalarParameterValue(TEXT("Far"), FarBright);
 	DomePaint->SetVectorParameterValue(TEXT("Hinge"), FLinearColor(GetHinge(Tuning)));
-	const FVector Way = GetGiantWay(Tuning);
-	Feet->SetRelativeLocationAndRotation((Way * Tuning.GiantFar - FVector(0, 0, GiantDown)) * 100, FRotator(0, Way.Rotation().Yaw + TurnsAside, 0)); // it looks away from us
 	Feet->SetRelativeScale3D(FVector(Tuning.GiantTall / RobotTall));
 }
 
@@ -147,7 +156,11 @@ void AKraterLid::PaintGiant()
 				New->SetScalarParameterValue(TEXT("Bare"), 1);
 				const bool bLamp = Name.EndsWith(TEXT("Lamp")), bShines = bLamp || Name.EndsWith(TEXT("Light")) || Name.EndsWith(TEXT("Ore"));
 				New->SetVectorParameterValue(TEXT("Tint"), bShines ? FLinearColor::Black : SoilColour); // the rest is the clod on the shovel
-				New->SetVectorParameterValue(TEXT("Shine"), bLamp ? FLinearColor(3, 2.4f, 1.5f) : bShines ? FLinearColor(0.1f, 1.1f, 1) : FLinearColor::Black);
+				if (bShines)
+				{
+					GiantLights.Add(New);
+				}
+				New->SetVectorParameterValue(TEXT("Shine"), bLamp ? LampShines : bShines ? EyesShine : FLinearColor::Black);
 			}
 			New->SetScalarParameterValue(TEXT("Far"), FarBright);
 			New->SetScalarParameterValue(TEXT("Haze"), FarHaze);
@@ -198,6 +211,7 @@ void AKraterLid::Tick(float DeltaSeconds)
 		Giant->SetupAttachment(Feet);
 		Giant->bInside = true;
 		Giant->Motion.bHolds = true;
+		Giant->Motion.Grabs = GiantGrabs;
 		Giant->Lamp = -1;
 		Giant->Height = [](const FVector&) { return 0.0; };
 		Giant->RegisterComponent();
@@ -206,6 +220,9 @@ void AKraterLid::Tick(float DeltaSeconds)
 		Shovel->SetupAttachment(Giant->Holder);
 		Shovel->RegisterComponent();
 		Shovel->Hold(1, true);
+		Hand = NewObject<UKraterGiantHand>(this);
+		Hand->SetupAttachment(Giant);
+		Hand->RegisterComponent();
 		PaintGiant();
 		Giant->SetComponentTickEnabled(false); // it is moved from here, slower than the world
 	}
@@ -233,9 +250,52 @@ void AKraterLid::Tick(float DeltaSeconds)
 		Paint->SetScalarParameterValue(TEXT("Angle"), Turn);
 		Paint->SetScalarParameterValue(TEXT("Day"), Day.Light);
 	}
+	MoveGiant(DeltaSeconds, Own);
+}
+
+FVector AKraterLid::GetHand() const
+{
+	return Hand->GetComponentTransform().TransformPosition(UKraterGiantHand::Pinch);
+}
+
+void AKraterLid::MoveGiant(float DeltaSeconds, AKraterDigger* Own)
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tuning = *GetDefault<UKraterTuning>();
+	const double Now = Crew.GetServerWorldTimeSeconds(), Opens = Crew.Seal.GetOpening(Now, Tuning);
+	const AKraterMirrors* Mirrors = AKraterMirrors::Of(*this);
+	if (HasAuthority() && Mirrors && Opens > Tuning.SkyOpens && Crew.Giant.Step(Mirrors->GetLight(), Now, DeltaSeconds, Tuning))
+	{
+		if (Crew.Giant.State == FKraterGiantWork::Comes)
+		{
+			Crew.Giant.FindLanding(Crew.GetFloorFeet(), Tuning);
+		}
+		Crew.ForceNetUpdate();
+	}
+	const FKraterGiantWork& Work = Crew.Giant;
+	const FKraterGiantPose Pose = Work.GetPose(Now, Tuning);
+	const double Gone = Now - Work.Since;
+	WasGone = WasState != Work.State ? -1 : WasGone;
+	WasState = Work.State;
+	const auto Passes = [&](double Moment) { return WasGone < Moment && Gone >= Moment && Gone < Moment + 1; }; // not when it was long ago, as in a save
+	const double Moves = Work.State == FKraterGiantWork::Turns ? 0.6 : Work.State == FKraterGiantWork::Comes ? FKraterGiantWork::Starts : 2.4;
+	if (Work.State != FKraterGiantWork::Digs && Passes(Moves))
+	{
+		Speaker->Play(EKraterSound::GiantTurn, 1, Work.State == FKraterGiantWork::Comes ? 0.9f : 1);
+	}
+	if (Work.State == FKraterGiantWork::Comes && Passes(0.25))
+	{
+		Speaker->Play(EKraterSound::GiantVoice);
+	}
+	WasGone = Gone;
+	if (Own && UntilShake <= 0 && Pose.Near > 0.02 && Pose.Near < 0.98 && Own->GetDepth() < 80) // the ground feels what comes
+	{
+		UntilShake = 0.6f;
+		Own->Jolt(0.3f);
+	}
 	const double Digs = Now / BiteLasts;
 	const int32 Nth = FMath::FloorToInt32(Digs);
-	if (Bites != INDEX_NONE && Nth != Bites && Opens > Tuning.SkyOpens)
+	if (Pose.bDigs && Bites != INDEX_NONE && Nth != Bites && Opens > Tuning.SkyOpens)
 	{
 		Speaker->Play(EKraterSound::GiantDig, 0.7f);
 		if (Own && Own->GetDepth() < 80)
@@ -244,11 +304,82 @@ void AKraterLid::Tick(float DeltaSeconds)
 		}
 	}
 	Bites = Nth;
-	Giant->Motion.Pitch = LooksDown;
-	Giant->TickComponent(DeltaSeconds * GiantSlow, LEVELTICK_All, nullptr);
-	Shovel->Work({ float(Digs - Nth), true, true, false, 0, FVector::ZeroVector, SoilColour }, DeltaSeconds * GiantSlow);
-	for (int32 Hand = 0; Hand < 2; Hand++)
+
+	Feet->SetRelativeLocationAndRotation(Pose.Feet.GetLocation() * 100, Pose.Feet.GetRotation());
+	Giant->SetRelativeRotation(FRotator(0, Pose.Yaw, 0));
+	const double Nods = Work.State == FKraterGiantWork::Given && Gone < 2.2 ? -9 * FMath::Square(FMath::Sin(Gone * UE_DOUBLE_PI / 1.1)) : 0;
+	const bool bLooks = Work.State != FKraterGiantWork::Digs && !Pose.bDigs;
+	const FTransform Holder = Giant->Holder->GetRelativeTransform();
+	const auto Grip = [&](int32 Side) { return Giant->GetShape().Bone[EKraterBone::Grip + Side]; };
+	Stoops = FMath::FInterpConstantTo(Stoops, Pose.bGrips ? FMath::SmoothStep(0.0, 0.3, Pose.Stuck) : 0.0, double(DeltaSeconds), 1.2);
+	Giant->Motion.bHolds = Pose.bDigs || Pose.bGrips || Pose.Gives > 0;
+	Giant->Motion.Pitch = FMath::Lerp(bLooks ? FMath::Lerp(LooksAtUs, LooksWhenNear, Pose.Near) : LooksDown, LooksAtShovel, Stoops) + Nods;
+	Giant->TickComponent(DeltaSeconds * (bLooks ? GiantTurnsSlow : GiantSlow), LEVELTICK_All, nullptr);
+
+	// The shovel: as it digs, or on its way over its place and then down into the ground. It stays there when the giant turns away
+	const double Size = Tuning.GiantTall / RobotTall;
+	Shovel->Work({ float(Digs - Nth), Pose.bDigs, Pose.bDigs, false, 0, FVector::ZeroVector, SoilColour }, DeltaSeconds * GiantSlow);
+	if (Pose.Stuck > 0)
 	{
-		Giant->Handles[Hand] = Shovel->GetHandle(Hand);
+		FTransform Digging = FKraterGiantWork::GetDigging(Tuning);
+		Digging.ScaleTranslation(100);
+		Digging.SetScale3D(FVector(Size));
+		FTransform Stands = ShovelStuck, Between;
+		Stands.AddToTranslation(FVector(0, 0, StuckFrom * (1 - FMath::SmoothStep(0.65, 1.0, Pose.Stuck))));
+		Between.Blend(Shovel->GetComponentTransform(), Stands * Digging, FMath::SmoothStep(0.0, 0.65, Pose.Stuck));
+		Shovel->SetWorldTransform(Between);
+	}
+	if ((WasStuck < 0.95 && Pose.Stuck >= 0.95 && Pose.bGrips) || (WasStuck == 1 && Pose.Stuck < 1 && Pose.Stuck > 0.5)) // in, and out again
+	{
+		Speaker->Play(EKraterSound::GiantDig, 0.8f);
+		if (Own && Own->GetDepth() < 80)
+		{
+			Own->Jolt(0.25f);
+		}
+	}
+	WasStuck = Pose.Stuck;
+
+	for (int32 Side = 0; Side < 2; Side++)
+	{
+		if (Pose.Near <= 0) // when it has let go too: the hands swing free from there, and come back there
+		{
+			Giant->Handles[Side] = Shovel->GetHandle(Side);
+			Giant->Handles[Side].AddToTranslation(Shovel->GetRelativeRotation().RotateVector(FVector(Side ? 0 : -SlidesUp * FMath::SmoothStep(0.0, 0.6, Pose.Stuck), 0, 0)));
+			if (Side && Pose.Stuck > 0)
+			{
+				const FQuat Over = Giant->Holder->GetComponentQuat().Inverse() * FKraterGiantWork::GetDigging(Tuning).GetRotation() * FRotationMatrix::MakeFromXY(PalmOnBar, FVector::RightVector).ToQuat();
+				Giant->Handles[Side].SetRotation(FQuat::Slerp(Giant->Handles[Side].GetRotation(), Over, FMath::SmoothStep(0.0, 0.65, Pose.Stuck)));
+			}
+			continue;
+		}
+		if (Pose.Gives <= 0) // from where the free arms hang
+		{
+			Grips[Side] = Grip(Side).GetRelativeTransform(Holder);
+		}
+		Giant->Handles[Side] = Grips[Side];
+	}
+	if (Pose.Gives > 0) // the left one: the right arm would go across its face
+	{
+		const FVector Knuckles = FRotator(-HandDown, Pose.Yaw + HandIn, 0).Vector(), Across = FVector::UpVector ^ Knuckles;
+		const FQuat Palm = FRotationMatrix::MakeFromXY(Knuckles, Across).ToQuat(), Turned = FRotationMatrix::MakeFromXY(Knuckles, -Across).ToQuat();
+		const FVector Tips = Work.GetHand(Tuning), Wrist = (Tips + (Work.GetLanding(Tuning) - Tips).GetSafeNormal2D() * Pose.Swings) * 100 - Palm.RotateVector(UKraterGiantHand::Pinch) * Size;
+		const FVector FromWrist = Grip(0).GetRotation().UnrotateVector(Grip(0).GetLocation() - Giant->GetShape().Bone[EKraterBone::Hand].GetLocation());
+		const FTransform There = FTransform(Turned, Wrist + Turned.RotateVector(FromWrist) * Size).GetRelativeTransform(Giant->Holder->GetComponentTransform());
+		Giant->Handles[0].Blend(Grips[0], There, Pose.Gives);
+		Giant->Handles[0].SetScale3D(FVector::OneVector);
+	}
+	const bool bGiving = Pose.Near > 0;
+	Giant->Without = bGiving ? int32(EKraterBone::Hand) : INDEX_NONE;
+	if (const bool bHand = bGiving && Giant->IsVisible(); Hand->IsVisible() != bHand)
+	{
+		Hand->SetVisibility(bHand, true);
+	}
+	Hand->SetRelativeLocationAndRotation(Giant->GetShape().Bone[EKraterBone::Hand].GetLocation(), FRotationMatrix::MakeFromXY(Grip(0).GetRotation().GetAxisX(), -Grip(0).GetRotation().GetAxisY()).ToQuat());
+	Hand->SetOpen(FMath::Lerp(0.5, Pose.Open, FMath::Min(1.0, Pose.Gives * 2)));
+	const float Sees = Work.State == FKraterGiantWork::Comes ? FMath::Clamp(float(Gone), 0.f, 1.f) : Work.State == FKraterGiantWork::Given ? FMath::Clamp(float(3 - Gone), 0.f, 1.f) : 0;
+	for (UMaterialInstanceDynamic* Light : GiantLights)
+	{
+		const bool bLamp = Light->K2_GetVectorParameterValue(TEXT("Shine")).R > Light->K2_GetVectorParameterValue(TEXT("Shine")).B;
+		Light->SetVectorParameterValue(TEXT("Shine"), (bLamp ? LampShines : EyesShine) * (1 + (bLamp ? 0.6f : 2.2f) * Sees));
 	}
 }

@@ -34,8 +34,13 @@ struct FKraterLight
 
 	/** What Aim gives when the light settles on the seal. */
 	static constexpr int32 OnSeal = -2;
-	/** The way that a mirror's light has to go for whoever looks along Look from Eye: to what they look at, or to the mirror or the seal close by that. OutTo is that mirror, OnSeal or INDEX_NONE. */
-	static FVector Aim(const FKraterField& Field, TConstArrayView<FKraterMirror> Mirrors, int32 Which, const FVector& Eye, const FVector& Look, double Reach, int32& OutTo, const TOptional<FVector>& Seal = {});
+	/** And on the giant behind the open sky. */
+	static constexpr int32 OnGiant = -3;
+	/** Metres that light goes from a mirror when the sky is open. */
+	static constexpr double SkyReach = 1500;
+	/** The way that a mirror's light has to go for whoever looks along Look from Eye: to what they look at, or to the mirror or the seal close by that. OutTo is that mirror, OnSeal, OnGiant or INDEX_NONE. */
+	static FVector Aim(const FKraterField& Field, TConstArrayView<FKraterMirror> Mirrors, int32 Which, const FVector& Eye, const FVector& Look, double Reach, int32& OutTo, const TOptional<FVector>& Seal = {},
+		const TOptional<FVector>& Giant = {});
 	/** The way a dish looks that throws light which comes along Came out along Gone. */
 	static FVector Face(const FVector& Came, const FVector& Gone);
 };

@@ -162,6 +162,7 @@ FText SKraterCheats::GetName(int32 Cheat)
 	case EKraterCheat::Burst: return LOCTEXT("Burst", "Ayı patlat");
 	case EKraterCheat::Seal: return LOCTEXT("Seal", "Işığı dibe indir");
 	case EKraterCheat::Sky: return LOCTEXT("Sky", "Göğü aç");
+	case EKraterCheat::Giant: return LOCTEXT("Giant", "Dev seni görsün");
 	case EKraterCheat::Camp: return LOCTEXT("Camp", "Kamp");
 	case EKraterCheat::Maze: return LOCTEXT("Maze", "Yıldız labirenti");
 	case EKraterCheat::Core: return LOCTEXT("Core", "Çekirdek");
@@ -204,6 +205,7 @@ FText SKraterCheats::Describe(int32 Cheat) const
 	case EKraterCheat::StartOver: return Aside ? LOCTEXT("StartOverAgain", "Yeni bir kazı başlar, önceki kazın durur.") : LOCTEXT("StartOverDoes", "Yeni bir kazı başlar, bu kazın saklanır.");
 	case EKraterCheat::GoBack: return Aside ? FText::Format(LOCTEXT("GoBackDoes", "{0} kaydı geri gelir."), FText::FromString(Aside->ToString(TEXT("%d.%m.%Y %H:%M")))) : LOCTEXT("GoBackTo", "Henüz hile kullanmadın.");
 	case EKraterCheat::Moon: return FText::Format(LOCTEXT("MoonDoes", "{0} ton toprak ekler. Çekirdek elinde: E ile yerine koy."), FMath::RoundToInt32(Tune.CheatMoon / 1000));
+	case EKraterCheat::Giant: return LOCTEXT("GiantDoes", "Gök açık olur, dev eğilip kristalini bırakır.");
 	case EKraterCheat::Sky: return LOCTEXT("SkyDoes", "Mühür uyanmış, çizgiler dağılmış olur: 14 saniye sonra gök açılır.");
 	case EKraterCheat::Seal: return LOCTEXT("SealDoes", "Kuyu açar, üç ayna takar: altın mühür uyanır, yanındasın.");
 	case EKraterCheat::Burst: return LOCTEXT("BurstDoes", "Ay patlar, yıldız doğar, aynalar elinde olur. Yeni ay: Ayın üstü.");

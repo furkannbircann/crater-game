@@ -48,6 +48,11 @@ public:
 	/** Where it is seen from, in the world: its flames turn to that. */
 	FVector Eye = FVector::ZeroVector;
 
+	/** A bone that is not drawn, with all that hangs on it: its owner puts something else there. */
+	int32 Without = INDEX_NONE;
+	/** Where its bones are, from the ground between its feet, whether they are drawn or not. */
+	const FKraterBones& GetShape() const { return Shape; }
+
 	const FKraterGait& GetGait() const { return Gait; }
 	/** Whether it has a model that it can move. */
 	bool IsReady() const { return bReady; }
@@ -62,7 +67,7 @@ private:
 	FQuat Rolled = FQuat::Identity;
 	FVector OnFlat = FVector::ZeroVector, WasAt = FVector::ZeroVector;
 	bool bRolled = false;
-	FKraterBones Rest;
+	FKraterBones Rest, Shape;
 	/** The model's own numbers for its bones, and the bones that they hang on. */
 	int32 Index[EKraterBone::Count] = {}, Above[EKraterBone::Count] = {};
 	bool bReady = false;

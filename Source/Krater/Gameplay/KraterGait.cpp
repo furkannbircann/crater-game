@@ -218,7 +218,7 @@ void FKraterGait::Step(const FKraterMotion& Now, const FKraterBones& Rest, FHeig
 	Bend.Go(Now.Pitch < 0 ? -Now.Pitch * 0.45 : -Now.Pitch * 0.16, 200, 3, 0.6f, Seconds);
 	Lean.Go(FMath::Clamp(Going.X * (bFlies ? 2.4 : 1.2), -9.0, 16.0), 60, 1.8f, 0.5f, Seconds);
 	Tilt.Go(FMath::Clamp(Going.Y * (bFlies ? 2.0 : 0.8), -12.0, 12.0), 60, 1.8f, 0.5f, Seconds);
-	Held = FMath::FInterpConstantTo(Held, Now.bHolds ? 1.0 : 0.0, Seconds, 3.0);
+	Held = FMath::FInterpConstantTo(Held, Now.bHolds ? 1.0 : 0.0, Seconds, Now.Grabs);
 
 	// The body sinks into its knees, and as far as a leg needs to reach its foot
 	Squash.Go(0, 0, 1.9f, 0.8f, Seconds);

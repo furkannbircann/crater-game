@@ -1846,6 +1846,37 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		});
 	}
 
+	TEST_METHOD(TheFriendTakesTheGiantsCrystal)
+	{
+		ThenAllAreIn().ThenServer(TEXT("The giant sees them"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(CastChecked<UKraterCheats>(Game.Digger()->GetController<APlayerController>()->CheatManager)->Use(EKraterCheat::Giant)));
+		})
+		.UntilClient(TEXT("The friend sees it come"), 0, [](FGame& Friend) { return Friend.Crew().Giant.State == FKraterGiantWork::Comes; })
+		.ThenClient(TEXT("There is nothing to take yet"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsFalse(Friend.Digger()->IsAtGift()));
+			Friend.Digger()->ServerTakeGift();
+			Until = 0;
+		})
+		.UntilClient(TEXT("The host has got that"), 0, [this](FGame& Friend) { return Wait(Friend, 1); })
+		.ThenServer(TEXT("The crystal lies there"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(Game.Crew().Giant.State == FKraterGiantWork::Comes));
+			Game.Crew().Giant.Since -= 60;
+			Game.Crew().ForceNetUpdate();
+		});
+		PutFriend(FKraterGiantWork().GetLanding(*GetDefault<UKraterTuning>()) * 100 + FVector(600, 0, 110), FRotator(0, 180, 0));
+		Network.UntilClient(TEXT("The friend stands beside it"), 0, [](FGame& Friend) { return Friend.Digger()->IsAtGift(); })
+		.ThenClient(0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilServer(TEXT("It is the crew's"), [](FGame& Game) { return Game.Crew().Giant.State == FKraterGiantWork::Given; })
+		.ThenServer(TEXT("The host's player did not take it"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(Game.Crew().Giant.Taker && Game.Crew().Giant.Taker != Game.Digger()));
+		})
+		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Giant.State == FKraterGiantWork::Given && Friend.Crew().Giant.Taker == Friend.Digger() && !Friend.Digger()->IsAtGift(); });
+	}
+
 	TEST_METHOD(WhatCannotBeIsRefused)
 	{
 		ThenAllAreIn().ThenServer(TEXT("There is money, a hoist and a lamp far away, and a shaker and a lamp in the hand"), [this](FGame& Game)

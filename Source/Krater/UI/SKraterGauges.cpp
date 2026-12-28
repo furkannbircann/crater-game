@@ -308,10 +308,13 @@ void SKraterGauges::PaintPack(FKraterPen& Pen, float Tall) const
 
 void SKraterGauges::PaintBelt(FKraterPen& Pen, const FVector2f& Size) const
 {
-	constexpr float Step = 96, Long = Step * 4 + 36;
+	constexpr int32 Keys = UE_ARRAY_COUNT(Now.Pockets) - 1;
+	const int32 Shown = Now.Pockets[Keys].Figure == INDEX_NONE ? Keys : Keys + 1;
+	constexpr float Step = 96;
+	const float Long = Step * Shown + 36;
 	const float Left = (Size.X - Long) / 2, Top = Size.Y - 72;
-	Pen.Draw(FKraterLook::Drawing(TEXT("Strap")), Left - 3, Top + 27, 426, 36);
-	for (int32 N = 0; N < UE_ARRAY_COUNT(Now.Pockets); N++)
+	Pen.Draw(FKraterLook::Drawing(TEXT("Strap")), Left - 3, Top + 27, Long + 6, 36);
+	for (int32 N = 0; N < Shown; N++)
 	{
 		const FKraterGauges::FPocket& Pocket = Now.Pockets[N];
 		const float Middle = Left + 18 + Step * (N + 0.5f);
@@ -328,7 +331,10 @@ void SKraterGauges::PaintBelt(FKraterPen& Pen, const FVector2f& Size) const
 			Pen.Box(Middle - 25, Top + 62 - Ready, 50, Ready, Ink(TEXT("94602f")), Round);
 			Pen.Write(FString::FromInt(Pocket.Seconds), Middle, Top + 2, FKraterLook::Letters(EKraterLetters::Heavy, 30, FKraterLook::Rim), Ink(FKraterLook::Cream), 0.5f);
 		}
-		Pen.Write(FString::FromInt(N + 1), Middle, Top + 36, FKraterLook::Letters(EKraterLetters::Bold, 20), Ink(Pocket.bInHand ? FKraterLook::Dark : TEXT("f0cfa6")), 0.5f);
+		if (N < Keys)
+		{
+			Pen.Write(FString::FromInt(N + 1), Middle, Top + 36, FKraterLook::Letters(EKraterLetters::Bold, 20), Ink(Pocket.bInHand ? FKraterLook::Dark : TEXT("f0cfa6")), 0.5f);
+		}
 		if (Pocket.Count > 0)
 		{
 			Pen.Write(FString::FromInt(Pocket.Count), Middle + 38, Top + 1, FKraterLook::Letters(EKraterLetters::Bold, 22, FKraterLook::Rim), Ink(FKraterLook::Cream), 0.5f);

@@ -17,7 +17,7 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[2]
-TOURS = {'tour': ['-ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000'], 'crowd': ['-KraterCrowd'], 'drones': ['-KraterCrowd', '-KraterDrones'], 'crew': ['-KraterCrowd', '-KraterCrew'], 'bridge': ['-KraterCrowd', '-KraterSpan'], 'maze': ['-KraterMaze'], 'core': ['-KraterCore'], 'up': ['-KraterCrowd', '-KraterUp'], 'sky': ['-KraterCrowd', '-KraterUp', '-KraterOpen'], 'star': ['-KraterStar', '-KraterHour=22'], 'moon': ['-KraterMoon'], 'blast': ['-KraterBlast', '-KraterHour=22']}
+TOURS = {'tour': ['-ini:Game:[/Script/Krater.KraterTuning]:StartMoney=60000'], 'crowd': ['-KraterCrowd'], 'drones': ['-KraterCrowd', '-KraterDrones'], 'crew': ['-KraterCrowd', '-KraterCrew'], 'bridge': ['-KraterCrowd', '-KraterSpan'], 'maze': ['-KraterMaze'], 'core': ['-KraterCore'], 'up': ['-KraterCrowd', '-KraterUp'], 'sky': ['-KraterCrowd', '-KraterUp', '-KraterOpen'], 'giant': ['-KraterCrowd', '-KraterUp', '-KraterOpen', '-KraterNear'], 'star': ['-KraterStar', '-KraterHour=22'], 'moon': ['-KraterMoon'], 'blast': ['-KraterBlast', '-KraterHour=22']}
 SLOW, HITCH = 16.7, 25  # ms: a frame that misses 60 a second, and one that is felt
 PARTS = {'game': 'GameThreadTime', 'render': 'RenderThreadTime', 'rhi': 'RHIThreadTime', 'gpu': 'GPUTime', 'draws': 'RHI/DrawCalls'}
 

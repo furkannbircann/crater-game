@@ -52,6 +52,8 @@ private:
 	void WakeSeal() const;
 	/** Lets the sky open a few seconds from now, and puts the player where it is seen best. */
 	void OpenSky() const;
+	/** Lets the giant see the player at once, under an open sky. */
+	void CallGiant() const;
 	/** Has the ring stand open, as in a save where all of it was long ago. */
 	void LightRing() const;
 	/** Opens the ring with whatever was sold so far, and puts the player onto the moon. */

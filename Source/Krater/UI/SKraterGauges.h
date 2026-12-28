@@ -36,7 +36,8 @@ struct FKraterGauges
 
 	/** What a number key takes: an EKraterFigure or INDEX_NONE, and how many there are, or INDEX_NONE where that says nothing. Shut goes from 1 to 0 while it gets ready, with the seconds that are left. */
 	struct FPocket { int32 Figure = INDEX_NONE; int32 Count = INDEX_NONE; bool bInHand = false; float Shut = 0; int32 Seconds = 0; };
-	FPocket Pockets[4];
+	/** The last one has no key: it is there only with something in it that is kept for later. */
+	FPocket Pockets[5];
 
 	TArray<FKraterKeyLine> Prompt;
 	FString Notice;

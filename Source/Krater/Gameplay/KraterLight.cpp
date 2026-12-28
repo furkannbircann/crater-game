@@ -64,7 +64,7 @@ double FKraterLight::GetDepth() const
 	return Deepest;
 }
 
-FVector FKraterLight::Aim(const FKraterField& Field, TConstArrayView<FKraterMirror> Mirrors, int32 Which, const FVector& Eye, const FVector& Look, double Reach, int32& OutTo, const TOptional<FVector>& Seal)
+FVector FKraterLight::Aim(const FKraterField& Field, TConstArrayView<FKraterMirror> Mirrors, int32 Which, const FVector& Eye, const FVector& Look, double Reach, int32& OutTo, const TOptional<FVector>& Seal, const TOptional<FVector>& Giant)
 {
 	constexpr double Sees = 90, Settles = 0.07; // how far one can point, and how far beside a mirror one may look for each metre to it
 	const FVector From = Mirrors[Which].GetGlass();
@@ -93,6 +93,11 @@ FVector FKraterLight::Aim(const FKraterField& Field, TConstArrayView<FKraterMirr
 	if (Seal)
 	{
 		Try(OnSeal, *Seal, 1);
+	}
+	if (const FVector Up = Giant ? (*Giant - From).GetSafeNormal() : FVector::ZeroVector; Giant && OutTo == INDEX_NONE && ((*Giant - Eye).GetSafeNormal() | Look) > FMath::Cos(FMath::DegreesToRadians(7.0)) && !Field.Ray(From, Up, SkyFar, Hit))
+	{
+		OutTo = OnGiant;
+		Way = Up;
 	}
 	return Way;
 }

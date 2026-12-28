@@ -126,7 +126,34 @@ FKraterSite AKraterGameState::GetSite() const
 	{
 		Site.Lasers.Add(Laser->GetStand().Foot);
 	}
+	if (Giant.State == FKraterGiantWork::Comes)
+	{
+		Site.Crystal = Giant.GetLanding(*GetDefault<UKraterTuning>());
+	}
 	return Site;
+}
+
+TArray<FVector> AKraterGameState::GetFloorFeet() const
+{
+	TArray<FVector> Feet;
+	const auto Add = [&Feet](const FVector& Foot, double Metres) { Feet.Emplace(Foot.X, Foot.Y, Metres); };
+	for (const AKraterNest* Nest : Nests)
+	{
+		Add(Nest->GetStand().Foot, FKraterSite::NestRound);
+	}
+	for (const AKraterCatcher* Catcher : Catchers)
+	{
+		Add(Catcher->GetStand().Foot, FKraterSite::CatcherRound);
+	}
+	for (const FKraterLamp& Lamp : Gear.Lamps)
+	{
+		Add(Lamp.Place, FKraterMirror::Tall);
+	}
+	for (const FKraterMirror& Mirror : Gear.Mirrors)
+	{
+		Add(Mirror.Place, FKraterMirror::Tall);
+	}
+	return Feet;
 }
 
 int32 AKraterGameState::GetHoppersWithoutBelt() const

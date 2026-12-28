@@ -150,7 +150,12 @@ void UKraterBuilder::EndPlay(const EEndPlayReason::Type Reason)
 
 const TCHAR* UKraterBuilder::PlanGear(int32 Kind, const FVector& Eye, const FVector& Way, const AKraterGround& Ground, FKraterLamp& OutLamp) const
 {
-	const TCHAR* Reason = GetWorld()->GetGameStateChecked<AKraterGameState>()->Gear.Plan(Kind, Ground.GetField(), Ground.ToField(Eye), Way, *GetDefault<UKraterTuning>(), OutLamp);
+	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const TCHAR* Reason = Crew.Gear.Plan(Kind, Ground.GetField(), Ground.ToField(Eye), Way, *GetDefault<UKraterTuning>(), OutLamp);
+	if (!*Reason && Crew.Giant.Needs(FVector2D(OutLamp.Place), FKraterMirror::Tall, *GetDefault<UKraterTuning>()))
+	{
+		return TEXT("Burası devin kristalinin yeri: biraz öteye kur");
+	}
 	FCollisionQueryParams Others(NAME_None, false, GetOwner());
 	Others.AddIgnoredActor(&Ground); // the field knows it better
 	FHitResult Hit;

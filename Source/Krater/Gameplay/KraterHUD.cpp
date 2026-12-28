@@ -264,8 +264,16 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 			if (Crew.Seal.State == FKraterSealWork::Lit)
 			{
 				const double Now = Crew.GetServerWorldTimeSeconds(), Opens = Crew.Seal.GetOpening(Now, Tune);
-				return Line(Opens > Tune.SkyOpens ? TEXT("Gök açıldı: yukarı bak")
-					: Opens > 0 ? TEXT("Gök açılıyor")
+				if (Opens > Tune.SkyOpens)
+				{
+					const FKraterGiantWork& Giant = Crew.Giant;
+					return Line(Giant.State == FKraterGiantWork::Given ? TEXT("Devin kristali sende")
+						: Giant.IsLying(Now, Tune) ? TEXT("Dev bir kristal bıraktı: yanına git ve al")
+						: Giant.State == FKraterGiantWork::Comes ? TEXT("Dev seni gördü")
+						: Giant.State == FKraterGiantWork::Digs ? TEXT("Dev kazıyor: aynayla küreğine ışık tut")
+						: Giant.GetTarget(Now, Tune) ? TEXT("Dev seni arıyor: ışığı yüzüne tut") : TEXT("Dev parıltıyı fark etti"));
+				}
+				return Line(Opens > 0 ? TEXT("Gök açılıyor")
 					: Opens > -Tune.SealRises - Tune.SealScatters ? TEXT("Altın çizgiler dört yana dağılıyor")
 					: TEXT("Mühür uyandı: altın çizgiler yukarı koşuyor"));
 			}
@@ -372,6 +380,7 @@ void AKraterHUD::FillBelt(FKraterGauges& Now, const AKraterDigger& Digger, const
 	const bool bMirror = Builder.GetGear() == EKraterGear::Mirror || (Builder.GetGear() == INDEX_NONE && Crew.Gear.Held[EKraterGear::Lamp] <= 0 && Crew.Gear.Held[EKraterGear::Mirror] > 0);
 	Now.Pockets[2] = { bMirror ? EKraterFigure::Mirror : EKraterFigure::Lamp, Crew.Gear.Held[bMirror ? EKraterGear::Mirror : EKraterGear::Lamp], Builder.GetGear() != INDEX_NONE };
 	Now.Pockets[3] = { Machine == INDEX_NONE ? INDEX_NONE : MachineFigures[Machine], Machines, Builder.GetInHand() != INDEX_NONE };
+	Now.Pockets[4] = { Crew.Giant.State == FKraterGiantWork::Given ? int32(EKraterFigure::Crystal) : INDEX_NONE };
 }
 
 TOptional<float> AKraterHUD::GetComing() const
@@ -553,6 +562,10 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	{
 		return { { TEXT("E"), Crew.Core.CanTake(Crew.Maze.IsSealBroken()) ? TEXT("Çekirdeği al") : TEXT("Yıldız labirentine gir") } };
 	}
+	if (Digger.IsAtGift())
+	{
+		return { { TEXT("E"), TEXT("Devin kristalini al") } };
+	}
 	if (Digger.GetRingInReach())
 	{
 		return { { TEXT("E"), TEXT("Minik dünyanın ışığını halkaya akıt") } };
@@ -563,7 +576,7 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	}
 	if (Digger.GetTurned() != INDEX_NONE)
 	{
-		return { { TEXT("E"), TEXT("Aynayı bırak") }, { None, Digger.GetTurnTo() == FKraterLight::OnSeal ? TEXT("Işık altın mühre oturdu") : Digger.GetTurnTo() != INDEX_NONE ? TEXT("Işık öbür aynaya oturdu") : TEXT("Işığın gideceği yere bak") } };
+		return { { TEXT("E"), TEXT("Aynayı bırak") }, { None, Digger.GetTurnTo() == FKraterLight::OnSeal ? TEXT("Işık altın mühre oturdu") : Digger.GetTurnTo() == FKraterLight::OnGiant ? Crew.Giant.State == FKraterGiantWork::Digs ? TEXT("Işık devin küreğinde") : TEXT("Işık devin yüzünde") : Digger.GetTurnTo() != INDEX_NONE ? TEXT("Işık öbür aynaya oturdu") : TEXT("Işığın gideceği yere bak") } };
 	}
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	if (Builder.IsBuilding())

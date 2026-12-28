@@ -626,6 +626,20 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 300, ClampMax = 1500))
 	float GiantTall = 1300;
 
+	/** Seconds in which the giant turns round, in which it then bends down to the crater, and in which its crystal falls. */
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 2))
+	float GiantTurns = 9;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 2))
+	float GiantComes = 6;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 1))
+	float CrystalFalls = 3.5f;
+
+	/** From how far away the crystal can be taken, in metres from its middle. */
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 3.5))
+	float CrystalReach = 7.5f;
+
 	/** Brightness of a hanging lamp in candelas, and how many metres its light goes. 24 of them were measured with these. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0))
 	float LampGlow = 12.f;

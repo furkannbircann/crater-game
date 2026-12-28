@@ -1,6 +1,7 @@
 #include "KraterSite.h"
 #include "KraterBoreWork.h"
 #include "KraterGateWork.h"
+#include "KraterGiantWork.h"
 #include "KraterHoistWork.h"
 #include "KraterLaserWork.h"
 #include "KraterMoonGateWork.h"
@@ -235,6 +236,8 @@ bool FKraterSite::IsBurnt(const FVector2D& Place, double Metres) const
 	return Lasers.ContainsByPredicate([&](const FVector& Post) { return FVector2D::Distance(FVector2D(Post), Place) < FKraterLaserWork::Shaft + Metres; });
 }
 
+const double FKraterSite::NestRound = NestHalf * UE_DOUBLE_SQRT_2, FKraterSite::CatcherRound = CatcherHalf * UE_DOUBLE_SQRT_2;
+
 FKraterPlan FKraterSite::PlaceNest(const FVector& Aim, const FVector& Player) const
 {
 	return PlaceBehind(Aim, Player, NestHalf);
@@ -259,6 +262,7 @@ FKraterPlan FKraterSite::PlaceBehind(const FVector& Aim, const FVector& Player, 
 	Plan.Problem = At.GetAbsMax() < Behind ? TEXT("Çukurun dışına, bandın arkasına kurulur")
 		: Camp.IsInside(At) || FVector2D::Distance(At, FKraterMoonGateWork::Foot) < Half + 2.8 ? TEXT("Kampa çok yakın: çukurun başka yanına kur")
 		: At.Size() + Half > Flat ? TEXT("Zemin burada çok eğik: çukura yaklaş")
+		: Crystal && FVector2D::Distance(FVector2D(*Crystal), At) < Half * UE_DOUBLE_SQRT_2 + FKraterGiantWork::Wide ? TEXT("Burası devin kristalinin yeri: biraz öteye kur")
 		: AnyNear(Nests, Plan.Stand.Foot, Half + NestHalf + 0.4) ? TEXT("Dron yuvasına çok yakın")
 		: AnyNear(Catchers, Plan.Stand.Foot, Half + CatcherHalf + 0.4) ? TEXT("Asteroit yakalayıcıya çok yakın")
 		: Plan.Stand.IsNear(FVector2D(Player), Half + 0.6) ? TEXT("Biraz geri çekil") : nullptr;

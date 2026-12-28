@@ -131,10 +131,14 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 	{
 		Motion.Handles[N] = Handles[N] * Hangs;
 	}
-	const FKraterBones Shape = Gait.GetShape(Motion, Rest);
+	Shape = Gait.GetShape(Motion, Rest);
 	for (int32 N = 0; N < EKraterBone::Count; N++)
 	{
 		BoneSpaceTransforms[Index[N]] = Above[N] == INDEX_NONE ? Shape.Bone[N] : Shape.Bone[N].GetRelativeTransform(Shape.Bone[Above[N]]);
+		if (N == Without)
+		{
+			BoneSpaceTransforms[Index[N]].SetScale3D(FVector(UE_KINDA_SMALL_NUMBER));
+		}
 	}
 	RefreshBoneTransforms();
 

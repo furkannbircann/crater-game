@@ -209,6 +209,7 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 		Crew.Gear.PutUp({ FVector(-18, 9, Pit.Ground().GetField().TopAt(-18, 9, 1)), FVector::UpVector });
 		Crew.Gear.Mirrors[0].Way = FVector::ForwardVector;
 		Crew.Seal.State = FKraterSealWork::Lit;
+		Crew.Giant.State = FKraterGiantWork::Comes;
 		Crew.Seal.Way = { FVector(0, 0, -61), FVector(1, 2, -30), FVector(3, 2, 1) };
 		Crew.Gear.Hang({ FVector(-18, 6, Pit.Ground().GetField().TopAt(-18, 6, 1)), FVector::UpVector });
 		Pit.Run(60);
@@ -241,6 +242,7 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("%s of %s is the same"), *Name, *Was[N].Class), Now && *Now == Bytes);
 		}
 	}
+	TestTrue(TEXT("the giant is bent over the crater, and its crystal lies there"), Crew.Giant.IsLying(Crew.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()));
 	TestTrue(TEXT("the seal is awake, and has been for long"), Crew.Seal.State == FKraterSealWork::Lit && Crew.Seal.Way.Num() == 3 && Crew.Seal.Way[1] == FVector(1, 2, -30) && Crew.Seal.GetFill(Crew.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) == 1);
 	TestTrue(TEXT("a mirror stands as it was turned, and one waits"), Crew.Gear.Mirrors.Num() == 1 && Crew.Gear.Mirrors[0].Way == FVector::ForwardVector && Crew.Gear.Held[EKraterGear::Mirror] == 1);
 	TestTrue(TEXT("a lamp hangs, and three wait"), Crew.Gear.Lamps.Num() == 1 && Crew.Gear.Held[EKraterGear::Lamp] == 3);

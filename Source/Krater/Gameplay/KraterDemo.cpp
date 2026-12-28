@@ -21,6 +21,7 @@
 #include "KraterMirrors.h"
 #include "KraterSeal.h"
 #include "KraterLid.h"
+#include "KraterGiantWork.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
@@ -338,6 +339,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStar")))
 	{
 		PlayStar();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterGift")))
+	{
+		PlayGift();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterLid")))
@@ -3544,6 +3550,139 @@ void AKraterDemo::PlayLid()
 #endif
 }
 
+void AKraterDemo::PlayGift()
+{
+#if UE_WITH_CHEAT_MANAGER
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const double Now = Crew.GetServerWorldTimeSeconds(), Gone = Now - Crew.Giant.Since, Fall = Crew.Giant.GetFall(Now, Tune);
+	const float Away = AKraterLid::GetHinge(Tune).Rotation().Yaw + 180;
+	const FVector Landing = Crew.Giant.GetLanding(Tune) * 100, Eye(1800, -800, 110);
+	const auto Turned = [&] { return Crew.Gear.Mirrors.IndexOfByPredicate([this](const FKraterMirror& One) { return One.Hand == Digger; }); };
+	const auto Once = [&](int32 Bit, bool bWhen, const TCHAR* Name) { if (bWhen && !(Pressed & Bit)) { Pressed |= Bit; ShootAt(StepTime - 0.001f, Name); } };
+	const auto LookTo = [&](const FVector& Target) { const FRotator Way = (Target - Digger->GetPawnViewLocation()).Rotation(); Look(Way.Yaw, Way.Pitch); };
+	switch (Step)
+	{
+	case 0: // the sky is open, and a mirror stands in the crater
+		if (Pressed == 0 && StepTime > 3)
+		{
+			Pressed = 1;
+			float Hour = 11;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour);
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Sky);
+			Crew.DayStart = FKraterDay::Until(Hour, Tune) - Now;
+			Crew.Seal.Since -= 60;
+			FKraterMirror& Mirror = Crew.Gear.Mirrors.AddDefaulted_GetRef();
+			Mirror.Place = FVector(16.4, -7.2, Digger->GetGround()->GetField().TopAt(16.4, -7.2, 3));
+			Mirror.Out = FVector::UpVector;
+			Mirror.Way = FVector(-0.4, 0.4, 0.8).GetSafeNormal();
+			if (FParse::Param(FCommandLine::Get(), TEXT("KraterInTheWay"))) // machines where the crystal would come down
+			{
+				for (int32 N = 0; N < 2; N++)
+				{
+					const FVector There = Crew.Giant.GetLanding(Tune);
+					AKraterNest* Nest = GetWorld()->SpawnActor<AKraterNest>();
+					Nest->Start(FKraterSite().PlaceNest(There, FVector::ZeroVector).Stand);
+					Crew.Nests.Add(Nest);
+					Crew.Giant.FindLanding(Crew.GetFloorFeet(), Tune);
+				}
+				Crew.Giant.Aside = FKraterGiantWork().Aside;
+			}
+			Put(Eye);
+		}
+		if (Pressed == 1 && FParse::Param(FCommandLine::Get(), TEXT("KraterBent"))) // only what comes when it has seen us
+		{
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Giant);
+			Step = 3;
+			Pressed = 0;
+			break;
+		}
+		LookTo(FVector(1640, -720, 60));
+		if (Pressed == 1 && StepTime > 6) { Digger->Use(); Next(TEXT("mirror")); }
+		break;
+	case 1: case 2: // the light on its shovel, and then on its face
+	{
+		const TOptional<FVector> Target = Crew.Giant.GetTarget(Now, Tune);
+		if (Step == 1 && Pressed == 0) { Pressed = 1; Check(TEXT("the mirror is in the hand"), Turned() != INDEX_NONE); }
+		LookTo((Target ? *Target : Crew.Giant.GetPose(Now, Tune).Head - FVector(0, 0, Gone < 5 ? 330 : 0)) * 100);
+		if (Step == 1)
+		{
+			ShootAt(0.6f, TEXT("shovel"));
+			Once(2, Crew.Giant.State == FKraterGiantWork::Turns, TEXT("glint"));
+			if (Crew.Giant.State == FKraterGiantWork::Turns && Gone > 0.5) { Next(TEXT("turns")); }
+			else if (StepTime > 12) { Check(TEXT("the light on the shovel turns it"), false); Step = Over; }
+			break;
+		}
+		ShootAt(1, TEXT("sticks-1"));
+		ShootAt(2, TEXT("sticks-2"));
+		ShootAt(3.6f, TEXT("turns-1"));
+		ShootAt(6, TEXT("turns-2"));
+		ShootAt(8.9f, TEXT("face"));
+		if (Crew.Giant.State == FKraterGiantWork::Comes) { Once(2, true, TEXT("sees")); if (Gone > 0.6) { Digger->Use(); Check(TEXT("the light on its face shows us"), true); Next(TEXT("sees")); } }
+		else if (StepTime > 20) { Check(TEXT("the light on its face shows us"), false); Step = Over; }
+		break;
+	}
+	case 3: // it bends down over the mountains
+		if (Pressed == 0) { Pressed = 1; Put(FVector(3000, -1400, 110)); }
+		Look(Away + 12, 28);
+		Once(2, Gone > 3.5, TEXT("comes-1"));
+		Once(4, Gone > 5.5, TEXT("comes-2"));
+		Once(8, Fall > -2, TEXT("gives"));
+		for (int32 N = 0; N < 6; N++) // how the fingers let go
+		{
+			Once(16 << N, Fall > N * 0.2 - 0.2, *FString::Printf(TEXT("lets-%d"), N));
+		}
+		if (Fall > 1.1) { Next(TEXT("bent")); }
+		break;
+	case 4: case 5: // the crystal falls
+	{
+		const double Shares[] = { 0.4, 0.8 };
+		Look(Away + 6, Step == 4 ? 26 : 14);
+		if (Fall > Shares[Step - 4] * Tune.CrystalFalls) { ShootAt(0, Step == 4 ? TEXT("falls-1") : TEXT("falls-2")); }
+		if (Fall > Shares[Step - 4] * Tune.CrystalFalls + 0.3) { Next(TEXT("falls")); }
+		break;
+	}
+	case 6:
+		Look(Away + 6, 8);
+		Once(2, Fall > Tune.CrystalFalls + 0.25, TEXT("lands-1"));
+		Once(4, Fall > Tune.CrystalFalls + 1.2, TEXT("lands-2"));
+		if (Fall > Tune.CrystalFalls + 3) { Next(TEXT("lands")); }
+		break;
+	case 7: // beside it
+	{
+		const FVector Way = Landing.GetSafeNormal2D();
+		if (Pressed == 0) { Pressed = 1; Put(Landing - Way * 1900 + FVector(0, 0, 110)); }
+		if (Pressed == 3 && StepTime > 3) { Pressed = 2; Put(Landing - Way * 620 + FVector(0, 0, 110)); }
+		Look(Way.Rotation().Yaw, Pressed == 1 ? 22 : 12);
+		if (Pressed == 1 && StepTime > 1) { Check(TEXT("no machine stands where it came down"), !Crew.GetFloorFeet().ContainsByPredicate([&](const FVector& Foot) { return Crew.Giant.Needs(FVector2D(Foot), Foot.Z, Tune); })); Pressed = 3; }
+		if (Pressed == 3) { Look(Way.Rotation().Yaw, 22); }
+		ShootAt(1.5f, TEXT("stands"));
+		ShootAt(4.5f, TEXT("near"));
+		if (StepTime > 5) { Check(TEXT("it lies in reach"), Digger->IsAtGift()); Digger->Use(); Next(TEXT("take")); }
+		break;
+	}
+	case 8:
+		Look(Away, 12);
+		ShootAt(0.45f, TEXT("takes-1"));
+		ShootAt(0.95f, TEXT("takes-2"));
+		ShootAt(2, TEXT("has"));
+		if (StepTime > 2.5f) { Check(TEXT("the crew has the crystal"), Crew.Giant.State == FKraterGiantWork::Given); Put(FVector(3000, -1400, 110)); Next(TEXT("has")); }
+		break;
+	case 9: // it goes back to its work
+		Look(Away, 30);
+		ShootAt(2.5f, TEXT("back-1"));
+		ShootAt(8, TEXT("back-2"));
+		ShootAt(12.4f, TEXT("back-3"));
+		ShootAt(13.7f, TEXT("pulls-1"));
+		ShootAt(14.5f, TEXT("pulls-2"));
+		ShootAt(16.5f, TEXT("digs"));
+		if (StepTime > 17) { Check(TEXT("it digs again"), Crew.Giant.GetPose(Now, Tune).bDigs); Step = Over; }
+		break;
+	}
+#endif
+}
+
 void AKraterDemo::PlaySeal()
 {
 #if UE_WITH_CHEAT_MANAGER
@@ -4243,6 +4382,10 @@ void AKraterDemo::PlayCrowd()
 	{
 		CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Sky);
 		Crew->Seal.Since -= 60;
+		if (FParse::Param(FCommandLine::Get(), TEXT("KraterNear"))) // with the giant over the mountains, and its crystal in the ground
+		{
+			Crew->Giant.State = FKraterGiantWork::Comes;
+		}
 	}
 #endif
 	if (Step == 0 && !Actor && FParse::Param(FCommandLine::Get(), TEXT("KraterCrew")))

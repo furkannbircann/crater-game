@@ -47,6 +47,8 @@ struct FKraterMotion
 	bool bFlies = false;
 	/** Whether the hands hold something, and where its handles are for the left and the right one: as the grips, from the ground between the feet. */
 	bool bHolds = false;
+	/** Whole ways that its hands go in a second to what it holds, or back from there. */
+	double Grabs = 3;
 	FTransform Handles[2];
 };
 
