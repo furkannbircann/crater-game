@@ -1,6 +1,7 @@
 #include "KraterMovement.h"
 #include "KraterDigger.h"
 #include "KraterMazeShape.h"
+#include "KraterMoonPlace.h"
 #include "KraterGameState.h"
 #include "KraterTuning.h"
 #include "Engine/World.h"
@@ -52,6 +53,34 @@ UKraterMovement::UKraterMovement()
 	bServerAcceptClientAuthoritativePosition = true;
 }
 
+void UKraterMovement::FindDown()
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FVector Place = UpdatedComponent->GetComponentLocation();
+	const bool bMoon = FKraterMoonPlace::Holds(Place);
+	JumpZVelocity = (bMoon ? Tune.MoonJump : Tune.Jump) * 100;
+	GravityScale = (bMoon ? Tune.MoonGravity : Tune.Gravity) / 9.8f;
+	SetGravityDirection(bMoon ? -FKraterMoonPlace::Up(Place) : DefaultGravityDirection);
+}
+
+void UKraterMovement::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComponentTickFunction* Function)
+{
+	if (UpdatedComponent)
+	{
+		FindDown();
+	}
+	Super::TickComponent(DeltaSeconds, Kind, Function);
+}
+
+void UKraterMovement::PerformMovement(float DeltaSeconds)
+{
+	if (UpdatedComponent)
+	{
+		FindDown(); // the host's game moves a friend outside of its own tick, and a friend's game goes through old moves again
+	}
+	Super::PerformMovement(DeltaSeconds);
+}
+
 bool UKraterMovement::IsJetting() const
 {
 	return Does(EKraterDoing::Jets) && IsFalling() && !FKraterMazeShape::Holds(UpdatedComponent->GetComponentLocation());
@@ -67,11 +96,14 @@ float UKraterMovement::GetMaxSpeed() const
 void UKraterMovement::PhysFalling(float DeltaSeconds, int32 Iterations)
 {
 	constexpr double Easing = 2; // it slows down over the last metres, and hangs there
-	const double Room = GetDefault<UKraterTuning>()->JetCeiling * 100 - UpdatedComponent->GetComponentLocation().Z;
+	const FVector Place = UpdatedComponent->GetComponentLocation();
+	const double High = FKraterMoonPlace::Holds(Place) ? FVector::Dist(Place, FKraterMoonPlace::GetMiddle()) - FKraterMoonPlace::Radius * 100 : Place.Z;
+	const double Room = GetDefault<UKraterTuning>()->JetCeiling * 100 - High, Up = GetGravitySpaceZ(Velocity);
 	const double Rise = FMath::Min(GetWorld()->GetGameStateChecked<AKraterGameState>()->Give(EKraterUpgrade::Jet) * 100, Room * Easing);
-	if (IsJetting() && Velocity.Z < Rise)
+	if (IsJetting() && Up < Rise)
 	{
-		Velocity.Z = FMath::Min(Rise, Velocity.Z + GetDefault<UKraterTuning>()->JetPush * 100 * DeltaSeconds);
+		// Weaker where less pulls, or a short tap to jump would shoot them up on the moon
+		SetGravitySpaceZ(Velocity, FMath::Min(Rise, Up + GetDefault<UKraterTuning>()->JetPush * 100 * (GravityScale * 9.8f / GetDefault<UKraterTuning>()->Gravity) * DeltaSeconds));
 	}
 	Super::PhysFalling(DeltaSeconds, Iterations);
 }

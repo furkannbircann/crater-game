@@ -1,7 +1,7 @@
 """Models what makes the crater a place: the altar for the core, the flags round the claim, the yard behind the furnace, the rocks, and an old digger
 that somebody left here long ago.
 
-blender -b --factory-startup -P make_scene.py -- <out dir> [look | bake]        MODEL=CoreAltar|BorderFlag|Yard|CraterRock|CraterSpire|CraterStone|OldDigger makes only that one
+blender -b --factory-startup -P make_scene.py -- <out dir> [look | bake]        MODEL=CoreAltar|BorderFlag|Yard|CraterRock|CraterSpire|CraterStone|MoonBoulder|OldDigger makes only that one
 
 Metres. The front looks along -Y, X is to the right of who stands before it, Z is up and the ground is at 0. KraterCore.cpp has the height of the altar's seat
 and its steps, and KraterScene.cpp where everything stands and what is solid in the yard.
@@ -275,6 +275,42 @@ def stone(name, seed, wide, tall, waist, rows=44, sides=40):
     return make
 
 
+def moon_boulder(material, rows=84, sides=104):
+    """A lump of the moon that hangs in the air: broken flat here and there, with dents of small stones that hit it. About a metre wide, its middle at 0."""
+    part = Big("MoonBoulder", material)
+    rng = np.random.default_rng(5)
+    h, a = np.linspace(-math.pi / 2, math.pi / 2, rows)[:, None], (np.arange(sides) / sides * 2 * math.pi)[None]
+    h = np.clip(h, -math.pi / 2 + 1e-3, math.pi / 2 - 1e-3)
+    way = np.stack([np.cos(h) * np.cos(a), np.cos(h) * np.sin(a), np.sin(h) * np.ones_like(a)], -1)
+    ways = lambda n: (lambda v: v / np.linalg.norm(v, axis=1, keepdims=True))(rng.normal(size=(n, 3)))
+    r = np.full((rows, sides), 0.56)
+    for face, far in zip(ways(16), rng.uniform(0.44, 0.52, 16)):  # sides where it broke off
+        c = way @ face
+        r = np.minimum(r, np.where(c > 0.25, far / np.maximum(c, 0.25), 9))
+    r += sum(np.sin(way @ f * k + p) * s for f, k, p, s in zip(ways(9), (4, 5, 6, 9, 11, 13, 19, 23, 29), rng.uniform(0, 6, 9), (0.012, 0.012, 0.010, 0.006, 0.005, 0.005, 0.003, 0.003, 0.002)))
+    hits, wides = [], []
+    for hit, wide in zip(ways(400), np.concatenate([rng.uniform(0.26, 0.36, 12), rng.uniform(0.09, 0.20, 388)])):  # none cuts into another
+        if all(math.acos(np.clip(hit @ h, -1, 1)) > 1.12 * (wide + w) for h, w in zip(hits, wides)):
+            hits.append(hit)
+            wides.append(wide)
+    for hit, wide in zip(hits, wides):  # a bowl with a raised rim
+        d = np.arccos(np.clip(way @ hit, -1, 1)) / wide
+        r += wide * 0.34 * np.where(d < 1, 1.25 * d ** 3 - 1, 0.25 * np.exp(-(d - 1) * 9))
+    part.grid(way * r[..., None] * (1.12, 0.92, 0.88), ring=True)
+    return part.build()
+
+
+def moon_paint():
+    """Pale rock without a colour of its own: the game gives each stone the one of its layer."""
+    p = Paint("MoonRock")
+    big, fine, grit = p.noise(9, detail=8, rough=0.65), p.noise(48, detail=8, rough=0.7), p.noise(210, detail=4)
+    colour = p.mix(p.band(big, 0.36, 0.66), (0.24, 0.24, 0.24), (0.50, 0.50, 0.50))
+    colour = p.mix(p.math("MULTIPLY", p.band(fine, 0.52, 0.72), 0.55), colour, (0.13, 0.13, 0.13))
+    colour = p.mix(p.band(p.corner(0.006), 0.02, 0.16), colour, (0.74, 0.74, 0.74))
+    p.end(colour, p.mix(fine, 0.86, 0.98), 0.0, p.math("ADD", p.math("MULTIPLY", fine, 1.6), p.math("MULTIPLY", grit, 0.5)), 0.0030)
+    return p
+
+
 def rock_paint():
     """The bands of the crater's walls, blown full of sand on top."""
     p = Paint("Rock")
@@ -354,7 +390,7 @@ def digger_dark(material):
 # ---------------------------------------------------------------- all of them
 PAINTS = COATS | {
     "gold": lambda: metal("Gold", (0.83, 0.47, 0.13), (0.20, 0.36), soil=0.05), "copper": lambda: metal("Copper", (0.62, 0.27, 0.13), (0.24, 0.42), soil=0.15),
-    "wood": lambda: timber("Wood", False), "rock": rock_paint,
+    "wood": lambda: timber("Wood", False), "rock": rock_paint, "moon": moon_paint,
     "slag": lambda: metal("Slag", (0.075, 0.060, 0.058), (0.50, 0.85), True, soil=0.35), "rust": lambda: metal("Rust", (0.190, 0.072, 0.030), (0.62, 0.90), True, soil=0.55),
     "worn": lambda: painted("Worn coat", (0.55, 0.170, 0.035), gloss=0.62, soil=0.55, chipped=3)}
 WARM, LAMP, CLOTH = (1.0, 0.66, 0.26), (1.0, 0.80, 0.52), (1.0, 0.30, 0.03)
@@ -368,6 +404,7 @@ MODELS = {
     "CraterRock": (((stone("Rock", 3, 1.7, 1.9, (1.0, 0.98, 0.92, 0.90, 0.74, 0.60)), "rock"),), (), 1 / 6, 1024, (("rock_front", (2.0, -6.0, 1.6), (0, 0, 0.6), 38),), (2, -4, 4)),
     "CraterSpire": (((stone("Rock", 11, 2.7, 6.6, (1.0, 0.90, 0.84, 0.66, 0.62, 0.64, 0.45, 0.43, 0.30, 0.18)), "rock"),), (), 1 / 12, 1024, (("spire_front", (3.0, -12.0, 3.0), (0, 0, 2.6), 38),), (3, -6, 7)),
     "CraterStone": (((stone("Rock", 23, 1.0, 1.3, (0.80, 0.98, 1.0, 0.92, 0.70, 0.42), 9, 12), "rock"),), (), 1 / 4, 512, (("stone_front", (1.2, -3.6, 1.2), (0, 0, 0.4), 38),), (1.5, -3, 3)),
+    "MoonBoulder": (((moon_boulder, "moon"),), (), 1 / 4, 1024, (("moonboulder_front", (0.6, -2.4, 0.9), (0, 0, 0.1), 32), ("moonboulder_back", (-1.6, 1.8, 0.9), (0, 0, 0.1), 32)), (1.5, -3, 3)),
     "OldDigger": (((digger_rust, "rust"), (digger_orange, "worn"), (digger_dark, "dark")), (), 1 / 16, 2048,
         (("digger_front", (4.0, -19.0, 4.0), (3.4, 0, 2.0), 34), ("digger_near", (-7.0, -9.0, 2.0), (1.0, 0, 2.6), 34)), (3, -8, 9)),
 }

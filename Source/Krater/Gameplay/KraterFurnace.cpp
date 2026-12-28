@@ -89,8 +89,10 @@ void AKraterFurnace::BeginPlay()
 		Paint->SetScalarParameterValue(TEXT("Seed"), 1.3f + Fires.Num() * 4.1f);
 		Fires.Add(Paint);
 	}
-	Trail->Spray.Path = [Chimney = GetActorTransform().TransformPosition(Chimneys[0]), Moon = AKraterMoon::GetMiddle()](FKraterSpray::FPuff& Puff)
+	Trail->Spray.Path = [Chimney = GetActorTransform().TransformPosition(Chimneys[0]), World = GetWorld()](FKraterSpray::FPuff& Puff)
 	{
+		const AKraterGameState& Crew = *World->GetGameStateChecked<AKraterGameState>();
+		const FVector Moon = AKraterMoon::GetMiddle(Crew.Ring.GetSink(Crew.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()));
 		const FVector Place = FKraterRise::PlaceAt(Chimney, Moon, FMath::Min(1.f, Puff.Age / Puff.Life));
 		Puff.Size = Puff.Grown = 80 + 0.024 * FVector::Dist(Place, Chimney); // far away it would be too small to be seen
 		Puff.Place = Place + FRotator(360 * Puff.Seed, 977 * Puff.Seed, 0).Vector() * Puff.Size * 0.3;

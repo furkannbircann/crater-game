@@ -11,6 +11,7 @@
 #include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterCore.h"
+#include "KraterMoonGate.h"
 #include "KraterMaze.h"
 #include "KraterHoist.h"
 #include "KraterLaser.h"
@@ -233,6 +234,13 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 		return Line(Work.Place.Z < -1 ? FString::Printf(TEXT("Çekirdek %.0f m derinde yatıyor: kampa taşı"), -Work.Place.Z) : FString(TEXT("Çekirdek yerde yatıyor: fırının solundaki ayağa koy")));
 	case FKraterCoreWork::Waits:
 		return Line(Crew.Maze.IsSealBroken() ? TEXT("Mühür kırıldı: çekirdeği al") : TEXT("Çekirdek mühürlü: yanına git ve labirente gir"));
+	case FKraterCoreWork::Stands:
+		if (Crew.Ring.State == FKraterMoonGateWork::Away && Digger.GetMoonGate() && Digger.GetMoonGate()->IsBlocked())
+		{
+			return Line(TEXT("Ay inecek yer arıyor: sunağın yanındaki makineyi sök"));
+		}
+		return Crew.Ring.State != FKraterMoonGateWork::Risen ? TOptional<FKraterKeyLine>()
+			: Crew.Ring.IsDull(Crew.GetServerWorldTimeSeconds(), Tune) ? Line(TEXT("Sunağın yanında sönük bir halka var: ona ışık ver")) : Line(TEXT("Ay alçalıyor: sunağın yanına bak"));
 	case FKraterCoreWork::Hidden:
 		if (FKraterUpgrades::Breaks(Crew.Upgrades.Level[EKraterUpgrade::Tool], Tune) >= EKraterLayer::VoidGlass && Digger.GetLayer() == EKraterLayer::VoidGlass)
 		{
@@ -487,6 +495,10 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	if (Digger.GetCoreInSight())
 	{
 		return { { TEXT("E"), Crew.Core.CanTake(Crew.Maze.IsSealBroken()) ? TEXT("Çekirdeği al") : TEXT("Yıldız labirentine gir") } };
+	}
+	if (Digger.GetRingInReach())
+	{
+		return { { TEXT("E"), TEXT("Minik dünyanın ışığını halkaya akıt") } };
 	}
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	if (Builder.IsBuilding())

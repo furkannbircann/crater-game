@@ -24,6 +24,7 @@ class AKraterHoist;
 class AKraterLaser;
 class AKraterMachine;
 class AKraterMaze;
+class AKraterMoonGate;
 class AKraterMole;
 class AKraterNest;
 class AKraterRig;
@@ -165,6 +166,12 @@ public:
 	/** The switch in a cell of a ring of the star labyrinth. */
 	UFUNCTION(Server, Reliable)
 	void ServerPress(int32 Ring, int32 Cell);
+	/** Lets the light of the small world into the ring to the moon. */
+	UFUNCTION(Server, Reliable)
+	void ServerLight();
+	/** This player has just gone into the star labyrinth or to the moon, or out of it. */
+	UFUNCTION(Client, Reliable)
+	void ClientDazzle(FLinearColor Colour = FLinearColor(0.10f, 0.75f, 0.62f));
 	/** Takes this player into the star labyrinth, from wherever they are. Only for the host's game: a player asks for it at the core. */
 	void EnterMaze();
 	/** That the core be picked up, or put on its stand or down here. */
@@ -187,6 +194,10 @@ public:
 	FVector GetFeet() const;
 	/** Whether this player is in the star labyrinth: nothing burns there, and nothing can be dug or built. */
 	bool IsInMaze() const;
+	bool IsOnMoon() const;
+	/** Turns with the controller, and stands up straight on the moon too. */
+	virtual void FaceRotation(FRotator View, float DeltaSeconds) override;
+	virtual void PreReplication(IRepChangedPropertyTracker& Changed) override;
 	const AKraterMaze* GetMaze() const { return Maze; }
 	/** The switch that the E key would press, by its cell. */
 	TOptional<FKraterMazeShape::FSpot> GetSwitchInReach() const;
@@ -251,7 +262,12 @@ public:
 	AKraterCatcher* GetCatcherInReach() const;
 	AKraterLaser* GetLaserInReach() const;
 	/** Dazzles the player for a moment, as somebody who comes out of a gate. */
-	void Dazzle();
+	void Dazzle(const FLinearColor& Colour = FLinearColor(0.10f, 0.75f, 0.62f));
+	/** The ring to the moon, when it is near and waits for light. */
+	AKraterMoonGate* GetRingInReach() const;
+	const AKraterMoonGate* GetMoonGate() const { return MoonGate; }
+	/** Fills the tank and the battery. Only for the host's game. */
+	void FillUp();
 	/** At the end of every fade of the picture the engine sets the volume to full, unless somebody listens for it: this does, and keeps what the player has set. */
 	UFUNCTION()
 	void KeepVolume(bool bFadeOut, float Seconds) { SetVolume(Options.Volume, bMuted); }
@@ -319,9 +335,6 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 private:
-	/** This player has just gone into the star labyrinth, or out of it. */
-	UFUNCTION(Client, Reliable)
-	void ClientDazzle();
 	/** Lets everybody hear an EKraterSound where these hands are. */
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlay(uint8 Sound, float Loudness, float Pitch);
@@ -421,6 +434,8 @@ private:
 	TObjectPtr<AKraterMaze> Maze;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterCore> Core;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterMoonGate> MoonGate;
 	/** By their EKraterStation. */
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterStation> Stations[EKraterStation::Count];

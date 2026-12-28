@@ -292,7 +292,8 @@ bool FKraterNestSiteTest::RunTest(const FString& Parameters)
 	const FKraterPlan Plan = Site.PlaceNest(FVector(5, 34, 0), FVector(5, 26, 1));
 	TestTrue(TEXT("north of the pit"), !Plan.Problem && Plan.Stand.Foot.Equals(FVector(5, 34, 0)));
 	TestEqual(TEXT("it looks at the pit"), FMath::RoundToInt32(FRotator::NormalizeAxis(Plan.Stand.Face)), -90);
-	TestTrue(TEXT("on the other sides too"), Problem(34, 0).IsEmpty() && Problem(-34, 8).IsEmpty() && Problem(-19, -33).IsEmpty());
+	TestTrue(TEXT("on the other sides too"), Problem(34, 0).IsEmpty() && Problem(-34, 8).IsEmpty() && Problem(-34, -15).IsEmpty());
+	TestTrue(TEXT("but not where the ring to the moon comes up"), Problem(-19, -33).Contains(TEXT("Kampa çok yakın")));
 	TestTrue(TEXT("not in the pit"), Problem(5, 5).Contains(TEXT("bandın arkasına")));
 	TestTrue(TEXT("nor over the belts"), Problem(5, 28).Contains(TEXT("bandın arkasına")));
 	TestTrue(TEXT("nor on the crater's wall"), Problem(5, 45).Contains(TEXT("çukura yaklaş")));

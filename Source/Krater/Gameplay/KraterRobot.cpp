@@ -88,6 +88,19 @@ void UKraterRobot::AddFlames()
 	}
 }
 
+void UKraterRobot::RollOut()
+{
+	const FVector Here = GetComponentLocation(), Up = (Here - *Middle).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	Rolled = FQuat::FindBetweenNormals(bRolled ? Rolled.GetUpVector() : FVector::UpVector, Up) * (bRolled ? Rolled : FQuat::Identity);
+	const FVector Gone = Rolled.UnrotateVector(bRolled ? Here - WasAt : FVector::ZeroVector);
+	OnFlat = FVector(OnFlat.X + Gone.X, OnFlat.Y + Gone.Y, FVector::Dist(Here, *Middle));
+	WasAt = Here;
+	bRolled = true;
+	Motion.Place = OnFlat;
+	Motion.Yaw = (Rolled.Inverse() * GetComponentQuat()).Rotator().Yaw;
+	Motion.Velocity = Rolled.UnrotateVector(Motion.Velocity);
+}
+
 void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComponentTickFunction* Function)
 {
 	Super::TickComponent(DeltaSeconds, Kind, Function);
@@ -102,7 +115,16 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 	}
 	Motion.Place = bInside ? GetRelativeLocation() / GetRelativeScale3D().Z : GetComponentLocation();
 	Motion.Yaw = bInside ? GetRelativeRotation().Yaw : GetComponentRotation().Yaw;
-	Gait.Step(Motion, Rest, Height, DeltaSeconds);
+	bRolled = bRolled && Middle;
+	if (Middle)
+	{
+		RollOut();
+		Gait.Step(Motion, Rest, [this](const FVector& At) { return Height(*Middle + (WasAt + Rolled.RotateVector(FVector(At.X - OnFlat.X, At.Y - OnFlat.Y, 0)) - *Middle).GetSafeNormal() * At.Z); }, DeltaSeconds);
+	}
+	else
+	{
+		Gait.Step(Motion, Rest, Height, DeltaSeconds);
+	}
 	const FTransform Hangs = Gait.GetHolder(Motion);
 	Holder->SetRelativeTransform(Hangs);
 	for (int32 N = 0; N < 2; N++)

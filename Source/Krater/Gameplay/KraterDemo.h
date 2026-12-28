@@ -98,7 +98,9 @@ private:
 	void PlayHaul();
 	void PlaySky();
 	void PlayMoon();
+	void PlayMoonGate();
 	void PlayMaze();
+	void PlayBall();
 	void PlayCore();
 	void PlayFriends();
 	void PlayMenu();

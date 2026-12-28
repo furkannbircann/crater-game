@@ -39,13 +39,19 @@ public:
 	/** Not in the star labyrinth: nobody flies over its walls. */
 	bool IsJetting() const;
 
+	virtual void TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComponentTickFunction* Function) override;
 	virtual float GetMaxSpeed() const override;
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
 	virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
 
 protected:
+	virtual void PerformMovement(float DeltaSeconds) override;
 	virtual void PhysFalling(float DeltaSeconds, int32 Iterations) override;
 	virtual bool ClientUpdatePositionAfterServerUpdate() override;
 	virtual bool ServerExceedsAllowablePositionError(float TimeStamp, float DeltaSeconds, const FVector& Accel, const FVector& Place, const FVector& RelativePlace, FMovementBaseInterfaceData* Base, FName Bone, uint8 Mode) override;
 	using UCharacterMovementComponent::ServerExceedsAllowablePositionError;
+
+private:
+	/** Lets the ground that the player is near pull: down in the crater, and to the middle of the moon there. Every game finds it from the place alone, so none has to be told. */
+	void FindDown();
 };

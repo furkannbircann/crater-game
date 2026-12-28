@@ -590,3 +590,73 @@ float3 d = normalize(P), light = 0;
 return float4(light * Bright * Show, 1);
 """
 material("M_Aurora", unreal.BlendMode.BLEND_ADDITIVE, AURORA, {}, {"Long": 0.0, "Show": 1.0, "Bright": 1.0}, True, two_sided=True, use_translucency_vertex_fog=False)
+
+# The six stones of the ring that leads to the moon: one grey rock in the colour of a layer.
+material("M_MoonBoulder", unreal.BlendMode.BLEND_OPAQUE, "float k = saturate(dot(Skin.rgb, float3(0.6, 0.6, 0.6))); return float4(Colour.rgb * (0.10 + 1.5 * k), 1);", {"Colour": (0.5, 0.5, 0.5, 1)}, {"Long": 0.0}, lit=True,
+    skin=("/Game/Krater/Machines/T_MoonBoulder_Color", "/Game/Krater/Machines/T_MoonBoulder_Normal"))
+# What is in that ring, on a flat round disc. Fill lets golden light in from the rim to the middle, Show draws it away again from what lies behind: the ground of the moon under stars, or with Home the crater at night.
+# It is drawn as if it lay far behind the disc, so it moves as one walks past.
+material("M_MoonGate", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE.replace("} Noise;", """	// How high the ground of the moon lies: dents with a rim, in two sizes
+	float Land(float2 p)
+	{
+		float land = Cloud(p * 3) * 0.05 + Cloud(p * 11 + 4) * 0.02;
+		for (int k = 0; k < 2; k++)
+		{
+			float2 g = p * (k ? 3.1 : 1.2) + k * 7.3, c = floor(g);
+			for (int n = 0; n < 9; n++)
+			{
+				float2 o = c + float2(n % 3 - 1, n / 3 - 1);
+				if (Any(o + 31 * k) > 0.5) { continue; }
+				float wide = lerp(0.22, 0.50, Any(o + 5)), d = length(g - o - 0.3 - 0.4 * float2(Any(o + 11), Any(o + 23))) / wide;
+				land += (k ? 0.05 : 0.12) * wide * (d < 1 ? 1.5 * d * d - 1 : 0.5 * exp(-(d - 1) * 5));
+			}
+		}
+		return land;
+	}
+} Noise;""") + """
+float2 q = P.xy * 0.02;
+float r = length(q), a = atan2(q.y, q.x);
+// The light: strands that run round the ring and wind inwards
+float n = Noise.Cloud(float2(cos(a), sin(a)) * 1.6 + float2(T * 0.25, r * 2)), m = Noise.Cloud(float2(cos(a + r * 3 - T * 1.7), sin(a + r * 3 - T * 1.7)) * (2 + r * 9));
+float strands = pow(0.5 + 0.5 * sin(a * 2 + r * 26 - T * 5.5 + n * 7), 3) * 0.6 + pow(m, 2.2) * 2.2;
+float front = 1.02 - Fill * 1.10 + (n - 0.5) * 0.22 * (1 - Fill) + 0.10 * (1 - Fill) * sin(a - T * 2.4); // how far in it has come
+float gold = smoothstep(front - 0.02, front + 0.10, r);
+float edge = exp(-pow((r - front) / 0.05, 2)) * step(0.001, Fill) * (1 - Show);
+float gone = Show * 1.35 - 0.12 * (n - 0.5); // the picture opens from the middle outwards, and leaves a rim of light
+float seen = 1 - smoothstep(min(gone, 0.90) - 0.16, min(gone, 0.90) + 0.02, r + 0.05 * (m - 0.5));
+seen *= saturate(Show * 8);
+float3 light = Colour.rgb * (0.25 + 1.6 * strands) + float3(1, 0.86, 0.55) * (pow(strands, 3) * 0.5 + edge * 1.5);
+// What lies behind it
+float3 d = -V, side = normalize(cross(A, float3(0, 0, 1)));
+float into = max(abs(dot(d, A)), 0.2);
+float turn = sign(dot(d, A)); // seen from behind, right is left
+float2 s = float2(-q.x * turn, -q.y) + float2(-dot(d, side) * turn, d.z) / into * 0.55;
+float3 view = 0;
+float hill = Home > 0.5 ? -0.20 + 0.16 * Noise.Soft(float2(s.x * 1.3 + 4, 1)) + 0.03 * Noise.Soft(float2(s.x * 7, 3)) : -0.34 - 0.10 * s.x * s.x + 0.035 * Noise.Soft(float2(s.x * 5 + 2, 1));
+if (s.y > hill)
+{
+	float2 g = s * 16, c = floor(g);
+	float luck = Noise.Any(c), spark = smoothstep(0.10, 0.0, length(g - c - 0.25 - 0.5 * float2(Noise.Any(c + 3), Noise.Any(c + 9)))) * step(0.72, luck);
+	view = spark * (0.6 + 0.4 * sin(T * 2 + luck * 60)) * lerp(float3(0.7, 0.8, 1), float3(1, 0.85, 0.7), Noise.Any(c + 17));
+	view += Home > 0.5 ? float3(0.012, 0.014, 0.045) * (1.4 - s.y) : float3(0.004, 0.004, 0.010);
+	float2 e = (s - (Home > 0.5 ? float2(-0.35, 0.42) : float2(0.36, 0.44))) / (Home > 0.5 ? 0.20 : 0.26); // the other world in its sky
+	float o = length(e);
+	if (o < 1)
+	{
+		float up = sqrt(1 - o * o), lit = saturate(dot(float3(e, up), float3(-0.62, 0.45, 0.64)));
+		float3 rock = Home > 0.5 ? lerp(float3(0.34, 0.33, 0.36), float3(0.55, 0.30, 0.42), smoothstep(0.35, 0.65, Noise.Cloud(float2(e.x, e.y * 4) + 3))) : lerp(float3(0.52, 0.17, 0.06), float3(0.75, 0.40, 0.18), Noise.Cloud(float2(e.x * 1.5 + T * 0.01, e.y * 5) + 8));
+		view = rock * (lit * 1.5 + 0.02) * smoothstep(1, 0.93, o);
+	}
+}
+else
+{
+	float far = 0.30 / (hill - s.y + 0.16); // how far away this bit of ground is
+	float2 w = float2(s.x * far, far) * 2.4 + float2(T * 0.015, 0);
+	float here = Noise.Land(w), slope = (Noise.Land(w + float2(0.03, 0.02)) - here) / 0.036;
+	float3 rock = Home > 0.5 ? lerp(float3(0.30, 0.075, 0.03), float3(0.50, 0.17, 0.06), Noise.Cloud(w * 2)) : lerp(float3(0.36, 0.35, 0.38), float3(0.60, 0.58, 0.60), Noise.Cloud(w * 2));
+	view = rock * saturate(0.55 + slope * 1.5) * (Home > 0.5 ? 0.35 : 0.75);
+}
+float3 all = lerp(light * gold * Bright, view + Colour.rgb * (pow(strands, 2) * 0.10 * smoothstep(0.35, 0.9, r) + 0.02), seen);
+float torn = smoothstep(1.0, 0.95, r + 0.05 * m); // ends inside the stones, not in a cut line
+return float4(all * torn, saturate(max(gold * 0.75, seen)) * torn);
+""", {"Colour": (1.0, 0.42, 0.07, 1)}, {"Long": 0.0, "Fill": 0.0, "Show": 0.0, "Bright": 2.0, "Home": 0.0}, True, use_translucency_vertex_fog=False)

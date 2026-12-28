@@ -635,6 +635,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float Gravity = 14.f;
 
+	/** The same two on the moon. Its pull is a sixth of the crater's, as the real moon's is of ours; at the crater's jump one would be up there for almost five seconds. */
+	UPROPERTY(Config, EditAnywhere, Category = "Player")
+	float MoonJump = 3.2f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Player")
+	float MoonGravity = 2.3f;
+
 	/** Tallest ledge walked over without a jump. */
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
 	float StepUp = 0.8f;
@@ -791,6 +798,27 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Moon")
 	float MoonHeading = -55;
+
+	/** The way to the moon. When the ring comes up, the moon comes down to this height and grows by this much, so that it leans behind the crater's wall. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 5, ClampMax = 85))
+	float MoonLow = 14.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1, ClampMax = 3))
+	float MoonGrows = 1.7f;
+
+	/** Seconds: of night that go by after the seed has lit the moon, until the ring has come up, and until the light has filled it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 0))
+	float RingWaits = 12;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float RingRises = 15;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 1))
+	float RingFills = 4;
+
+	/** Metres from the ring in which one can let the light in. */
+	UPROPERTY(Config, EditAnywhere, Category = "Moon", meta = (ClampMin = 2, ClampMax = 10))
+	float RingReach = 5;
 
 	/** For trying the game out: type hile while playing. Money that one press gives. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))

@@ -62,6 +62,8 @@ public:
 	virtual bool CanRestartPlayer() override;
 	/** A friend goes, or their line broke: the keeper remembers what they had. */
 	virtual void PawnLeavingGame() override;
+	/** Carries the look along round the moon, where up is another way at every place. */
+	virtual void UpdateRotation(float DeltaSeconds) override;
 	const UKraterWire& GetWire() const { return *Wire; }
 
 	/** Who a friend is, in the host's game: it knows them again by this. Empty for the player whose game it is. */
@@ -70,4 +72,6 @@ public:
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterWire> Wire;
+	/** Which way was up a moment ago on the moon. */
+	TOptional<FVector> WasUp;
 };

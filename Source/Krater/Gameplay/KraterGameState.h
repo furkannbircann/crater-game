@@ -7,6 +7,7 @@
 #include "KraterDay.h"
 #include "KraterGateWork.h"
 #include "KraterMazeWork.h"
+#include "KraterMoonGateWork.h"
 #include "KraterMoonWork.h"
 #include "KraterGear.h"
 #include "KraterStock.h"
@@ -150,6 +151,9 @@ public:
 	/** All the ground that was sold, as the moon that stands in the sky. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterMoonWork Moon;
+	/** The ring that leads up to it. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterMoonGateWork Ring;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

@@ -3,6 +3,7 @@
 #include "KraterGateWork.h"
 #include "KraterHoistWork.h"
 #include "KraterLaserWork.h"
+#include "KraterMoonGateWork.h"
 #include "KraterNestWork.h"
 #include "KraterShakerWork.h"
 #include "KraterTuning.h"
@@ -256,7 +257,7 @@ FKraterPlan FKraterSite::PlaceBehind(const FVector& Aim, const FVector& Player, 
 	const FVector2D Out = FMath::Abs(At.X) > FMath::Abs(At.Y) ? FVector2D(At.X, 0) : FVector2D(0, At.Y);
 	Plan.Stand.Face = FMath::RadiansToDegrees(FMath::Atan2(-Out.Y, -Out.X));
 	Plan.Problem = At.GetAbsMax() < Behind ? TEXT("Çukurun dışına, bandın arkasına kurulur")
-		: Camp.IsInside(At) ? TEXT("Kampa çok yakın: çukurun başka yanına kur")
+		: Camp.IsInside(At) || FVector2D::Distance(At, FKraterMoonGateWork::Foot) < Half + 2.8 ? TEXT("Kampa çok yakın: çukurun başka yanına kur")
 		: At.Size() + Half > Flat ? TEXT("Zemin burada çok eğik: çukura yaklaş")
 		: AnyNear(Nests, Plan.Stand.Foot, Half + NestHalf + 0.4) ? TEXT("Dron yuvasına çok yakın")
 		: AnyNear(Catchers, Plan.Stand.Foot, Half + CatcherHalf + 0.4) ? TEXT("Asteroit yakalayıcıya çok yakın")

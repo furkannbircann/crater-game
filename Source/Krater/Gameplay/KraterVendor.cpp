@@ -26,7 +26,7 @@ namespace
 {
 	// Where make_seller.py put things, in centimetres: the clerk on the floor; the window with the shelves, how far its rows are apart, a board, the box a grille winds into, and the back
 	const FVector ClerkPlace(-165, 20, 31);
-	constexpr double WindowLeft = -17, WindowWide = 270, Sill = 70, RowHigh = 65, Board = 2, Box = 9, GrilleOut = 106, Back = 15;
+	constexpr double WindowLeft = -17, WindowWide = 270, Sill = 70, RowHigh = 65, Board = 2, Box = 9, GrilleOut = 106, BackAt = 15;
 	constexpr double Clear = RowHigh - Board - Box;
 	constexpr int32 Pieces = 7;
 	/** Seconds a grille takes, as long as its sound runs before the stop. */
@@ -290,7 +290,7 @@ FBox AKraterVendor::GetShown(int32 Machine, FBox& OutRoom) const
 {
 	const FVector Edge = FrontOf(Machine);
 	const double Half = WideOf(Machine) / 2 - 3;
-	OutRoom = FBox(FVector(Edge.X - Half, Back + 2, Edge.Z), FVector(Edge.X + Half, Edge.Y - 13, Edge.Z + Clear - 3));
+	OutRoom = FBox(FVector(Edge.X - Half, BackAt + 2, Edge.Z), FVector(Edge.X + Half, Edge.Y - 13, Edge.Z + Clear - 3));
 	return SpaceOf(Bays[Machine].Parts, GetActorTransform());
 }
 

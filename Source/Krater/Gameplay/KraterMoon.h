@@ -22,14 +22,14 @@ public:
 	AKraterMoon();
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Where its middle is in the world. */
-	static FVector GetMiddle();
+	/** Where its middle is in the world. It comes down once the ring that leads to it comes up: by this share of the way. */
+	static FVector GetMiddle(float Sunk = 0);
 	/** How wide it is in the sky now, in degrees. */
 	float GetWidth() const { return Width; }
 	/** How bright the light in it is, from 0 to 1. It burns from when the seed has come out of the core. */
 	float GetHeart() const { return Heart; }
 	/** The way to the sun as the moon's face sees it: to the right, up, and towards the crater. */
-	static FVector ToFace(const FVector& Way);
+	static FVector ToFace(const FVector& Way, float Sunk = 0);
 
 protected:
 	virtual void BeginPlay() override;
@@ -50,6 +50,8 @@ private:
 	double Painted = -1;
 	float Wait = 0;
 	float Width = 0;
+	/** How far down it was drawn last: below zero, nowhere yet. */
+	float Sunk = -1;
 	float Heart = 0;
 	/** The first moon that is seen has its size at once. */
 	bool bKnown = false;

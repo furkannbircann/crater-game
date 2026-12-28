@@ -11,6 +11,7 @@
 #include "KraterKeeper.h"
 #include "KraterLaser.h"
 #include "KraterMole.h"
+#include "KraterMoonPlace.h"
 #include "KraterNest.h"
 #include "KraterShaker.h"
 #include "KraterTuning.h"
@@ -29,6 +30,24 @@ AKraterPitController::AKraterPitController()
 bool AKraterPitController::CanRestartPlayer()
 {
 	return Super::CanRestartPlayer() && Wire->IsReady();
+}
+
+void AKraterPitController::UpdateRotation(float DeltaSeconds)
+{
+	APawn* Body = GetPawn();
+	if (!Body || !FKraterMoonPlace::Holds(Body->GetActorLocation()))
+	{
+		WasUp.Reset();
+		Super::UpdateRotation(DeltaSeconds);
+		return;
+	}
+	const FVector Up = FKraterMoonPlace::Up(Body->GetActorLocation());
+	const FQuat Stand = FKraterMoonPlace::Stand(Body->GetActorLocation()), Carried = WasUp ? FQuat::FindBetweenNormals(*WasUp, Up) : FQuat::Identity;
+	FRotator Look = (Stand.Inverse() * Carried * GetControlRotation().Quaternion()).Rotator();
+	Look.Roll = 0;
+	WasUp = Up;
+	SetControlRotation((Stand * Look.Quaternion()).Rotator());
+	Body->FaceRotation(GetControlRotation(), DeltaSeconds);
 }
 
 void AKraterPitController::PawnLeavingGame()

@@ -39,6 +39,8 @@ public:
 	FTransform Handles[2];
 	/** Whether it moves within what it hangs on, at whatever size it has there, and not in the world. Its velocity and the heights are then for a robot of full size. */
 	bool bInside = false;
+	/** The middle of the round world that it walks on, if it does. The rules of its gait stay those of flat ground: what it walks over is rolled out before it. */
+	TOptional<FVector> Middle;
 	/** How hard the jetpack burns, from 0 to 1. */
 	float Jet = 0;
 	/** How bright its lamp is, from 0 to 1. */
@@ -52,8 +54,14 @@ public:
 
 private:
 	void AddFlames();
+	/** Where it is on the rolled out ground, once it has moved round the middle. */
+	void RollOut();
 
 	FKraterGait Gait;
+	/** How the rolled out ground lies in the world where it stands, its place on that, and the one in the world it was at a moment ago. */
+	FQuat Rolled = FQuat::Identity;
+	FVector OnFlat = FVector::ZeroVector, WasAt = FVector::ZeroVector;
+	bool bRolled = false;
 	FKraterBones Rest;
 	/** The model's own numbers for its bones, and the bones that they hang on. */
 	int32 Index[EKraterBone::Count] = {}, Above[EKraterBone::Count] = {};

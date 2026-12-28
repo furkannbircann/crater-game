@@ -15,6 +15,8 @@
 #include "KraterHUD.h"
 #include "KraterLaser.h"
 #include "KraterMaze.h"
+#include "KraterMoonGate.h"
+#include "KraterMoonPlace.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterMovement.h"
@@ -96,6 +98,7 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 	Robot->SetupAttachment(GetMesh());
 	Robot->AddTickPrerequisiteActor(this);
 	Robot->AddTickPrerequisiteComponent(GetCharacterMovement());
+	GetReplicatedMovement_Mutable().RotationQuantizationLevel = ERotatorQuantization::ShortComponents; // in steps of a whole degree a friend would shake where up is not the world's
 	bAlwaysRelevant = true; // the star labyrinth is far beside the pit, and the friends in both still belong together
 	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn; // a friend whose place is taken would wait for a body forever
 }
@@ -117,6 +120,7 @@ void AKraterDigger::BeginPlay()
 	GearShop = Cast<AKraterGearShop>(UGameplayStatics::GetActorOfClass(this, AKraterGearShop::StaticClass()));
 	Maze = Cast<AKraterMaze>(UGameplayStatics::GetActorOfClass(this, AKraterMaze::StaticClass()));
 	Core = Cast<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()));
+	MoonGate = Cast<AKraterMoonGate>(UGameplayStatics::GetActorOfClass(this, AKraterMoonGate::StaticClass()));
 	for (TActorIterator<AKraterStation> It(GetWorld()); It; ++It)
 	{
 		Stations[It->GetKind()] = *It;
@@ -322,7 +326,7 @@ const TCHAR* AKraterDigger::GetCampProblem(const FVector& Place) const
 	for (const double Out : { 0.0, FKraterGateWork::Before * 100 })
 	{
 		const FVector At = Foot.TransformPosition(FVector(0, Out, 90));
-		if ((Bench && Bench->IsInReach(At)) || (Vendor && Vendor->IsInReach(At)) || (GearShop && GearShop->IsInReach(At)) || (Core && Core->IsStandInReach(At)))
+		if ((Bench && Bench->IsInReach(At)) || (Vendor && Vendor->IsInReach(At)) || (GearShop && GearShop->IsInReach(At)) || (Core && Core->IsStandInReach(At)) || FVector::Dist2D(At, AKraterMoonGate::GetFoot(AKraterMoonGate::InCamp).GetLocation()) < 380)
 		{
 			return TEXT("Dükkânların ve sunağın önünü kapatma");
 		}
@@ -488,10 +492,36 @@ void AKraterDigger::OnLook(const FInputActionValue& Value)
 	if (AController* Player = GetController())
 	{
 		const FVector2D Turn = Value.Get<FVector2D>() * Options.Look;
-		FRotator View = Player->GetControlRotation();
+		const FQuat Stand = IsOnMoon() ? FKraterMoonPlace::Stand(GetActorLocation()) : FQuat::Identity;
+		FRotator View = IsOnMoon() ? (Stand.Inverse() * Player->GetControlRotation().Quaternion()).Rotator() : Player->GetControlRotation();
 		View.Yaw += Turn.X;
 		View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch) + Turn.Y, -89.0, 89.0);
-		Player->SetControlRotation(View);
+		Player->SetControlRotation(IsOnMoon() ? (Stand * View.Quaternion()).Rotator() : View);
+	}
+}
+
+bool AKraterDigger::IsOnMoon() const
+{
+	return FKraterMoonPlace::Holds(GetActorLocation());
+}
+
+void AKraterDigger::FaceRotation(FRotator View, float DeltaSeconds)
+{
+	if (!IsOnMoon())
+	{
+		Super::FaceRotation(View, DeltaSeconds);
+		return;
+	}
+	const FQuat Stand = FKraterMoonPlace::Stand(GetActorLocation());
+	SetActorRotation(Stand * FRotator(0, (Stand.Inverse() * View.Quaternion()).Rotator().Yaw, 0).Quaternion());
+}
+
+void AKraterDigger::PreReplication(IRepChangedPropertyTracker& Changed)
+{
+	Super::PreReplication(Changed);
+	if (IsOnMoon() && GetController())
+	{
+		SetRemoteViewPitch((FKraterMoonPlace::Stand(GetActorLocation()).Inverse() * GetControlRotation().Quaternion()).Rotator().Pitch);
 	}
 }
 
@@ -534,6 +564,10 @@ void AKraterDigger::Embody()
 	}
 	Robot->Height = [this](const FVector& Place)
 	{
+		if (FKraterMoonPlace::Holds(Place))
+		{
+			return FKraterMoonPlace::Radius * 100;
+		}
 		const FVector At = Ground->ToField(Place);
 		return Ground->GetActorLocation().Z + 100 * Ground->GetField().TopAt(At.X, At.Y, At.Z + 0.6);
 	};
@@ -575,7 +609,15 @@ void AKraterDigger::Tick(float DeltaSeconds)
 		{
 			Legs.Doing = Doing;
 		}
-		Sight = FMath::RInterpTo(Sight, GetController() ? GetControlRotation() : GetBaseAimRotation(), DeltaSeconds, 18);
+		if (IsOnMoon())
+		{
+			const FQuat Look = GetController() ? GetControlRotation().Quaternion() : GetActorQuat() * FRotator(FRotator::DecompressAxisFromShort(GetRemoteViewPitch()), 0, 0).Quaternion();
+			Sight = FMath::QInterpTo(Sight.Quaternion(), Look, DeltaSeconds, 18).Rotator();
+		}
+		else
+		{
+			Sight = FMath::RInterpTo(Sight, GetController() ? GetControlRotation() : GetBaseAimRotation(), DeltaSeconds, 18);
+		}
 		Tool->SetHiddenInGame(Legs.Does(EKraterDoing::Away) || IsCarrying(), true);
 	}
 	if (HasAuthority())
@@ -602,7 +644,8 @@ void AKraterDigger::Tick(float DeltaSeconds)
 		Camera->AddAdditiveOffset(FTransform(Tool->GetNod() + FRotator(Swing * FMath::Sin(Beat * 71), Swing * 0.5f * FMath::Sin(Beat * 53), Swing * 0.7f * FMath::Sin(Beat * 61))), 0);
 		return;
 	}
-	Robot->Motion.Pitch = FRotator::NormalizeAxis(Sight.Pitch); // a controller counts from 0 to 360
+	Robot->Middle = IsOnMoon() ? FKraterMoonPlace::GetMiddle() : TOptional<FVector>();
+	Robot->Motion.Pitch = IsOnMoon() ? (GetActorQuat().Inverse() * Sight.Quaternion()).Rotator().Pitch : FRotator::NormalizeAxis(Sight.Pitch); // a controller counts from 0 to 360
 	Robot->Motion.Velocity = GetVelocity();
 	Robot->Motion.bFlies = Legs.IsFalling();
 	const bool bCarries = IsCarrying();
@@ -685,8 +728,7 @@ void AKraterDigger::Burn(float DeltaSeconds)
 	}
 	if (Crew().bCheat[EKraterCheat::Fuel])
 	{
-		Fuel = FKraterFuel();
-		Battery.Full = 1;
+		FillUp();
 		return;
 	}
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -1143,6 +1185,10 @@ void AKraterDigger::GoToRing(int32 Ring)
 
 FTransform AKraterDigger::GetSpotToKeep() const
 {
+	if (IsOnMoon()) // a save brings everybody back to the camp
+	{
+		return AKraterMoonGate::GetWayOut(AKraterMoonGate::InCamp, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	}
 	return IsInMaze() && CameFrom ? *CameFrom : FTransform(GetControlRotation(), GetActorLocation());
 }
 
@@ -1261,10 +1307,10 @@ void AKraterDigger::ServerCore_Implementation(bool bTake)
 	Settle(Problem);
 }
 
-void AKraterDigger::ClientDazzle_Implementation()
+void AKraterDigger::ClientDazzle_Implementation(FLinearColor Colour)
 {
 	Ears->Play(EKraterSound::GatePass);
-	Dazzle();
+	Dazzle(Colour);
 }
 
 void AKraterDigger::ServerPress_Implementation(int32 Ring, int32 Cell)
@@ -1328,6 +1374,11 @@ void AKraterDigger::Use()
 	if (AKraterGate* Gate = GetGateInSight())
 	{
 		ServerOpen(Gate);
+		return;
+	}
+	if (GetRingInReach())
+	{
+		ServerLight();
 		return;
 	}
 	if (AActor* Place = GetPlaceInSight())
@@ -1591,14 +1642,34 @@ AKraterGate* AKraterDigger::GetGateInSight() const
 	return nullptr;
 }
 
-void AKraterDigger::Dazzle()
+AKraterMoonGate* AKraterDigger::GetRingInReach() const
+{
+	return MoonGate && MoonGate->IsInReach(GetActorLocation()) ? MoonGate : nullptr;
+}
+
+void AKraterDigger::ServerLight_Implementation()
+{
+	if (GetRingInReach() && !Fuel.IsOut())
+	{
+		Crew().Ring.Light(Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
+		Crew().ForceNetUpdate();
+	}
+}
+
+void AKraterDigger::FillUp()
+{
+	Fuel = FKraterFuel();
+	Battery.Full = 1;
+}
+
+void AKraterDigger::Dazzle(const FLinearColor& Colour)
 {
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	if (Player && Player->PlayerCameraManager)
 	{
 		Player->PlayerCameraManager->SetGameCameraCutThisFrame(); // or the last place would shine through this one
 		Player->PlayerCameraManager->OnAudioFadeChangeEvent.AddUniqueDynamic(this, &AKraterDigger::KeepVolume);
-		Player->PlayerCameraManager->StartCameraFade(0.9f, 0, 0.4f, FLinearColor(0.10f, 0.75f, 0.62f));
+		Player->PlayerCameraManager->StartCameraFade(0.9f, 0, 0.4f, Colour);
 	}
 }
 

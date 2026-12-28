@@ -16,6 +16,8 @@
 #include "KraterCore.h"
 #include "KraterMaze.h"
 #include "KraterMoon.h"
+#include "KraterMoonGate.h"
+#include "KraterMoonPlace.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterParty.h"
@@ -317,6 +319,16 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterReturn")))
 	{
 		PlayReturn();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterBall")))
+	{
+		PlayBall();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMoonGate")))
+	{
+		PlayMoonGate();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")))
@@ -2135,6 +2147,150 @@ void AKraterDemo::PlayMoon()
 	}
 }
 
+/** The ring to the moon: how it comes up, is lit and leads there and back. With a friend, it is the friend who lights it and goes first. */
+void AKraterDemo::PlayMoonGate()
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const bool bHost = Crew.HasAuthority(), bCoop = FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")), bLights = bHost != bCoop;
+	const auto Check = [bHost](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %s: %s"), bHost ? TEXT("host") : TEXT("friend"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const FTransform Ring = AKraterMoonGate::GetFoot(AKraterMoonGate::InCamp), Upper = AKraterMoonGate::GetFoot(AKraterMoonGate::OnMoon);
+	const FVector Heart = Ring.TransformPosition(FVector(0, 0, 200)), Here = Digger->GetActorLocation(), Seat = AKraterCore::GetSeat();
+	const bool bUp = FKraterMoonPlace::Holds(Here);
+	const auto LookAt = [&](const FVector& Place) { const FRotator View = (Place - Digger->GetPawnViewLocation()).Rotation(); Look(View.Yaw, View.Pitch); };
+	const auto Far = [&] { LookAt((Heart + Seat) / 2 + FVector(80, 0, 130)); };
+	AKraterDigger* Other = nullptr;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Other = *It != Digger ? *It : Other; }
+	const auto Late = [&](float Seconds) { if (StepTime > Seconds) { Check(TEXT("in time"), false); Step = Over; } };
+	switch (Step)
+	{
+	case 0:
+		if (bCoop && !Other) { StepTime = FMath::Min(StepTime, 1.f); return; }
+		Far();
+		if (bHost && Pressed == 0 && StepTime > 3)
+		{
+			Pressed = 1;
+			FKraterLoad Sold;
+			for (int32 Layer = EKraterLayer::Dust; Layer <= EKraterLayer::VoidGlass; Layer++) { Sold.Ground[Layer] = 40000; }
+			Crew.Moon.Add(Sold, Tune);
+			Crew.Maze.Done = FKraterMaze::Rings;
+			Crew.Core.State = FKraterCoreWork::Stands;
+			Crew.DayStart = FKraterDay::Until(22.5f, Tune) - Crew.GetServerWorldTimeSeconds();
+			const FVector Eyes = (Heart + Seat) / 2;
+			Digger->PutAt(FVector(Eyes.X - 60, Eyes.Y + 900, 92), FRotator(0, -90, 0));
+			if (Other) { Other->PutAt(FVector(Eyes.X - 420, Eyes.Y + 760, 92), FRotator(0, -90, 0)); }
+		}
+		ShootAt(8, TEXT("before"));
+		if (Crew.Ring.State != FKraterMoonGateWork::Away) { Next(TEXT("it comes")); }
+		Late(90);
+		break;
+	case 1:
+		Far();
+		ShootAt(Tune.RingRises * 0.25f, TEXT("rise-1"));
+		ShootAt(Tune.RingRises * 0.45f, TEXT("rise-2"));
+		ShootAt(Tune.RingRises * 0.62f, TEXT("rise-3"));
+		ShootAt(Tune.RingRises * 0.85f, TEXT("rise-4"));
+		ShootAt(Tune.RingRises + 1.5f, TEXT("dull"));
+		if (StepTime > Tune.RingRises + 2)
+		{
+			Check(TEXT("it hangs there dull"), Crew.Ring.IsDull(Crew.GetServerWorldTimeSeconds(), Tune));
+			Next(TEXT("it is there"));
+		}
+		break;
+	case 2:
+		if (bLights)
+		{
+			LookAt(Heart);
+			if (FVector::Dist2D(Here, Heart) > 420) { Walk(Heart); }
+			ShootAt(5, TEXT("dull-near"));
+			Hold(EKeys::E, StepTime > 5.6f && StepTime < 5.8f);
+		}
+		if (Crew.Ring.State == FKraterMoonGateWork::Lit) { Hold(EKeys::E, false); Next(TEXT("lit")); }
+		Late(20);
+		break;
+	case 3:
+		if (bLights && !bCoop) { LookAt(FMath::Lerp(Heart, Seat, 0.3)); if (StepTime < 1) { Put(Ring.TransformPosition(FVector(-260, 720, 92))); } }
+		else if (!bLights) { Far(); }
+		ShootAt(Tune.RingFills * 0.25f, TEXT("light-1"));
+		ShootAt(Tune.RingFills * 0.5f, TEXT("light-2"));
+		ShootAt(Tune.RingFills * 0.8f, TEXT("light-3"));
+		ShootAt(Tune.RingFills + 0.9f, TEXT("light-4"));
+		ShootAt(Tune.RingFills + 4, TEXT("open"));
+		if (StepTime > Tune.RingFills + 4.6f)
+		{
+			Check(TEXT("it is open"), Crew.Ring.IsOpen(Crew.GetServerWorldTimeSeconds(), Tune));
+			if (bHost)
+			{
+				FKraterFuel Little;
+				Little.Full = 0.4f;
+				Digger->SetFuel(Little);
+				if (Other) { Other->SetFuel(Little); }
+			}
+			Next(TEXT("open"));
+		}
+		break;
+	case 4:
+		if (!bUp && (bLights || StepTime > 2.5f))
+		{
+			const FVector Through = Ring.TransformPosition(FVector(0, FVector::Dist2D(Here, Heart) > 260 && FMath::Abs(Ring.InverseTransformPosition(Here).X) > 40 ? 250 : -200, 0));
+			LookAt(FVector(Through.X, Through.Y, 190));
+			Walk(Through);
+			if (FVector::Dist2D(Here, Heart) < 240) { ShootAt(0.1f, TEXT("open-near")); }
+		}
+		if (bUp && StepTime > 1)
+		{
+			Next(TEXT("through"));
+		}
+		Late(20);
+		break;
+	case 5:
+	{
+		const FRotator Straight = FRotator(StepTime < 2.2f ? -12 : 0, StepTime < 2.2f ? 90 : -90, 0);
+		Digger->GetController()->SetControlRotation((FKraterMoonPlace::Stand(Here) * Straight.Quaternion()).Rotator());
+		if (StepTime > 2.4f && StepTime < 3.4f) { Digger->AddMovementInput(Digger->GetActorRightVector(), 0.6f); }
+		ShootAt(1.6f, TEXT("moon"));
+		ShootAt(4.2f, TEXT("moon-ring"));
+		if (StepTime > 5)
+		{
+			const double High = FVector::Dist(Here, FKraterMoonPlace::GetMiddle()) / 100 - FKraterMoonPlace::Radius;
+			Check(TEXT("stands on the moon"), bUp && High > 0.8 && High < 1.1);
+			Check(TEXT("the tank is full"), Digger->GetFuel().Full > 0.95f);
+			Next(TEXT("on the moon"));
+		}
+		break;
+	}
+	case 6:
+		if (bUp)
+		{
+			const FVector Local = Upper.InverseTransformPosition(Here), Through = Upper.TransformPosition(FVector(0, FMath::Abs(Local.X) > 40 ? 250 : -200, 100));
+			const FVector Up = FKraterMoonPlace::Up(Here), Way = FVector::VectorPlaneProject(Through - Here, Up).GetSafeNormal();
+			Digger->GetController()->SetControlRotation(FRotationMatrix::MakeFromXZ(Way, Up).Rotator());
+			Digger->AddMovementInput(Way);
+		}
+		else if (StepTime > 0.5f) { Next(TEXT("back")); }
+		Late(20);
+		break;
+	case 7:
+		ShootAt(1, TEXT("camp"));
+		if (StepTime > 1.2f)
+		{
+			LookAt(StepTime < 3 ? FVector(0, -2000, 150) : Heart);
+			if (StepTime < 3) { Walk(FVector(0, -2000, 0)); }
+		}
+		if (bHost && Pressed == 0 && StepTime > 3) { Pressed = 1; Crew.DayStart = FKraterDay::Until(12, Tune) - Crew.GetServerWorldTimeSeconds(); Crew.ForceNetUpdate(); }
+		ShootAt(5.5f, TEXT("day"));
+		if (StepTime > 6)
+		{
+			Check(TEXT("stands in the camp"), !bUp && FMath::Abs(Here.Z - 90) < 12 && Digger->GetActorUpVector().Z > 0.999 && FMath::Abs(Digger->GetControlRotation().GetNormalized().Roll) < 0.1);
+			Next(TEXT("in the camp"));
+			if (!bHost || !bCoop) { Step = Over; }
+		}
+		break;
+	default:
+		if (StepTime > 4) { Step = Over; } // the friend leaves first
+	}
+}
+
 void AKraterDemo::PlayCore()
 {
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
@@ -2890,6 +3046,108 @@ void AKraterDemo::PlayBridge()
 			Check(TEXT("taken down whole"), Crew.Hoists.IsEmpty() && Crew.Stock.Held[EKraterMachine::Bridge] == 1);
 			Next(TEXT("down"));
 		}
+		break;
+	default:
+		Step = Over;
+	}
+}
+
+/** Once round the trial moon, then a jump and the jetpack on its underside. With a friend, each also watches how evenly the other one moves. */
+void AKraterDemo::PlayBall()
+{
+	static double Nearest, Farthest, Tilt, Nod, Gone, Air, WorstTurn, WorstStep, WorstLean; // of the step that is played
+	static FVector Was, FriendWas;
+	static FQuat FriendTurn;
+	const auto Afresh = [] { Nearest = 1e9; Farthest = Tilt = Nod = Gone = Air = WorstTurn = WorstStep = WorstLean = 0; Was = FriendWas = FVector::ZeroVector; };
+	const auto Lean = [](const FVector& Own, const FVector& Place) { return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Own | FKraterMoonPlace::Up(Place), -1.0, 1.0))); };
+	const FVector Here = Digger->GetActorLocation();
+	const double High = FVector::Dist(Here, FKraterMoonPlace::GetMiddle()) / 100 - FKraterMoonPlace::Radius - 0.88, Delta = GetWorld()->GetDeltaSeconds();
+	const FRotator Looks = (FKraterMoonPlace::Stand(Here).Inverse() * Digger->GetControlRotation().Quaternion()).Rotator();
+	if (Step == 0)
+	{
+		ShootAt(3, TEXT("start"));
+		int32 Present = 0;
+		for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Present += FKraterMoonPlace::Holds(It->GetActorLocation()); }
+		if (FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")) && Present < 2) { StepTime = FMath::Min(StepTime, 2.f); }
+		if (StepTime > 5)
+		{
+			Digger->GetController()->SetControlRotation((FKraterMoonPlace::Stand(Here) * FRotator(-10, 27, 0).Quaternion()).Rotator()); // past the pillars
+			Next(TEXT("start"));
+			Afresh();
+		}
+		return;
+	}
+	if (StepTime > 0.5f)
+	{
+		Nearest = FMath::Min(Nearest, High);
+		Farthest = FMath::Max(Farthest, High);
+		Tilt = FMath::Max(Tilt, Lean(Digger->GetActorUpVector(), Here));
+		Nod = FMath::Max(Nod, FMath::Abs(Looks.Pitch) + FMath::Abs(Looks.Roll));
+		Air += Digger->GetCharacterMovement()->IsFalling() ? Delta : 0;
+		Gone += Was.IsZero() ? 0 : FVector::Dist(Was, Here) / 100;
+		Was = Here;
+		for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+		{
+			if (*It == Digger || !FKraterMoonPlace::Holds(It->GetActorLocation())) { continue; }
+			const USceneComponent& Body = *It->GetMesh(); // what is seen of a friend: the engine evens it out
+			const FVector Place = Body.GetComponentLocation();
+			if (!FriendWas.IsZero())
+			{
+				WorstStep = FMath::Max(WorstStep, FVector::Dist(Place, FriendWas));
+				WorstTurn = FMath::Max(WorstTurn, FMath::RadiansToDegrees(Body.GetComponentQuat().AngularDistance(FriendTurn)));
+				WorstLean = FMath::Max(WorstLean, Lean(Body.GetUpVector(), Place));
+			}
+			FriendWas = Place;
+			FriendTurn = Body.GetComponentQuat();
+		}
+	}
+	const auto Tell = [&](const TCHAR* What)
+	{
+		UE_LOG(LogKrater, Display, TEXT("KraterDemo: BALL %s | went %.1f m, %.2f to %.2f m over the ground, %.2f s in the air | leans %.2f, looks %.2f degrees off | friend: worst step %.1f cm, turn %.2f, lean %.2f degrees"), What, Gone, Nearest, Farthest, Air, Tilt, Nod, WorstStep, WorstTurn, WorstLean);
+		Next(What);
+		Afresh();
+	};
+	switch (Step)
+	{
+	case 1:
+		Digger->AddMovementInput(Digger->GetActorForwardVector());
+		ShootAt(6, TEXT("walk-a"));
+		if (StepTime > 8) { ShootAt(12.5f, TEXT("walk-under")); }
+		if (StepTime > 14) { ShootAt(18, TEXT("walk-c")); }
+		if (StepTime > 25) { Tell(TEXT("round")); }
+		break;
+	case 2: // half way round again, to its underside
+		Digger->AddMovementInput(Digger->GetActorForwardVector());
+		for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) // the friend from the side, over the ground they walk on
+		{
+			if (*It == Digger || !FKraterMoonPlace::Holds(It->GetActorLocation())) { continue; }
+			Lens = Lens ? Lens.Get() : GetWorld()->SpawnActor<ACameraActor>();
+			const FVector At = It->GetActorLocation(), Side = At + It->GetActorQuat().RotateVector(FVector(120, 330, 60));
+			Lens->SetActorLocationAndRotation(Side, FRotationMatrix::MakeFromXZ(At - Side, It->GetActorUpVector()).Rotator());
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+		}
+		if (Lens)
+		{
+			ShootAt(3, TEXT("robot-a"));
+			if (StepTime > 4) { ShootAt(5.2f, TEXT("robot-b")); }
+			if (StepTime > 6) { ShootAt(7.3f, TEXT("robot-c")); }
+		}
+		if (StepTime > 12)
+		{
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+			Tell(TEXT("under"));
+		}
+		break;
+	case 3:
+		Hold(EKeys::SpaceBar, StepTime > 1 && StepTime < 1.1f);
+		ShootAt(2.4f, TEXT("jump"));
+		if (StepTime > 5) { Tell(TEXT("jump")); }
+		break;
+	case 4:
+		Hold(EKeys::SpaceBar, StepTime > 0.6f && StepTime < 8 && (StepTime < 0.7f || StepTime > 0.8f));
+		Digger->GetController()->SetControlRotation((FKraterMoonPlace::Stand(Here) * FRotator(-60, Looks.Yaw, 0).Quaternion()).Rotator());
+		ShootAt(6, TEXT("jet"));
+		if (StepTime > 16) { Tell(TEXT("jet")); }
 		break;
 	default:
 		Step = Over;
