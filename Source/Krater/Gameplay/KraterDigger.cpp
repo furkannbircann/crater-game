@@ -520,7 +520,7 @@ void AKraterDigger::Turn(float DeltaSeconds)
 	SetDigging(false);
 	const TArray<FKraterMirror>& Mirrors = Crew().Gear.Mirrors;
 	const int32 Was = TurnTo;
-	const FVector Way = FKraterLight::Aim(Ground->GetField(), Mirrors, Which, Ground->ToField(Camera->GetComponentLocation()), Sight.Vector(), GetDefault<UKraterTuning>()->LightReach, TurnTo);
+	const FVector Way = FKraterLight::Aim(Ground->GetField(), Mirrors, Which, Ground->ToField(Camera->GetComponentLocation()), Sight.Vector(), GetDefault<UKraterTuning>()->LightReach, TurnTo, Crew().Seal.State != FKraterSealWork::Away ? Crew().Seal.GetPlace(Ground->GetField()) : TOptional<FVector>());
 	if (TurnTo != Was && TurnTo != INDEX_NONE)
 	{
 		Ears->Play(EKraterSound::Click, 0.6f, 1.5f);

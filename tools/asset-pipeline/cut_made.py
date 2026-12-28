@@ -33,9 +33,9 @@ ONCE = {
     "DustRise": (1, 2.6, 45), "SeedFly": (1, 5.4, 45), "MoonKindle": (1, 5.0, 45),
     "BridgeStep": (1, 1.2, 35), "MoonStones": (1, 11.0, 70), "MoonGateFill": (1, 6.0, 60),
     "VeinLight": (1, 4.8, 60), "HeartCrack": (1, 5.0, 60), "HeartLight": (1, 8.0, 70),
-    "MoonBurst": (1, 10.5, 70), "BlastWave": (1, 4.8, 60), "MachineBreak": (1, 2.4, 50), "MachineMend": (1, 1.7, 50), "StarBorn": (1, 9.8, 70), "MirrorCatch": (1, 2.0, 60),
+    "MoonBurst": (1, 10.5, 70), "BlastWave": (1, 4.8, 60), "MachineBreak": (1, 2.4, 50), "MachineMend": (1, 1.7, 50), "StarBorn": (1, 9.8, 70), "MirrorCatch": (1, 2.0, 60), "SealWake": (1, 4.0, 30),
 }
-LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight", "DroneFly", "MazeAir", "MazeHeart", "TinyPick", "BridgeRun", "Quake", "MirrorTurn")
+LOOPS = ("Drill", "Grind", "Bore", "Laser", "Ion", "Gravity", "Singularity", "Jet", "Winch", "Belt", "FuelPump", "Charger", "Fire", "Deep", "GateLight", "DroneFly", "MazeAir", "MazeHeart", "TinyPick", "BridgeRun", "Quake", "MirrorTurn", "SealClimb")
 
 
 def events(x, count, long, under=22):

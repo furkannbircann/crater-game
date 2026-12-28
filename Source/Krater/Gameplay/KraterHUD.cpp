@@ -261,10 +261,17 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 		}
 		if (Crew.Star.GetJoin(Crew.GetServerWorldTimeSeconds(), Tune) >= 1)
 		{
+			if (Crew.Seal.State == FKraterSealWork::Lit)
+			{
+				const bool bClimbs = Crew.GetServerWorldTimeSeconds() - Crew.Seal.Since < Tune.SealFills + Tune.SealClimbs;
+				return Line(bClimbs ? TEXT("Mühür uyandı: altın çizgiler yukarı koşuyor") : TEXT("Dip parlıyor: altın çizgileri yukarı izle"));
+			}
 			const AKraterMirrors* Mirrors = AKraterMirrors::Of(*this);
 			const double Down = Mirrors ? Mirrors->GetLight().GetDepth() : 0;
 			return Line(Crew.Gear.GetOwned(EKraterGear::Mirror) == 0 ? TEXT("Işığı aşağı indir: gereç dükkânından ayna al")
-				: Down < 1 ? TEXT("Işığı aşağı indir: aynayı yıldızı gören bir yere tak") : *FString::Printf(TEXT("Işığı dibe indir: %.0f / %.0f m"), FMath::Min(Down, double(Tune.CoreDepth)), Tune.CoreDepth));
+				: Down < 1 ? TEXT("Işığı aşağı indir: aynayı yıldızı gören bir yere tak")
+				: Down > Tune.CoreDepth - 1 ? TEXT("Işık dipte: onu altın mühre tut")
+				: *FString::Printf(TEXT("Işığı dipteki altın mühre indir: %.0f / %.0f m"), Down, Tune.CoreDepth));
 		}
 		if (Crew.Ring.State == FKraterMoonGateWork::Lit && !Crew.Veins.bHeart)
 		{
@@ -553,7 +560,7 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	}
 	if (Digger.GetTurned() != INDEX_NONE)
 	{
-		return { { TEXT("E"), TEXT("Aynayı bırak") }, { None, Digger.GetTurnTo() != INDEX_NONE ? TEXT("Işık öbür aynaya oturdu") : TEXT("Işığın gideceği yere bak") } };
+		return { { TEXT("E"), TEXT("Aynayı bırak") }, { None, Digger.GetTurnTo() == FKraterLight::OnSeal ? TEXT("Işık altın mühre oturdu") : Digger.GetTurnTo() != INDEX_NONE ? TEXT("Işık öbür aynaya oturdu") : TEXT("Işığın gideceği yere bak") } };
 	}
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	if (Builder.IsBuilding())

@@ -598,6 +598,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 5))
 	float LightReach = 30.f;
 
+	/** Seconds in which the light fills the golden seal, and in which its lines then run all the way up. */
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 0.5))
+	float SealFills = 3.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Seal", meta = (ClampMin = 1))
+	float SealClimbs = 16;
+
 	/** Brightness of a hanging lamp in candelas, and how many metres its light goes. 24 of them were measured with these. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0))
 	float LampGlow = 12.f;

@@ -19,6 +19,7 @@
 #include "KraterBlast.h"
 #include "KraterStar.h"
 #include "KraterMirrors.h"
+#include "KraterSeal.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
@@ -336,6 +337,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStar")))
 	{
 		PlayStar();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSeal")))
+	{
+		PlaySeal();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMirror")))
@@ -3451,6 +3457,77 @@ void AKraterDemo::PlayMirrors()
 		{
 			UE_LOG(LogKrater, Display, TEXT("KraterDemo: the light comes %.1f m deep in %d pieces"), Light.GetLight().GetDepth(), Light.GetLight().Rays.Num());
 			Check(TEXT("round two corners"), Light.GetLight().GetDepth() > 18);
+			Step = Over;
+		}
+		break;
+	}
+#endif
+}
+
+void AKraterDemo::PlaySeal()
+{
+#if UE_WITH_CHEAT_MANAGER
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const AKraterGround& Ground = *Digger->GetGround();
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const auto World = [&Ground](const FVector& Place) { return Ground.GetActorTransform().TransformPosition(Place * 100); };
+	const auto LookAt = [&](const FVector& Place) { Digger->GetController()->SetControlRotation((World(Place) - Digger->GetPawnViewLocation()).Rotation()); };
+	const auto Cheat = [&](int32 Which) { CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(Which); };
+	FKraterSealWork& Work = Crew.Seal;
+	const FVector Seal = Work.State != FKraterSealWork::Away ? Work.GetPlace(Ground.GetField()) : FVector::ZeroVector;
+	switch (Step)
+	{
+	case 0:
+		if (Pressed == 0 && StepTime > 3)
+		{
+			Pressed = 1;
+			Cheat(EKraterCheat::Burst);
+			Crew.Star.Since -= 200;
+			float Hour = 13;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour);
+			Crew.DayStart = FKraterDay::Until(Hour, Tune) - Crew.GetServerWorldTimeSeconds();
+		}
+		if (StepTime > 6) { Check(TEXT("the seal came with the star"), Work.State == FKraterSealWork::Waits); Next(TEXT("born")); }
+		break;
+	case 1: // it waits in the dark
+		if (Pressed == 0) { Pressed = 1; Digger->PutAt(World(Seal + FVector(0, -2.2, 1.2)), FRotator(-24, 90, 0)); }
+		LookAt(Seal + FVector(0, 0.3, 0));
+		ShootAt(2.5f, TEXT("waits"));
+		if (StepTime > 3) { Next(TEXT("waits")); }
+		break;
+	case 2: // it wakes
+		if (Pressed == 0) { Pressed = 1; Cheat(EKraterCheat::Seal); }
+		LookAt(Seal + (StepTime < 7 ? FVector(0, 0.5, 0) : FVector(0, 1.6, 4)));
+		ShootAt(1.2f, TEXT("wakes-1"));
+		ShootAt(2.2f, TEXT("wakes-2"));
+		ShootAt(3.5f, TEXT("wakes-3"));
+		ShootAt(5.5f, TEXT("awake"));
+		ShootAt(8, TEXT("up"));
+		if (StepTime > 8.5f) { Check(TEXT("it woke"), Work.State == FKraterSealWork::Lit); Next(TEXT("wakes")); }
+		break;
+	case 3: case 4: case 5: // the head of the light, at three places of its way
+	{
+		const double At = Work.GetLong() * (Step == 3 ? 0.25 : Step == 4 ? 0.55 : 0.85);
+		if (Pressed == 0) { Pressed = 1; Digger->GetCharacterMovement()->SetMovementMode(MOVE_Flying); }
+		Put(World(Work.GetOnWay(At - 5) + FVector(0, 0.5, -0.8)));
+		LookAt(Work.GetOnWay(At + 1));
+		if (StepTime < 2) { while (Work.GetFront(Crew.GetServerWorldTimeSeconds(), Tune) > At + 4) { Work.Since += 0.05; } while (Work.GetFront(Crew.GetServerWorldTimeSeconds(), Tune) < At) { Work.Since -= 0.05; } }
+		ShootAt(2.2f, *FString::Printf(TEXT("climbs-%d"), Step - 2));
+		if (StepTime > 2.7f) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: the eye is %.2f in the ground, the light %.2f"), Ground.GetField().Sample(Ground.ToField(Digger->GetPawnViewLocation())), Ground.GetField().Sample(Work.GetOnWay(At - 5))); Next(TEXT("climbs")); }
+		break;
+	}
+	case 6: // all of it, from above the seal, and where the lines come out
+		if (Pressed == 0) { Pressed = 1; Work.Since -= 60; }
+		if (StepTime < 3) { Put(World(Seal + FVector(0.6, -0.6, 5))); LookAt(Seal); }
+		else { Put(World(Work.Way.Last() + FVector(-1, -5, 1.6))); LookAt(Work.Way.Last() + FVector(-4, 1, -1.2)); }
+		ShootAt(2, TEXT("from-over-it"));
+		ShootAt(5, TEXT("crater-floor"));
+		if (StepTime > 5.5f)
+		{
+			const AKraterSeal* Shown = Cast<AKraterSeal>(UGameplayStatics::GetActorOfClass(this, AKraterSeal::StaticClass()));
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: the light came %.1f m, its lines have %d points up to %.1f m"), Work.GetLong(), Shown->CountKnots(), Shown->GetTop());
+			Check(TEXT("the lines reach the crater floor"), Shown->GetTop() > -1);
 			Step = Over;
 		}
 		break;

@@ -177,6 +177,11 @@ bool UKraterCheats::Use(int32 Cheat)
 			BurstMoon();
 			break;
 		}
+		if (Cheat == EKraterCheat::Seal)
+		{
+			WakeSeal();
+			break;
+		}
 		if (Cheat == EKraterCheat::Ring)
 		{
 			OpenRing();
@@ -306,6 +311,90 @@ void UKraterCheats::BurstMoon() const
 	}
 }
 
+void UKraterCheats::WakeSeal() const
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	AKraterDigger& Digger = *GetDigger();
+	AKraterGround& Ground = *Digger.GetGround();
+	const double Now = Crew.GetServerWorldTimeSeconds();
+	if (Digger.GetShop() != EKraterShop::None)
+	{
+		Digger.LeaveShop();
+	}
+	if (Crew.Star.GetJoin(Now, Tune) < 1) // the moon is long gone, and its wave of air is over
+	{
+		LightRing();
+		Crew.Veins.Awake = (1 << FKraterVeinWork::Count) - 1;
+		Crew.Veins.bHeart = true;
+		Crew.Star = FKraterStarWork();
+		Crew.Star.State = FKraterStarWork::Empty;
+		Crew.Star.bBlown = true;
+		for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+		{
+			if (It->IsOnMoon())
+			{
+				It->GoHome();
+			}
+		}
+	}
+	FKraterSealWork& Seal = Crew.Seal;
+	if (Seal.State == FKraterSealWork::Away)
+	{
+		Seal.Room = FKraterSealWork::ChooseRoom(Ground.GetField(), Crew.GetFeet(), Tune);
+		for (const FKraterBite& Bite : Seal.CutRoom(Ground.GetField(), Tune))
+		{
+			Ground.Dig(Bite, true);
+		}
+	}
+	const bool bAgain = Seal.State == FKraterSealWork::Lit;
+	Seal.State = FKraterSealWork::Waits;
+	Seal.Way.Reset();
+	if (!bAgain) // or the light still falls on it, and wakes it again
+	{
+		const double Side = Seal.Room.X > 1 ? -1 : 1; // to where there is more room
+		const FVector Foot = Seal.GetPlace(Ground.GetField());
+		const auto Tunnel = [&](const FVector& From, const FVector& To, double Begins)
+		{
+			const double Long = FVector::Dist(From, To);
+			for (double At = Begins; At < Long; At += 0.7)
+			{
+				const FVector Here = FMath::Lerp(From, To, At / Long);
+				const int32 Layer = Ground.GetField().LayerAt(Here);
+				const float Hard = Tune.LayerHardness.IsValidIndex(Layer) ? Tune.LayerHardness[Layer] : 1.f; // or it would be a crack in the hard layers
+				Ground.Dig({ Here, 1.7f / FMath::Max(Hard, 0.1f), EKraterLayer::VoidGlass }, true);
+			}
+		};
+		const FVector Bends[] = { FVector(Foot.X, Foot.Y, -13), FVector(Foot.X + 8 * Side, Foot.Y, -37) };
+		FKraterLamp Places[3];
+		Places[0].Place = FVector(Foot.X + 17 * Side, Foot.Y, Ground.GetField().TopAt(Foot.X + 17 * Side, Foot.Y, 3));
+		Places[0].Out = FVector::UpVector;
+		Tunnel(Places[0].Place + FVector(0, 0, FKraterMirror::Tall), Bends[0], 2.9);
+		Tunnel(Bends[0], Bends[1], 0);
+		Tunnel(Bends[1], Foot + FVector(0, 0, 2.2), 0); // not into its floor
+		for (int32 N = 0; N < 2; N++) // on the wall that the light does not go through
+		{
+			FVector Hit = Bends[N];
+			Ground.GetField().Ray(Bends[N], FVector(N ? Side : -Side, 0, 0), 5, Hit);
+			Places[N + 1] = { Hit, Ground.GetField().Slope(Hit) };
+		}
+		const int32 First = Crew.Gear.Mirrors.Num();
+		for (const FKraterLamp& Place : Places)
+		{
+			Crew.Gear.Held[EKraterGear::Mirror]++;
+			Crew.Gear.PutUp(Place);
+		}
+		TArray<FKraterMirror>& Mirrors = Crew.Gear.Mirrors;
+		for (int32 N = 0; N < 3; N++)
+		{
+			const FVector To = N < 2 ? Mirrors[First + N + 1].GetGlass() : Foot;
+			Mirrors[First + N].Way = (To - Mirrors[First + N].GetGlass()).GetSafeNormal();
+		}
+	}
+	Crew.ForceNetUpdate();
+	Digger.PutAt(Ground.GetActorTransform().TransformPosition((Seal.GetPlace(Ground.GetField()) + FVector(0, -2.2, 1.2)) * 100), FRotator(-24, 90, 0));
+}
+
 void UKraterCheats::OpenRing() const
 {
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
@@ -320,6 +409,7 @@ void UKraterCheats::OpenRing() const
 	{
 		Crew.Veins = FKraterVeinWork();
 		Crew.Star = FKraterStarWork();
+		Crew.Seal = FKraterSealWork();
 	}
 	if (AKraterMoonGround& Moon = *AKraterMoonGround::Of(*this); bAgain || !Moon.GetField().IsMade())
 	{

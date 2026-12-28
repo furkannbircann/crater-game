@@ -97,6 +97,7 @@ bool FKraterCoopTempoTest::RunTest(const FString& Parameters)
 #include "KraterMovement.h"
 #include "KraterPitGameMode.h"
 #include "KraterRobot.h"
+#include "KraterSeal.h"
 #include "KraterTool.h"
 #include "KraterWire.h"
 #include "EngineUtils.h"
@@ -197,6 +198,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	TWeakObjectPtr<AKraterCatcher> HostCatcher;
 	double Farthest = 0;
 	double Until = 0;
+	int32 Knots = 0;
 	/** What FGame::Look saw in the host's game, and what was different in a friend's when that was looked at last. */
 	TArray<double> Host;
 	FString Differs;
@@ -1806,6 +1808,27 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(IsTrue((Game.Crew().Gear.Mirrors[0].Way | FRotator(40, 60, 0).Vector()) > 0.99));
 			Game.Digger()->ServerTurn(Place, true, FVector::UpVector);
 			ASSERT_THAT(IsTrue(Game.Crew().Gear.Mirrors[0].Hand == Game.Digger()));
+		});
+	}
+
+	TEST_METHOD(TheSealWakesForBoth)
+	{
+		ThenAllAreIn().ThenServer(TEXT("The host leads the light down"), [this](FGame& Game)
+		{
+			UCheatManager* Cheats = Game.Digger()->GetController<APlayerController>()->CheatManager;
+			ASSERT_THAT(IsTrue(Cheats && CastChecked<UKraterCheats>(Cheats)->Use(EKraterCheat::Seal)));
+		})
+		.UntilServer([](FGame& Game) { return Game.Crew().Seal.State == FKraterSealWork::Lit; })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Seal.State == FKraterSealWork::Lit; })
+		.ThenClient(0, [this](FGame& Friend) { Until = 0; })
+		.UntilClient(TEXT("The lines are laid"), 0, [this](FGame& Friend) { return Wait(Friend, 1.5); })
+		.ThenServer([this](FGame& Game) { Knots = CastChecked<AKraterSeal>(UGameplayStatics::GetActorOfClass(Game.World, AKraterSeal::StaticClass()))->CountKnots(); })
+		.ThenClient(TEXT("The friend sees the same ones"), 0, [this](FGame& Friend)
+		{
+			const AKraterSeal* Seal = CastChecked<AKraterSeal>(UGameplayStatics::GetActorOfClass(Friend.World, AKraterSeal::StaticClass()));
+			ASSERT_THAT(IsTrue(Knots > 500));
+			ASSERT_THAT(IsTrue(FMath::Abs(Seal->CountKnots() - Knots) <= Knots / 100));
+			ASSERT_THAT(AreEqual(4, Friend.Crew().Seal.Way.Num()));
 		});
 	}
 

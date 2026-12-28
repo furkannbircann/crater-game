@@ -64,7 +64,7 @@ double FKraterLight::GetDepth() const
 	return Deepest;
 }
 
-FVector FKraterLight::Aim(const FKraterField& Field, TConstArrayView<FKraterMirror> Mirrors, int32 Which, const FVector& Eye, const FVector& Look, double Reach, int32& OutTo)
+FVector FKraterLight::Aim(const FKraterField& Field, TConstArrayView<FKraterMirror> Mirrors, int32 Which, const FVector& Eye, const FVector& Look, double Reach, int32& OutTo, const TOptional<FVector>& Seal)
 {
 	constexpr double Sees = 90, Settles = 0.07; // how far one can point, and how far beside a mirror one may look for each metre to it
 	const FVector From = Mirrors[Which].GetGlass();
@@ -72,16 +72,27 @@ FVector FKraterLight::Aim(const FKraterField& Field, TConstArrayView<FKraterMirr
 	FVector Way = ((Field.Ray(Eye, Look, Sees, Hit) ? Hit : Eye + Look * Sees) - From).GetSafeNormal(UE_SMALL_NUMBER, Mirrors[Which].Out);
 	OutTo = INDEX_NONE;
 	double Nearest = 1;
-	for (int32 N = 0; N < Mirrors.Num(); N++)
+	const auto Try = [&](int32 To, const FVector& Place, double Wide)
 	{
-		const FVector Glass = Mirrors[N].GetGlass(), Seen = Glass - Eye, To = Glass - From;
-		const double Along = Seen | Look, Beside = FVector::Dist(Seen, Look * Along) / FMath::Max(GlassWide * 1.5, Along * Settles);
-		if (N != Which && Along > 0 && Beside < Nearest && To.Size() < Reach && !Field.Ray(From, To.GetSafeNormal(), To.Size() - GlassWide / 2, Hit))
+		const FVector Seen = Place - Eye, There = Place - From;
+		const double Along = Seen | Look, Beside = FVector::Dist(Seen, Look * Along) / FMath::Max(Wide * 1.5, Along * Settles);
+		if (Along > 0 && Beside < Nearest && There.Size() < Reach && !Field.Ray(From, There.GetSafeNormal(), There.Size() - GlassWide / 2, Hit))
 		{
 			Nearest = Beside;
-			OutTo = N;
-			Way = To.GetSafeNormal();
+			OutTo = To;
+			Way = There.GetSafeNormal();
 		}
+	};
+	for (int32 N = 0; N < Mirrors.Num(); N++)
+	{
+		if (N != Which)
+		{
+			Try(N, Mirrors[N].GetGlass(), GlassWide);
+		}
+	}
+	if (Seal)
+	{
+		Try(OnSeal, *Seal, 1);
 	}
 	return Way;
 }

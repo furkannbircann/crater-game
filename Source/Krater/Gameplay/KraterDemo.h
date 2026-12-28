@@ -103,6 +103,8 @@ private:
 	void PlayMoonDig();
 	void PlayStar();
 	void PlayMirrors();
+	/** The golden seal, how the star's light wakes it, and its lines on their way up. */
+	void PlaySeal();
 	void PlayBlast();
 	void PlayCore();
 	void PlayFriends();

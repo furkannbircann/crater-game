@@ -807,6 +807,51 @@ float halo = exp(-off * 14) * 0.25 + exp(-net * 9) * 0.12 * smoothstep(0.8, 0.1,
 float edge = smoothstep(1.0, 0.45, r);
 return float4(Colour.rgb * (core * 3 + halo) * edge * Glow * Bright, saturate(core * edge));
 """, {"Colour": (1.0, 0.42, 0.07, 1)}, {"Long": 0.0, "Glow": 1.0, "Bright": 2.5, "Seed": 0.0, "Wide": 1.0}, sheet=True, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
+# The light in the golden seal, seen from above: Fill lets it run from the middle to the rim. Before that it only glimmers.
+material("M_SealGlow", unreal.BlendMode.BLEND_OPAQUE, """
+float r = length(P.xy) / 135;
+float lit = Fill >= 1 ? 1 : 1 - smoothstep(Fill * 1.15 - 0.12, Fill * 1.15, r);
+float front = Fill > 0 && Fill < 1 ? exp(-pow((r - Fill * 1.15 + 0.06) * 14, 2)) : 0;
+float run = pow(0.5 + 0.5 * sin(6.2831853 * (r * 1.2 - T * 0.45)), 4);
+float glimmer = 0.05 + 0.10 * pow(0.5 + 0.5 * sin(T * 1.1 - r * 2), 3);
+return float4(Colour.rgb * (glimmer * (0.4 + 0.6 * f) + lit * (0.9 + 0.8 * run) * (0.5 + 0.7 * f) + front * 7) * Bright, 1);
+""", {"Colour": (1.0, 0.46, 0.09, 1)}, {"Long": 0.0, "Fill": 0.0, "Bright": 2.5}, True)
+# A line of gold on the ground, on a strip: U.x is how many metres it is from the seal, U.y runs across. Front is how far the light has come.
+material("M_SealThread", unreal.BlendMode.BLEND_ADDITIVE, """
+float x = abs(U.y * 2 - 1);
+float wide = 0.17 + 0.04 * sin(U.x * 1.7) + 0.03 * sin(U.x * 4.3);
+float core = smoothstep(wide, wide * 0.45, x), halo = pow(saturate(1 - x), 3) * 0.16;
+float behind = Front - U.x;
+float lit = smoothstep(0, 0.25, behind), head = lit * exp(-max(behind, 0) * 0.55);
+float run = pow(0.5 + 0.5 * sin(6.2831853 * (U.x * 0.09 - T * 0.55)), 6);
+return float4(Colour.rgb * (core * (0.75 + 1.1 * run) + halo * (1 + run) + head * (core * 5 + halo * 6)) * lit * Bright, 1);
+""", {"Colour": (1.0, 0.46, 0.09, 1)}, {"Long": 0.0, "Front": 0.0, "Bright": 2.2}, True, sheet=True, two_sided=True, sway="""
+// along the line of sight, so that it looks the same, but the uneven ground does not cut it
+float3 eye = DFHackToFloat(ResolvedView.WorldCameraOrigin) - W;
+return eye * min(0.5, 28 / max(length(eye), 1));
+""")
+# The floor round the seal, laid onto it from above: gold in the finest cracks of the ground, and rings that run outwards. Fill is how far it has come.
+material("M_SealFloor", unreal.BlendMode.BLEND_TRANSLUCENT, NOISE + """
+float2 p = (U - 0.5) * 2;
+float r = length(p), fade = smoothstep(1.0, 0.35, r);
+float2 s = p * 6;
+s += 0.7 * (float2(Noise.Cloud(s * 0.7), Noise.Cloud(s * 0.7 + 9)) - 0.5);
+float2 c = floor(s), q = frac(s);
+float near1 = 9, near2 = 9;
+for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+{
+	float2 o = float2(x, y), at = o + float2(Noise.Any(c + o), Noise.Any(c + o + 31)) - q;
+	float d = length(at);
+	if (d < near1) { near2 = near1; near1 = d; } else near2 = min(near2, d);
+}
+float net = near2 - near1;
+float lit = 1 - smoothstep(Fill * 1.2 - 0.15, Fill * 1.2, r);
+float ring_ = Fill > 0 && Fill < 1 ? exp(-pow((r - Fill * 1.2 + 0.08) * 12, 2)) : 0;
+float wave = pow(0.5 + 0.5 * sin(6.2831853 * (r * 1.6 - T * 0.35)), 6);
+float veins = smoothstep(0.055, 0.01, net) * (0.5 + 0.8 * wave) + exp(-net * 12) * 0.10;
+float haze = 0.05 + 0.10 * wave * fade;
+return float4(Colour.rgb * ((veins + haze) * lit * 1.6 + ring_ * (0.7 + 3 * smoothstep(0.1, 0, net))) * fade * Bright, saturate(veins * lit * fade * 0.6));
+""", {"Colour": (1.0, 0.46, 0.09, 1)}, {"Long": 0.0, "Fill": 0.0, "Bright": 1.6}, True, sheet=True, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
 # The heart of the moon: dark rock, on a ball. Crack opens it, and Glow lets the light behind the cracks burn through all of it.
 material("M_MoonHeartRock", unreal.BlendMode.BLEND_OPAQUE, CRACKS.replace("float loose = saturate(C.r);", "").replace("float3 bent = Cracks.Bent(P), big, small;", "") + """
 float3 big, small, p = P * 0.085;

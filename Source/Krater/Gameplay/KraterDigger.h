@@ -307,7 +307,7 @@ public:
 	int32 GetLampInSight() const;
 	/** The same of the mirrors. */
 	int32 GetMirrorInSight() const;
-	/** The mirror that these hands turn, or INDEX_NONE. In the player's own game: the way its light goes, and the mirror on which that has settled. */
+	/** The mirror that these hands turn, or INDEX_NONE. In the player's own game: the way its light goes, and the mirror on which that has settled, or FKraterLight::OnSeal. */
 	int32 GetTurned() const;
 	const FVector& GetTurnWay() const { return TurnWay; }
 	int32 GetTurnTo() const { return TurnTo; }

@@ -8,6 +8,7 @@
 #include "KraterGateWork.h"
 #include "KraterMazeWork.h"
 #include "KraterMoonGateWork.h"
+#include "KraterSealWork.h"
 #include "KraterStarWork.h"
 #include "KraterVeinWork.h"
 #include "KraterMoonWork.h"
@@ -49,6 +50,8 @@ namespace EKraterCheat
 		Moon,
 		/** All of the moon's end at once: its veins and its heart burn, everybody is home, and it bursts. */
 		Burst,
+		/** The star's light down to the seal: a shaft, three mirrors, and the seal wakes. */
+		Seal,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
 		/** Into the star labyrinth, and on where the crew left it. */
@@ -172,6 +175,9 @@ public:
 	/** What becomes of the moon after that. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterStarWork Star;
+	/** What its light is to wake far down. */
+	UPROPERTY(SaveGame, Replicated)
+	FKraterSealWork Seal;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;
