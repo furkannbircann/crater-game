@@ -228,7 +228,7 @@ void UKraterBeam::Dress(const FKraterBeamLook& NewLook)
 	Lamp->SetAttenuationRadius(650 * Look.Scale);
 }
 
-void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float DeltaSeconds)
+void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float DeltaSeconds, double Thin)
 {
 	if (!Core)
 	{
@@ -249,6 +249,7 @@ void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float D
 	Hole->SetVisibility(bSeen && bBlack);
 	Halo->SetVisibility(bSeen && !bBlack);
 	Flare->SetVisibility(bSeen && !bBlack);
+	Lines->SetVisibility(bSeen && !Look.IsPlain());
 	if (!bSeen)
 	{
 		return;
@@ -256,18 +257,22 @@ void UKraterBeam::Fire(bool bOn, const FVector& From, const FVector& To, float D
 
 	const FVector Way = End - From;
 	const FQuat Along = FRotationMatrix::MakeFromZ(Way).ToQuat();
-	const double Beat = Power * (1 + 0.10 * FMath::Sin(Time * 57) + 0.06 * FMath::Sin(Time * 91));
+	const double Beat = Power * (Look.IsPlain() ? 1 + 0.04 * FMath::Sin(Time * 2.3) : 1 + 0.10 * FMath::Sin(Time * 57) + 0.06 * FMath::Sin(Time * 91)); // light alone is calm, only what cuts trembles
 	const auto Lay = [&](USceneComponent* Rod, double Radius) { Rod->SetWorldTransform(FTransform(Along, From + Way / 2, FVector(Radius / 50, Radius / 50, Way.Size() / 100))); }; // the engine's shapes are a metre across
 	const auto Set = [&](USceneComponent* Ball, const FVector& Place, double Radius) { Ball->SetWorldTransform(FTransform(Along, Place, FVector(Radius / 50))); };
-	Lay(Core, Look.Core * Beat);
-	Lay(Halo, Look.Halo * Beat);
+	Lay(Core, Look.Core * Beat * Thin);
+	Lay(Halo, Look.Halo * Beat * Thin);
 	HaloPaint->SetScalarParameterValue(TEXT("Waves"), Way.Size() / (38 * Look.Scale));
-	Set(Flare, End, Look.Halo * 2.6 * Beat);
+	Set(Flare, End, Look.Halo * Look.Flare * Beat);
 	Set(Muzzle, From, Look.Halo * 0.9 * Beat);
 	Set(Hole, End, FMath::Max(0.1, Look.Hole * Beat));
 	Lamp->SetWorldLocation(End - Way.GetClampedToMaxSize(90 * Look.Scale) * 0.8); // off the ground, or it burns a white spot into it
 	Lamp->SetIntensity(Look.Lamp * Beat);
 
+	if (Look.IsPlain())
+	{
+		return;
+	}
 	Look.Trace(From, End, Time, Strokes);
 	for (int32 N = 0; N < Places.Num(); N++)
 	{

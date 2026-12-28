@@ -10,6 +10,7 @@
 #include "KraterHoist.h"
 #include "KraterLamps.h"
 #include "KraterLaser.h"
+#include "KraterMirrors.h"
 #include "KraterMole.h"
 #include "KraterNest.h"
 #include "KraterShaker.h"
@@ -147,9 +148,9 @@ void UKraterBuilder::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
-const TCHAR* UKraterBuilder::PlanLamp(const FVector& Eye, const FVector& Way, const AKraterGround& Ground, FKraterLamp& OutLamp) const
+const TCHAR* UKraterBuilder::PlanGear(int32 Kind, const FVector& Eye, const FVector& Way, const AKraterGround& Ground, FKraterLamp& OutLamp) const
 {
-	const TCHAR* Reason = GetWorld()->GetGameStateChecked<AKraterGameState>()->Gear.PlanLamp(Ground.GetField(), Ground.ToField(Eye), Way, *GetDefault<UKraterTuning>(), OutLamp);
+	const TCHAR* Reason = GetWorld()->GetGameStateChecked<AKraterGameState>()->Gear.Plan(Kind, Ground.GetField(), Ground.ToField(Eye), Way, *GetDefault<UKraterTuning>(), OutLamp);
 	FCollisionQueryParams Others(NAME_None, false, GetOwner());
 	Others.AddIgnoredActor(&Ground); // the field knows it better
 	FHitResult Hit;
@@ -168,7 +169,12 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 	if (Gear != INDEX_NONE && Crew.Gear.Held[Gear] > 0)
 	{
 		FKraterLamp Lamp;
-		Problem = PlanLamp(Eye, Way, Ground, Lamp);
+		Problem = PlanGear(Gear, Eye, Way, Ground, Lamp);
+		if (Gear == EKraterGear::Mirror)
+		{
+			Show<AKraterMirrors>()->Preview(Lamp, Problem.IsEmpty(), Ground.GetField());
+			return;
+		}
 		Show<AKraterLamps>()->Preview(Lamp, Problem.IsEmpty(), Ground.GetField());
 		return;
 	}

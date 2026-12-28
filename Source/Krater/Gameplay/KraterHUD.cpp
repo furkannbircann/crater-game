@@ -9,6 +9,7 @@
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
+#include "KraterMirrors.h"
 #include "KraterGround.h"
 #include "KraterCore.h"
 #include "KraterMoonGate.h"
@@ -111,6 +112,7 @@ void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 	{
 		return;
 	}
+	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	if (Screens.IsEmpty())
 	{
 		for (const EKraterShop Place : { EKraterShop::Bench, EKraterShop::Machines, EKraterShop::Gear })
@@ -121,6 +123,12 @@ void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 		Cover(EKraterShop::Front, SNew(SKraterMenu, Digger, EKraterShop::Front));
 		Cover(EKraterShop::Menu, SNew(SKraterMenu, Digger, EKraterShop::Menu));
 		AddCheats(Digger);
+		bMirrorsSold = Crew.IsSold(EKraterGear::Mirror);
+	}
+	if (Digger->GetShop() != EKraterShop::Gear && bMirrorsSold != Crew.IsSold(EKraterGear::Mirror)) // the shop has something new
+	{
+		bMirrorsSold = !bMirrorsSold;
+		Digger->GetTablet(EKraterShop::Gear)->Show(Screens.Add(EKraterShop::Gear, SNew(SKraterShop, Digger, EKraterShop::Gear)).ToSharedRef());
 	}
 	if (Open != Digger->GetShop())
 	{
@@ -251,6 +259,13 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 			const int32 All = FMath::Max(Crew.Star.Struck, Broken);
 			return Line(FString::Printf(TEXT("Bozuk makineler: %d/%d onarıldı"), All - Broken, All));
 		}
+		if (Crew.Star.GetJoin(Crew.GetServerWorldTimeSeconds(), Tune) >= 1)
+		{
+			const AKraterMirrors* Mirrors = AKraterMirrors::Of(*this);
+			const double Down = Mirrors ? Mirrors->GetLight().GetDepth() : 0;
+			return Line(Crew.Gear.GetOwned(EKraterGear::Mirror) == 0 ? TEXT("Işığı aşağı indir: gereç dükkânından ayna al")
+				: Down < 1 ? TEXT("Işığı aşağı indir: aynayı yıldızı gören bir yere tak") : *FString::Printf(TEXT("Işığı dibe indir: %.0f / %.0f m"), FMath::Min(Down, double(Tune.CoreDepth)), Tune.CoreDepth));
+		}
 		if (Crew.Ring.State == FKraterMoonGateWork::Lit && !Crew.Veins.bHeart)
 		{
 			const int32 Awake = Crew.Veins.GetAwake();
@@ -344,7 +359,8 @@ void AKraterHUD::FillBelt(FKraterGauges& Now, const AKraterDigger& Digger, const
 	const float Wait = FMath::Max(0.f, Scanner.GetWait());
 	Now.Pockets[0] = { SKraterFigure::OfTool(Crew.Upgrades.Level[EKraterUpgrade::Tool]), INDEX_NONE, !Builder.IsBuilding() };
 	Now.Pockets[1] = { EKraterFigure::Scanner, INDEX_NONE, false, Wait > 0 ? Scanner.GetWaitShare() : 0, FMath::CeilToInt32(Wait) };
-	Now.Pockets[2] = { EKraterFigure::Lamp, Crew.Gear.Held[EKraterGear::Lamp], Builder.GetGear() == EKraterGear::Lamp };
+	const bool bMirror = Builder.GetGear() == EKraterGear::Mirror || (Builder.GetGear() == INDEX_NONE && Crew.Gear.Held[EKraterGear::Lamp] <= 0 && Crew.Gear.Held[EKraterGear::Mirror] > 0);
+	Now.Pockets[2] = { bMirror ? EKraterFigure::Mirror : EKraterFigure::Lamp, Crew.Gear.Held[bMirror ? EKraterGear::Mirror : EKraterGear::Lamp], Builder.GetGear() != INDEX_NONE };
 	Now.Pockets[3] = { Machine == INDEX_NONE ? INDEX_NONE : MachineFigures[Machine], Machines, Builder.GetInHand() != INDEX_NONE };
 }
 
@@ -485,7 +501,7 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	}
 	else
 	{
-		Next.Line = !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Builder.GetGear() != INDEX_NONE ? TEXT("Fener için duvara, zemine ya da tavana bak") : Places[Builder.GetInHand()];
+		Next.Line = !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Builder.GetGear() == EKraterGear::Mirror ? TEXT("Ayna için duvara ya da zemine bak") : Builder.GetGear() != INDEX_NONE ? TEXT("Fener için duvara, zemine ya da tavana bak") : Places[Builder.GetInHand()];
 	}
 	if (bMaze)
 	{
@@ -535,6 +551,10 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	{
 		return { { TEXT("E"), TEXT("Ayın kalbini yak") } };
 	}
+	if (Digger.GetTurned() != INDEX_NONE)
+	{
+		return { { TEXT("E"), TEXT("Aynayı bırak") }, { None, Digger.GetTurnTo() != INDEX_NONE ? TEXT("Işık öbür aynaya oturdu") : TEXT("Işığın gideceği yere bak") } };
+	}
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	if (Builder.IsBuilding())
 	{
@@ -566,6 +586,18 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 			return { { Left, TEXT("Seç") }, Drop };
 		}
 		return Builder.GetInHand() == EKraterMachine::Hoist ? TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, { TEXT("R"), TEXT("Kolu çevir") }, Drop } : TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, Drop };
+	}
+	if (const int32 Seen = Digger.GetMirrorInSight(); Seen != INDEX_NONE)
+	{
+		const AKraterMirrors* Mirrors = AKraterMirrors::Of(*this);
+		TArray<FKraterKeyLine> Lines;
+		Lines.Add(IsValid(Crew.Gear.Mirrors[Seen].Hand) ? FKraterKeyLine{ None, TEXT("Bu aynayı arkadaşın çeviriyor") } : FKraterKeyLine{ TEXT("E"), TEXT("Aynayı çevir") });
+		Lines.Add({ TEXT("X"), TEXT("Aynayı sök") });
+		if (Mirrors && !Mirrors->GetLight().IsLit(Seen))
+		{
+			Lines.Add({ None, TEXT("Buraya ışık gelmiyor") });
+		}
+		return Lines;
 	}
 	if (const FKraterBroken Broken = Digger.GetBrokenInReach())
 	{

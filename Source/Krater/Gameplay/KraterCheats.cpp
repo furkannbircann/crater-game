@@ -281,6 +281,7 @@ void UKraterCheats::LightRing() const
 
 void UKraterCheats::BurstMoon() const
 {
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	AKraterDigger& Digger = *GetDigger();
 	if (Digger.GetShop() != EKraterShop::None)
@@ -293,6 +294,7 @@ void UKraterCheats::BurstMoon() const
 	Crew.Star = FKraterStarWork(); // pressed again, the wave of air comes again too
 	Crew.Star.State = FKraterStarWork::Empty;
 	Crew.Star.Since = Crew.GetServerWorldTimeSeconds();
+	Crew.Gear.Held[EKraterGear::Mirror] += FMath::Max(0, Tune.CheatMirrors - Crew.Gear.GetOwned(EKraterGear::Mirror));
 	Crew.ForceNetUpdate();
 	int32 Nth = 0;
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)

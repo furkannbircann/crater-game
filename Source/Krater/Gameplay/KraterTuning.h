@@ -567,9 +567,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Laser", meta = (ClampMin = 0.1))
 	float LaserSell = 2.5f;
 
-	/** Prices of the gear: the lamps. */
+	/** Prices of the gear: the lamps, and the mirrors that are sold once there is a star. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear")
-	TArray<FKraterGearPrice> GearPrice = { { 10.f, 24 } };
+	TArray<FKraterGearPrice> GearPrice = { { 10.f, 24 }, { 5000.f, 12 } };
 
 	/** How near the gear shop has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear")
@@ -586,6 +586,17 @@ public:
 	/** How deep the spikes of a lamp go. With no ground there it comes off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0.05, ClampMax = 0.5))
 	float LampGrip = 0.15f;
+
+	/** How far away a mirror can be turned or taken up, and metres from one to the next, at least. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 2, ClampMax = 8))
+	float MirrorReach = 4.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 1))
+	float MirrorApart = 1.5f;
+
+	/** Metres that the star's light goes from one mirror until it has faded. */
+	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 5))
+	float LightReach = 30.f;
 
 	/** Brightness of a hanging lamp in candelas, and how many metres its light goes. 24 of them were measured with these. */
 	UPROPERTY(Config, EditAnywhere, Category = "Gear", meta = (ClampMin = 0))
@@ -882,6 +893,10 @@ public:
 	/** Kilos of ground that one press adds to the moon. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1))
 	float CheatMoon = 100000.f;
+
+	/** How many mirrors there are after the moon was burst. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 0))
+	int32 CheatMirrors = 6;
 
 	/** How many times faster the machines run. */
 	UPROPERTY(Config, EditAnywhere, Category = "Cheats", meta = (ClampMin = 1, ClampMax = 40))

@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "KraterStar.generated.h"
 
+class AKraterGameState;
 class UKraterSpeaker;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
@@ -22,6 +23,8 @@ public:
 	AKraterStar();
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** The way from the crater to where it comes to rest, once it is whole. Nothing before that: only then it gives light. */
+	static TOptional<FVector> GetWay(const AKraterGameState& Crew);
 	/** Whether it is in the sky now. */
 	bool IsSeen() const;
 

@@ -122,6 +122,8 @@ public:
 	/** The lamps that hang are in it too. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterGear Gear;
+	/** Whether the gear shop has this EKraterGear: the mirrors come with the star. */
+	bool IsSold(int32 Kind) const { return Kind != EKraterGear::Mirror || Star.GetJoin(GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) >= 1; }
 	/** Metres under the crater floor that anybody of the crew has been. */
 	UPROPERTY(SaveGame, Replicated)
 	float Deepest = 0;

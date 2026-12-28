@@ -15,7 +15,7 @@ class AKraterMole;
 class AKraterNest;
 class AKraterShaker;
 
-/** Puts bought machines up: shows where the one in hand would stand, and builds it there. Shows the moles where to dig, and where a lamp would hang, in the same way. */
+/** Puts bought machines up: shows where the one in hand would stand, and builds it there. Shows the moles where to dig, and where a lamp or a mirror would hang, in the same way. */
 UCLASS()
 class UKraterBuilder : public UActorComponent
 {
@@ -60,8 +60,8 @@ public:
 	FString BuildAt(int32 Machine, int32 NewSide, const FVector& NewCamp, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
 	/** In the host's game: sends a drone to bring a drill where somebody looks. Gives the reason why it cannot stand there, or an empty line. */
 	FString MoveTo(AKraterBore& Bore, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
-	/** Finds the place for a lamp where an eye in the world looks. Gives the reason why it cannot be there, or an empty line. */
-	const TCHAR* PlanLamp(const FVector& Eye, const FVector& Way, const AKraterGround& Ground, FKraterLamp& OutLamp) const;
+	/** Finds the place for one of an EKraterGear where an eye in the world looks. Gives the reason why it cannot be there, or an empty line. */
+	const TCHAR* PlanGear(int32 Kind, const FVector& Eye, const FVector& Way, const AKraterGround& Ground, FKraterLamp& OutLamp) const;
 	/** Why it cannot be there, or empty when it can. */
 	const FString& GetProblem() const { return Problem; }
 	/** What is worth knowing about this place, or empty. */

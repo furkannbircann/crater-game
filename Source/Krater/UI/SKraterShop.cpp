@@ -41,6 +41,10 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 	if (Shop == EKraterShop::Gear)
 	{
 		Things.Add(Gear(EKraterGear::Lamp, LOCTEXT("Lamp", "Fener"), LOCTEXT("LampDoes", "Duvara, zemine ya da tavana takılır ve orada yanar. Sökünce ya da altındaki zemin kazılınca stoğa döner. 3 ile eline al."), EKraterFigure::Lamp));
+		if (Crew() && Crew()->IsSold(EKraterGear::Mirror))
+		{
+			Things.Add(Gear(EKraterGear::Mirror, LOCTEXT("Mirror", "Ayna"), LOCTEXT("MirrorDoes", "Yıldızın ışığını baktığın yere gönderir. Duvara ya da zemine takılır, E ile çevrilir. Işık 30 metrede söner, her ayna onu tazeler. 3 ile eline al."), EKraterFigure::Mirror));
+		}
 	}
 	else if (Shop == EKraterShop::Machines)
 	{

@@ -16,8 +16,8 @@ Resimli pano: `2026-12-27-ending-story.jpg` (bu klasörde). Resimleri Astra çiz
 | 3 | Minik dünya oyuncunun fırınının yanına yerleşir ve orada kalır. Işık tohumu aya uçar | |
 | 4 | Ay iner. Oyuncu onu kazar, beş ışık damarını ve kalbini yakar | |
 | 5 | Ay sarsılır, oyuncu kampa döner, ay patlar; hava dalgası makineleri bozar. Kalan kabuk hilal, damarlar ve kalp yıldız olur (`2026-12-28-star-design.md`) | "Işığı aşağı indir." |
-| 6 | Işık aynalarla dibe iner. Yıldızların arkasında dev bir krater kenarı belirir | |
-| 7 | Dev robot eğilip bakar, bir kristal bırakır, kazmaya döner | "Aa." |
+| 6 | Işık aynalarla dibe iner, zemin parlar. Gök çekirdeğin kapağı gibi açılır, arkası dönük dev robot görünür (`2026-12-28-mirrors-design.md`) | |
+| 7 | Işık önce devin küreğine, sonra yüzüne tutulur. Dev döner, oyuncuyu görür, bir kristal bırakır, kazmaya döner | "Aa." |
 | 8 | Oyuncu kristali minik dünyaya bırakır. Minik fırın yanar, minik robot bakar, kazmaya döner | |
 
 Yazılar taslaktır. Metin bu dört kısa satırı geçmez, oyunu durduran sahne olmaz.

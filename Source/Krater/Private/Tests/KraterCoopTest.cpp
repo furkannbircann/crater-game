@@ -1720,7 +1720,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(AreEqual(FString(), Friend.Hands().GetProblem()));
 			FKraterLamp Lamp;
 			const FVector Eye = Friend.Digger()->GetActorLocation() + FVector(0, 0, 72);
-			ASSERT_THAT(AreEqual(FString(), FString(Friend.Hands().PlanLamp(Eye, Friend.Digger()->GetControlRotation().Vector(), Friend.Ground(), Lamp))));
+			ASSERT_THAT(AreEqual(FString(), FString(Friend.Hands().PlanGear(EKraterGear::Lamp, Eye, Friend.Digger()->GetControlRotation().Vector(), Friend.Ground(), Lamp))));
 			Place = Lamp.Place;
 			Friend.Digger()->Build();
 		});
@@ -1770,6 +1770,45 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		});
 	}
 
+	TEST_METHOD(OneAtATimeTurnsAMirror)
+	{
+		ThenAllAreIn().ThenServer([this](FGame& Game)
+		{
+			FKraterGear& Gear = Game.Crew().Gear;
+			Gear.Held[EKraterGear::Mirror] = 1;
+			Gear.PutUp({ FVector(9, -21, Game.Ground().GetField().TopAt(9, -21, 1)), FVector::UpVector });
+			Place = Gear.Mirrors[0].Place;
+			BeSlow(Game, 200);
+		});
+		PutFriend(FVector(900, -2350, 110), Toward(FVector(900, -2350, 88), FVector(900, -2100, 75)));
+		Network.UntilClient(TEXT("The friend looks at it"), 0, [](FGame& Friend) { return Friend.Digger()->GetMirrorInSight() == 0; })
+		.ThenClient(TEXT("And takes hold of it"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->GetTurned() == 0; })
+		.ThenServer(TEXT("The host cannot have it meanwhile"), [this](FGame& Game)
+		{
+			Game.Digger()->SetActorLocation(FVector(1100, -2300, 110));
+			Game.Digger()->ServerTurn(Place, true, FVector::UpVector);
+			ASSERT_THAT(IsTrue(Game.Crew().Gear.Mirrors[0].Hand == Game.Digger(false)));
+			Game.Digger()->ServerTakeMirror(Place);
+			ASSERT_THAT(AreEqual(1, Game.Crew().Gear.Mirrors.Num()));
+		})
+		.ThenClient(TEXT("The friend looks elsewhere"), 0, [this](FGame& Friend)
+		{
+			Friend.Digger()->GetController()->SetControlRotation(FRotator(40, 60, 0));
+			Until = 0;
+		})
+		.UntilClient(0, [this](FGame& Friend) { return Wait(Friend, 0.7); })
+		.ThenServer(TEXT("And its light follows"), [this](FGame& Game) { ASSERT_THAT(IsTrue((Game.Crew().Gear.Mirrors[0].Way | FRotator(40, 60, 0).Vector()) > 0.99)); })
+		.ThenClient(TEXT("They let go of it"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->GetTurned() == INDEX_NONE; })
+		.ThenServer(TEXT("Now it is the host's, and stays as it was"), [this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue((Game.Crew().Gear.Mirrors[0].Way | FRotator(40, 60, 0).Vector()) > 0.99));
+			Game.Digger()->ServerTurn(Place, true, FVector::UpVector);
+			ASSERT_THAT(IsTrue(Game.Crew().Gear.Mirrors[0].Hand == Game.Digger()));
+		});
+	}
+
 	TEST_METHOD(WhatCannotBeIsRefused)
 	{
 		ThenAllAreIn().ThenServer(TEXT("There is money, a hoist and a lamp far away, and a shaker and a lamp in the hand"), [this](FGame& Game)
@@ -1791,7 +1830,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		.ThenClient(TEXT("They ask for what is far away"), 0, [](FGame& Friend) { Friend.Digger()->ServerTakeFrom(Friend.Crew().Hoists[0]); });
 		UntilTheyRead(TEXT("Daha yakına gel")).ThenClient(TEXT("For what there is none of"), 0, [](FGame& Friend) { Friend.Digger()->ServerBuild(EKraterMachine::Bore, 0, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FRotator(-30, 90, 0).Vector(), FVector::ZeroVector); });
 		UntilTheyRead(TEXT("Bu makine az önce kuruldu")).ThenClient(TEXT("For what has no ground under it"), 0, [](FGame& Friend) { Friend.Digger()->ServerBuild(EKraterMachine::Shaker, 0, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FVector::UpVector, FVector::ZeroVector); });
-		UntilTheyRead(TEXT("Kurmak için zemine bak")).ThenClient(TEXT("For a lamp on the sky"), 0, [](FGame& Friend) { Friend.Digger()->ServerHang(Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FVector::UpVector); });
+		UntilTheyRead(TEXT("Kurmak için zemine bak")).ThenClient(TEXT("For a lamp on the sky"), 0, [](FGame& Friend) { Friend.Digger()->ServerHang(EKraterGear::Lamp, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FVector::UpVector); });
 		UntilTheyRead(TEXT("Duvara ya da zemine yaklaş")).ThenClient(TEXT("For a lamp that hangs far away"), 0, [this](FGame& Friend) { Friend.Digger()->ServerTakeLamp(Place); });
 		UntilTheyRead(TEXT("Daha yakına gel")).ThenClient(TEXT("And for all that no honest game asks"), 0, [this](FGame& Friend)
 		{
@@ -1801,7 +1840,13 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Digger.ServerBuyMachine(EKraterMachine::Hoist, 1);
 			Digger.ServerBuild(EKraterMachine::Shaker, 0, FVector(1500, 0, 172), FVector(0, 0.7, -0.7), FVector::ZeroVector);
 			Digger.ServerBuyGear(EKraterGear::Lamp, 2);
-			Digger.ServerHang(FVector(1500, 0, 172), FVector(0, 0.7, -0.7));
+			Digger.ServerHang(EKraterGear::Lamp, FVector(1500, 0, 172), FVector(0, 0.7, -0.7));
+			Digger.ServerHang(99, Digger.GetActorLocation() + FVector(0, 0, 72), FVector(0, 0.7, -0.7));
+			Digger.ServerHang(EKraterGear::Mirror, Digger.GetActorLocation() + FVector(0, 0, 72), FVector(0, 0.7, -0.7));
+			Digger.ServerTakeMirror(FVector(1, 2, -3));
+			Digger.ServerTurn(FVector(1, 2, -3), true, FVector::ZeroVector);
+			Digger.ServerPoint(FVector::ZeroVector);
+			Digger.ServerBuyGear(EKraterGear::Mirror, 0); // there is no star yet
 			Digger.ServerTakeLamp(FVector(1, 2, -3));
 			for (const int32 Wrong : { -1, 99 })
 			{

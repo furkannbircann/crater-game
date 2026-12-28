@@ -18,6 +18,7 @@
 #include "KraterMoon.h"
 #include "KraterBlast.h"
 #include "KraterStar.h"
+#include "KraterMirrors.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
@@ -335,6 +336,11 @@ void AKraterDemo::Play()
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterStar")))
 	{
 		PlayStar();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMirror")))
+	{
+		PlayMirrors();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterMoonDig")))
@@ -3351,6 +3357,103 @@ void AKraterDemo::PlayStar()
 	}
 	default:
 		if (StepTime > (bHost && bCoop ? 4 : 0)) { Step = Over; } // the friend leaves first
+	}
+#endif
+}
+
+/** Buys mirrors, puts three of them up and sends the star's light over them round two corners into the ground. */
+void AKraterDemo::PlayMirrors()
+{
+#if UE_WITH_CHEAT_MANAGER
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	AKraterGround& Ground = *Digger->GetGround();
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const auto World = [&Ground](const FVector& Place) { return Ground.GetActorTransform().TransformPosition(Place * 100); };
+	const auto LookAt = [&](const FVector& Place) { Digger->GetController()->SetControlRotation((World(Place) - Digger->GetPawnViewLocation()).Rotation()); };
+	const TArray<FKraterMirror>& Mirrors = Crew.Gear.Mirrors;
+	const AKraterMirrors& Light = *AKraterMirrors::Of(*this);
+	// where one stands, where the mirror goes, and where its light goes when there is no other mirror after it
+	const struct { FVector Stand, Foot; } Spots[] = { { FVector(7.6, -13.6, 1.2), FVector(6, -12, 0) }, { FVector(4, 6, -12.4), FVector(6, 6, -13.6) }, { FVector(-5, 5, -12.4), FVector(-6, 6, -13.6) } };
+	const FVector End(-6, 16, -20);
+	constexpr int32 Count = UE_ARRAY_COUNT(Spots);
+	const int32 Which = (Step - 2) % Count;
+	switch (Step)
+	{
+	case 0:
+		if (Pressed == 0 && StepTime > 3)
+		{
+			Pressed = 1;
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::Burst);
+			Crew.Star.Since -= 200;
+			float Hour = 13;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour);
+			Crew.DayStart = FKraterDay::Until(Hour, Tune) - Crew.GetServerWorldTimeSeconds();
+			Crew.Money = 1e6;
+			Crew.Gear.Held[EKraterGear::Mirror] = 0;
+			const FVector Line[] = { FVector(6, -9.6, -0.9), FVector(6, 6, -12), FVector(-6, 6, -12), FVector(-6, 8, -13), End };
+			for (int32 N = 0; N < UE_ARRAY_COUNT(Line) - 1; N++)
+			{
+				for (double At = 0; At <= 1; At += 0.7 / FVector::Dist(Line[N], Line[N + 1])) { Ground.Dig({ FMath::Lerp(Line[N], Line[N + 1], At), 1.6f, EKraterLayer::VoidGlass }); }
+			}
+		}
+		if (StepTime > 6) { ShootAt(6, TEXT("goal")); }
+		if (StepTime > 7) { Next(TEXT("born")); }
+		break;
+	case 1:
+		if (Pressed == 0) { Pressed = 1; Put(FVector(-640, -2900, 90)); Look(-90, 0); }
+		if (Pressed == 1 && StepTime > 1.5f) { Pressed = 2; Digger->Use(); }
+		ShootAt(3, TEXT("shop"));
+		if (Pressed < 5 && StepTime > 3 + 0.5f * Pressed) { Pressed++; Check(TEXT("one is bought"), Digger->BuyGear(EKraterGear::Mirror)); }
+		if (StepTime > 6.5f) { Digger->LeaveShop(); Check(TEXT("three mirrors are held"), Crew.Gear.Held[EKraterGear::Mirror] == 3); Next(TEXT("bought")); }
+		break;
+	case 2: case 3: case 4:
+		if (Pressed == 0) { Pressed = 1; Put(World(Spots[Which].Stand)); }
+		LookAt(Spots[Which].Foot);
+		if (Pressed == 1 && StepTime > 1.5f) { Pressed = 2; Digger->TakeGear(EKraterGear::Mirror); }
+		ShootAt(2.5f, *FString::Printf(TEXT("preview-%d"), Which + 1));
+		if (Pressed == 2 && StepTime > 3)
+		{
+			Pressed = 3;
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: the plan says '%s'"), *Digger->GetBuilder().GetProblem());
+			Digger->Build();
+		}
+		if (StepTime > 3.5f) { Check(TEXT("it stands"), Mirrors.Num() == Which + 1); Next(TEXT("hung")); }
+		break;
+	case 5: case 6: case 7:
+	{
+		if (Mirrors.Num() < Count) { Step = Over; return; }
+		if (Pressed == 0) { Pressed = 1; Put(World(Spots[Which].Stand)); }
+		if (Pressed == 1) { LookAt(Mirrors[Which].GetGlass()); }
+		ShootAt(1.5f, *FString::Printf(TEXT("mirror-%d"), Which + 1));
+		if (Pressed == 1 && StepTime > 2) { Pressed = 2; Digger->Use(); Check(TEXT("it is in the hands"), Digger->GetTurned() == Which); }
+		if (Pressed == 2) { LookAt(Which + 1 < Count ? Mirrors[Which + 1].GetGlass() + FVector(0.2, 0, 0.2) : End); }
+		ShootAt(3, *FString::Printf(TEXT("turned-%d"), Which + 1));
+		if (Pressed == 2 && StepTime > 3.5f)
+		{
+			Check(TEXT("the light has settled"), Digger->GetTurnTo() == (Which + 1 < Count ? Which + 1 : INDEX_NONE));
+			Pressed = 3;
+			Digger->Use();
+		}
+		if (Pressed == 3) { LookAt(Mirrors[Which].GetGlass()); }
+		ShootAt(4.5f, *FString::Printf(TEXT("lit-%d"), Which + 1));
+		if (StepTime > 5) { Check(TEXT("it is lit, and let go"), Light.GetLight().IsLit(Which) && Digger->GetTurned() == INDEX_NONE); Next(TEXT("turned")); }
+		break;
+	}
+	case 8: // from further away
+		if (Pressed == 0) { Pressed = 1; Put(FVector(1500, -2000, 110)); }
+		LookAt(FVector(6, -12, 2));
+		ShootAt(2, TEXT("from-camp"));
+		if (StepTime > 2.5f && Pressed == 1) { Pressed = 2; Put(World(FVector(3, 6, -12.4))); }
+		if (Pressed == 2 && StepTime > 3.5f) { LookAt(FVector(-6, 6, -13)); }
+		ShootAt(5, TEXT("in-the-tunnel"));
+		if (StepTime > 5.5f)
+		{
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: the light comes %.1f m deep in %d pieces"), Light.GetLight().GetDepth(), Light.GetLight().Rays.Num());
+			Check(TEXT("round two corners"), Light.GetLight().GetDepth() > 18);
+			Step = Over;
+		}
+		break;
 	}
 #endif
 }

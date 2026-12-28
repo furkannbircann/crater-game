@@ -21,6 +21,22 @@ namespace
 	const FVector2D StarRest(0.52, 0.28);
 	/** Seconds into its sound at which that is loudest. */
 	constexpr float StarHeard = 6;
+
+	/** Half as wide as the moon is there. */
+	double GetHalfMoon(const AKraterGameState& Crew)
+	{
+		const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+		return AKraterMoon::GetMiddle(Crew).Size() * FMath::Tan(FMath::DegreesToRadians(AKraterMoon::GetFullWidth(Crew, Crew.Ring.GetSink(Crew.GetServerWorldTimeSeconds(), Tune)) / 2));
+	}
+
+	/** Its middle in the world, when it has joined so far. */
+	FVector GetPlace(const AKraterGameState& Crew, float Join)
+	{
+		const FVector Middle = AKraterMoon::GetMiddle(Crew);
+		const FRotationMatrix Eye(Middle.Rotation());
+		const FVector2D Aside = StarRest * FMath::SmoothStep(0.f, 1.f, Join) * GetHalfMoon(Crew);
+		return Middle * 0.998 + Eye.GetScaledAxis(EAxis::Y) * Aside.X + Eye.GetScaledAxis(EAxis::Z) * Aside.Y;
+	}
 }
 
 AKraterStar::AKraterStar()
@@ -49,6 +65,11 @@ void AKraterStar::BeginPlay()
 	Sheet->GetMaterial(0)->EnsureIsComplete(); // or the editor would draw a grey square, while it still readies the shaders
 	Paint = Sheet->CreateDynamicMaterialInstance(0);
 	Paint->SetScalarParameterValue(TEXT("Room"), StarRoom);
+}
+
+TOptional<FVector> AKraterStar::GetWay(const AKraterGameState& Crew)
+{
+	return Crew.Star.GetJoin(Crew.GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()) >= 1 ? GetPlace(Crew, 1).GetSafeNormal() : TOptional<FVector>();
 }
 
 bool AKraterStar::IsSeen() const
@@ -86,10 +107,8 @@ void AKraterStar::Tick(float DeltaSeconds)
 	const float Join = Crew.Star.GetJoin(Now, Tune);
 	const FVector Middle = AKraterMoon::GetMiddle(Crew);
 	const FRotationMatrix Eye(Middle.Rotation());
-	const FVector Right = Eye.GetScaledAxis(EAxis::Y), Up = Eye.GetScaledAxis(EAxis::Z);
-	const double Unit = Middle.Size() * FMath::Tan(FMath::DegreesToRadians(AKraterMoon::GetFullWidth(Crew, Crew.Ring.GetSink(Now, Tune)) / 2)); // half as wide as the moon
-	const FVector2D Aside = StarRest * FMath::SmoothStep(0.f, 1.f, Join) * Unit;
-	Sheet->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(-Eye.GetScaledAxis(EAxis::X), Right).ToQuat(), Middle * 0.998 + Right * Aside.X + Up * Aside.Y, FVector(2 * Unit * StarRoom / 100)));
+	const double Unit = GetHalfMoon(Crew);
+	Sheet->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(-Eye.GetScaledAxis(EAxis::X), Eye.GetScaledAxis(EAxis::Y)).ToQuat(), GetPlace(Crew, Join), FVector(2 * Unit * StarRoom / 100)));
 	Paint->SetScalarParameterValue(TEXT("Join"), Join);
 	Paint->SetScalarParameterValue(TEXT("Show"), FMath::SmoothStep(1.f, 5.f, Age)); // it comes out of the flash as that goes down
 	Paint->SetScalarParameterValue(TEXT("Day"), 0.45f * Crew.GetDay().Light); // more would leave none of its gold

@@ -14,6 +14,7 @@
 #include "KraterHoist.h"
 #include "KraterHUD.h"
 #include "KraterLaser.h"
+#include "KraterLight.h"
 #include "KraterMaze.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
@@ -202,7 +203,11 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindActionValueLambda(RunAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { SetRunning(false); });
 	Input->BindActionValueLambda(DigAction, ETriggerEvent::Started, [this](const FInputActionValue&)
 	{
-		if (Builder->IsBuilding())
+		if (GetTurned() != INDEX_NONE)
+		{
+			Use();
+		}
+		else if (Builder->IsBuilding())
 		{
 			Build();
 		}
@@ -231,9 +236,20 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		Input->BindActionValueLambda(New, ETriggerEvent::Started, [Then](const FInputActionValue&) { Then(); });
 	};
 	OnPress({ EKeys::Two, EKeys::Q }, [this] { Scan(); });
-	OnPress({ EKeys::Three }, [this] { TakeGear(EKraterGear::Lamp); });
+	OnPress({ EKeys::Three }, [this] // from one kind to the other, if there are both
+	{
+		const bool bMirror = Crew().Gear.Held[EKraterGear::Mirror] > 0 && (Builder->GetGear() == EKraterGear::Lamp || Crew().Gear.Held[EKraterGear::Lamp] <= 0);
+		TakeGear(bMirror ? EKraterGear::Mirror : EKraterGear::Lamp);
+	});
 	OnPress({ EKeys::Four }, [this] { Builder->Take(); });
-	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this] { Builder->PutAway(); });
+	OnPress({ EKeys::One, EKeys::RightMouseButton }, [this]
+	{
+		Builder->PutAway();
+		if (GetTurned() != INDEX_NONE)
+		{
+			Use();
+		}
+	});
 	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
 	OnPress({ EKeys::X }, [this] { TakeDown(); });
 	OnPress({ EKeys::T }, [this] { SwitchLamp(); });
@@ -288,7 +304,7 @@ void AKraterDigger::Build()
 	}
 	if (Builder->GetGear() != INDEX_NONE)
 	{
-		ServerHang(Camera->GetComponentLocation(), Sight.Vector()); // the next one stays in the hand
+		ServerHang(uint8(Builder->GetGear()), Camera->GetComponentLocation(), Sight.Vector()); // the next one stays in the hand
 		return;
 	}
 	if (Builder->WantsCamp())
@@ -392,17 +408,130 @@ void AKraterDigger::TakeGear(int32 Gear)
 	}
 }
 
-void AKraterDigger::ServerHang_Implementation(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
+void AKraterDigger::ServerHang_Implementation(uint8 Gear, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
 {
+	if (Gear >= EKraterGear::Count)
+	{
+		return;
+	}
 	FKraterLamp New;
 	const TCHAR* Problem = FVector::Dist(Eye, Camera->GetComponentLocation()) >= GetDefault<UKraterTuning>()->FriendLeash * 100 ? TEXT("Buradan takılamadı: bir daha dene")
-		: Builder->PlanLamp(Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector), *Ground, New);
+		: Builder->PlanGear(Gear, Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector), *Ground, New);
 	if (!*Problem)
 	{
-		Crew().Gear.Hang(New);
-		MulticastPlay(uint8(EKraterSound::LampOn), 1, 1);
+		Gear == EKraterGear::Mirror ? Crew().Gear.PutUp(New) : Crew().Gear.Hang(New);
+		MulticastPlay(uint8(Gear == EKraterGear::Mirror ? EKraterSound::Build : EKraterSound::LampOn), 1, 1);
 	}
 	Settle(Problem);
+}
+
+int32 AKraterDigger::GetMirrorInSight() const
+{
+	return Ground && !IsOnMoon() ? Crew().Gear.FindMirror(Ground->GetField(), Ground->ToField(Camera->GetComponentLocation()), Sight.Vector(), *GetDefault<UKraterTuning>()) : INDEX_NONE;
+}
+
+int32 AKraterDigger::GetTurned() const
+{
+	return Crew().Gear.Mirrors.IndexOfByPredicate([this](const FKraterMirror& One) { return One.Hand == this; });
+}
+
+FKraterMirror* AKraterDigger::FindMirrorAt(const FVector& Place) const
+{
+	return Crew().Gear.Mirrors.FindByPredicate([&Place](const FKraterMirror& One) { return FVector::Dist(One.Place, Place) < 0.1; });
+}
+
+void AKraterDigger::ServerTakeMirror_Implementation(FVector_NetQuantize100 Place)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FKraterMirror* Found = FindMirrorAt(Place);
+	const TCHAR* Problem = !Found ? TEXT("Bu ayna az önce söküldü")
+		: IsValid(Found->Hand) && Found->Hand != this ? TEXT("Bu aynayı arkadaşın çeviriyor")
+		: FVector::Dist(Ground->ToField(Camera->GetComponentLocation()), Found->GetGlass()) >= Tune.MirrorReach + Tune.FriendLeash ? TEXT("Daha yakına gel") : TEXT("");
+	if (!*Problem)
+	{
+		Crew().Gear.TakeUp(int32(Found - Crew().Gear.Mirrors.GetData()));
+		MulticastPlay(uint8(EKraterSound::Clank), 0.8f, 1);
+	}
+	Settle(Problem);
+}
+
+void AKraterDigger::ServerTurn_Implementation(FVector_NetQuantize100 Place, bool bOn, FVector_NetQuantizeNormal Way)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterMirror* Found = FindMirrorAt(Place);
+	const TCHAR* Problem = !Found ? TEXT("Bu ayna az önce söküldü")
+		: IsValid(Found->Hand) && Found->Hand != this ? TEXT("Bu aynayı arkadaşın çeviriyor")
+		: bOn && FVector::Dist(Ground->ToField(Camera->GetComponentLocation()), Found->GetGlass()) >= Tune.MirrorReach + Tune.FriendLeash ? TEXT("Daha yakına gel") : TEXT("");
+	if (!*Problem && bOn)
+	{
+		if (const int32 Other = GetTurned(); Other != INDEX_NONE)
+		{
+			Crew().Gear.Mirrors[Other].Hand = nullptr; // one at a time
+		}
+		Found->Hand = this;
+	}
+	else if (!*Problem && Found->Hand == this)
+	{
+		Found->Way = Way.GetSafeNormal(UE_SMALL_NUMBER, Found->Out);
+		Found->Hand = nullptr;
+	}
+	Settle(Problem);
+}
+
+void AKraterDigger::ServerPoint_Implementation(FVector_NetQuantizeNormal Way)
+{
+	if (const int32 Which = GetTurned(); Which != INDEX_NONE)
+	{
+		Crew().Gear.Mirrors[Which].Way = Way.GetSafeNormal(UE_SMALL_NUMBER, Crew().Gear.Mirrors[Which].Out);
+		Crew().ForceNetUpdate();
+	}
+}
+
+void AKraterDigger::WatchMirror()
+{
+	const int32 Which = HasAuthority() && Ground ? GetTurned() : INDEX_NONE;
+	if (Which == INDEX_NONE)
+	{
+		return;
+	}
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterMirror& Mirror = Crew().Gear.Mirrors[Which];
+	if (IsInMaze() || IsOnMoon() || IsCarrying() || Fuel.IsOut() || FVector::Dist(Ground->ToField(Camera->GetComponentLocation()), Mirror.GetGlass()) > Tune.MirrorReach + Tune.FriendLeash)
+	{
+		Mirror.Hand = nullptr;
+		Crew().ForceNetUpdate();
+	}
+}
+
+void AKraterDigger::Turn(float DeltaSeconds)
+{
+	const int32 Which = GetTurned();
+	if (Which == INDEX_NONE)
+	{
+		bLetsGo = false;
+		TurnTo = INDEX_NONE;
+		return;
+	}
+	if (bLetsGo) // the host has not heard of it yet
+	{
+		return;
+	}
+	Builder->PutAway();
+	SetDigging(false);
+	const TArray<FKraterMirror>& Mirrors = Crew().Gear.Mirrors;
+	const int32 Was = TurnTo;
+	const FVector Way = FKraterLight::Aim(Ground->GetField(), Mirrors, Which, Ground->ToField(Camera->GetComponentLocation()), Sight.Vector(), GetDefault<UKraterTuning>()->LightReach, TurnTo);
+	if (TurnTo != Was && TurnTo != INDEX_NONE)
+	{
+		Ears->Play(EKraterSound::Click, 0.6f, 1.5f);
+	}
+	TurnWay = Way;
+	UntilWord -= DeltaSeconds;
+	if (UntilWord <= 0 && !Mirrors[Which].Way.Equals(Way, 1e-4))
+	{
+		UntilWord = 0.05f;
+		ServerPoint(Way);
+	}
 }
 
 int32 AKraterDigger::GetLampInSight() const
@@ -606,6 +735,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Sell(DeltaSeconds);
 	Fill(DeltaSeconds);
 	Mend(DeltaSeconds);
+	WatchMirror();
 	Burn(DeltaSeconds);
 	const float Light = Fuel.IsOut() || Shop == EKraterShop::Front ? 0 : Battery.GetLight(*GetDefault<UKraterTuning>());
 	Lamp->SetVisibility(Light > 0);
@@ -717,11 +847,13 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	{
 		SetDigging(false);
 	}
-	const bool bHadAny = Builder->IsBuilding(), bHadMole = Builder->GetGuided() != nullptr, bHadGear = Builder->GetGear() != INDEX_NONE, bHadBore = Builder->GetMoved() != nullptr;
+	Turn(DeltaSeconds);
+	const int32 HadGear = Builder->GetGear();
+	const bool bHadAny = Builder->IsBuilding(), bHadMole = Builder->GetGuided() != nullptr, bHadBore = Builder->GetMoved() != nullptr;
 	Builder->Look(Camera->GetComponentLocation(), Sight.Vector(), GetFeet(), *Ground);
 	if (bHadAny && !Builder->IsBuilding())
 	{
-		Say(bHadMole ? TEXT("Bu köstebek az önce söküldü") : bHadBore ? TEXT("Bu matkap az önce taşındı ya da söküldü") : bHadGear ? TEXT("Fener kalmadı: gereç dükkânından al") : TEXT("Bu makine az önce kuruldu"), !bHadGear);
+		Say(bHadMole ? TEXT("Bu köstebek az önce söküldü") : bHadBore ? TEXT("Bu matkap az önce taşındı ya da söküldü") : HadGear != INDEX_NONE ? HadGear == EKraterGear::Mirror ? TEXT("Ayna kalmadı: gereç dükkânından al") : TEXT("Fener kalmadı: gereç dükkânından al") : TEXT("Bu makine az önce kuruldu"), HadGear == INDEX_NONE);
 	}
 	if (Builder->IsBuilding())
 	{
@@ -735,7 +867,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	}
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	const AKraterBridge* Post = GetPostInReach();
-	const bool bLeaning = Shop != EKraterShop::None || IsInMaze() || IsCarrying() || (Post && Post->IsPanelAimed(Camera->GetComponentLocation(), Sight.Vector())) || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
+	const bool bLeaning = Shop != EKraterShop::None || GetTurned() != INDEX_NONE || IsInMaze() || IsCarrying() || (Post && Post->IsPanelAimed(Camera->GetComponentLocation(), Sight.Vector())) || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
 	const bool bEmpty = Builder->IsBuilding() || Away >= 1;
 	GetLegs().Set(EKraterDoing::Away, bEmpty);
@@ -1394,6 +1526,22 @@ void AKraterDigger::Use()
 		ServerCore(false);
 		return;
 	}
+	if (const int32 Which = GetTurned(); Which != INDEX_NONE)
+	{
+		if (!bLetsGo)
+		{
+			bLetsGo = !HasAuthority();
+			Ears->Play(EKraterSound::Clank, 0.4f, 1.3f);
+			ServerTurn(Crew().Gear.Mirrors[Which].Place, false, TurnWay);
+		}
+		return;
+	}
+	if (const int32 Seen = Fuel.IsOut() ? INDEX_NONE : GetMirrorInSight(); Seen != INDEX_NONE)
+	{
+		TurnWay = Crew().Gear.Mirrors[Seen].Way;
+		ServerTurn(Crew().Gear.Mirrors[Seen].Place, true, TurnWay);
+		return;
+	}
 	if (GetCoreInSight())
 	{
 		if (Crew().Core.CanTake(Crew().Maze.IsSealBroken()))
@@ -1616,6 +1764,11 @@ void AKraterDigger::TakeDown()
 	if (const int32 Seen = GetLampInSight(); bFree && Seen != INDEX_NONE)
 	{
 		ServerTakeLamp(Crew().Gear.Lamps[Seen].Place);
+		return;
+	}
+	if (const int32 Seen = GetMirrorInSight(); bFree && Seen != INDEX_NONE)
+	{
+		ServerTakeMirror(Crew().Gear.Mirrors[Seen].Place);
 		return;
 	}
 	AKraterMachine* Machine = GetGateInSight();
@@ -1968,7 +2121,7 @@ void AKraterDigger::ServerBuyMachine_Implementation(int32 Machine, int32 Steps)
 bool AKraterDigger::BuyGear(int32 Gear)
 {
 	const int32 Owned = Crew().Gear.GetOwned(Gear);
-	if (!Offer(EKraterUpgrade::Count + EKraterMachine::Count + Gear, Owned, Shop == EKraterShop::Gear && Crew().Gear.CanBuy(Gear, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Buy))
+	if (!Offer(EKraterUpgrade::Count + EKraterMachine::Count + Gear, Owned, Shop == EKraterShop::Gear && Crew().IsSold(Gear) && Crew().Gear.CanBuy(Gear, Crew().Purse(), *GetDefault<UKraterTuning>()), EKraterSound::Buy))
 	{
 		return false;
 	}
@@ -1978,7 +2131,7 @@ bool AKraterDigger::BuyGear(int32 Gear)
 
 void AKraterDigger::ServerBuyGear_Implementation(int32 Gear, int32 Owned)
 {
-	if (Gear < 0 || Gear >= EKraterGear::Count)
+	if (Gear < 0 || Gear >= EKraterGear::Count || !Crew().IsSold(Gear))
 	{
 		return;
 	}

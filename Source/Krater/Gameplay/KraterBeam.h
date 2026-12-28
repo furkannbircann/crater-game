@@ -27,6 +27,8 @@ struct FKraterBeamLook
 	/** Radius of the straight beam, and of the light round it. */
 	double Core = 1;
 	double Halo = 4;
+	/** How many times wider than that the glow is where it ends. */
+	double Flare = 2.6;
 	/** Lightning that jumps along it and over the ground. */
 	int32 Arcs = 0;
 	/** Strands that wind round it. */
@@ -47,6 +49,9 @@ struct FKraterBeamLook
 
 	/** The most strokes one beam is drawn with. */
 	static constexpr int32 MostStrokes = 220;
+
+	/** Whether it is only the straight beam. */
+	bool IsPlain() const { return Arcs + Coils + Rings + Sparks == 0 && Hole == 0; }
 
 	/** The look of each cutter, from the first to the last. */
 	static TConstArrayView<FKraterBeamLook> All();
@@ -71,8 +76,8 @@ public:
 	void Dress(int32 Cutter);
 	void Dress(const FKraterBeamLook& NewLook);
 
-	/** Draws the beam while the tool cuts, and lets it die down after. */
-	void Fire(bool bOn, const FVector& From, const FVector& To, float DeltaSeconds);
+	/** Draws the beam while the tool cuts, and lets it die down after. Thin makes all of it finer, so that it does not cover the view of who stands in it. */
+	void Fire(bool bOn, const FVector& From, const FVector& To, float DeltaSeconds, double Thin = 1);
 
 private:
 	UStaticMeshComponent* AddPiece(UStaticMesh* Mesh, UMaterialInterface* Material);

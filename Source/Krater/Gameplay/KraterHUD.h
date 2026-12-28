@@ -43,6 +43,8 @@ private:
 
 	/** What is on the tablet of each shop, the friends, and the cheats when there are any. */
 	TMap<EKraterShop, TSharedPtr<class SKraterScreen>> Screens;
+	/** Whether the gear shop's screen has the mirrors. */
+	bool bMirrorsSold = false;
 	/** The screen that the mouse and the keys belong to now. */
 	EKraterShop Open{};
 	/** Hears the word that opens the cheats. */

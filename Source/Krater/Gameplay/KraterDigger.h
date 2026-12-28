@@ -57,6 +57,7 @@ UENUM()
 enum class EKraterMazeWish : uint8 { Enter, Leave, Restart };
 
 /** Something broken that a player can mend: a machine, or the crew's belts. */
+struct FKraterMirror;
 struct FKraterBroken
 {
 	AKraterMachine* Machine = nullptr;
@@ -144,12 +145,21 @@ public:
 	/** One more of an EKraterGear. Owned is how many they saw the crew have. */
 	UFUNCTION(Server, Reliable)
 	void ServerBuyGear(int32 Gear, int32 Owned);
-	/** A lamp to be hung where they look. */
+	/** One of an EKraterGear to be hung where they look. */
 	UFUNCTION(Server, Reliable)
-	void ServerHang(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
+	void ServerHang(uint8 Gear, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
 	/** The lamp that hangs at this place, in the field's metres, to be taken off. */
 	UFUNCTION(Server, Reliable)
 	void ServerTakeLamp(FVector_NetQuantize100 Place);
+	/** The mirror that stands at this place, in the field's metres, to be taken up. */
+	UFUNCTION(Server, Reliable)
+	void ServerTakeMirror(FVector_NetQuantize100 Place);
+	/** That these hands take hold of that mirror, or let go of it with its light going this way. */
+	UFUNCTION(Server, Reliable)
+	void ServerTurn(FVector_NetQuantize100 Place, bool bOn, FVector_NetQuantizeNormal Way);
+	/** The way in which the light of the mirror in these hands goes now. */
+	UFUNCTION(Server, Unreliable)
+	void ServerPoint(FVector_NetQuantizeNormal Way);
 	/** One of an EKraterMachine to be built where they look, with its boom swung to this side. Camp is where a gate has its other end: UKraterBuilder::GetCamp. */
 	UFUNCTION(Server, Reliable)
 	void ServerBuild(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way, FVector_NetQuantize100 Camp);
@@ -295,6 +305,12 @@ public:
 	void KeepVolume(bool bFadeOut, float Seconds) { SetVolume(Options.Volume, bMuted); }
 	/** The hanging lamp that is looked at from near enough to be taken off, by its place in the crew's list, or INDEX_NONE. */
 	int32 GetLampInSight() const;
+	/** The same of the mirrors. */
+	int32 GetMirrorInSight() const;
+	/** The mirror that these hands turn, or INDEX_NONE. In the player's own game: the way its light goes, and the mirror on which that has settled. */
+	int32 GetTurned() const;
+	const FVector& GetTurnWay() const { return TurnWay; }
+	int32 GetTurnTo() const { return TurnTo; }
 	/** The hoist whose hopper can be reached from here. */
 	AKraterHoist* GetHopperInReach() const;
 	/** The bridge crane whose control post is in reach, or null. */
@@ -391,6 +407,12 @@ private:
 	void Sell(float DeltaSeconds);
 	/** What these hands mend gets better. Only in the host's game. */
 	void Mend(float DeltaSeconds);
+	/** The mirror in the player's own hands follows the look. */
+	void Turn(float DeltaSeconds);
+	/** Lets go of a mirror that is out of reach. Only in the host's game. */
+	void WatchMirror();
+	/** The mirror that stands at a place, or null. */
+	FKraterMirror* FindMirrorAt(const FVector& Place) const;
 	/** Plugs in the hose or cable of an EKraterStation, when it is in reach and there is something to fill. */
 	UFUNCTION(Server, Reliable)
 	void ServerPlug(uint8 Kind);
@@ -504,6 +526,11 @@ private:
 	float UntilWrench = 0;
 	/** Whether the E key is down for that. */
 	bool bMending = false;
+	/** How the mirror in the own hands is turned, whether they have let go of it, and the seconds until the host hears of it again. */
+	FVector TurnWay = FVector::UpVector;
+	int32 TurnTo = INDEX_NONE;
+	bool bLetsGo = false;
+	float UntilWord = 0;
 	/** EKraterDoing bits for the others. The legs of the player's own game have them first. */
 	UPROPERTY(Replicated)
 	uint8 Doing = 0;
