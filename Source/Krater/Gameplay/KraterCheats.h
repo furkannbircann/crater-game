@@ -54,6 +54,8 @@ private:
 	void OpenSky() const;
 	/** Lets the giant see the player at once, under an open sky. */
 	void CallGiant() const;
+	/** Has the giant's crystal in the crew's belt, and the player before the small world. */
+	void BringCrystal() const;
 	/** Has the ring stand open, as in a save where all of it was long ago. */
 	void LightRing() const;
 	/** Opens the ring with whatever was sold so far, and puts the player onto the moon. */

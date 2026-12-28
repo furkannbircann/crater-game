@@ -22,6 +22,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -45,6 +46,13 @@ namespace
 	/** Rows of the small world that are read in a frame, and the size of its furnace. */
 	constexpr int32 RowsAtOnce = 2;
 	constexpr double OvenSize = 0.011;
+	/** Metres from the middle of the pit to where the crystal stands in the small world: the real one came down where the bowl has its wall. */
+	constexpr double SmallCrystalFar = 27.5;
+	/** In the furnace's own centimetres, as in KraterFurnace.cpp: its fire, the light before its mouth, and its chimneys. */
+	const FVector OvenFire(0, 60, 137), OvenLight(0, 330, 190), OvenChimneys[] = { FVector(-90, -26, 590), FVector(100, -30, 520) };
+	constexpr int32 OvenFlames = 2;
+	/** Degrees that a small robot looks down when it nods. */
+	constexpr double SmallNodDeep = 34;
 	const FColor CoreGold = FColor::FromHex("ffd98a");
 }
 
@@ -78,6 +86,26 @@ AKraterCore::AKraterCore()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Oven(TEXT("/Game/Krater/Machines/SM_Furnace.SM_Furnace"));
 	Furnace = Add(TEXT("Furnace"), Oven.Object, Shell);
 	Furnace->SetRelativeScale3D(FVector(OvenSize));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sheet(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FirePaint(TEXT("/Game/Krater/Effects/M_Fire.M_Fire"));
+	for (int32 N = 0; N < OvenFlames; N++) // the first in the mouth, the other out of it
+	{
+		UStaticMeshComponent* Flame = Add(*FString::Printf(TEXT("Flame%d"), N), Sheet.Object, Furnace);
+		Flame->SetMaterial(0, FirePaint.Object);
+		Flame->SetRelativeLocationAndRotation(OvenFire + FVector(0, 90 * N, 40 * N), FRotationMatrix::MakeFromYZ(FVector(0, 0.6 * N, 1).GetSafeNormal(), FVector::YAxisVector).Rotator() + FRotator(0, 0, 0));
+		Flame->SetRelativeScale3D(FVector(1.6, 1.5 + 0.7 * N, 1));
+		Flame->SetCastShadow(false);
+		Flames.Add(Flame);
+	}
+	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
+	Glow->SetupAttachment(Shell);
+	Glow->SetIntensityUnits(ELightUnits::Candelas);
+	Glow->SetLightColor(FLinearColor(1.f, 0.42f, 0.12f));
+	Glow->SetAttenuationRadius(26);
+	Glow->SetCastShadows(false);
+	Smoke = CreateDefaultSubobject<UKraterDust>(TEXT("Smoke"));
+	Smoke->SetupAttachment(RootComponent);
+	Smoke->bSmall = true;
 	Seed->SetCastShadow(false);
 	Wake = CreateDefaultSubobject<UKraterDust>(TEXT("Wake"));
 	Wake->SetupAttachment(RootComponent);
@@ -139,6 +167,12 @@ void AKraterCore::BeginPlay()
 		Hoop->RegisterComponent();
 		Hoops.Add(Hoop);
 	}
+	Embers = CastChecked<UMaterialInstanceDynamic>(UKraterShapes::Paint(this, FColor::FromHex("ff6418"), 0, 0.6f));
+	for (UStaticMeshComponent* Flame : Flames)
+	{
+		Fires.Add(Flame->CreateDynamicMaterialInstance(0));
+		Fires.Last()->SetScalarParameterValue(TEXT("Seed"), 2.7f + Fires.Num() * 4.1f);
+	}
 	Random.Initialize(GetUniqueID());
 	AddRobot(0); // now, or the game would halt for its model just when the core opens
 	Shell->SetVisibility(false, true);
@@ -181,6 +215,20 @@ bool AKraterCore::IsStandInReach(const FVector& World) const
 	return Crew().Core.State != FKraterCoreWork::Stands && FVector::Dist(GetSeat(), World) < GetDefault<UKraterTuning>()->CoreReach * 100;
 }
 
+bool AKraterCore::IsSmallWorldInReach(const FVector& World, double Slack) const
+{
+	const FVector Way = World - GetSeat();
+	const double Far = Way.Size2D();
+	return Crew().Core.State == FKraterCoreWork::Stands && Far < GetDefault<UKraterTuning>()->CoreHandReach * 100 + Slack && FMath::Abs(Way.Z) < 150
+		&& Way.Y > -0.2 * Far; // or the lid is in between
+}
+
+FVector AKraterCore::GetSmallLanding() const
+{
+	const FVector2D At = FKraterTinyPit::ToTiny(Crew().Giant.GetLanding(*GetDefault<UKraterTuning>()).GetSafeNormal2D() * SmallCrystalFar);
+	return GetSeat() + FVector(At, Tiny.HeightAt(At.X, At.Y));
+}
+
 FTransform AKraterCore::GetOwnGrip()
 {
 	return FTransform(FRotator(0, 90, 0), FVector(80, 0, -50)); // its latch looks at the player
@@ -212,6 +260,7 @@ void AKraterCore::Tick(float DeltaSeconds)
 	Copy();
 	Show(DeltaSeconds);
 	Play(DeltaSeconds);
+	Burn(DeltaSeconds);
 	Was = Crew().Core.State;
 }
 
@@ -441,6 +490,10 @@ void AKraterCore::Play(float DeltaSeconds)
 	Furnace->SetVisibility(bSeen);
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const double Size = Tune.TinySize;
+	const FKraterGiantWork& Giant = Crew().Giant;
+	const double Now = Crew().GetServerWorldTimeSeconds(), Gaze = Giant.GetSmallGaze(Now), Nod = Giant.GetSmallNod(Now);
+	const APlayerCameraManager* Here = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const FVector Above = Giant.Giver ? Giant.Giver->GetPawnViewLocation() : Here ? Here->GetCameraLocation() : FVector::ZeroVector; // who gave it
 	Diggers.SetNum(bSeen ? Designs.Num() : Diggers.Num());
 	while (Robots.Num() < Diggers.Num())
 	{
@@ -465,11 +518,19 @@ void AKraterCore::Play(float DeltaSeconds)
 			Robot.Wear(Designs[N]);
 		}
 		FKraterTinyDigger& Digger = Diggers[N];
-		Digger.Step(Tiny, Tune, Random, DeltaSeconds);
+		const FVector Up = Shell->GetComponentTransform().InverseTransformPosition(Above);
+		if (Gaze > 0)
+		{
+			Digger.Watch(Tiny, Tune, Up, DeltaSeconds);
+		}
+		else
+		{
+			Digger.Step(Tiny, Tune, Random, DeltaSeconds);
+		}
 		Robot.SetRelativeLocationAndRotation(Digger.Place, FRotator(0, Digger.Yaw, 0));
 		Robot.Motion.Velocity = Digger.Velocity / Size;
 		Robot.Motion.bFlies = Digger.bFlies;
-		Robot.Motion.Pitch = Digger.bDigs ? -30 : 0;
+		Robot.Motion.Pitch = Digger.bDigs ? -30 : Gaze * (Up - Digger.Place).Rotation().Pitch - Nod * SmallNodDeep;
 		Robot.Jet = Digger.bFlies ? 1 : 0;
 		if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
 		{
@@ -480,6 +541,53 @@ void AKraterCore::Play(float DeltaSeconds)
 		{
 			Robot.Handles[Hand] = Shovels[N]->GetHandle(Hand);
 		}
+	}
+}
+
+void AKraterCore::Burn(float DeltaSeconds)
+{
+	const FKraterGiantWork& Giant = Crew().Giant;
+	const float Fire = Crew().Core.State == FKraterCoreWork::Stands ? float(Giant.GetSmallFire(Crew().GetServerWorldTimeSeconds())) : 0;
+	const bool bBurns = Furnace->IsVisible() && Fire > 0;
+	const float Gaze = float(Giant.GetSmallGaze(Crew().GetServerWorldTimeSeconds()));
+	if (WasFire == 0 && bBurns && Fire < 0.9f) // not in a save, where it has burnt for long
+	{
+		Speaker->Play(EKraterSound::SmallFire);
+	}
+	if (WasGaze == 0 && Gaze > 0 && Furnace->IsVisible())
+	{
+		Speaker->Play(EKraterSound::SmallVoice);
+	}
+	WasFire = Fire;
+	WasGaze = Gaze;
+	Speaker->Run(EKraterSound::Fire, bBurns ? 0.25f * Fire : 0, 1.5f);
+	const float Time = GetWorld()->GetTimeSeconds(), Flicker = FMath::Sin(Time * 11) + 0.5f * FMath::Sin(Time * 17.3f);
+	for (int32 N = 0; N < Flames.Num(); N++)
+	{
+		Flames[N]->SetVisibility(bBurns);
+		Fires[N]->SetScalarParameterValue(TEXT("Tall"), (N ? 1.f : 1.3f) * Fire + 0.08f * FMath::Sin(Time * (2 + N)));
+		Fires[N]->SetScalarParameterValue(TEXT("Bright"), 7 * Fire);
+	}
+	Glow->SetVisibility(bBurns);
+	SmokeTime = bBurns ? SmokeTime : 0;
+	if (!bBurns)
+	{
+		return;
+	}
+	Furnace->SetMaterial(1, Embers); // the second material of a model is for the game to colour
+	Embers->SetScalarParameterValue(TEXT("EmissiveStrength"), Fire * (3 + 0.4f * FMath::Sin(Time * 1.7f)));
+	const FTransform Oven = Furnace->GetComponentTransform();
+	Glow->SetWorldLocation(Oven.TransformPosition(OvenLight));
+	Glow->SetIntensity(Fire * (0.075f + 0.01f * Flicker));
+	const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (!Eyes || FVector::Dist(Eyes->GetCameraLocation(), Oven.GetLocation()) > LookNear)
+	{
+		return; // from there nobody could see it
+	}
+	for (SmokeTime += DeltaSeconds; SmokeTime > 0; SmokeTime -= 0.09f)
+	{
+		const FVector From = Oven.TransformPosition(OvenChimneys[Random.RandRange(0, 1)]);
+		Smoke->Spray.Add({ From, FVector(Random.FRandRange(-0.6f, 0.6f), Random.FRandRange(-0.6f, 0.6f), Random.FRandRange(4.f, 6.f)), FLinearColor(0.10f, 0.09f, 0.09f), 0.9f, 4.f, 0.95f * Fire, 1.9f, 0, Random.FRand() });
 	}
 }
 

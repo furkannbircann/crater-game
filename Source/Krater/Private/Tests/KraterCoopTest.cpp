@@ -1846,6 +1846,28 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		});
 	}
 
+	TEST_METHOD(OneTakesTheGiantsCrystalAndTheOtherGivesItOn)
+	{
+		ThenAllAreIn().ThenServer(TEXT("The host has taken it, and the small world is on its stand"), [](FGame& Game)
+		{
+			AKraterGameState& Crew = Game.Crew();
+			Crew.Core.State = FKraterCoreWork::Stands;
+			Crew.Giant.State = FKraterGiantWork::Given;
+			Crew.Giant.Taker = Game.Digger();
+			Crew.ForceNetUpdate();
+		})
+		.UntilClient(TEXT("The friend's game knows of it"), 0, [](FGame& Friend) { return Friend.Crew().Giant.HasCrystal() && Friend.Crew().Core.State == FKraterCoreWork::Stands; });
+		PutFriend(AKraterCore::GetSeat() + FVector(0, 105, 0), FRotator(-20, -90, 0));
+		Network.UntilClient(TEXT("The friend stands before it"), 0, [](FGame& Friend) { return Friend.Digger()->IsAtSmallWorld(); })
+		.ThenClient(0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilServer(TEXT("It is given on, by the friend"), [](FGame& Game) { return Game.Crew().Giant.bPassedOn && Game.Crew().Giant.Giver == Game.Digger(false); })
+		.UntilClient(TEXT("They see that at the same time"), 0, [](FGame& Friend)
+		{
+			const FKraterGiantWork& Giant = Friend.Crew().Giant;
+			return Giant.bPassedOn && Giant.Giver == Friend.Digger() && !Friend.Digger()->IsAtSmallWorld() && FMath::Abs(Giant.GetPassed(Friend.Crew().GetServerWorldTimeSeconds())) < 3;
+		});
+	}
+
 	TEST_METHOD(AGameThatStoodStillIsSoonOnTimeAgain)
 	{
 		ThenAllAreIn().UntilClient(TEXT("They have the host's clock"), 0, [this](FGame& Friend) { return Wait(Friend, 2); })

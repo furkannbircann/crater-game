@@ -365,6 +365,30 @@ bool FKraterTinyDiggerTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("it digs where the players did: %d of %d"), Deep, Digs), Digs > 600 && Deep > Digs * 0.7);
 	TestTrue(FString::Printf(TEXT("in many places: %d"), Stints), Stints > 10);
 	TestTrue(TEXT("and flies out of its shafts"), Flies > 60);
+
+	// Somebody drops a crystal into its world: it comes down, stands still and turns to them, and digs on
+	while (!Robot.bFlies)
+	{
+		Robot.Step(Tiny, Tune, Random, 1 / 60.f);
+	}
+	const FVector Giver(0, 400, 100), Under = Robot.Place;
+	bool bFalls = false;
+	for (int32 N = 0; N < 5 * 60; N++)
+	{
+		const FVector Was = Robot.Place;
+		Robot.Watch(Tiny, Tune, Giver, 1 / 60.f);
+		bFalls |= FVector::Dist(Was, Robot.Place) > 2;
+	}
+	TestFalse(TEXT("it comes down slowly"), bFalls);
+	TestTrue(TEXT("onto the ground right under it"), !Robot.bFlies && FMath::IsNearlyEqual(Robot.Place.Z, Tiny.HeightAt(Under.X, Under.Y), 0.01) && FVector::Dist2D(Robot.Place, Under) < 0.01);
+	TestTrue(TEXT("and looks at them"), !Robot.bDigs && FMath::Abs(FRotator::NormalizeAxis(Robot.Yaw - (Giver - Robot.Place).Rotation().Yaw)) < 1);
+	Digs = 0;
+	for (int32 N = 0; N < 60 * 60; N++)
+	{
+		Robot.Step(Tiny, Tune, Random, 1 / 60.f);
+		Digs += Robot.bDigs;
+	}
+	TestTrue(TEXT("then it digs on"), Digs > 600);
 	return true;
 }
 

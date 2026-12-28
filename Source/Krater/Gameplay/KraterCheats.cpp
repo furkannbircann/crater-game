@@ -185,6 +185,11 @@ bool UKraterCheats::Use(int32 Cheat)
 			CallGiant();
 			break;
 		}
+		if (Cheat == EKraterCheat::SmallWorld)
+		{
+			BringCrystal();
+			break;
+		}
 		if (Cheat == EKraterCheat::Sky)
 		{
 			OpenSky();
@@ -439,12 +444,29 @@ void UKraterCheats::CallGiant() const
 		OpenSky();
 		Crew.Seal.Since -= 60;
 	}
+	Crew.Giant = FKraterGiantWork();
 	Crew.Giant.State = FKraterGiantWork::Comes;
 	Crew.Giant.FindLanding(Crew.GetFloorFeet(), Tune);
 	Crew.Giant.Since = Now;
 	Crew.ForceNetUpdate();
 	const FVector Way = -AKraterLid::GetHinge(Tune);
 	GetDigger()->PutAt(FVector(3000, -1400, 110), FRotator(24, Way.Rotation().Yaw, 0));
+}
+
+void UKraterCheats::BringCrystal() const
+{
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	CallGiant(); // for the open sky
+	Crew.Giant.State = FKraterGiantWork::Given;
+	Crew.Giant.Came = Crew.Giant.Since = -1e6; // it has long dug again
+	if (Crew.Core.State != FKraterCoreWork::Stands) // another cheat has hung it in its room again
+	{
+		Crew.Maze.Done = FKraterMaze::Rings;
+		Crew.Core = {};
+		Crew.Core.State = FKraterCoreWork::Stands;
+	}
+	Crew.ForceNetUpdate();
+	GetDigger()->PutAt(AKraterCore::GetSeat() + FVector(0, 105, 0), FRotator(-40, -90, 0));
 }
 
 void UKraterCheats::OpenRing() const

@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterTestPit.h"
+#include "KraterCore.h"
 #include "KraterDigger.h"
 #include "KraterField.h"
 #include "KraterGear.h"
@@ -217,6 +218,86 @@ bool FKraterGiantCrystalTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("and not from further away"), Work.IsInReach(Landing + FVector(Tune.CrystalReach + 0.5, 0, 0.9), Lies, Tune));
 	TestTrue(TEXT("it is taken"), Work.Take(Nobody, Lies, Tune) && Work.State == FKraterGiantWork::Given);
 	TestFalse(TEXT("once"), Work.Take(Nobody, Lies + 1, Tune));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGiantPassOnTest, "Krater.Giant.ItsCrystalIsPassedOnOnceAndEverybodyLooksUp", KraterTest::Kind)
+bool FKraterGiantPassOnTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FKraterGiantWork Work;
+	for (const uint8 State : { FKraterGiantWork::Digs, FKraterGiantWork::Turns, FKraterGiantWork::Comes })
+	{
+		Work.State = State;
+		TestFalse(TEXT("nobody has it yet"), Work.HasCrystal() || Work.PassOn(nullptr, 50));
+	}
+	Work.State = FKraterGiantWork::Given;
+	Work.Since = 100;
+	TestTrue(TEXT("the crew has it"), Work.HasCrystal());
+	TestTrue(TEXT("nothing burns, and nobody looks"), Work.GetSmallFire(101) == 0 && Work.GetSmallGaze(101) == 0 && Work.GetWonder(1000, Tune) == 0);
+	TestTrue(TEXT("it is given on"), Work.PassOn(nullptr, 102) && !Work.HasCrystal());
+	TestFalse(TEXT("once"), Work.PassOn(nullptr, 103));
+	const double Lands = 102 + FKraterGiantWork::SmallLands;
+	TestTrue(TEXT("the fire waits for it"), Work.GetSmallFire(Lands) == 0 && Work.GetSmallGaze(Lands) == 0);
+	TestTrue(TEXT("then it burns, and does not go out"), Work.GetSmallFire(Lands + 4) == 1 && Work.GetSmallFire(Lands + 1e5) == 1);
+	TestTrue(TEXT("the small robots look up, and dig on"), Work.GetSmallGaze(Lands + 2) == 1 && Work.GetSmallGaze(Lands + 5) == 0);
+
+	double First = 0, Last = 0;
+	for (double Now = 102; Now < 200; Now += 0.1)
+	{
+		const FKraterGiantPose Pose = Work.GetPose(Now, Tune);
+		if (Pose.Wonders > 0)
+		{
+			First = First == 0 ? Now : First;
+			Last = Now;
+			TestTrue(TEXT("the giant looks up only from its work, with its shovel in its hands"), Pose.Near == 0 && Pose.Stuck == 0 && Pose.bGrips && !Pose.bDigs);
+		}
+	}
+	TestTrue(TEXT("once it has gone back to that"), First > 100 + Tune.GiantComes && Last - First > 4 && Last - First < 8);
+	TestTrue(TEXT("and it digs on"), Work.GetPose(Last + 0.2, Tune).bDigs);
+	Work.Since = -1e6;
+	TestTrue(TEXT("a giant that has long dug again looks up soon"), Work.GetWonder(Lands + 3.5, Tune) == 1);
+	Work.PassedOn = -1e6;
+	TestTrue(TEXT("in a save all of that was long ago"), Work.GetSmallFire(0) == 1 && Work.GetSmallGaze(0) == 0 && Work.GetWonder(0, Tune) == 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGiantStandTest, "Krater.Giant.ItsCrystalGoesOnlyIntoTheSmallWorldOnItsStand", KraterTest::Kind)
+bool FKraterGiantStandTest::RunTest(const FString& Parameters)
+{
+	KraterTest::FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	AKraterDigger& Digger = Pit.Join();
+	Pit.Run(0.3);
+	const FVector Before = AKraterCore::GetSeat() + FVector(0, 105, 0);
+	const auto Stand = [&](const FVector& Place, double Turned) { Digger.PutAt(Place, FRotator(-20, (AKraterCore::GetSeat() - Before).Rotation().Yaw + Turned, 0)); Pit.Run(0.2); };
+	Crew.Giant.State = FKraterGiantWork::Given;
+	Stand(Before, 0);
+	TestFalse(TEXT("the stand is empty"), Digger.IsAtSmallWorld());
+	Digger.ServerPassOn();
+	TestTrue(TEXT("so the crew keeps the crystal"), Crew.Giant.HasCrystal());
+	Crew.Core.State = FKraterCoreWork::Stands;
+	Stand(Before, 180);
+	TestFalse(TEXT("they look away"), Digger.IsAtSmallWorld());
+	Stand(Before + FVector(0, 60, 0), 0);
+	Digger.ServerPassOn();
+	TestTrue(TEXT("their arm is too short from there"), !Digger.IsAtSmallWorld() && Crew.Giant.HasCrystal());
+	Stand(AKraterCore::GetSeat() - FVector(0, 105, 0), 180);
+	Digger.ServerPassOn();
+	TestTrue(TEXT("the lid is in between"), !Digger.IsAtSmallWorld() && Crew.Giant.HasCrystal());
+	Stand(Before, 0);
+	TestTrue(TEXT("now it can be given"), Digger.IsAtSmallWorld());
+	const FKraterRecord Had = FKraterCopy(Crew).Write();
+	Digger.Use();
+	TestTrue(TEXT("it is given by this player"), Crew.Giant.bPassedOn && Crew.Giant.Giver == &Digger && !Digger.IsAtSmallWorld());
+
+	const FKraterRecord Gave = FKraterCopy(Crew).Write();
+	FKraterSave().Give(Had, Crew);
+	TestTrue(TEXT("a save from before has the crystal"), Crew.Giant.HasCrystal());
+	FKraterSave().Give(Gave, Crew);
+	TestTrue(TEXT("a save from after does not"), Crew.Giant.State == FKraterGiantWork::Given && Crew.Giant.bPassedOn);
+	Pit.EndPlayInTestWorld();
+	Pit.ForwardErrorMessages(this);
 	return true;
 }
 

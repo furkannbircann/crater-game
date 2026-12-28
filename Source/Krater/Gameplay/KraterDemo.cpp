@@ -346,6 +346,11 @@ void AKraterDemo::Play()
 		PlayGift();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSmallWorld")))
+	{
+		PlaySmallWorld();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterLid")))
 	{
 		PlayLid();
@@ -3545,6 +3550,98 @@ void AKraterDemo::PlayLid()
 		Look(Away, 80);
 		ShootAt(2, TEXT("from-the-seal"));
 		if (StepTime > 2.5f) { Step = Over; }
+		break;
+	}
+#endif
+}
+
+void AKraterDemo::PlaySmallWorld()
+{
+#if UE_WITH_CHEAT_MANAGER
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const bool bHost = Crew.HasAuthority(), bCoop = FParse::Param(FCommandLine::Get(), TEXT("KraterCoop")), bGives = bHost != bCoop; // with two, the friend gives it and the host looks on
+	const auto Check = [bHost](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %s: %s"), bHost ? TEXT("host") : TEXT("friend"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	const double Now = Crew.GetServerWorldTimeSeconds(), Passed = Crew.Giant.GetPassed(Now);
+	TArray<AKraterDigger*> People;
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { People.Add(*It); }
+	const FVector Seat = AKraterCore::GetSeat();
+	const auto LookTo = [&](const FVector& Target) { const FRotator Way = (Target - Digger->GetPawnViewLocation()).Rotation(); Look(Way.Yaw, Way.Pitch); };
+	const auto Watch = [&](const FVector& From, const FVector& At, float Wide)
+	{
+		Lens = Lens ? Lens.Get() : GetWorld()->SpawnActor<ACameraActor>();
+		Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+		Lens->GetCameraComponent()->SetFieldOfView(Wide);
+		Lens->SetActorLocationAndRotation(From, (At - From).Rotation());
+		GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+	};
+	const FVector Landing = Digger->GetCore() ? Digger->GetCore()->GetSmallLanding() : Seat;
+	switch (Step)
+	{
+	case 0:
+		if (bHost && Pressed == 0 && StepTime > 2 && (!bCoop || People.Num() > 1))
+		{
+			Pressed = 1;
+			float Hour = 13;
+			FParse::Value(FCommandLine::Get(), TEXT("KraterHour="), Hour);
+			Crew.DayStart = FKraterDay::Until(Hour, Tune) - Now;
+			for (int32 N = 0; N < 6; N++) // something to see in the small world
+			{
+				Digger->GetGround()->Dig({ FVector(-3 + N * 1.5, 2 - N, -1.5 * N), 6, EKraterLayer::VoidGlass }, true);
+			}
+			CastChecked<UKraterCheats>(GetWorld()->GetFirstPlayerController()->CheatManager)->Use(EKraterCheat::SmallWorld);
+			for (AKraterDigger* One : People)
+			{
+				double Turn = 0, Far = 105; // where the giver stands: degrees from the front, and centimetres
+				FParse::Value(FCommandLine::Get(), TEXT("KraterTurn="), Turn);
+				FParse::Value(FCommandLine::Get(), TEXT("KraterFar="), Far);
+				if ((One == Digger) == bGives) { One->PutAt(Seat + FRotator(0, 90 + Turn, 0).Vector() * Far, FRotator(-40, Turn - 90, 0)); }
+				else { One->PutAt(Seat + FVector(190, 150, 0), FRotator(-20, -130, 0)); }
+			}
+		}
+		if (Crew.Giant.HasCrystal() && Crew.Core.State == FKraterCoreWork::Stands) { Next(TEXT("before it")); }
+		break;
+	case 1:
+		LookTo(bGives ? Seat + FVector(0, 6, -6) : Seat + FVector(0, 30, 20));
+		ShootAt(5, TEXT("before"));
+		if (bGives && StepTime > 5.5f)
+		{
+			Check(TEXT("the crystal can be given"), Digger->IsAtSmallWorld());
+			Digger->Use();
+			Next(TEXT("gives"));
+		}
+		else if (!bGives && Passed >= 0) { Next(TEXT("sees it given")); }
+		break;
+	case 2:
+	{
+		if (Passed < 0) { if (StepTime > 4) { Check(TEXT("it is given"), false); Step = Over; } break; }
+		const struct { double At; const TCHAR* Name; } Shots[] = { { 0.45, TEXT("hand-1") }, { 0.95, TEXT("hand-2") }, { 1.38, TEXT("falls") }, { 1.75, TEXT("lands") }, { 2.3, TEXT("hand-3") }, { 3.3, TEXT("fire") }, { 4.3, TEXT("near") }, { 5.55, TEXT("nods") } };
+		LookTo(bGives ? Seat + FVector(0, 6, -6) : Seat + FVector(0, 30, 20));
+		if (Pressed < UE_ARRAY_COUNT(Shots) && Passed > Shots[Pressed].At) { ShotTime = -1; ShootAt(StepTime - 0.001f, Shots[Pressed++].Name); }
+		if (bGives && Passed > 3.6 && Passed < 6.1) { Watch(Digger->GetPawnViewLocation(), Seat + FVector(0, 6, -6), 42); }
+		if (Passed > 6.2)
+		{
+			Check(TEXT("the small furnace burns"), Crew.Giant.GetSmallFire(Now) == 1);
+			Check(TEXT("the giant looks up"), Crew.Giant.GetPose(Now, Tune).Wonders > 0.5);
+			Next(TEXT("given"));
+		}
+		break;
+	}
+	case 3: // the giant
+		if (StepTime < 5) { Watch(FVector(Seat.X + 300, Seat.Y + 900, 190), Crew.Giant.GetPose(Now, Tune).Head * 100 - FVector(0, 0, 9000), 80); }
+		ShootAt(0.9f, TEXT("giant-1"));
+		ShootAt(4.6f, TEXT("giant-2"));
+		if (StepTime > 5) { Watch(Seat + FVector(4, 52, 44), Seat + FVector(0, 4, -4), 60); }
+		ShootAt(6.5f, TEXT("after"));
+		if (StepTime > 7) { Watch(Seat + FVector(10, 20, 22), Seat + FVector(0, -24, 0), 30); }
+		ShootAt(8, TEXT("furnace"));
+		if (StepTime > (bGives ? 9 : 14)) // the friend leaves first
+		{
+			Check(TEXT("all of them dig on"), Crew.Giant.GetPose(Now, Tune).bDigs && Crew.Giant.GetSmallGaze(Now) == 0);
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
+			Next(TEXT("after"));
+			Step = Over;
+		}
 		break;
 	}
 #endif

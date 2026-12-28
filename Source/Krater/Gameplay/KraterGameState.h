@@ -57,6 +57,8 @@ namespace EKraterCheat
 		Sky,
 		/** The light has been on the giant's face: it bends down and lets its crystal fall. */
 		Giant,
+		/** That crystal is in the belt, and the player before the small world. */
+		SmallWorld,
 		/** Jumps: to the camp, and then into each EKraterLayer under the dust. */
 		Camp, Clay, BlueRock, Basalt, MeteorIron, VoidGlass,
 		/** Into the star labyrinth, and on where the crew left it. */

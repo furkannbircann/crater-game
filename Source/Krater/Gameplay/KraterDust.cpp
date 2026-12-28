@@ -77,7 +77,9 @@ UKraterDust::UKraterDust()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GritPaint(TEXT("/Game/Krater/Effects/M_Grit.M_Grit"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SmokePaint(TEXT("/Game/Krater/Effects/M_Puff.M_Puff"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShinePaint(TEXT("/Game/Krater/Effects/M_ShiningDust.M_ShiningDust"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SmallPaint(TEXT("/Game/Krater/Effects/M_SmallPuff.M_SmallPuff"));
 	Shine = ShinePaint.Object;
+	SmallSmoke = SmallPaint.Object;
 	Clod = ClodModel.Object;
 	Sheet = Plane.Object;
 	Grit = GritPaint.Object;
@@ -88,7 +90,7 @@ void UKraterDust::BeginPlay()
 {
 	Super::BeginPlay();
 	Grit->EnsureIsComplete(); // or the editor would draw the first ones grey, while it still readies the shaders
-	UMaterialInterface* Puffs = bShines ? Shine : Smoke;
+	UMaterialInterface* Puffs = bShines ? Shine : bSmall ? SmallSmoke : Smoke;
 	Puffs->EnsureIsComplete();
 	BitPool = AddPool(Clod, Grit, FKraterSpray::MostBits, 3);
 	PuffPool = AddPool(Sheet, Puffs, FKraterSpray::MostPuffs, 6);

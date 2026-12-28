@@ -36,6 +36,8 @@ namespace
 	/** And at its shovel when it sticks that in the ground, or takes hold of it. */
 	constexpr double LooksAtShovel = -44;
 	constexpr float GiantTurnsSlow = 0.4f;
+	/** Degrees that it looks up at a sky of its own. */
+	constexpr double LooksUpAt = 58;
 	/** Its shovel in the ground before it, from where it stands and looks as it digs: the blade down. It comes there from so far over it. In a robot's centimetres. */
 	const FTransform ShovelStuck(FRotationMatrix::MakeFromXY(FVector(0.10, 0.03, -1), FVector::RightVector).ToQuat(), FVector(34, 12, 50));
 	constexpr double StuckFrom = 34;
@@ -308,12 +310,18 @@ void AKraterLid::MoveGiant(float DeltaSeconds, AKraterDigger* Own)
 	Feet->SetRelativeLocationAndRotation(Pose.Feet.GetLocation() * 100, Pose.Feet.GetRotation());
 	Giant->SetRelativeRotation(FRotator(0, Pose.Yaw, 0));
 	const double Nods = Work.State == FKraterGiantWork::Given && Gone < 2.2 ? -9 * FMath::Square(FMath::Sin(Gone * UE_DOUBLE_PI / 1.1)) : 0;
-	const bool bLooks = Work.State != FKraterGiantWork::Digs && !Pose.bDigs;
+	const bool bLooks = Work.State != FKraterGiantWork::Digs && !Pose.bDigs && Pose.Wonders <= 0;
 	const FTransform Holder = Giant->Holder->GetRelativeTransform();
 	const auto Grip = [&](int32 Side) { return Giant->GetShape().Bone[EKraterBone::Grip + Side]; };
 	Stoops = FMath::FInterpConstantTo(Stoops, Pose.bGrips ? FMath::SmoothStep(0.0, 0.3, Pose.Stuck) : 0.0, double(DeltaSeconds), 1.2);
 	Giant->Motion.bHolds = Pose.bDigs || Pose.bGrips || Pose.Gives > 0;
 	Giant->Motion.Pitch = FMath::Lerp(bLooks ? FMath::Lerp(LooksAtUs, LooksWhenNear, Pose.Near) : LooksDown, LooksAtShovel, Stoops) + Nods;
+	Giant->Motion.Pitch = FMath::Lerp(Giant->Motion.Pitch, LooksUpAt, Pose.Wonders);
+	if (WasWonder == 0 && Pose.Wonders > 0)
+	{
+		Speaker->Play(EKraterSound::GiantVoice, 0.7f, 0.9f);
+	}
+	WasWonder = Pose.Wonders;
 	Giant->TickComponent(DeltaSeconds * (bLooks ? GiantTurnsSlow : GiantSlow), LEVELTICK_All, nullptr);
 
 	// The shovel: as it digs, or on its way over its place and then down into the ground. It stays there when the giant turns away

@@ -86,6 +86,8 @@ private:
 	FTransform Grips[2];
 	/** How far its shovel was in the ground. */
 	double WasStuck = 0;
+	/** How far it had its head up a moment ago. */
+	double WasWonder = 0;
 	/** How far it is bent down to that, from 0 to 1. */
 	double Stoops = 0;
 	float UntilShake = 0;

@@ -109,6 +109,8 @@ private:
 	void PlayLid();
 	/** Light on the giant's shovel and face, its crystal on the crater floor, and that in the pocket. */
 	void PlayGift();
+	/** That crystal dropped into the small world, its furnace and its robots, and the giant that looks up. */
+	void PlaySmallWorld();
 	void PlayBlast();
 	void PlayCore();
 	void PlayFriends();

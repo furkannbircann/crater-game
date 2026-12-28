@@ -57,6 +57,8 @@ struct FKraterTinyDigger
 	float Phase = 1;
 
 	void Step(const FKraterTinyPit& Pit, const UKraterTuning& Tuning, FRandomStream& Random, float Seconds);
+	/** Stops what it does, comes down to the ground if it is in the air, and turns to something. */
+	void Watch(const FKraterTinyPit& Pit, const UKraterTuning& Tuning, const FVector& At, float Seconds);
 
 private:
 	FVector2D Goal = FVector2D::ZeroVector;

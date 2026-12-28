@@ -199,6 +199,9 @@ public:
 	/** Lets the light of the small world into the ring to the moon. */
 	UFUNCTION(Server, Reliable)
 	void ServerTakeGift();
+	/** Gives the giant's crystal on to the small world. */
+	UFUNCTION(Server, Reliable)
+	void ServerPassOn();
 	UFUNCTION(Server, Reliable)
 	void ServerLight(); // the ring or the moon's heart, whichever is here
 	/** This player has just gone into the star labyrinth or to the moon, or out of it. */
@@ -299,6 +302,10 @@ public:
 	AKraterMoonGate* GetRingInReach() const;
 	/** Whether the giant's crystal can be taken from here. */
 	bool IsAtGift() const;
+	/** Whether the player stands before the small world on its stand, looks at it, and has the giant's crystal for it. */
+	bool IsAtSmallWorld() const;
+	/** Whether their hand is over the small world now, with the crystal or on its way back. */
+	bool IsGiving() const;
 	/** Whether the moon's heart can be lit from here. */
 	bool IsAtMoonHeart() const;
 	const AKraterMoonGate* GetMoonGate() const { return MoonGate; }
@@ -370,6 +377,7 @@ public:
 	const FString& GetNotice() const { return Notice; }
 	bool IsNoticeBad() const { return bNoticeBad; }
 	AKraterGround* GetGround() const { return Ground; }
+	const AKraterCore* GetCore() const { return Core; }
 	/** The one that this player digs in where they are: that of the pit or of the moon. */
 	AKraterGround* GetGroundHere() const;
 	/** How loud the whole game is, from 0 to 1, and whether it is silent for now. */

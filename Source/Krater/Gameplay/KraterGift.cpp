@@ -1,4 +1,7 @@
 #include "KraterGift.h"
+#include "KraterArm.h"
+#include "KraterCore.h"
+#include "KraterCoreWork.h"
 #include "KraterDigger.h"
 #include "KraterDust.h"
 #include "KraterGameState.h"
@@ -29,6 +32,13 @@ namespace
 	const FRotator GiftLeans(7, 0, -9);
 	/** Seconds in which it flies to whoever takes it, and how tall it is then. */
 	constexpr double GiftFlies = 1.3, GiftSmall = 0.3;
+	/** How far the reach of its light is, in centimetres: as big as a house, and in the small world. */
+	constexpr float GiftLights = 2600, SmallLights = 22;
+	/** From the giver's eye to their left shoulder, and to where their hand comes from: ahead, to the right and up, in centimetres. */
+	const FVector GiverShoulder(-10, -36, -44), GiverRests(34, -34, -46);
+	/** How the small crystal stands in the sand, and how deep. */
+	const FRotator SmallLeans(5, 24, -6);
+	constexpr double SmallSinks = 0.012;
 }
 
 AKraterGift::AKraterGift()
@@ -48,7 +58,7 @@ AKraterGift::AKraterGift()
 	Lamp->SetupAttachment(RootComponent);
 	Lamp->SetIntensityUnits(ELightUnits::Candelas);
 	Lamp->SetLightColor(GiftColour);
-	Lamp->SetAttenuationRadius(2600);
+	Lamp->SetAttenuationRadius(GiftLights);
 	Lamp->SetCastShadows(false); // it is inside the crystal
 	Mound = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mound"));
 	Mound->SetupAttachment(RootComponent);
@@ -59,9 +69,16 @@ AKraterGift::AKraterGift()
 	Block->SetCapsuleSize(320, 950);
 	Block->SetCollisionProfileName(TEXT("BlockAll"));
 	Block->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Arm = CreateDefaultSubobject<UKraterArm>(TEXT("Arm"));
+	Arm->SetupAttachment(RootComponent);
 	Trail = CreateDefaultSubobject<UKraterDust>(TEXT("Trail"));
 	Trail->SetupAttachment(RootComponent);
 	Trail->bShines = true;
+	Sand = CreateDefaultSubobject<UKraterDust>(TEXT("Sand"));
+	Sand->SetupAttachment(RootComponent);
+	Sand->bSmall = true;
+	SmallSpeaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("SmallSpeaker"));
+	SmallSpeaker->SetupAttachment(Foot);
 	Speaker = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Speaker"));
 	Speaker->SetupAttachment(Block);
 	Ears = CreateDefaultSubobject<UKraterSpeaker>(TEXT("Ears"));
@@ -123,9 +140,11 @@ void AKraterGift::BeginPlay()
 		Mound->SetMaterial(N, UKraterShapes::Paint(Mound, FColor(0xb0, 0x4a, 0x24), 0, 0.95f));
 	}
 	Speaker->SetReach(12, 90);
+	SmallSpeaker->SetReach(1.5f, 14);
 	Foot->SetVisibility(false, true);
 	Mound->SetVisibility(false);
 	Lid = Cast<AKraterLid>(UGameplayStatics::GetActorOfClass(this, AKraterLid::StaticClass()));
+	Core = Cast<AKraterCore>(UGameplayStatics::GetActorOfClass(this, AKraterCore::StaticClass()));
 }
 
 bool AKraterGift::IsSeen() const
@@ -165,9 +184,10 @@ void AKraterGift::Tick(float DeltaSeconds)
 	const FKraterGiantWork& Work = Crew.Giant;
 	const double Now = Crew.GetServerWorldTimeSeconds(), Gone = Now - Work.Since, Fall = Work.GetFall(Now, Tuning);
 	const FVector Landing = Work.GetLanding(Tuning);
-	const bool bLies = Work.IsLying(Now, Tuning), bFlies = Work.State == FKraterGiantWork::Given && Gone < GiftFlies;
+	const bool bLies = Work.IsLying(Now, Tuning), bFlies = Work.HasCrystal() && Gone < GiftFlies;
 	const bool bHeld = Work.State == FKraterGiantWork::Comes && Fall < 0 && Lid && Lid->IsGiantSeen() && Work.GetPose(Now, Tuning).Gives > 0;
-	const bool bSeen = bHeld || Fall >= 0 || bFlies;
+	const bool bSmall = Work.bPassedOn && Core && Crew.Core.State == FKraterCoreWork::Stands;
+	const bool bSeen = bHeld || Fall >= 0 || bFlies || bSmall;
 	Foot->SetVisibility(bSeen, true);
 	const float Sinks = Work.State == FKraterGiantWork::Given ? FMath::Clamp(1 - float(Gone) / 5, 0.f, 1.f) : 1; // the earth falls back when the crystal is gone
 	if (const FVector Under = Landing * 100 - FVector(0, 0, 15); !Mound->GetRelativeLocation().Equals(Under, 1)) // it is known only when the giant has seen the player
@@ -197,8 +217,19 @@ void AKraterGift::Tick(float DeltaSeconds)
 		Block->SetCollisionEnabled(Wants);
 	}
 	Lamp->SetVisibility(bSeen);
+	Lamp->SetAttenuationRadius(bSmall ? SmallLights : GiftLights);
+	if (!bSmall)
+	{
+		Arm->PutAway();
+		WasPassed = MAX_dbl;
+	}
 	if (!bSeen)
 	{
+		return;
+	}
+	if (bSmall)
+	{
+		PassOn(Now, Crew.GetDay().Light);
 		return;
 	}
 	const FVector Stands = Landing - GiftLeans.RotateVector(FVector(0, 0, GiftSinks));
@@ -240,4 +271,43 @@ void AKraterGift::Tick(float DeltaSeconds)
 			Trail->Spray.Add({ (Middle + FMath::VRand() * Size * 0.12) * 100, FMath::VRand() * 60, FLinearColor(0.5f, 3.4f, 3.2f), float(Size * 26), float(Size * 6), 0.55f, bFlies ? 0.5f : 1.5f });
 		}
 	}
+}
+
+void AKraterGift::PassOn(double Now, float Day)
+{
+	const FKraterGiantWork& Work = GetWorld()->GetGameStateChecked<AKraterGameState>()->Giant;
+	const double Passed = Work.GetPassed(Now), Giving = Work.GetGiving(Now), Size = FKraterGiantWork::SmallTall;
+	const FVector Landing = Core->GetSmallLanding() - FVector(0, 0, SmallSinks * 100), Hangs(0, 0, Size * 100 * FKraterGiantWork::Hangs);
+	FVector Tips = Core->GetSmallHand();
+	const AKraterDigger* Who = Work.Giver;
+	if (Who && Who->IsLocallyControlled() && Who->IsGiving())
+	{
+		const FTransform Eye(FRotator(0, Who->GetControlRotation().Yaw, 0), Who->GetPawnViewLocation());
+		Tips = FMath::Lerp(Eye.TransformPosition(GiverRests), Tips, Giving);
+		Arm->Reach(Who->GetDesign(), Tips, Eye.TransformPosition(GiverShoulder), Work.GetGiverOpen(Now));
+	}
+	else
+	{
+		Arm->PutAway();
+	}
+	const double Share = FMath::Clamp((Passed - FKraterGiantWork::GiverOpens) / (FKraterGiantWork::SmallLands - FKraterGiantWork::GiverOpens), 0.0, 1.0);
+	const FVector Place = Share > 0 ? FMath::Lerp(Core->GetSmallHand() - Hangs, Landing, Share * Share) : Tips - Hangs;
+	Foot->SetVisibility(Share > 0 || Giving > 0.15, true); // before that it comes out of the belt
+	Foot->SetWorldLocationAndRotation(Place, FQuat::Slerp(FQuat::Identity, SmallLeans.Quaternion(), Share));
+	Foot->SetWorldScale3D(FVector(Size));
+	if (WasPassed < FKraterGiantWork::SmallLands && Passed >= FKraterGiantWork::SmallLands && Passed < FKraterGiantWork::SmallLands + 1)
+	{
+		SmallSpeaker->Play(EKraterSound::SmallLand);
+		SmallSpeaker->Play(EKraterSound::Step, 0.5f, 1.5f); // the sand that it goes into
+		for (int32 N = 0; N < 18; N++)
+		{
+			const FVector Way = FRotator(0, 20 * N, 0).Vector();
+			Sand->Spray.Add({ Landing + Way * 1.6 + FVector(0, 0, 1.4), Way * FMath::FRandRange(4.f, 9.f) + FVector(0, 0, FMath::FRandRange(2.f, 7.f)), FLinearColor(0.80f, 0.40f, 0.22f), 1.2f, FMath::FRandRange(3.f, 4.6f), 0.7f, 1.6f, 0, FMath::FRand(), 0.9f });
+		}
+	}
+	WasPassed = Passed;
+	const float Breathes = 1 + 0.12f * FMath::Sin(float(Now) * 1.7f);
+	Lamp->SetWorldLocation(Place + FVector(0, 0, Size * 60));
+	Lamp->SetIntensity(0.008f * Breathes);
+	Paint->SetScalarParameterValue(TEXT("Glow"), FMath::Lerp(0.45f, 1.f, Day) * Breathes * (Share < 1 ? 1.7f : 1.f));
 }

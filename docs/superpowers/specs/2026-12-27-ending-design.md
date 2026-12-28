@@ -18,7 +18,7 @@ Resimli pano: `2026-12-27-ending-story.jpg` (bu klasörde). Resimleri Astra çiz
 | 5 | Ay sarsılır, oyuncu kampa döner, ay patlar; hava dalgası makineleri bozar. Kalan kabuk hilal, damarlar ve kalp yıldız olur (`2026-12-28-star-design.md`) | "Işığı aşağı indir." |
 | 6 | Işık aynalarla dibe iner, zemin parlar. Gök çekirdeğin kapağı gibi açılır, arkası dönük dev robot görünür (`2026-12-28-mirrors-design.md`) | |
 | 7 | Işık önce devin küreğine, sonra yüzüne tutulur. Dev döner, oyuncuyu görür, bir kristal bırakır, kazmaya döner | "Aa." |
-| 8 | Oyuncu kristali minik dünyaya bırakır. Minik fırın yanar, minik robot bakar, kazmaya döner | |
+| 8 | Oyuncu kristali minik dünyaya bırakır. Minik fırın yanar, minik robot da dev de yukarı bakar, sonra herkes kazar (`2026-12-29-small-world-design.md`) | |
 
 Yazılar taslaktır. Metin bu dört kısa satırı geçmez, oyunu durduran sahne olmaz.
 
@@ -38,7 +38,7 @@ Yazılar taslaktır. Metin bu dört kısa satırı geçmez, oyunu durduran sahne
 - **Dev:** oyuncu robotunun modeli, uzak gök sahnesinde, tek canlandırmayla. Kenarın ardında yalnızca üst gövdesi gerekir.
 
 ## Açık
-- Co-op'ta minik dünyada arkadaş sayısı kadar robot mu olsun, kristali kim bırakır?
+- ~~Co-op'ta minik dünyada arkadaş sayısı kadar robot mu olsun, kristali kim bırakır?~~ Kişi sayısı kadar robot var; sunağa gelen herkes bırakabilir.
 - Seçilen robot tasarımı değişince minik robot ve dev de değişsin mi?
 
 ## Raporun kapanan kararları (27 Aralık 2026)

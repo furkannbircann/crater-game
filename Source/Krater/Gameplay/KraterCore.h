@@ -10,6 +10,7 @@ class AKraterGameState;
 class AKraterGround;
 class UKraterDust;
 class UKraterSpeaker;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
 class UKraterRobot;
@@ -40,6 +41,12 @@ public:
 	/** Whether somebody here can reach the shell where it hangs or lies, or the empty stand. */
 	bool IsInReach(const FVector& World) const;
 	bool IsStandInReach(const FVector& World) const;
+	/** Whether somebody here has an arm long enough to reach over the small world once it is on its stand, past its lid. Slack: centimetres more than that. */
+	bool IsSmallWorldInReach(const FVector& World, double Slack = 0) const;
+	/** Where the giant's crystal comes to stand in the small world, in the world's centimetres: where the big one came down in the real one, as far as the bowl reaches. */
+	FVector GetSmallLanding() const;
+	/** Where the hand that lets it fall has it between its fingers. */
+	FVector GetSmallHand() const { return GetSmallLanding() + FVector(0, 0, 34); }
 	/** How it is held, from the eye of the player who carries it. */
 	static FTransform GetOwnGrip();
 	/** How a robot holds it, from what its hands hang on, and where one of the hands is then. */
@@ -71,6 +78,8 @@ private:
 	void AddRobot(int32 Design);
 	/** Lets the small robots dig, while anybody can see them. */
 	void Play(float DeltaSeconds);
+	/** Lets the small furnace burn once the crystal is there. */
+	void Burn(float DeltaSeconds);
 	/** Tells the player of this game something, if they are near enough to see it. */
 	void Tell(const TCHAR* Line) const;
 
@@ -107,6 +116,20 @@ private:
 	TObjectPtr<UProceduralMeshComponent> Land;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Furnace;
+	/** Its fire, the light of that, and its smoke. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Flames;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPointLightComponent> Glow;
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterDust> Smoke;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Fires;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Embers;
+	float SmokeTime = 0;
+	/** How far it burned, and how much the small robots looked up, a moment ago. */
+	float WasFire = 0, WasGaze = 0;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UKraterRobot>> Robots;
 	UPROPERTY(Transient)

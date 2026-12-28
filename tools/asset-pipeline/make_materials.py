@@ -217,6 +217,9 @@ return float4(float3(R, G, B) * (0.5 + 0.55 * n + 0.3 * fine), saturate(cover));
 """
 material("M_Puff", unreal.BlendMode.BLEND_TRANSLUCENT, PUFF, {}, {"Long": 0.0}, lit=True, each=("R", "G", "B", "Cover", "Seed", "Age"),
          translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+# The same in the small world, where everything is within a hand of everything else and of the eye.
+material("M_SmallPuff", unreal.BlendMode.BLEND_TRANSLUCENT, PUFF.replace(" * Free * saturate((Far - 25) / 90)", ""), {}, {"Long": 0.0}, lit=True, each=("R", "G", "B", "Cover", "Seed", "Age"),
+         translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
 # The same as light: the dust that flies up into the moon has to be seen at night, too.
 material("M_ShiningDust", unreal.BlendMode.BLEND_TRANSLUCENT, PUFF, {}, {"Long": 0.0}, each=("R", "G", "B", "Cover", "Seed", "Age"), use_translucency_vertex_fog=False)
 # A dug bit in the colour of its layer, with the grain of the modelled clod. Tint colours one that is not an instance.

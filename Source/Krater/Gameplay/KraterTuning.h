@@ -817,6 +817,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 1))
 	float CoreReach = 2.6f;
 
+	/** Metres over the ground from which a hand comes over the small world. */
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 1))
+	float CoreHandReach = 1.15f;
+
 	/** What a carrier's speed is multiplied with, and what they burn. */
 	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 0.2, ClampMax = 1))
 	float CoreSpeed = 0.8f;

@@ -161,3 +161,14 @@ void FKraterTinyDigger::Step(const FKraterTinyPit& Pit, const UKraterTuning& Tun
 	Place.Z = FMath::Max(Place.Z, Floor);
 	Velocity = Seconds > 0 ? (Place - Was) / Seconds : FVector::ZeroVector;
 }
+
+void FKraterTinyDigger::Watch(const FKraterTinyPit& Pit, const UKraterTuning& Tuning, const FVector& At, float Seconds)
+{
+	const double Floor = Pit.HeightAt(Place.X, Place.Y);
+	Place.Z = FMath::Max(Floor, Place.Z - 1.5 * Tuning.TinyPace * 100 * Tuning.TinySize * Seconds);
+	bFlies = Place.Z > Floor;
+	bDigs = false;
+	Phase = 1;
+	Velocity = FVector::ZeroVector;
+	Yaw = FMath::FixedTurn(Yaw, (At - Place).Rotation().Yaw, 540 * Seconds);
+}

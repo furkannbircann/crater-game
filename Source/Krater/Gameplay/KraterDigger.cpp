@@ -775,7 +775,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 		{
 			Sight = FMath::RInterpTo(Sight, GetController() ? GetControlRotation() : GetBaseAimRotation(), DeltaSeconds, 18);
 		}
-		Tool->SetHiddenInGame(Legs.Does(EKraterDoing::Away) || IsCarrying(), true);
+		Tool->SetHiddenInGame((Legs.Does(EKraterDoing::Away) && !IsGiving()) || IsCarrying(), true);
 	}
 	if (HasAuthority())
 	{
@@ -807,7 +807,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Robot->Motion.Velocity = GetVelocity();
 	Robot->Motion.bFlies = Legs.IsFalling();
 	const bool bCarries = IsCarrying();
-	Robot->Motion.bHolds = bCarries || !Legs.Does(EKraterDoing::Away);
+	Robot->Motion.bHolds = bCarries || IsGiving() || !Legs.Does(EKraterDoing::Away);
 	Robot->Jet = JetRun;
 	Robot->Lamp = Light;
 	if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
@@ -817,6 +817,12 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	for (int32 Hand = 0; Hand < 2; Hand++)
 	{
 		Robot->Handles[Hand] = bCarries ? AKraterCore::GetHandle(Hand) : Tool->GetHandle(Hand);
+	}
+	if (IsGiving()) // the left hand goes over the small world: its palm down, the thumb to the right
+	{
+		const FVector Ahead = FRotator(0, Sight.Yaw, 0).Vector();
+		const FTransform Over(FRotationMatrix::MakeFromXY(FVector::DownVector, Ahead ^ FVector::UpVector).ToQuat(), Core->GetSmallHand() + FVector(0, 0, 6) - Ahead * 8);
+		Robot->Handles[0].Blend(Robot->Handles[0], Over.GetRelativeTransform(Robot->Holder->GetComponentTransform()), Crew().Giant.GetGiving(Crew().GetServerWorldTimeSeconds()));
 	}
 }
 
@@ -871,7 +877,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	}
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	const AKraterBridge* Post = GetPostInReach();
-	const bool bLeaning = Shop != EKraterShop::None || GetTurned() != INDEX_NONE || IsInMaze() || IsCarrying() || (Post && Post->IsPanelAimed(Camera->GetComponentLocation(), Sight.Vector())) || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
+	const bool bLeaning = Shop != EKraterShop::None || GetTurned() != INDEX_NONE || IsInMaze() || IsCarrying() || (Crew().Giant.Giver == this && Core && Core->IsSmallWorldInReach(GetActorLocation()) && Crew().Giant.IsShown(Crew().GetServerWorldTimeSeconds())) || (Post && Post->IsPanelAimed(Camera->GetComponentLocation(), Sight.Vector())) || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
 	const bool bEmpty = Builder->IsBuilding() || Away >= 1;
 	GetLegs().Set(EKraterDoing::Away, bEmpty);
@@ -1558,6 +1564,11 @@ void AKraterDigger::Use()
 		}
 		return;
 	}
+	if (IsAtSmallWorld())
+	{
+		ServerPassOn();
+		return;
+	}
 	if (const FKraterBroken Broken = GetBrokenInReach())
 	{
 		bMending = true;
@@ -1838,7 +1849,7 @@ AKraterGearShop* AKraterDigger::GetGearShopInReach() const
 
 FKraterBroken AKraterDigger::GetBrokenInReach() const
 {
-	if (!CanMend() || IsInMaze() || IsOnMoon() || IsCarrying() || GetCoreInSight() || GetRingInReach())
+	if (!CanMend() || IsInMaze() || IsOnMoon() || IsCarrying() || GetCoreInSight() || IsAtSmallWorld() || GetRingInReach())
 	{
 		return {};
 	}
@@ -1948,6 +1959,31 @@ bool AKraterDigger::IsAtGift() const
 void AKraterDigger::ServerTakeGift_Implementation()
 {
 	if (!Fuel.IsOut() && IsAtGift() && Crew().Giant.Take(this, Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>()))
+	{
+		Crew().ForceNetUpdate();
+	}
+}
+
+bool AKraterDigger::IsAtSmallWorld() const
+{
+	if (!Core || IsInMaze() || IsOnMoon() || IsCarrying() || !Crew().Giant.HasCrystal() || !Core->IsSmallWorldInReach(GetActorLocation()))
+	{
+		return false;
+	}
+	const FVector Way = Core->GetMiddle() - Camera->GetComponentLocation();
+	return Way.Size2D() < 60 || (Way.GetSafeNormal() | Sight.Vector()) > 0.6;
+}
+
+bool AKraterDigger::IsGiving() const
+{
+	const AKraterGameState* State = GetWorld() ? GetWorld()->GetGameState<AKraterGameState>() : nullptr;
+	return State && Core && State->Giant.Giver == this && Core->IsSmallWorldInReach(GetActorLocation(), 25) && State->Giant.GetGiving(State->GetServerWorldTimeSeconds()) > 0;
+}
+
+void AKraterDigger::ServerPassOn_Implementation()
+{
+	// Not where they look: the host's game hears of that a little later
+	if (!Fuel.IsOut() && !IsInMaze() && !IsOnMoon() && !IsCarrying() && Core && Core->IsSmallWorldInReach(GetActorLocation()) && Crew().Giant.PassOn(this, Crew().GetServerWorldTimeSeconds()))
 	{
 		Crew().ForceNetUpdate();
 	}

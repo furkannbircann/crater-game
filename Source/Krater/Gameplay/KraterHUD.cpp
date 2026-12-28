@@ -267,7 +267,7 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 				if (Opens > Tune.SkyOpens)
 				{
 					const FKraterGiantWork& Giant = Crew.Giant;
-					return Line(Giant.State == FKraterGiantWork::Given ? TEXT("Devin kristali sende")
+					return Giant.bPassedOn ? TOptional<FKraterKeyLine>() : Line(Giant.HasCrystal() ? TEXT("Devin kristali sende: sunaktaki minik dünyaya götür")
 						: Giant.IsLying(Now, Tune) ? TEXT("Dev bir kristal bıraktı: yanına git ve al")
 						: Giant.State == FKraterGiantWork::Comes ? TEXT("Dev seni gördü")
 						: Giant.State == FKraterGiantWork::Digs ? TEXT("Dev kazıyor: aynayla küreğine ışık tut")
@@ -380,7 +380,7 @@ void AKraterHUD::FillBelt(FKraterGauges& Now, const AKraterDigger& Digger, const
 	const bool bMirror = Builder.GetGear() == EKraterGear::Mirror || (Builder.GetGear() == INDEX_NONE && Crew.Gear.Held[EKraterGear::Lamp] <= 0 && Crew.Gear.Held[EKraterGear::Mirror] > 0);
 	Now.Pockets[2] = { bMirror ? EKraterFigure::Mirror : EKraterFigure::Lamp, Crew.Gear.Held[bMirror ? EKraterGear::Mirror : EKraterGear::Lamp], Builder.GetGear() != INDEX_NONE };
 	Now.Pockets[3] = { Machine == INDEX_NONE ? INDEX_NONE : MachineFigures[Machine], Machines, Builder.GetInHand() != INDEX_NONE };
-	Now.Pockets[4] = { Crew.Giant.State == FKraterGiantWork::Given ? int32(EKraterFigure::Crystal) : INDEX_NONE };
+	Now.Pockets[4] = { Crew.Giant.HasCrystal() ? int32(EKraterFigure::Crystal) : INDEX_NONE };
 }
 
 TOptional<float> AKraterHUD::GetComing() const
@@ -561,6 +561,10 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	if (Digger.GetCoreInSight())
 	{
 		return { { TEXT("E"), Crew.Core.CanTake(Crew.Maze.IsSealBroken()) ? TEXT("Çekirdeği al") : TEXT("Yıldız labirentine gir") } };
+	}
+	if (Digger.IsAtSmallWorld())
+	{
+		return { { TEXT("E"), TEXT("Kristali minik dünyaya bırak") } };
 	}
 	if (Digger.IsAtGift())
 	{

@@ -19,6 +19,8 @@ struct FKraterGiantPose
 	/** How far the lean goes, in degrees. */
 	double Lean = 0;
 	bool bDigs = false;
+	/** From 0 to 1 with its head up to its own sky. */
+	double Wonders = 0;
 	/** From 0 with its shovel as it digs to 1 when that is stuck in the ground beside it, and whether its hands are on it. */
 	double Stuck = 0;
 	bool bGrips = false;
@@ -71,6 +73,39 @@ struct FKraterGiantWork
 	static constexpr double Tall = 22, Wide = 5;
 	/** Seconds after the giant has seen the player: it starts to come, its hand reaches over the crater, and lets go. */
 	static constexpr double Starts = 1.6, Reaches = 1.8, Holds = 3.4;
+
+	/** Whether the crew has given the crystal on to the small world in the core, when that was, and who did it. Implements docs/superpowers/specs/2026-12-29-small-world-design.md. */
+	UPROPERTY(SaveGame)
+	bool bPassedOn = false;
+	/** By the clock that all players share. A save does not have it: there it was long ago. */
+	UPROPERTY()
+	double PassedOn = -1e6;
+	UPROPERTY()
+	TObjectPtr<AKraterDigger> Giver;
+
+	/** Seconds after that: the hand over the small world opens, and the crystal has come down there. */
+	static constexpr double GiverOpens = 1.1, SmallLands = 1.6;
+
+	/** Whether the crew has the crystal with it now. */
+	bool HasCrystal() const { return State == Given && !bPassedOn; }
+	/** Gives it on. False when there is nothing to give. */
+	bool PassOn(AKraterDigger* By, double Now);
+	/** Seconds since it was given on. Less than nothing before. */
+	double GetPassed(double Now) const { return bPassedOn ? Now - PassedOn : -1; }
+	/** From 0 to 1: how far the giver's hand is over the small world, and how far it is open. */
+	double GetGiving(double Now) const;
+	double GetGiverOpen(double Now) const;
+	/** Whether whoever gave it still has nothing in the way of what they look at. */
+	bool IsShown(double Now) const { return bPassedOn && GetPassed(Now) < SmallLands + 4.4; }
+	/** How tall the crystal is in that hand and in the small world, in metres: as tall as two of the small robots. */
+	static constexpr double SmallTall = 0.13;
+	/** From 0 to 1: how far the small furnace burns, and how much the small robots look up at who stands there. */
+	double GetSmallFire(double Now) const;
+	double GetSmallGaze(double Now) const;
+	/** Then they nod: from 0 to 1 and back. */
+	double GetSmallNod(double Now) const;
+	/** From 0 to 1: the giant stops too, and looks up at a sky of its own. It waits with that until it digs again. */
+	double GetWonder(double Now, const UKraterTuning& Tuning) const;
 
 	/** What the light has to fall on now, if there is something. */
 	TOptional<FVector> GetTarget(double Now, const UKraterTuning& Tuning) const;

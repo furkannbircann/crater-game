@@ -32,6 +32,23 @@ namespace
 	constexpr double GiantNods = 2.2;
 	/** With the shovel, in seconds: it looks up, sticks that in the ground, lets go of it and turns away. Then the other way: it takes hold of it, and pulls it out. */
 	constexpr double LooksUp = 0.8, Sticks = 2, LetsGo = 0.8, TakesHold = 1.9, Pulls = 2;
+	/** Once the crystal has come down in the small world, in seconds: its furnace catches fire, its robots look up, and how long they do. */
+	constexpr double SmallCatches = 0.7, SmallBurns = 1.8, SmallLooks = 0.5, SmallStays = 3.8, SmallNods = 1.1;
+	/** The hand that gives it: how long it is over the small world, and on its way there and back. */
+	constexpr double GiverLasts = 2.9, GiverReaches = 0.85;
+	/** The giant looks up so long after that, or after it has gone back to its digging, and how long it does. */
+	constexpr double Wonders = 1.6, WondersOn = 1.5, WonderStays = 6, WonderTurns = 1.4;
+
+	/** Up from 0 to 1 within so many seconds, and down again before the end. */
+	double Rises(double Gone, double Lasts, double Turns)
+	{
+		return FMath::SmoothStep(0.0, Turns, Gone) * (1 - FMath::SmoothStep(Lasts - Turns, Lasts, Gone));
+	}
+	/** Seconds that the giant takes to turn round. */
+	double GetTurning(const UKraterTuning& Tuning)
+	{
+		return FMath::Max(1.0, Tuning.GiantTurns - LooksUp - Sticks - LetsGo);
+	}
 
 	/** To where it stands, turned to the right by so many degrees, seen from the crater. */
 	FVector GiantSide(const UKraterTuning& Tuning, double Right)
@@ -91,7 +108,7 @@ FKraterGiantPose FKraterGiantWork::GetPose(double Now, const UKraterTuning& Tuni
 	const double Gone = Now - Since, Back = Tuning.MoonHeading + 180, Away = Back + DigsAside, Facing = Back + 180;
 	FKraterGiantPose Pose;
 	Pose.Yaw = Away;
-	const double Turning = FMath::Max(1.0, Tuning.GiantTurns - LooksUp - Sticks - LetsGo);
+	const double Turning = GetTurning(Tuning);
 	double Turned = 0;
 	switch (State)
 	{
@@ -121,7 +138,9 @@ FKraterGiantPose FKraterGiantWork::GetPose(double Now, const UKraterTuning& Tuni
 		break;
 	default: break;
 	}
-	Pose.bDigs = State == Digs || (State == Given && Pose.Stuck <= 0);
+	Pose.Wonders = GetWonder(Now, Tuning);
+	Pose.bGrips |= Pose.Wonders > 0; // its shovel stays in its hands
+	Pose.bDigs = State == Digs || (State == Given && Pose.Stuck <= 0 && Pose.Wonders <= 0);
 	Pose.Yaw = FMath::Lerp(Away, Facing, Turned);
 	Pose.Lean = Leans * Pose.Near;
 	const FVector Way = GiantSide(Tuning, 0);
@@ -229,4 +248,48 @@ bool FKraterGiantWork::Take(AKraterDigger* By, double Now, const UKraterTuning& 
 	Since = Now;
 	Taker = By;
 	return true;
+}
+
+bool FKraterGiantWork::PassOn(AKraterDigger* By, double Now)
+{
+	if (!HasCrystal())
+	{
+		return false;
+	}
+	bPassedOn = true;
+	PassedOn = Now;
+	Giver = By;
+	return true;
+}
+
+double FKraterGiantWork::GetSmallFire(double Now) const
+{
+	return FMath::SmoothStep(0.0, SmallBurns, GetPassed(Now) - SmallLands - SmallCatches);
+}
+
+double FKraterGiantWork::GetGiving(double Now) const
+{
+	return Rises(GetPassed(Now), GiverLasts, GiverReaches);
+}
+
+double FKraterGiantWork::GetGiverOpen(double Now) const
+{
+	return FMath::SmoothStep(GiverOpens - 0.12, GiverOpens + 0.25, GetPassed(Now));
+}
+
+double FKraterGiantWork::GetSmallGaze(double Now) const
+{
+	return Rises(GetPassed(Now) - SmallLands - SmallLooks, SmallStays, 0.4);
+}
+
+double FKraterGiantWork::GetSmallNod(double Now) const
+{
+	const double Gone = GetPassed(Now) - SmallLands - SmallLooks - SmallStays + SmallNods + 0.4;
+	return Gone > 0 && Gone < SmallNods ? FMath::Square(FMath::Sin(2 * UE_DOUBLE_PI * Gone / SmallNods)) : 0;
+}
+
+double FKraterGiantWork::GetWonder(double Now, const UKraterTuning& Tuning) const
+{
+	const double Digging = Since + GiantNods + Tuning.GiantComes + GetTurning(Tuning) + TakesHold + Pulls;
+	return bPassedOn ? Rises(Now - FMath::Max(PassedOn + SmallLands + Wonders, Digging + WondersOn), WonderStays, WonderTurns) : 0;
 }

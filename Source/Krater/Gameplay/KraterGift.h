@@ -4,8 +4,10 @@
 #include "GameFramework/Actor.h"
 #include "KraterGift.generated.h"
 
+class AKraterCore;
 class AKraterLid;
 class UCapsuleComponent;
+class UKraterArm;
 class UKraterDust;
 class UKraterSpeaker;
 class UMaterialInstanceDynamic;
@@ -37,6 +39,15 @@ private:
 	void Cut();
 	/** It has come down before the player's eyes. */
 	void Land();
+	/** Lets the giver's hand drop it into the small world, where it stays. */
+	void PassOn(double Now, float Day);
+
+	/** The hand of this game's own player for that. The others see the robot do it. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterArm> Arm;
+	UPROPERTY(Transient)
+	TObjectPtr<AKraterCore> Core;
+	double WasPassed = MAX_dbl;
 
 	/** The foot of the crystal, by which it is moved, turned and made small. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
@@ -53,8 +64,14 @@ private:
 	TObjectPtr<UCapsuleComponent> Block;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterDust> Trail;
+	/** The sand that it throws up in the small world. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterDust> Sand;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterSpeaker> Speaker;
+	/** At the small crystal. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UKraterSpeaker> SmallSpeaker;
 	/** In the player's ears: it is too big for a place. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterSpeaker> Ears;
