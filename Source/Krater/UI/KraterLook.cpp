@@ -20,7 +20,7 @@ namespace
 	constexpr float Leading = 1.25f;
 	/** The painted parts of the gauges in Interface/Hud, by how many units they are wide and high. Each has two pixels for a unit. */
 	struct FPart { const TCHAR* Name; float Wide, Tall; };
-	constexpr FPart Parts[] = {
+	constexpr FPart GaugeParts[] = {
 		{ TEXT("PackPlate"), 470, 177 }, { TEXT("BeltPlate"), 468, 133 }, { TEXT("DepthTag"), 160, 92 }, { TEXT("FriendTag"), 100, 78 }, { TEXT("FullSign"), 132, 42 }, { TEXT("Ruler"), 48, 500 },
 		{ TEXT("PackLines"), 161, 164 }, { TEXT("Rocks"), 136, 63 }, { TEXT("Coins"), 46, 41 }, { TEXT("Pump"), 27, 38 }, { TEXT("HeadLamp"), 26, 30 }, { TEXT("House"), 19, 22 }, { TEXT("Flag"), 34, 40 }, { TEXT("Warning"), 46, 44 }, { TEXT("Clock"), 42, 42 } };
 	/** The painted parts of the menu and of the friends' screen in Interface/Menu, likewise. */
@@ -32,9 +32,9 @@ namespace
 	constexpr FPart ShopParts[] = {
 		{ TEXT("Back"), 1280, 800 }, { TEXT("Row"), 425.6f, 104 }, { TEXT("Plate"), 346.4f, 120 }, { TEXT("Chalk"), 348.8f, 115.2f }, { TEXT("Line"), 838.4f, 18.4f }, { TEXT("Post"), 16, 107.2f }, { TEXT("Lock"), 33.6f, 38.4f } };
 	/** What only the bench sells. The shops have a bigger picture of each of these, and of all that can be in the hand. */
-	constexpr const TCHAR* Bench[] = { TEXT("Bag"), TEXT("Jet"), TEXT("Tank"), TEXT("Scanner"), TEXT("Furnace"), TEXT("Pump"), TEXT("Charger") };
+	constexpr const TCHAR* OnBench[] = { TEXT("Bag"), TEXT("Jet"), TEXT("Tank"), TEXT("Scanner"), TEXT("Furnace"), TEXT("Pump"), TEXT("Charger") };
 	/** The things in the hand, each in the middle of as much room. */
-	constexpr const TCHAR* Held[] = {
+	constexpr const TCHAR* InHand[] = {
 		TEXT("Tool1"), TEXT("Tool2"), TEXT("Tool3"), TEXT("Tool4"), TEXT("Tool5"), TEXT("Tool6"), TEXT("Tool7"), TEXT("Tool8"), TEXT("Tool9"), TEXT("Tool10"), TEXT("Lamp"), TEXT("Mirror"),
 		TEXT("Hoist"), TEXT("Belt"), TEXT("Shaker"), TEXT("Bore"), TEXT("Mole"), TEXT("Gate"), TEXT("Nest"), TEXT("Catcher"), TEXT("Laser"), TEXT("Bridge") };
 }
@@ -56,7 +56,7 @@ TSharedRef<FSlateStyleSet> FKraterLook::Make()
 	Style->Set(TEXT("Neon"), FSlateFontInfo(MakeShared<FStandaloneCompositeFont>(TEXT("Neon"), Folder / TEXT("TiltNeon.ttf"), EFontHinting::None, EFontLoadingPolicy::LazyLoad), 24));
 	Style->Set(TEXT("Pack"), new FSlateVectorImageBrush(Folder / TEXT("Pack.svg"), FVector2f(206, 178)));
 	Style->Set(TEXT("Strap"), new FSlateVectorImageBrush(Folder / TEXT("Strap.svg"), FVector2f(426, 36)));
-	for (const FPart& Part : Parts)
+	for (const FPart& Part : GaugeParts)
 	{
 		Style->Set(Part.Name, new FSlateImageBrush(Folder / TEXT("Hud") / FString(Part.Name) + TEXT(".png"), FVector2f(Part.Wide, Part.Tall)));
 	}
@@ -74,11 +74,11 @@ TSharedRef<FSlateStyleSet> FKraterLook::Make()
 		AddToShop(Part.Name, FVector2f(Part.Wide, Part.Tall), &Part == ShopParts ? TEXT(".jpg") : TEXT(".png"));
 	}
 	const FVector2f Picture(480, 352);
-	for (const TCHAR* Thing : Bench)
+	for (const TCHAR* Thing : OnBench)
 	{
 		AddToShop(Thing, Picture);
 	}
-	for (const TCHAR* Thing : Held)
+	for (const TCHAR* Thing : InHand)
 	{
 		AddToShop(Thing, Picture);
 		const FString Name = FString(TEXT("Held")) + Thing;
