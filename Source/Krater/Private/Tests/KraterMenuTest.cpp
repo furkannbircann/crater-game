@@ -3,9 +3,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterTestPit.h"
+#include "KraterGear.h"
 #include "KraterOptions.h"
 #include "KraterStage.h"
+#include "KraterStock.h"
 #include "KraterTool.h"
+#include "KraterUpgrades.h"
+#include "SKraterFigure.h"
 #include "SKraterGauges.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/GameInstance.h"
@@ -194,6 +198,29 @@ bool FKraterMenuPackTest::RunTest(const FString& Parameters)
 		Whole += Part.Value;
 	}
 	TestTrue(TEXT("never more than full"), FMath::IsNearlyEqual(Whole, 1.f, 1e-4f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuHeldTest, "Krater.Menu.EverythingInTheHandHasAPicture", KraterTest::Kind)
+bool FKraterMenuHeldTest::RunTest(const FString& Parameters)
+{
+	TSet<FName> Seen;
+	const auto Check = [&](int32 Figure, int32 Tool)
+	{
+		const FName Name = SKraterGauges::GetHeld(Figure, Tool);
+		TestTrue(*FString::Printf(TEXT("%s has a picture"), *Name.ToString()), !Name.IsNone() && FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Krater/Interface/Hud") / Name.ToString() + TEXT(".png")) && FKraterLook::Drawing(Name)->GetResourceName() != NAME_None);
+		TestFalse(*FString::Printf(TEXT("%s is nothing else's"), *Name.ToString()), Seen.Contains(Name));
+		Seen.Add(Name);
+	};
+	for (int32 Level = 1; Level <= KraterToolCount; Level++)
+	{
+		Check(SKraterFigure::OfTool(Level), Level);
+	}
+	for (const int32 Figure : { EKraterFigure::Lamp, EKraterFigure::Mirror, EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole, EKraterFigure::Gate, EKraterFigure::Nest, EKraterFigure::Catcher, EKraterFigure::Laser, EKraterFigure::Bridge })
+	{
+		Check(Figure, 1);
+	}
+	TestEqual(TEXT("all tools, all gear and all machines"), Seen.Num(), KraterToolCount + int32(EKraterGear::Count) + int32(EKraterMachine::Count));
 	return true;
 }
 

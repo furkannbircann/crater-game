@@ -8,12 +8,21 @@
 
 namespace
 {
-	/** The core: its place, and the length of a metre of it. */
-	constexpr float CoreLeft = 40, CoreTop = 66, CoreWide = 34, Metre = 11.6f, Bed = float(FKraterField::BedDepth);
-	/** The glass of the pack, from the pack's corner. */
-	constexpr float GlassLeft = 52, GlassTop = 52, GlassWide = 80, GlassTall = 100, GlassRound = 7;
-	/** The tubes beside it. */
-	constexpr float TubeTop = 62, TubeTall = 78;
+	/** The picture of the core, and the length of a metre of it. */
+	constexpr float CoreWide = 34, Metre = 11.6f, Bed = float(FKraterField::BedDepth);
+	/** The picture of the grain. */
+	constexpr float GrainWide = 80, GrainTall = 100;
+	/** How far the plates stay from the edges of the view. */
+	constexpr float Margin = 26;
+	/** The ruler, and on it the marks of the crater floor and of the deepest place. */
+	constexpr float RulerTop = 24, RulerWide = 48, RulerTall = 500, Floor = 62, Lowest = 492;
+	/** The plates at the bottom, without the tabs that stand up from them. */
+	constexpr float PackWide = 470, PackTall = 177, BeltLeft = Margin + PackWide + 16, BeltWide = 468, BeltTall = 133, BeltStep = 98;
+
+	/** The outline of the drawn pack: how far its top and its bottom are down, at places from its left side to its middle. The other half is the same. */
+	struct FSide { float X, Top, Bottom; };
+	constexpr FSide Outline[] = { { 18, 128, 138 }, { 20, 114, 146 }, { 24, 95, 154 }, { 28, 81, 158 }, { 32, 57, 160 }, { 36, 39, 161 }, { 40, 29, 161 }, { 46, 22, 161 }, { 80.5f, 21, 161 } };
+	constexpr float LinesWide = 161, LinesTall = 164, GroundTop = 21, GroundFoot = 161;
 	/** The picture of the grain goes from dark to light, and the ink before it is this much brighter. */
 	constexpr float GrainLight = 1.6f;
 
@@ -55,24 +64,37 @@ namespace
 		return Picture;
 	}
 
-	/** One of the things on the belt, with a dark edge that lets it be seen before any ground. */
+	/** A thing on the belt that is not in the hand, as it is drawn on the plate. */
 	void PaintFigure(FKraterPen& Pen, int32 Figure, float X, float Y, float Size, float Fade)
 	{
-		constexpr float Thick = 2.4f;
 		const int32 Under = Pen.Layer;
-		for (const bool bEdge : { true, false })
+		for (const FKraterFigureLine& Stroke : SKraterFigure::GetStrokes(Figure))
 		{
-			for (const FKraterFigureLine& Stroke : SKraterFigure::GetStrokes(Figure))
+			TArray<FVector2f> Points = Stroke.Points;
+			for (FVector2f& Point : Points)
 			{
-				TArray<FVector2f> Points = Stroke.Points;
-				for (FVector2f& Point : Points)
-				{
-					Point = FVector2f(X, Y) + Point * Size / 100;
-				}
-				Pen.Layer = Under + !bEdge;
-				Pen.Line(MoveTemp(Points), bEdge ? Ink(FKraterLook::Dark) : Ink(Stroke.bBright ? FKraterLook::Orange : FKraterLook::Cream, Fade), bEdge ? Thick + 6 : Thick);
+				Point = FVector2f(X, Y) + Point * Size / 100;
 			}
+			Pen.Layer = Under;
+			Pen.Line(MoveTemp(Points), Ink(FKraterLook::Cream, Fade), 2.4f);
 		}
+	}
+
+	/** Letters that get smaller until they fit into this width. */
+	FSlateFontInfo Fit(const FString& Text, EKraterLetters Weight, float Size, float Room)
+	{
+		return FKraterLook::Letters(Weight, FMath::Min(Size, Size * Room / FMath::Max(1.f, FKraterPen::Measure(Text, FKraterLook::Letters(Weight, Size)))));
+	}
+
+	/** One second light, half a second dim: for what asks to be looked at. */
+	float Beat() { return FMath::Fmod(FPlatformTime::Seconds(), 1.0) < 0.65 ? 1.f : 0.45f; }
+
+	/** A gauge that is full at 1, in a drawn frame. */
+	void PaintBar(FKraterPen& Pen, float X, float Y, float Wide, float Tall, float Share, const FLinearColor& Colour)
+	{
+		Pen.Box(X, Y, Wide, Tall, Ink(FKraterLook::Cream));
+		Pen.Box(X + 2, Y + 2, Wide - 4, Tall - 4, Ink(TEXT("0c2f2d")));
+		Pen.Box(X + 2, Y + 2, (Wide - 4) * FMath::Clamp(Share, 0.f, 1.f), Tall - 4, Colour);
 	}
 
 	/** Three blades that grow out of one place. */
@@ -130,7 +152,7 @@ UTexture2D* SKraterGauges::PaintCore()
 
 UTexture2D* SKraterGauges::PaintGrain()
 {
-	constexpr int32 Fine = 2, Wide = int32(GlassWide) * Fine, Tall = int32(GlassTall) * Fine;
+	constexpr int32 Fine = 2, Wide = int32(GrainWide) * Fine, Tall = int32(GrainTall) * Fine;
 	TArray<FColor> Texels;
 	Texels.Reserve(Wide * Tall);
 	for (int32 Y = 0; Y < Tall; Y++)
@@ -167,118 +189,176 @@ TArray<TPair<int32, float>> SKraterGauges::Stack(const FKraterLoad& Bag, double 
 	return Parts;
 }
 
-void SKraterGauges::PaintDepth(FKraterPen& Pen) const
+FName SKraterGauges::GetHeld(int32 Figure, int32 Tool)
 {
-	constexpr float Shortest = 4; // or it would not look like a core. All of this is dust, which lies open
-	const FLinearColor Edge = Ink(FKraterLook::Dark), Cream = Ink(FKraterLook::Cream);
-	const float Long = (Now.Shells.IsEmpty() ? FMath::Clamp(Now.Deepest, Shortest, Bed) : Now.Shells.Last().Value) * Metre, Right = CoreLeft + CoreWide;
-	Pen.Write(Now.Clock, CoreLeft - 4, 24, FKraterLook::Letters(EKraterLetters::Regular, 22, FKraterLook::Rim), Cream);
-
-	constexpr float Teeth[] = { -5, 1, -4, 3, -2, 5, 1, -3, 4, -1, -5 };
-	TArray<FVector2f> Upper, Lower;
-	for (int32 N = 0; N < UE_ARRAY_COUNT(Teeth); N++)
+	switch (Figure)
 	{
-		const float X = CoreLeft + CoreWide * N / (UE_ARRAY_COUNT(Teeth) - 1);
-		Upper.Emplace(X, CoreTop);
-		Lower.Emplace(X, CoreTop + Long + Teeth[N]);
+	case EKraterFigure::Shovel: case EKraterFigure::Drill: case EKraterFigure::Cutter: return *FString::Printf(TEXT("HeldTool%d"), Tool);
+	case EKraterFigure::Lamp: return TEXT("HeldLamp");
+	case EKraterFigure::Mirror: return TEXT("HeldMirror");
+	case EKraterFigure::Hoist: return TEXT("HeldHoist");
+	case EKraterFigure::Belt: return TEXT("HeldBelt");
+	case EKraterFigure::Shaker: return TEXT("HeldShaker");
+	case EKraterFigure::Bore: return TEXT("HeldBore");
+	case EKraterFigure::Mole: return TEXT("HeldMole");
+	case EKraterFigure::Gate: return TEXT("HeldGate");
+	case EKraterFigure::Nest: return TEXT("HeldNest");
+	case EKraterFigure::Catcher: return TEXT("HeldCatcher");
+	case EKraterFigure::Laser: return TEXT("HeldLaser");
+	case EKraterFigure::Bridge: return TEXT("HeldBridge");
+	default: return NAME_None;
 	}
-	TArray<FVector2f> Round = Lower;
-	Round.Insert(Upper[0], 0);
-	Round.Append({ Upper.Last(), Upper[0], Lower[0] });
-	Pen.Line(MoveTemp(Round), Edge, 7);
+}
+
+void SKraterGauges::PaintLayers(FKraterPen& Pen, float Zero, float Unit, float Down) const
+{
+	constexpr float Left = Margin + 11.5f, Right = Left + 9;
+	const float Foot = Zero + Down * Unit;
 	if (Now.Shells.IsEmpty())
 	{
-		Pen.Fill(Upper, Lower, FLinearColor::White, &Core, FBox2f(FVector2f(CoreLeft, CoreTop), FVector2f(Right, CoreTop + Bed * Metre)));
+		Pen.Fill({ { Left, Zero }, { Right, Zero } }, { { Left, Foot }, { Right, Foot } }, FLinearColor::White, &Core, FBox2f(FVector2f(Left, Zero), FVector2f(Right, Zero + Bed * Unit)));
+		return;
 	}
-	TArray<FVector2f> High = Upper;
-	for (int32 Shell = 0; Shell < Now.Shells.Num(); Shell++)
+	float High = Zero;
+	for (const TPair<int32, float>& Shell : Now.Shells)
 	{
-		TArray<FVector2f> Low = Lower;
-		for (int32 N = 0; N < Low.Num() && Shell < Now.Shells.Num() - 1; N++)
+		const float Low = FMath::Min(Zero + Shell.Value * Unit, Foot);
+		if (Low > High)
 		{
-			Low[N].Y = FMath::Min(Low[N].Y, CoreTop + Now.Shells[Shell].Value * Metre + 1.2f * FMath::Sin(N * 0.9f + Shell));
+			Pen.Fill({ { Left, High }, { Right, High } }, { { Left, Low }, { Right, Low } }, AKraterGround::GetPaint(Shell.Key) * Sunlight * (GrainLight * 1.1f), &Grain, FBox2f(FVector2f(Left, Zero), FVector2f(Left + GrainWide, Zero + GrainTall * 5)));
 		}
-		Pen.Fill(High, Low, AKraterGround::GetPaint(Now.Shells[Shell].Key) * Sunlight * (GrainLight * 1.1f), &Grain, FBox2f(FVector2f(CoreLeft, CoreTop), FVector2f(CoreLeft + GlassWide, CoreTop + GlassTall * 2)));
-		High = MoveTemp(Low);
+		High = FMath::Max(High, Low);
 	}
-	Pen.Line({ Upper[0], Upper.Last() }, Ink(TEXT("ffb27a")), 3);
+}
 
-	const float Mine = CoreTop + FMath::Clamp(Now.Depth, 0.f, Bed) * Metre;
-	TArray<FVector2f> Taken; // how far to the right each height is written on already
-	const auto FreeAt = [&Taken](float Y, float X)
+void SKraterGauges::PaintDepth(FKraterPen& Pen) const
+{
+	const FLinearColor Cream = Ink(FKraterLook::Cream), Dark = Ink(FKraterLook::Dark);
+	// In the pit the ruler shows more as the crew gets deeper, down to the bedrock
+	const float Range = !Now.Shells.IsEmpty() ? Now.Shells.Last().Value : Now.Deepest <= 18 ? 20.f : Now.Deepest <= 38 ? 40.f : Bed;
+	const float Unit = (Lowest - Floor) / Range, Down = FMath::Clamp(Now.Shells.IsEmpty() ? Now.Deepest : Range, 0.f, Range);
+	const auto At = [&](float Depth) { return Floor + FMath::Clamp(Depth, 0.f, Range) * Unit; };
+	Pen.Draw(FKraterLook::Drawing(TEXT("Ruler")), Margin, RulerTop, RulerWide, RulerTall);
+	PaintLayers(Pen, Floor, Unit, Down);
+	constexpr float Spine = Margin + 23;
+	Pen.Box(Spine, Floor, 2, Down * Unit, Cream);
+	for (float Y = Floor + Down * Unit + 5; Y < Lowest; Y += 11) // nobody has been there yet
 	{
-		for (const FVector2f& Each : Taken)
-		{
-			X = FMath::Abs(Each.Y - Y) < 28 ? FMath::Max(X, Each.X + 14) : X;
-		}
-		return X;
-	};
-	const float Number = Pen.Write(FString::Printf(TEXT("%.0f m"), Now.Depth), Right + 36, Mine - 17, FKraterLook::Letters(EKraterLetters::Heavy, 32, FKraterLook::Rim), Cream);
-	const float Name = Pen.Write(Now.Layer, Right + 36 + Number + 11, Beside(Mine - 17, 32, 22), FKraterLook::Letters(EKraterLetters::Regular, 22, FKraterLook::Rim), Cream);
-	Taken.Emplace(Right + 47 + Number + Name, Mine);
-	constexpr const TCHAR* Inks[] = { TEXT("8dff6b"), TEXT("ff9fe0"), TEXT("0fcdb9") };
-	for (int32 N = 0; N < Now.Friends.Num(); N++)
-	{
-		const float Y = CoreTop + FMath::Clamp(Now.Friends[N].Depth, 0.f, Bed) * Metre, X = FreeAt(Y, Right + 22);
-		Pen.Tip(Right - 7, Y, 22, 16, Ink(Inks[N % UE_ARRAY_COUNT(Inks)]), false);
-		Taken.Emplace(X + Pen.Write(Now.Friends[N].Name, X, Y - 11, FKraterLook::Letters(EKraterLetters::Regular, 19, FKraterLook::Rim), Cream), Y);
+		Pen.Box(Spine, Y, 2, FMath::Min(6.f, Lowest - Y), Cream);
 	}
-	Pen.Tip(Right - 7, Mine, 33, 24, Ink(FKraterLook::Orange), false);
+	for (int32 Metres = 0; Metres <= FMath::FloorToInt32(Range); Metres++)
+	{
+		const bool bBeen = Metres <= Down + 0.5f;
+		if (bBeen || Metres % 5 == 0)
+		{
+			Pen.Box(Spine, At(Metres) - 1, Metres % 10 == 0 ? 14 : Metres % 5 == 0 ? 11 : 7, 2, Cream.CopyWithNewOpacity(bBeen ? 1 : 0.55f));
+		}
+	}
+
+	const float Mine = At(Now.Depth);
+	// The friends' tags stand at their depth, or as near to it as the tags between them and the own one leave room, with a line to the right place
+	struct FTag { const FKraterGauges::FFriend* Who; float Middle, Tall; };
+	TArray<FTag> Tags;
+	TArray<const FKraterGauges::FFriend*> Above, Below;
+	for (const FKraterGauges::FFriend& Friend : Now.Friends)
+	{
+		(Friend.Depth < Now.Depth ? Above : Below).Add(&Friend);
+	}
+	constexpr float Own = 92, Gap = 3;
+	const auto TallOf = [](const FKraterGauges::FFriend& Friend) { return Friend.Depth < 0.5f ? 50.f : 72.f; };
+	Above.Sort([](const FKraterGauges::FFriend& A, const FKraterGauges::FFriend& B) { return A.Depth > B.Depth; }); // the nearest first
+	float Edge = Mine - Own / 2 - Gap;
+	for (const FKraterGauges::FFriend* Friend : Above)
+	{
+		const float Tall = TallOf(*Friend), Middle = FMath::Min(At(Friend->Depth), Edge - Tall / 2);
+		if (Middle - Tall / 2 < 6) // no room up there
+		{
+			Below.Add(Friend);
+			continue;
+		}
+		Tags.Add({ Friend, Middle, Tall });
+		Edge = Middle - Tall / 2 - Gap;
+	}
+	Below.Sort([](const FKraterGauges::FFriend& A, const FKraterGauges::FFriend& B) { return A.Depth < B.Depth; });
+	Edge = Mine + Own / 2 + Gap;
+	for (const FKraterGauges::FFriend* Friend : Below)
+	{
+		const float Tall = TallOf(*Friend), Middle = FMath::Max(At(Friend->Depth), Edge + Tall / 2);
+		Tags.Add({ Friend, Middle, Tall });
+		Edge = Middle + Tall / 2 + Gap;
+	}
+	constexpr float TagLeft = Margin + RulerWide - 4;
+	for (const FTag& Label : Tags)
+	{
+		const float Y = At(Label.Who->Depth);
+		if (FMath::Abs(Y - Label.Middle) > 4)
+		{
+			for (const bool bEdge : { true, false })
+			{
+				Pen.Line({ { Spine + 14, Y }, { TagLeft - 8, Y }, { TagLeft + 6, Label.Middle } }, bEdge ? Dark : Cream, bEdge ? 6 : 2.5f);
+			}
+		}
+		const FSlateFontInfo Face = FKraterLook::Letters(EKraterLetters::Bold, 24);
+		const FString Depth = FString::Printf(TEXT("%.0f m"), Label.Who->Depth);
+		const float Wide = FMath::Max(98.f, FMath::Max(FKraterPen::Measure(Label.Who->Name, Face), FKraterPen::Measure(Depth, Face)) + 34);
+		Pen.Plate(FKraterLook::Drawing(TEXT("FriendTag")), TagLeft, Label.Middle - Label.Tall / 2, Wide, Label.Tall, 100, 24, 24);
+		const bool bTwo = Label.Tall > 60;
+		Pen.Write(Label.Who->Name, TagLeft + Wide / 2, Label.Middle - (bTwo ? 25 : 12), Face, Cream, 0.5f);
+		if (bTwo)
+		{
+			Pen.Write(Depth, TagLeft + Wide / 2, Label.Middle + 1, Face, Cream, 0.5f);
+		}
+	}
+
+	const FString Depth = FString::Printf(TEXT("%.0f m"), Now.Depth);
+	const FSlateFontInfo Big = FKraterLook::Letters(EKraterLetters::Heavy, 40), Small = FKraterLook::Letters(EKraterLetters::Bold, 26);
+	constexpr float Neck = 44; // with the bolts, over the ruler
+	const float Wide = FMath::Max(160.f, FMath::Max(FKraterPen::Measure(Depth, Big), FKraterPen::Measure(Now.Layer, Small)) + Neck + 30);
+	Pen.Plate(FKraterLook::Drawing(TEXT("DepthTag")), Margin - 2, Mine - Own / 2, Wide, Own, 160, 56, 30);
+	const float Middle = Margin - 2 + Neck + (Wide - Neck) / 2 - 3;
+	Pen.Write(Depth, Middle, Mine - 37, Big, Dark, 0.5f);
+	Pen.Write(Now.Layer, Middle, Mine + 7, Small, Dark, 0.5f);
 }
 
 void SKraterGauges::PaintPack(FKraterPen& Pen, float Tall) const
 {
-	const float Left = 40, Top = Tall - 40 - 178;
-	const FLinearColor Cream = Ink(FKraterLook::Cream), Edge = Ink(FKraterLook::Dark);
-	const float Beat = FMath::Fmod(FPlatformTime::Seconds(), 1.0) < 0.65 ? 1.f : 0.45f;
-	Pen.Draw(FKraterLook::Drawing(TEXT("Pack")), Left, Top, 206, 178);
+	const FLinearColor Cream = Ink(FKraterLook::Cream), Orange = Ink(FKraterLook::Orange), Dark = Ink(FKraterLook::Dark);
+	const float Left = Margin, Top = Tall - Margin - PackTall;
+	Pen.Draw(FKraterLook::Drawing(TEXT("PackPlate")), Left, Top, PackWide, PackTall);
 
-	for (const float Middle : { 18.f, 166.f })
+	// The ground lies in the drawn pack
+	constexpr float Scale = 0.93f;
+	constexpr int32 Columns = 40;
+	const FVector2f Corner(Left + 26, Top + 14);
+	const auto Place = [&Corner](float X, float Y) { return Corner + FVector2f(X, Y) * Scale; };
+	const auto Side = [](float X) // how far down the outline is here
 	{
-		const float Level = TubeTall * FMath::Clamp(Now.Fuel, 0.f, 1.f);
-		Pen.Box(Left + Middle - 8, Top + TubeTop + TubeTall - Level, 16, Level, Now.bFuelCalls ? Ink(TEXT("ff4a2b"), Beat) : Ink(TEXT("ffd257")), FVector4(3, 3, 3, 3));
-		Pen.Box(Left + Middle - 5, Top + TubeTop + 3, 3, TubeTall - 6, FLinearColor(1, 1, 1, 0.28f));
-	}
-	if (Now.Home > 0) // what the way home takes
-	{
-		const float Y = Top + TubeTop + TubeTall * (1 - FMath::Min(Now.Home, 1.f));
-		Pen.Line({ { Left + 158, Y }, { Left + 174, Y } }, Cream, 3);
-		const FVector2f Point(Left + 184, Y), High(Left + 197, Y - 8), Low(Left + 197, Y + 8);
-		Pen.Line({ Point, High, Low, Point, High }, Edge, 6);
-		Pen.Fill({ Point, High }, { Point, Low }, Cream);
-	}
-	const int32 Lit = FMath::CeilToInt32(FMath::Clamp(Now.Charge, 0.f, 1.f) * 4);
-	for (int32 N = 0; N < 4; N++)
-	{
-		const FLinearColor Cell = N >= Lit ? Ink(TEXT("3a2a22")) : !Now.bLampOn ? Ink(TEXT("5f7a84")) : Now.bChargeCalls ? Ink(TEXT("ff4a2b"), Beat) : Ink(TEXT("c8f3ff"));
-		Pen.Box(Left + 64 + N * 13.5f, Top + 27, 10, 12, Cell, FVector4(2, 2, 2, 2));
-	}
-
+		X = FMath::Min(X, LinesWide - X);
+		int32 N = 1;
+		while (N + 1 < UE_ARRAY_COUNT(Outline) && Outline[N].X < X) { N++; }
+		const float Share = FMath::Clamp((X - Outline[N - 1].X) / (Outline[N].X - Outline[N - 1].X), 0.f, 1.f);
+		return FVector2f(FMath::Lerp(Outline[N - 1].Top, Outline[N].Top, Share), FMath::Lerp(Outline[N - 1].Bottom, Outline[N].Bottom, Share));
+	};
+	const auto Across = [](int32 N) { return FMath::Lerp(Outline[0].X, LinesWide - Outline[0].X, float(N) / Columns); };
 	const TArray<TPair<int32, float>> Parts = Stack(Now.Bag, Now.BagCap);
-	const FVector2f Corner(Left + GlassLeft, Top + GlassTop), Size(GlassWide, GlassTall);
-	constexpr int32 Columns = 20;
+	const bool bFull = Now.Bag.Kg > Now.BagCap * 0.99;
 	float Under = 0;
 	TArray<FVector2f> Lower;
-	const auto Inset = [](float X) // how far the round corners reach into the glass here
-	{
-		const float Out = FMath::Max(0.f, GlassRound - FMath::Min(X, GlassWide - X));
-		return GlassRound - FMath::Sqrt(FMath::Square(GlassRound) - Out * Out);
-	};
 	for (int32 N = 0; N <= Columns; N++)
 	{
-		const float X = GlassWide * N / Columns;
-		Lower.Add(Corner + FVector2f(X, GlassTall - Inset(X)));
+		Lower.Add(Place(Across(N), Side(Across(N)).Y));
 	}
-	for (int32 Part = 0; Part < Parts.Num(); Part++)
+	for (const TPair<int32, float>& Part : Parts)
 	{
-		Under += Parts[Part].Value;
+		Under += Part.Value;
 		TArray<FVector2f> Upper;
 		for (int32 N = 0; N <= Columns; N++)
 		{
-			const float X = GlassWide * N / Columns, Wave = 2.2f * FMath::Sin(X * 0.11f + Parts[Part].Key * 2) + 1.1f * FMath::Sin(X * 0.27f + Parts[Part].Key);
-			Upper.Emplace(Corner.X + X, FMath::Clamp(Corner.Y + GlassTall * (1 - Under) + Wave * FMath::Min(1.f, Under * 12), Corner.Y + Inset(X), Lower[N].Y));
+			const float X = Across(N), Wave = 3.2f * FMath::Sin(X * 0.075f + Part.Key * 2) + 1.4f * FMath::Sin(X * 0.21f + Part.Key);
+			const float Y = GroundFoot - (GroundFoot - GroundTop) * Under + Wave * FMath::Min(1.f, Under * 12);
+			Upper.Emplace(Place(X, 0).X, FMath::Min(Place(X, FMath::Max(Y, Side(X).X)).Y, Lower[N].Y));
 		}
-		Pen.Fill(Upper, Lower, AKraterGround::GetPaint(Parts[Part].Key) * Sunlight * (GrainLight * 1.1f), &Grain, FBox2f(Corner, Corner + Size));
+		Pen.Fill(Upper, Lower, AKraterGround::GetPaint(Part.Key) * Sunlight * (GrainLight * 1.1f), &Grain, FBox2f(Corner, Corner + FVector2f(GrainWide, GrainTall) * 2));
 		Lower = MoveTemp(Upper);
 	}
 	float Crystals = 0;
@@ -294,62 +374,112 @@ void SKraterGauges::PaintPack(FKraterPen& Pen, float Tall) const
 		{
 			Past += Now.Bag.Crystals[++Kind];
 		}
-		const float Deep = FMath::Max(9.f, (GlassTall * Under - 8) * (0.12f + 0.76f * Dice(N, 5)));
-		PaintCrystal(Pen, Corner + FVector2f(11 + (GlassWide - 22) * FMath::Frac(0.31f + N * 0.382f), FMath::Max(14.f, GlassTall - Deep + 4)), 9, AKraterGround::GetCrystalColour(Kind), N);
+		const float Deep = FMath::Max(9.f, ((GroundFoot - GroundTop) * Under - 14) * (0.12f + 0.76f * Dice(N, 5)));
+		PaintCrystal(Pen, Place(38 + 85 * FMath::Frac(0.31f + N * 0.382f), GroundFoot - Deep), 10, AKraterGround::GetCrystalColour(Kind), N);
 	}
-	Pen.Line({ Corner + FVector2f(5, 6), Corner + FVector2f(5, GlassTall - 8) }, FLinearColor(1, 1, 1, 0.22f), 4);
+	if (bFull)
+	{
+		Pen.Draw(FKraterLook::Drawing(TEXT("Rocks")), Corner.X + LinesWide * Scale / 2 - 60, Corner.Y - 16, 120, 56);
+	}
+	Pen.Draw(FKraterLook::Drawing(TEXT("PackLines")), Corner.X, Corner.Y, LinesWide * Scale, LinesTall * Scale);
+	if (bFull)
+	{
+		const float Y = Corner.Y + 84;
+		Pen.Draw(FKraterLook::Drawing(TEXT("FullSign")), Corner.X + LinesWide * Scale / 2 - 70, Y, 140, 45);
+		Pen.Write(TEXT("DOLU"), Corner.X + LinesWide * Scale / 2, Y + 8, FKraterLook::Letters(EKraterLetters::Heavy, 28), Dark, 0.5f);
+	}
 
-	const float Text = Left + 218, Line = Tall - 88;
-	const bool bFull = Now.Bag.Kg > Now.BagCap * 0.99;
-	const float Kilos = Pen.Write(KraterText::Amount(Now.Bag.Kg + 0.5), Text, Line, FKraterLook::Letters(EKraterLetters::Heavy, 36, FKraterLook::Rim), Ink(bFull ? FKraterLook::Warn : FKraterLook::Cream));
-	Pen.Write(FString::Printf(TEXT("/ %s kg"), *KraterText::Amount(Now.BagCap)), Text + Kilos + 8, Beside(Line, 36, 22), FKraterLook::Letters(EKraterLetters::Regular, 22, FKraterLook::Rim), Cream);
-	Pen.Write(Now.Spot, Text, Line - 34, FKraterLook::Letters(EKraterLetters::Regular, 22, FKraterLook::Rim), Cream);
+	const float Text = Left + 188, Room = PackWide - 188 - 26;
+	const FString Kilos = FString::Printf(TEXT("%s / %s kg"), *KraterText::Amount(Now.Bag.Kg + 0.5), *KraterText::Amount(Now.BagCap));
+	Pen.Write(Kilos, Text, Top + 27, Fit(Kilos, EKraterLetters::Bold, 34, Room), Cream);
+	Pen.Write(Now.Spot, Left + 8, Top - 34, FKraterLook::Letters(EKraterLetters::Bold, 24, FKraterLook::Rim), Cream);
+
+	const float Bar = Text + 38, Long = 146, Percent = Bar + Long + 8, Fuel = Top + 95, Lamp = Top + 134;
+	const FSlateFontInfo Face = FKraterLook::Letters(EKraterLetters::Bold, 25);
+	const auto Share = [](float Full) { return FString::Printf(TEXT("%%%d"), FMath::RoundToInt32(FMath::Clamp(Full, 0.f, 1.f) * 100)); };
+	Pen.Draw(FKraterLook::Drawing(TEXT("Pump")), Text, Fuel - 11, 27, 38, Now.bFuelCalls ? Cream.CopyWithNewOpacity(Beat()) : Cream);
+	PaintBar(Pen, Bar, Fuel, Long, 22, Now.Fuel, Orange);
+	Pen.Write(Share(Now.Fuel), Percent, Fuel - 2, Face, Cream);
+	if (Now.Home > 0) // what the way home takes
+	{
+		const float X = Bar + 2 + (Long - 4) * FMath::Min(Now.Home, 1.f);
+		if (Now.Fuel < Now.Home) // and what is missing for it
+		{
+			for (float Line = Bar + 6 + (Long - 4) * FMath::Max(Now.Fuel, 0.f); Line + 10 < X; Line += 8)
+			{
+				Pen.Line({ { Line, Fuel + 18 }, { Line + 9, Fuel + 4 } }, Cream, 2.5f);
+			}
+			Pen.Box(X - 19, Fuel - 38, 38, 38, Orange.CopyWithNewOpacity(Beat()), FVector4(19, 19, 19, 19));
+		}
+		Pen.Box(X - 1.5f, Fuel - 6, 3, 30, Cream);
+		Pen.Draw(FKraterLook::Drawing(TEXT("House")), X - 10, Fuel - 30, 20, 23, Now.Fuel < Now.Home ? Dark : Cream);
+	}
+	Pen.Draw(FKraterLook::Drawing(TEXT("HeadLamp")), Text, Lamp - 8, 26, 30, Cream.CopyWithNewOpacity(!Now.bLampOn ? 0.45f : Now.bChargeCalls ? Beat() : 1));
+	PaintBar(Pen, Bar, Lamp, Long, 16, Now.Charge, Now.bLampOn ? Orange : Ink(TEXT("7f9a94")));
+	Pen.Write(Share(Now.Charge), Percent, Lamp - 5, Face, Cream);
 }
 
 void SKraterGauges::PaintBelt(FKraterPen& Pen, const FVector2f& Size) const
 {
 	constexpr int32 Keys = UE_ARRAY_COUNT(Now.Pockets) - 1;
 	const int32 Shown = Now.Pockets[Keys].Figure == INDEX_NONE ? Keys : Keys + 1;
-	constexpr float Step = 96;
-	const float Long = Step * Shown + 36;
-	const float Left = (Size.X - Long) / 2, Top = Size.Y - 72;
-	Pen.Draw(FKraterLook::Drawing(TEXT("Strap")), Left - 3, Top + 27, Long + 6, 36);
+	const FLinearColor Cream = Ink(FKraterLook::Cream), Orange = Ink(FKraterLook::Orange);
+	const float Top = Size.Y - Margin - BeltTall, Line = Top + 88;
+	Pen.Plate(FKraterLook::Drawing(TEXT("BeltPlate")), BeltLeft, Top, BeltWide + BeltStep * (Shown - Keys), BeltTall, BeltWide, 40, 118);
 	for (int32 N = 0; N < Shown; N++)
 	{
 		const FKraterGauges::FPocket& Pocket = Now.Pockets[N];
-		const float Middle = Left + 18 + Step * (N + 0.5f);
-		if (Pocket.Figure != INDEX_NONE)
+		const float Middle = BeltLeft + 86 + BeltStep * N;
+		const bool bEmpty = Pocket.Figure == INDEX_NONE || Pocket.Count == 0;
+		Pen.Box(Middle - 38, Line, 76, 2, Cream.CopyWithNewOpacity(bEmpty ? 0.35f : 0.8f));
+		const FName Held = Pocket.bInHand ? GetHeld(Pocket.Figure, Now.Tool) : NAME_None;
+		if (!Held.IsNone()) // it has come off the plate
 		{
-			PaintFigure(Pen, Pocket.Figure, Middle - 34, Top - (Pocket.bInHand ? 34 : 12), 68, Pocket.Count == 0 || Pocket.Shut > 0 ? 0.4f : 1);
+			Pen.Draw(FKraterLook::Drawing(Held), Middle - 59, Line - 128, 118, 132);
 		}
-		const FVector4 Round(0, 0, 8, 8);
-		Pen.Box(Middle - 27, Top + 28, 54, 36, Ink(FKraterLook::Dark), FVector4(2, 2, 10, 10));
-		Pen.Box(Middle - 25, Top + 30, 50, 32, Ink(Pocket.bInHand ? FKraterLook::Orange : TEXT("5a392a")), Round);
+		else if (Pocket.Figure != INDEX_NONE)
+		{
+			PaintFigure(Pen, Pocket.Figure, Middle - 34, Line - 70, 68, bEmpty || Pocket.Shut > 0 ? 0.35f : 1);
+		}
 		if (Pocket.Shut > 0) // it fills up as it gets ready
 		{
-			const float Ready = 32 * (1 - Pocket.Shut);
-			Pen.Box(Middle - 25, Top + 62 - Ready, 50, Ready, Ink(TEXT("94602f")), Round);
-			Pen.Write(FString::FromInt(Pocket.Seconds), Middle, Top + 2, FKraterLook::Letters(EKraterLetters::Heavy, 30, FKraterLook::Rim), Ink(FKraterLook::Cream), 0.5f);
+			Pen.Box(Middle - 38, Line - 1, 76 * (1 - Pocket.Shut), 4, Orange);
+			Pen.Write(FString::FromInt(Pocket.Seconds), Middle, Line - 54, FKraterLook::Letters(EKraterLetters::Heavy, 36, FKraterLook::Rim), Cream, 0.5f);
 		}
 		if (N < Keys)
 		{
-			Pen.Write(FString::FromInt(N + 1), Middle, Top + 36, FKraterLook::Letters(EKraterLetters::Bold, 20), Ink(Pocket.bInHand ? FKraterLook::Dark : TEXT("f0cfa6")), 0.5f);
+			Pen.Write(FString::FromInt(N + 1), Middle, Line + 8, FKraterLook::Letters(EKraterLetters::Bold, 25), Pocket.bInHand ? Orange : Cream.CopyWithNewOpacity(bEmpty ? 0.5f : 1), 0.5f);
 		}
 		if (Pocket.Count > 0)
 		{
-			Pen.Write(FString::FromInt(Pocket.Count), Middle + 38, Top + 1, FKraterLook::Letters(EKraterLetters::Bold, 22, FKraterLook::Rim), Ink(FKraterLook::Cream), 0.5f);
+			Pen.Write(FString::FromInt(Pocket.Count), Middle + 42, Top + 13, FKraterLook::Letters(EKraterLetters::Bold, 26, Pocket.bInHand ? FKraterLook::Rim : 0), Cream, 0.5f);
 		}
 	}
 }
 
 void SKraterGauges::PaintRight(FKraterPen& Pen, float Wide) const
 {
-	const float Right = Wide - 40;
+	const float Right = Wide - 30;
 	const FLinearColor Cream = Ink(FKraterLook::Cream);
-	const float Unit = Pen.Write(TEXT("para"), Right, Beside(26, 46, 25), FKraterLook::Letters(EKraterLetters::Regular, 25, FKraterLook::Rim), Cream, 1);
-	Pen.Write(Now.Money, Right - Unit - 9, 26, FKraterLook::Letters(EKraterLetters::Heavy, 46, FKraterLook::Rim), Cream, 1);
-	Pen.Keys(Now.Goal, Right, 80, 22, Now.bGoalCalls ? EKraterLetters::Bold : EKraterLetters::Regular, 1, Now.bGoalCalls ? FKraterLook::Warn : FKraterLook::Cream);
-	Pen.Keys(Now.Crew, Right, 132, 21, EKraterLetters::Regular, 1);
+	const FSlateFontInfo Face = FKraterLook::Letters(EKraterLetters::Bold, 36, FKraterLook::Rim + 1);
+	float X = Right - Pen.Write(Now.Clock, Right, 29, Face, Cream, 1) - 52;
+	Pen.Draw(FKraterLook::Drawing(TEXT("Clock")), X, 26, 42, 42);
+	X -= 26;
+	X -= Pen.Write(Now.Money, X, 29, Face, Cream, 1) + 58;
+	Pen.Draw(FKraterLook::Drawing(TEXT("Coins")), X, 25, 46, 41);
+
+	float Whole = 0;
+	for (const FKraterKeyLine& Each : Now.Goal)
+	{
+		Whole += Each.Line.Len();
+	}
+	if (Whole > 0)
+	{
+		const bool bWarns = Now.bGoalCalls && (Now.bFuelCalls || Now.bChargeCalls); // it also calls when something can be bought
+		const float Long = Pen.Keys(Now.Goal, Right, 78, Whole > 44 ? 23 : 29, EKraterLetters::Bold, 1, Now.bGoalCalls ? FKraterLook::Warn : FKraterLook::Cream);
+		Pen.Draw(FKraterLook::Drawing(bWarns ? TEXT("Warning") : TEXT("Flag")), Right - Long - (bWarns ? 56 : 44), 76, bWarns ? 46 : 34, bWarns ? 44 : 40);
+	}
+	Pen.Keys(Now.Crew, Right, 130, 21, EKraterLetters::Regular, 1);
 }
 
 int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
@@ -375,7 +505,7 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 		PaintRight(Pen, Size.X);
 		PaintPack(Pen, Size.Y);
 		PaintBelt(Pen, Size);
-		Pen.Keys(Now.Prompt, Middle.X, Size.Y * 0.765f, 25, EKraterLetters::Regular, 0.5f);
+		Pen.Keys(Now.Prompt, Middle.X, Size.Y * 0.765f, 28, EKraterLetters::Bold, 0.5f);
 		if (Now.Dark > 0)
 		{
 			Pen.Box(0, 0, Size.X, Size.Y, FLinearColor(0, 0, 0, Now.Dark));

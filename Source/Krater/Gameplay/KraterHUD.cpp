@@ -377,6 +377,7 @@ void AKraterHUD::FillBelt(FKraterGauges& Now, const AKraterDigger& Digger, const
 	}
 	const UKraterScanner& Scanner = Digger.GetScanner();
 	const float Wait = FMath::Max(0.f, Scanner.GetWait());
+	Now.Tool = Crew.Upgrades.Level[EKraterUpgrade::Tool];
 	Now.Pockets[0] = { SKraterFigure::OfTool(Crew.Upgrades.Level[EKraterUpgrade::Tool]), INDEX_NONE, !Builder.IsBuilding() };
 	Now.Pockets[1] = { EKraterFigure::Scanner, INDEX_NONE, false, Wait > 0 ? Scanner.GetWaitShare() : 0, FMath::CeilToInt32(Wait) };
 	const bool bMirror = Builder.GetGear() == EKraterGear::Mirror || (Builder.GetGear() == INDEX_NONE && Crew.Gear.Held[EKraterGear::Lamp] <= 0 && Crew.Gear.Held[EKraterGear::Mirror] > 0);

@@ -55,13 +55,15 @@ struct FKraterPen
 	void Draw(const FSlateBrush* Brush, float X, float Y, float Wide, float Tall, const FLinearColor& Ink = FLinearColor::White);
 	/** Fills the shape between an upper and a lower line, both from left to right with as many points, with a picture that lies over this place, or with one ink. */
 	void Fill(TConstArrayView<FVector2f> Upper, TConstArrayView<FVector2f> Lower, const FLinearColor& Ink, const FSlateBrush* Picture = nullptr, const FBox2f& Over = FBox2f(FVector2f(0), FVector2f(1)));
+	/** A plate that is this wide by nature. When it has to be wider or narrower only its middle gives way, between its ends of these widths. */
+	void Plate(const FSlateBrush* Brush, float X, float Y, float Wide, float Tall, float Nature, float Left, float Right);
 	/** Lets an ink fade out from the left side of a place to its right side. */
 	void Fade(float X, float Y, float Wide, float Tall, const FLinearColor& Ink);
 	/** The mark that points at a place: with its tip there, to the left or to the right. */
 	void Tip(float X, float Y, float Long, float Tall, const FLinearColor& Ink, bool bToTheRight, float Edge = 4);
 	/** The cap of a key. Says how wide it is, or how wide it would be. */
 	float Cap(const FString& Key, float X, float Y, bool bDraws = true);
-	/** Keys and what they do in one line, with the tops of the caps here. Along is as in Write. */
-	void Keys(TConstArrayView<FKraterKeyLine> Lines, float X, float Y, float Size, EKraterLetters Weight, float Along, const TCHAR* Ink = FKraterLook::Cream);
+	/** Keys and what they do in one line, with the tops of the caps here. Along is as in Write. Says how wide they are. */
+	float Keys(TConstArrayView<FKraterKeyLine> Lines, float X, float Y, float Size, EKraterLetters Weight, float Along, const TCHAR* Ink = FKraterLook::Cream);
 	static float Measure(const FString& Text, const FSlateFontInfo& Letters);
 };

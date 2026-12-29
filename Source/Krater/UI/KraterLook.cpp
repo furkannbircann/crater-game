@@ -18,6 +18,15 @@ namespace
 	constexpr float PointsPerUnit = 0.75f;
 	/** How high a line of Geologica is, for letters one unit high. */
 	constexpr float Leading = 1.25f;
+	/** The painted parts of the gauges in Interface/Hud, by how many units they are wide and high. Each has two pixels for a unit. */
+	struct FPart { const TCHAR* Name; float Wide, Tall; };
+	constexpr FPart Parts[] = {
+		{ TEXT("PackPlate"), 470, 177 }, { TEXT("BeltPlate"), 468, 133 }, { TEXT("DepthTag"), 160, 92 }, { TEXT("FriendTag"), 100, 78 }, { TEXT("FullSign"), 132, 42 }, { TEXT("Ruler"), 48, 500 },
+		{ TEXT("PackLines"), 161, 164 }, { TEXT("Rocks"), 136, 63 }, { TEXT("Coins"), 46, 41 }, { TEXT("Pump"), 27, 38 }, { TEXT("HeadLamp"), 26, 30 }, { TEXT("House"), 19, 22 }, { TEXT("Flag"), 34, 40 }, { TEXT("Warning"), 46, 44 }, { TEXT("Clock"), 42, 42 } };
+	/** The things in the hand, each in the middle of as much room. */
+	constexpr const TCHAR* Held[] = {
+		TEXT("Tool1"), TEXT("Tool2"), TEXT("Tool3"), TEXT("Tool4"), TEXT("Tool5"), TEXT("Tool6"), TEXT("Tool7"), TEXT("Tool8"), TEXT("Tool9"), TEXT("Tool10"), TEXT("Lamp"), TEXT("Mirror"),
+		TEXT("Hoist"), TEXT("Belt"), TEXT("Shaker"), TEXT("Bore"), TEXT("Mole"), TEXT("Gate"), TEXT("Nest"), TEXT("Catcher"), TEXT("Laser"), TEXT("Bridge") };
 }
 
 TSharedRef<FSlateStyleSet> FKraterLook::Make()
@@ -37,6 +46,15 @@ TSharedRef<FSlateStyleSet> FKraterLook::Make()
 	Style->Set(TEXT("Neon"), FSlateFontInfo(MakeShared<FStandaloneCompositeFont>(TEXT("Neon"), Folder / TEXT("TiltNeon.ttf"), EFontHinting::None, EFontLoadingPolicy::LazyLoad), 24));
 	Style->Set(TEXT("Pack"), new FSlateVectorImageBrush(Folder / TEXT("Pack.svg"), FVector2f(206, 178)));
 	Style->Set(TEXT("Strap"), new FSlateVectorImageBrush(Folder / TEXT("Strap.svg"), FVector2f(426, 36)));
+	for (const FPart& Part : Parts)
+	{
+		Style->Set(Part.Name, new FSlateImageBrush(Folder / TEXT("Hud") / FString(Part.Name) + TEXT(".png"), FVector2f(Part.Wide, Part.Tall)));
+	}
+	for (const TCHAR* Thing : Held)
+	{
+		const FString Name = FString(TEXT("Held")) + Thing;
+		Style->Set(*Name, new FSlateImageBrush(Folder / TEXT("Hud") / Name + TEXT(".png"), FVector2f(118, 132)));
+	}
 	return Style;
 }
 
@@ -120,6 +138,16 @@ void FKraterPen::Fill(TConstArrayView<FVector2f> Upper, TConstArrayView<FVector2
 	FSlateDrawElement::MakeCustomVerts(Out, Layer++, Handle, Corners, Sides, nullptr, 0, 0);
 }
 
+void FKraterPen::Plate(const FSlateBrush* Brush, float X, float Y, float Wide, float Tall, float Nature, float Left, float Right)
+{
+	const float Places[] = { 0, Left, Wide - Right, Wide }, Cuts[] = { 0, Left, Nature - Right, Nature };
+	for (int32 N = 0; N < 3; N++)
+	{
+		const float From = X + Places[N], To = X + Places[N + 1], Scale = (To - From) / (Cuts[N + 1] - Cuts[N]), Zero = From - Cuts[N] * Scale;
+		Fill({ { From, Y }, { To, Y } }, { { From, Y + Tall }, { To, Y + Tall } }, FLinearColor::White, Brush, FBox2f(FVector2f(Zero, Y), FVector2f(Zero + Nature * Scale, Y + Tall)));
+	}
+}
+
 void FKraterPen::Fade(float X, float Y, float Wide, float Tall, const FLinearColor& Ink)
 {
 	FSlateDrawElement::MakeGradient(Out, Layer++, Area.ToPaintGeometry(FVector2f(Wide, Tall), FSlateLayoutTransform(FVector2f(X, Y))), { FSlateGradientStop(FVector2f(0, 0), Ink), FSlateGradientStop(FVector2f(Wide, 0), Ink.CopyWithNewOpacity(0)) }, Orient_Vertical);
@@ -150,7 +178,7 @@ float FKraterPen::Cap(const FString& Key, float X, float Y, bool bDraws)
 	return Wide;
 }
 
-void FKraterPen::Keys(TConstArrayView<FKraterKeyLine> Lines, float X, float Y, float Size, EKraterLetters Weight, float Along, const TCHAR* Ink)
+float FKraterPen::Keys(TConstArrayView<FKraterKeyLine> Lines, float X, float Y, float Size, EKraterLetters Weight, float Along, const TCHAR* Ink)
 {
 	constexpr float Gap = 11, Between = 28;
 	const FSlateFontInfo Face = FKraterLook::Letters(Weight, Size, FKraterLook::Rim);
@@ -168,4 +196,5 @@ void FKraterPen::Keys(TConstArrayView<FKraterKeyLine> Lines, float X, float Y, f
 		}
 		X += Write(Each.Line, X, Y + 18 - Size / 2, Face, FKraterLook::Ink(Ink)) + Between;
 	}
+	return FMath::Max(Whole, 0.f);
 }

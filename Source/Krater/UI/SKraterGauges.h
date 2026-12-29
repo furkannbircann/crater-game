@@ -38,6 +38,8 @@ struct FKraterGauges
 	struct FPocket { int32 Figure = INDEX_NONE; int32 Count = INDEX_NONE; bool bInHand = false; float Shut = 0; int32 Seconds = 0; };
 	/** The last one has no key: it is there only with something in it that is kept for later. */
 	FPocket Pockets[5];
+	/** The level of the crew's digging tool, for every one looks different. */
+	int32 Tool = 1;
 
 	TArray<FKraterKeyLine> Prompt;
 	FString Notice;
@@ -53,8 +55,7 @@ struct FKraterGauges
 };
 
 /**
- * The game's gauges, on things that the robot carries: a core drilled out of the pit, the pack on its back, its tool belt.
- * Implements docs/superpowers/specs/2026-12-27-interface-design.md, "Göstergeler".
+ * The game's gauges, on enamelled plates out of the workshop: a ruler for the depth, the pack, and the belt, where what is in the hand comes off the drawing as the thing itself.
  */
 class SKraterGauges : public SLeafWidget
 {
@@ -74,12 +75,15 @@ public:
 
 	/** The layers in a bag from the bottom up, each as a share of what the bag holds. Crystals count to the ground they came with. */
 	static TArray<TPair<int32, float>> Stack(const FKraterLoad& Bag, double Cap);
+	/** The name of the picture of a thing in the hand: of an EKraterFigure, with the level of the digging tool. Nothing for what never comes into the hand. */
+	static FName GetHeld(int32 Figure, int32 Tool);
 	/** The two pictures. Whoever asks for them keeps them. */
 	static UTexture2D* PaintCore();
 	static UTexture2D* PaintGrain();
 
 private:
 	void PaintDepth(FKraterPen& Pen) const;
+	void PaintLayers(FKraterPen& Pen, float Zero, float Unit, float Down) const;
 	void PaintPack(FKraterPen& Pen, float Tall) const;
 	void PaintBelt(FKraterPen& Pen, const FVector2f& Size) const;
 	void PaintRight(FKraterPen& Pen, float Wide) const;
