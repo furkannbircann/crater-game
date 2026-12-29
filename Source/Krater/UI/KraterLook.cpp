@@ -27,6 +27,11 @@ namespace
 	constexpr FPart MenuParts[] = {
 		{ TEXT("Scene"), 2520, 1080 }, { TEXT("Front"), 905, 720 }, { TEXT("Board"), 980, 1040 }, { TEXT("Name"), 900, 290 }, { TEXT("PlateBig"), 1111, 394 }, { TEXT("PlateMiddle"), 814, 308 }, { TEXT("PlateSmall"), 554, 308 },
 		{ TEXT("ChalkBig"), 1111, 394 }, { TEXT("ChalkMiddle"), 814, 308 }, { TEXT("ChalkSmall"), 554, 308 } };
+	/** The painted parts of the shops' screens in Interface/Shop, which have 1.25 pixels for a unit. */
+	constexpr FPart ShopParts[] = {
+		{ TEXT("Back"), 1280, 800 }, { TEXT("Row"), 425.6f, 104 }, { TEXT("Plate"), 346.4f, 120 }, { TEXT("Chalk"), 348.8f, 115.2f }, { TEXT("Line"), 838.4f, 18.4f }, { TEXT("Post"), 16, 107.2f }, { TEXT("Lock"), 33.6f, 38.4f } };
+	/** What only the bench sells. The shops have a bigger picture of each of these, and of all that can be in the hand. */
+	constexpr const TCHAR* Bench[] = { TEXT("Bag"), TEXT("Jet"), TEXT("Tank"), TEXT("Scanner"), TEXT("Furnace"), TEXT("Pump"), TEXT("Charger") };
 	/** The things in the hand, each in the middle of as much room. */
 	constexpr const TCHAR* Held[] = {
 		TEXT("Tool1"), TEXT("Tool2"), TEXT("Tool3"), TEXT("Tool4"), TEXT("Tool5"), TEXT("Tool6"), TEXT("Tool7"), TEXT("Tool8"), TEXT("Tool9"), TEXT("Tool10"), TEXT("Lamp"), TEXT("Mirror"),
@@ -59,8 +64,22 @@ TSharedRef<FSlateStyleSet> FKraterLook::Make()
 		const TCHAR* Kind = &Part == MenuParts ? TEXT(".jpg") : TEXT(".png"); // the scene has nothing to look through
 		Style->Set(Part.Name, new FSlateImageBrush(Folder / TEXT("Menu") / FString(Part.Name) + Kind, FVector2f(Part.Wide, Part.Tall)));
 	}
+	const auto AddToShop = [&](const TCHAR* Name, const FVector2f& Size, const TCHAR* Kind = TEXT(".png"))
+	{
+		Style->Set(*(FString(TEXT("Shop")) + Name), new FSlateImageBrush(Folder / TEXT("Shop") / FString(Name) + Kind, Size));
+	};
+	for (const FPart& Part : ShopParts)
+	{
+		AddToShop(Part.Name, FVector2f(Part.Wide, Part.Tall), &Part == ShopParts ? TEXT(".jpg") : TEXT(".png"));
+	}
+	const FVector2f Picture(480, 352);
+	for (const TCHAR* Thing : Bench)
+	{
+		AddToShop(Thing, Picture);
+	}
 	for (const TCHAR* Thing : Held)
 	{
+		AddToShop(Thing, Picture);
 		const FString Name = FString(TEXT("Held")) + Thing;
 		Style->Set(*Name, new FSlateImageBrush(Folder / TEXT("Hud") / Name + TEXT(".png"), FVector2f(118, 132)));
 	}

@@ -8,6 +8,7 @@
 #include "KraterMoleWork.h"
 #include "KraterCatcherWork.h"
 #include "KraterLaserWork.h"
+#include "KraterLook.h"
 #include "KraterNestWork.h"
 #include "KraterScan.h"
 #include "KraterShakerWork.h"
@@ -15,6 +16,7 @@
 #include "KraterTablet.h"
 #include "KraterText.h"
 #include "SKraterFigure.h"
+#include "SKraterGauges.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
@@ -23,8 +25,10 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SDPIScaler.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "KraterShop"
@@ -32,6 +36,36 @@
 namespace
 {
 	FText Decimal(double Number) { return FText::FromString(KraterText::Decimal(Number)); }
+
+	/** The tablet's screen shines: this much of the painted colours is enough there. */
+	const FLinearColor OnGlass(0.62f, 0.62f, 0.62f);
+	/** The screen has 1280 by 800 units. Its strips above and below, its list, and how high a line of that and an offer may be. */
+	constexpr float Strip = 58, Foot = 62, ListWide = 402, LineTall = 74, OfferTall = 124;
+
+	const FSlateBrush* Art(const TCHAR* Name) { return FKraterLook::Drawing(*(FString(TEXT("Shop")) + Name)); }
+	FSlateColor Cream(float Alpha = 1) { return FKraterLook::Ink(FKraterLook::Cream).CopyWithNewOpacity(Alpha); }
+
+	/** What stands on a plate. */
+	FSlateColor Engraved() { return FKraterLook::Ink(FKraterLook::Dark) * FLinearColor(0.4f, 0.4f, 0.4f); }
+
+	/** A button without the engine's blue line round it: a plate or a light shows where the keys are. */
+	class SPlainButton : public SButton
+	{
+	public:
+		virtual const FSlateBrush* GetFocusBrush() const override { return FCoreStyle::Get().GetBrush("NoBrush"); }
+	};
+
+	/** Gives all that is in it one tint, and draws nothing itself. */
+	TSharedRef<SWidget> Tinted(TAttribute<FLinearColor> Tint, const TSharedRef<SWidget>& Of)
+	{
+		return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).Padding(FMargin(0)).ColorAndOpacity(Tint)[Of];
+	}
+
+	/** Lets something shrink that is too wide for its place. */
+	TSharedRef<SWidget> Fitted(const TSharedRef<SWidget>& Of)
+	{
+		return SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[Of];
+	}
 }
 
 void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop Shop)
@@ -80,25 +114,60 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 	TSharedRef<SWidgetSwitcher> Pages = SNew(SWidgetSwitcher).WidgetIndex_Lambda([this] { return Chosen; });
 	for (int32 N = 0; N < Things.Num(); N++)
 	{
-		List->AddSlot().AutoHeight().Padding(0, 0, 0, 6)[MakeButton(N)];
+		List->AddSlot().AutoHeight()[MakeButton(N)];
 		Pages->AddSlot()[MakePage(Things[N])];
 	}
+	const auto IsTold = [this] { return Digger.IsValid() && !Digger->GetNotice().IsEmpty(); };
 	ChildSlot
 	[
 		SNew(SDPIScaler)
 		.DPIScale(AKraterTablet::Wide / 1280.f)
 		[
-			Frame(Title,
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()
+			SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SNew(SImage).Image(Art(TEXT("Back"))).ColorAndOpacity(OnGlass)
+			]
+			+ SOverlay::Slot().VAlign(VAlign_Top).Padding(26, 0, 22, 0)
+			[
+				SNew(SBox).HeightOverride(Strip - 2).VAlign(VAlign_Center)
 				[
-					SNew(SBox).WidthOverride(344)[List]
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+					[
+						SNew(STextBlock).Text(Title).Font(FKraterLook::Letters(EKraterLetters::Heavy, 40)).ColorAndOpacity(Cream())
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)
+					[
+						SNew(SImage).Image(FKraterLook::Drawing(TEXT("Coins"))).ColorAndOpacity(OnGlass)
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this] { return FText::Format(LOCTEXT("Price", "{0} para"), Amount(Crew() ? Crew()->Purse() : 0)); })
+						.Font(FKraterLook::Letters(EKraterLetters::Heavy, 34))
+						.ColorAndOpacity_Lambda([this] { return FSlateColor(Colour(Gold) * FadeIn(PaidAt)); })
+					]
 				]
-				+ SHorizontalBox::Slot().FillWidth(1)
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(0, Strip + 3, 0, 0)
+			[
+				SNew(SBox).WidthOverride(ListWide)[List]
+			]
+			+ SOverlay::Slot().Padding(ListWide + 22, Strip, 14, Foot)
+			[
+				Tinted(TAttribute<FLinearColor>::CreateLambda([this] { return FadeIn(ChosenAt); }), Pages)
+			]
+			+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(26, 0, 22, 0)
+			[
+				SNew(SBox).HeightOverride(Foot - 4).VAlign(VAlign_Center)
 				[
-					SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Colour(Sheet)).ColorAndOpacity_Lambda([this] { return FadeIn(ChosenAt); }).Padding(FMargin(36, 32, 36, 0))[Pages]
-				],
-				LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: satın al    ·    E: kapat"))
+					SNew(STextBlock)
+					.Text_Lambda([this, IsTold, Keys = LOCTEXT("Keys", "Tık ya da yön tuşları: seç    ·    Tık ya da Enter: satın al    ·    E: kapat")] { return IsTold() ? FText::FromString(Digger->GetNotice()) : Keys; })
+					.Font(FKraterLook::Letters(EKraterLetters::Bold, 22))
+					.ColorAndOpacity_Lambda([IsTold] { return IsTold() ? FSlateColor(Colour(Gold)) : Cream(); })
+				]
+			]
 		]
 	];
 }
@@ -119,6 +188,7 @@ SKraterShop::FOffer SKraterShop::LevelOffer(int32 Kind) const
 			return Then.EqualTo(Now) ? FText::GetEmpty() : Then;
 		} });
 	}
+	Offer.Facts.Add({ LOCTEXT("LevelIs", "Seviye"), [Have = Offer.Have, Top = Offer.Top] { return FText::Format(LOCTEXT("Of", "{0} / {1}"), Have(), Top); } });
 	Offer.Price = [Have = Offer.Have, Kind] { return FKraterUpgrades::Price(Kind, Have(), *GetDefault<UKraterTuning>()); };
 	Offer.NoPrice = [] { return LOCTEXT("Top", "en üst"); };
 	Offer.Buy = [this, Kind] { return Digger->Buy(Kind); };
@@ -153,6 +223,7 @@ SKraterShop::FThing SKraterShop::Machine(int32 Machine, int32 Kind, const FText&
 	FThing Thing{ Name, Does, [Figure] { return Figure; } };
 	Thing.Offers = { More, LevelOffer(Kind) };
 	Thing.Offers[1].OnSale = IsOpen;
+	Thing.IsLocked = [IsOpen] { return !IsOpen(); };
 	Thing.State = [IsOpen, Have = More.Have, Level = Thing.Offers[1].Have] { return IsOpen() ? FText::Format(LOCTEXT("Owned", "{0} adet, seviye {1}"), Have(), Level()) : LOCTEXT("Locked", "kilitli"); };
 	return Thing;
 }
@@ -181,8 +252,8 @@ SKraterShop::FThing SKraterShop::Gear(int32 Gear, const FText& Name, const FText
 TSharedRef<SWidget> SKraterShop::MakeButton(int32 Index)
 {
 	const FThing& Thing = Things[Index];
-	const float Tall = FMath::Min(102.f, 648.f / Things.Num() - 6), Drawn = FMath::Min(72.f, Tall - 12); // so that a long list fits
-	TSharedRef<SButton> Button = SNew(SButton)
+	const float Tall = FMath::Min(LineTall, (800 - Strip - Foot - 6) / Things.Num()); // so that a long list fits
+	TSharedRef<SButton> Button = SNew(SPlainButton)
 		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
 		.ContentPadding(FMargin(0))
 		.OnClicked_Lambda([this, Index]
@@ -192,45 +263,66 @@ TSharedRef<SWidget> SKraterShop::MakeButton(int32 Index)
 		});
 	Things[Index].Button = Button;
 	const TWeakPtr<SButton> Self = Button;
+	const auto IsOpen = [this, Index] { return Chosen == Index; };
 	Button->SetContent(
-		SNew(SBorder)
-		.BorderImage(White())
-		.BorderBackgroundColor_Lambda([this, Self, Index]
-		{
-			const TSharedPtr<SButton> On = Self.Pin();
-			return FSlateColor(Colour(On && (On->HasKeyboardFocus() || On->IsHovered()) ? Held : Chosen == Index ? Sheet : Dark));
-		})
-		.Padding(FMargin(0))
+		SNew(SBox).HeightOverride(Tall)
 		[
-			SNew(SBox).HeightOverride(Tall)
+			SNew(SOverlay)
+			+ SOverlay::Slot().Padding(-5, -6, -5, -8) // the shadow of the plate lies outside
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()
-				[
-					SNew(SBox).WidthOverride(8)
+				SNew(SImage).Image(Art(TEXT("Row"))).ColorAndOpacity(OnGlass).Visibility_Lambda([IsOpen] { return IsOpen() ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+			]
+			+ SOverlay::Slot().Padding(12, 2, 8, 3)
+			[
+				SNew(SImage).Image(White()).ColorAndOpacity_Lambda([IsOpen, Self]
+				{
+					const TSharedPtr<SButton> On = Self.Pin();
+					return Cream(!IsOpen() && On && (On->HasKeyboardFocus() || On->IsHovered()) ? 0.14f : 0);
+				})
+			]
+			+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(12, 0, 8, 0)
+			[
+				SNew(SBox).HeightOverride(1)[SNew(SImage).Image(White()).ColorAndOpacity_Lambda([IsOpen] { return Cream(IsOpen() ? 0 : 0.35f); })]
+			]
+			+ SOverlay::Slot()
+			[
+				Tinted(TAttribute<FLinearColor>::CreateLambda([IsOpen] { return IsOpen() ? Engraved().GetSpecifiedColor() : FLinearColor::White; }),
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(26, 0, 14, 0)
 					[
-						SNew(SImage).Image(White()).ColorAndOpacity_Lambda([this, Index] // lit while something in there can be paid for
-						{
-							return FSlateColor(Colour(Things[Index].Offers.ContainsByPredicate([this](const FOffer& Offer) { return Offer.OnSale() && CanPay(Offer.Price()); }) ? Orange : Off));
-						})
+						SNew(SBox).WidthOverride(76).HeightOverride(Tall - 12)[SNew(SKraterFigure).Figure_Lambda(CopyTemp(Thing.Figure)).Thick(2.5f)]
 					]
-				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 16, 0)
-				[
-					SNew(SBox).WidthOverride(72).HeightOverride(Drawn)[SNew(SKraterFigure).Figure_Lambda(CopyTemp(Thing.Figure)).Thick(1.5f)]
-				]
-				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
+					+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(0, 0, 50, 0)
 					[
-						SNew(STextBlock).Text(Thing.Name).Font(Letters(21, true)).ColorAndOpacity(Colour(Bright))
-					]
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(STextBlock).Text_Lambda(CopyTemp(Thing.State)).Font(Letters(15, false)).ColorAndOpacity_Lambda([this, Index] { return FSlateColor(Colour(Dim) * (Chosen == Index ? FadeIn(PaidAt) : FLinearColor::White)); })
-					]
-				]
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							Fitted(SNew(STextBlock).Text(Thing.Name).Font(FKraterLook::Letters(EKraterLetters::Heavy, 26)).ColorAndOpacity(Cream()))
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text_Lambda(CopyTemp(Thing.State)).Font(FKraterLook::Letters(EKraterLetters::Bold, 19)).ColorAndOpacity_Lambda([this, IsOpen] { return Cream(IsOpen() ? FadeIn(PaidAt).A : 0.8f); })
+						]
+					])
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0, 0, 24, 0)
+			[
+				SNew(SImage)
+				.Image(Art(TEXT("Lock")))
+				.DesiredSizeOverride(FVector2D(24, 27.4))
+				.Visibility_Lambda([IsLocked = Thing.IsLocked] { return IsLocked() ? EVisibility::HitTestInvisible : EVisibility::Hidden; })
+				.ColorAndOpacity_Lambda([IsOpen] { return IsOpen() ? Engraved() : Cream(); })
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0, 0, 14, 8)
+			[
+				SNew(SImage) // something in there can be paid for
+				.Image(FKraterLook::Drawing(TEXT("Coins")))
+				.ColorAndOpacity(OnGlass)
+				.DesiredSizeOverride(FVector2D(27, 24))
+				.Visibility_Lambda([this, IsOpen, Index]
+				{
+					return !IsOpen() && Things[Index].Offers.ContainsByPredicate([this](const FOffer& Offer) { return Offer.OnSale() && CanPay(Offer.Price()); }) ? EVisibility::HitTestInvisible : EVisibility::Hidden;
+				})
 			]
 		]);
 	return Button;
@@ -238,34 +330,43 @@ TSharedRef<SWidget> SKraterShop::MakeButton(int32 Index)
 
 TSharedRef<SWidget> SKraterShop::MakePage(FThing& Thing)
 {
-	TSharedRef<SVerticalBox> Cards = SNew(SVerticalBox);
+	TSharedRef<SVerticalBox> Cards = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()[SNew(SImage).Image(Art(TEXT("Line")))];
 	for (const FOffer& Offer : Thing.Offers)
 	{
 		const TSharedRef<SWidget> Card = MakeCard(Offer);
 		Thing.Cards.Add(Card);
-		Cards->AddSlot().AutoHeight().Padding(0, 0, 0, 16)[Card];
-	}
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 26)
+		Cards->AddSlot().AutoHeight()[Card];
+		Cards->AddSlot().AutoHeight()
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()
+			SNew(SImage).Image(Art(TEXT("Line"))).Visibility_Lambda([OnSale = Offer.OnSale] { return OnSale() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+		];
+	}
+	constexpr float Wide = 480, Tall = 352;
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 4)
+		[
+			SNew(SBox).HeightOverride(Tall)
 			[
-				SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Colour(TEXT("18303a"))).Padding(FMargin(14))
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()
 				[
-					SNew(SBox).WidthOverride(286).HeightOverride(232)[SNew(SKraterFigure).Figure_Lambda(CopyTemp(Thing.Figure)).Thick(2.5f)]
+					SNew(SBox).WidthOverride(Wide)
+					[
+						SNew(SImage).Image_Lambda([this, Figure = Thing.Figure] { return FKraterLook::Drawing(GetPicture(Figure(), Crew() ? Crew()->Upgrades.Level[EKraterUpgrade::Tool] : 1)); })
+					]
 				]
-			]
-			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(32, 0, 0, 0)
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(14, 0, 6, 0)
 				[
-					SNew(STextBlock).Text(Thing.Name).Font(Letters(34, true)).ColorAndOpacity(Colour(Bright))
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock).Text(Thing.Does).Font(Letters(18, false)).ColorAndOpacity(Colour(Dim)).AutoWrapText(true)
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+					[
+						SNew(STextBlock).Text(Thing.Name).Font(FKraterLook::Letters(EKraterLetters::Heavy, 42)).ColorAndOpacity(Cream()).AutoWrapText(true).LineHeightPercentage(0.9f)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(Thing.Does).Font(FKraterLook::Letters(EKraterLetters::Bold, 22)).ColorAndOpacity(Cream()).AutoWrapText(true)
+					]
 				]
 			]
 		]
@@ -274,22 +375,8 @@ TSharedRef<SWidget> SKraterShop::MakePage(FThing& Thing)
 
 TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 {
-	TSharedRef<SVerticalBox> Pips = SNew(SVerticalBox);
-	TSharedPtr<SHorizontalBox> Row;
-	for (int32 N = 1; N <= Offer.Top; N++)
-	{
-		if (N % 12 == 1) // so many fit side by side
-		{
-			Pips->AddSlot().AutoHeight().Padding(0, 0, 0, 4)[SAssignNew(Row, SHorizontalBox)];
-		}
-		Row->AddSlot().AutoWidth().Padding(0, 0, 4, 0)
-		[
-			SNew(SBox).WidthOverride(10).HeightOverride(9)
-			[
-				SNew(SImage).Image(White()).ColorAndOpacity_Lambda([Have = Offer.Have, N] { return FSlateColor(Colour(N <= Have() ? Orange : Off)); })
-			]
-		];
-	}
+	const float Size = FMath::Min(24.f, 88.f / Offer.Facts.Num()); // so that all of them fit
+	const FSlateFontInfo Face = FKraterLook::Letters(EKraterLetters::Bold, Size);
 	TSharedRef<SVerticalBox> Facts = SNew(SVerticalBox);
 	for (const FFact& Fact : Offer.Facts)
 	{
@@ -297,17 +384,21 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 		[
 			SNew(SHorizontalBox)
 			.Visibility_Lambda([Now = Fact.Now] { return Now().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 3, 0, 3)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				SNew(SBox).WidthOverride(92)[SNew(STextBlock).Text(Fact.Name).Font(Letters(16, false)).ColorAndOpacity(Colour(Dim))]
+				SNew(SBox).WidthOverride(Size * 5.4f)[SNew(STextBlock).Text(Fact.Name).Font(Face).ColorAndOpacity(Cream())]
 			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 3, 0, 3)
+			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
 			[
-				SNew(STextBlock).Text_Lambda(CopyTemp(Fact.Now)).Font(Letters(16, true)).ColorAndOpacity(Colour(Bright))
-			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 3, 0, 3)
-			[
-				SNew(STextBlock).Text_Lambda([Next = Fact.Next] { return Next().IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("Then", " › {0}"), Next()); }).Font(Letters(16, true)).ColorAndOpacity(Colour(Gold))
+				Fitted(SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(STextBlock).Text_Lambda(CopyTemp(Fact.Now)).Font(Face).ColorAndOpacity(Cream())
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(STextBlock).Text_Lambda([Next = Fact.Next] { return Next().IsEmpty() ? FText::GetEmpty() : FText::Format(LOCTEXT("Then", " › {0}"), Next()); }).Font(Face).ColorAndOpacity(Colour(Gold))
+					])
 			]
 		];
 	}
@@ -315,7 +406,16 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 	const TSharedRef<double> Bought = MakeShared<double>(-1); // when it was last bought here, in Slate's seconds
 	struct FShown { int32 Have = 0; double Price = 0, Since = -1; };
 	const TSharedRef<FShown> Shown = MakeShared<FShown>(); // what the card says, and since when: a friend's game hears of it later than the click, and others buy too
-	TSharedRef<SButton> Button = SNew(SButton)
+	const auto Fresh = TAttribute<FLinearColor>::CreateLambda([this, Shown, Have = Offer.Have, Price = Offer.Price]
+	{
+		if (const FShown Now{ Have(), Price().Get(0), FSlateApplication::Get().GetCurrentTime() }; Now.Have != Shown->Have || Now.Price != Shown->Price)
+		{
+			*Shown = Now;
+			PaidAt = Now.Since;
+		}
+		return FadeIn(Shown->Since);
+	});
+	TSharedRef<SButton> Button = SNew(SPlainButton)
 		.ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("NoBorder"))
 		.ContentPadding(FMargin(0))
 		.Visibility_Lambda([OnSale = Offer.OnSale] { return OnSale() ? EVisibility::Visible : EVisibility::Collapsed; })
@@ -328,60 +428,68 @@ TSharedRef<SWidget> SKraterShop::MakeCard(const FOffer& Offer)
 			return FReply::Handled();
 		});
 	const TWeakPtr<SButton> Self = Button;
+	const auto Pays = [this, Price = Offer.Price] { return CanPay(Price()); };
 	Button->SetContent(
-		SNew(SBorder)
-		.BorderImage(White())
-		.BorderBackgroundColor_Lambda([Self, Bought] { return Lit(Self, *Bought); })
-		.ColorAndOpacity_Lambda([this, Shown, Have = Offer.Have, Price = Offer.Price]
-		{
-			if (const FShown Now{ Have(), Price().Get(0), FSlateApplication::Get().GetCurrentTime() }; Now.Have != Shown->Have || Now.Price != Shown->Price)
-			{
-				*Shown = Now;
-				PaidAt = Now.Since;
-			}
-			return FadeIn(Shown->Since);
-		})
-		.Padding(FMargin(26, 0, 26, 0))
+		SNew(SBox).HeightOverride(OfferTall)
 		[
-			SNew(SBox).HeightOverride(142)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 6, 0)
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				SNew(SBox)
+				.WidthOverride(349)
+				.HeightOverride(120)
+				.Padding_Lambda([Self] { const TSharedPtr<SButton> On = Self.Pin(); return On && On->IsPressed() ? FMargin(0, 4, 0, -4) : FMargin(0); })
 				[
-					SNew(SBox).WidthOverride(176)
+					SNew(SOverlay)
+					+ SOverlay::Slot()
 					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
-						[
-							SNew(STextBlock).Text_Lambda(CopyTemp(Offer.Name)).Font(Letters(24, true)).ColorAndOpacity(Colour(Bright))
-						]
-						+ SVerticalBox::Slot().AutoHeight()[Pips]
+						SNew(SImage).Image_Lambda([this, Self] { return Art(IsPicked(Self) ? TEXT("Plate") : TEXT("Chalk")); }).ColorAndOpacity_Lambda([this, Self, Pays] { return (IsPicked(Self) ? OnGlass : FKraterLook::Ink(FKraterLook::Cream)).CopyWithNewOpacity(Pays() ? 1 : 0.5f); })
 					]
-				]
-				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Facts]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16, 0, 0, 0)
-				[
-					SNew(SBorder)
-					.BorderImage(White())
-					.BorderBackgroundColor_Lambda([this, Price = Offer.Price] { return FSlateColor(Colour(CanPay(Price()) ? Orange : Off)); })
-					.Padding(FMargin(0))
+					+ SOverlay::Slot()
 					[
-						SNew(SBox).WidthOverride(186).HeightOverride(66).HAlign(HAlign_Center).VAlign(VAlign_Center)
-						[
-							SNew(STextBlock)
-							.Text_Lambda([Price = Offer.Price, NoPrice = Offer.NoPrice]
-							{
-								const TOptional<double> Cost = Price();
-								return Cost ? FText::Format(LOCTEXT("Price", "{0} para"), Amount(*Cost)) : NoPrice();
-							})
-							.Font(Letters(20, true))
-							.ColorAndOpacity_Lambda([this, Price = Offer.Price] { return FSlateColor(Colour(CanPay(Price()) ? Dark : Dim)); })
-						]
+						SNew(SImage).Image(Art(TEXT("Chalk"))).ColorAndOpacity_Lambda([Bought] // as long as the wrench is heard
+						{
+							return Cream(FMath::Clamp(1 - float(FSlateApplication::Get().GetCurrentTime() - *Bought) / 0.8f, 0.f, 1.f));
+						})
+					]
+					+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+					[
+						Tinted(Fresh,
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+							[
+								SNew(STextBlock).Text_Lambda(CopyTemp(Offer.Name)).Font(FKraterLook::Letters(EKraterLetters::Heavy, 37)).ColorAndOpacity_Lambda([this, Self, Pays] { return IsPicked(Self) && Pays() ? Engraved() : Cream(IsPicked(Self) || Pays() ? 1 : 0.75f); })
+							]
+							+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, -4, 0, 0)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([Price = Offer.Price, NoPrice = Offer.NoPrice]
+								{
+									const TOptional<double> Cost = Price();
+									return Cost ? FText::Format(LOCTEXT("Price", "{0} para"), Amount(*Cost)) : NoPrice();
+								})
+								.Font(FKraterLook::Letters(EKraterLetters::Heavy, 26))
+								.ColorAndOpacity_Lambda([this, Self, Pays] { return !Pays() ? Cream(IsPicked(Self) ? 1 : 0.75f) : IsPicked(Self) ? Engraved() : FSlateColor(Colour(Gold)); })
+							])
 					]
 				]
 			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 12, 0)
+			[
+				SNew(SImage).Image(Art(TEXT("Post"))).ColorAndOpacity(Cream())
+			]
+			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(0, 0, 6, 0)
+			[
+				Tinted(Fresh, Facts)
+			]
 		]);
 	return Button;
+}
+
+bool SKraterShop::IsPicked(const TWeakPtr<SButton>& Card) const
+{
+	const TSharedPtr<SButton> On = Card.Pin();
+	return On && (On->IsHovered() || (On->HasKeyboardFocus() && !Things[Chosen].Cards.ContainsByPredicate([](const TSharedPtr<SWidget>& Other) { return Other->IsHovered(); })));
 }
 
 void SKraterShop::Choose(int32 Index)
@@ -530,6 +638,21 @@ TArray<TPair<FText, FText>> SKraterShop::Describe(int32 Kind, int32 Level) const
 FReply SKraterShop::OnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event)
 {
 	return FReply::Handled().SetUserFocus(Things[Chosen].Button.ToSharedRef(), Event.GetCause());
+}
+
+FName SKraterShop::GetPicture(int32 Figure, int32 Tool)
+{
+	switch (Figure)
+	{
+	case EKraterFigure::Bag: return TEXT("ShopBag");
+	case EKraterFigure::Jet: return TEXT("ShopJet");
+	case EKraterFigure::Tank: return TEXT("ShopTank");
+	case EKraterFigure::Scanner: return TEXT("ShopScanner");
+	case EKraterFigure::Furnace: return TEXT("ShopFurnace");
+	case EKraterFigure::Pump: return TEXT("ShopPump");
+	case EKraterFigure::Charger: return TEXT("ShopCharger");
+	default: return *SKraterGauges::GetHeld(Figure, Tool).ToString().Replace(TEXT("Held"), TEXT("Shop"));
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

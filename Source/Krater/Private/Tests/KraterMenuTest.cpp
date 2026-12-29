@@ -12,6 +12,7 @@
 #include "SKraterFigure.h"
 #include "SKraterGauges.h"
 #include "SKraterMenu.h"
+#include "SKraterShop.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/GameInstance.h"
 #include "EngineUtils.h"
@@ -242,6 +243,18 @@ bool FKraterMenuHeldTest::RunTest(const FString& Parameters)
 	for (const int32 Figure : { EKraterFigure::Lamp, EKraterFigure::Mirror, EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole, EKraterFigure::Gate, EKraterFigure::Nest, EKraterFigure::Catcher, EKraterFigure::Laser, EKraterFigure::Bridge })
 	{
 		Check(Figure, 1);
+	}
+	for (const TCHAR* Name : { TEXT("Back"), TEXT("Row"), TEXT("Plate"), TEXT("Chalk"), TEXT("Line"), TEXT("Post"), TEXT("Lock") })
+	{
+		TestTrue(*FString::Printf(TEXT("%s has its file for the shops"), Name), FPaths::FileExists(FKraterLook::Drawing(*(FString(TEXT("Shop")) + Name))->GetResourceName().ToString()));
+	}
+	for (int32 Figure = 0; Figure < EKraterFigure::Crystal; Figure++) // a crystal is not for sale
+	{
+		for (int32 Level = 1; Level <= KraterToolCount; Level++)
+		{
+			const FName Name = SKraterShop::GetPicture(Figure, Level);
+			TestTrue(*FString::Printf(TEXT("%s has a picture in the shops"), *Name.ToString()), FPaths::FileExists(FKraterLook::Drawing(Name)->GetResourceName().ToString()));
+		}
 	}
 	TestEqual(TEXT("all tools, all gear and all machines"), Seen.Num(), KraterToolCount + int32(EKraterGear::Count) + int32(EKraterMachine::Count));
 	return true;
