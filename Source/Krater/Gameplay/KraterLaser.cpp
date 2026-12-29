@@ -5,6 +5,7 @@
 #include "KraterGameState.h"
 #include "KraterGround.h"
 #include "KraterLumps.h"
+#include "KraterNestWork.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
@@ -77,7 +78,20 @@ FKraterLaserPower AKraterLaser::GetPower() const
 
 bool AKraterLaser::IsInReach(const FVector& Place) const
 {
-	return FVector::Dist2D(Place, GetActorLocation()) < LaserReach && Place.Z > GetActorLocation().Z - 100;
+	return !IsHeld() && FVector::Dist2D(Place, GetActorLocation()) < LaserReach && Place.Z > GetActorLocation().Z - 100;
+}
+
+FKraterPlan AKraterLaser::PlanMove(const FKraterSite& Site, const FVector& Aim, const FVector& Player) const
+{
+	FKraterPlan Plan = Site.PlaceLaser(Ground->GetField(), Aim, Player);
+	Plan.Problem = Plan.Problem || FKraterNestWork::IsOpen(Ground->GetField(), Plan.Stand.Foot) ? Plan.Problem : TEXT("Üstü kapalı: dron buraya inemez");
+	return Plan;
+}
+
+void AKraterLaser::Leave()
+{
+	Super::Leave();
+	Work.Start(GetClock());
 }
 
 bool AKraterLaser::IsClear() const
@@ -131,7 +145,7 @@ void AKraterLaser::Tick(float DeltaSeconds)
 	if (!IsTold())
 	{
 		FKraterBite Bite;
-		if (Work.Run(GetClock(), Ground->GetField(), Stand.Foot, Power, IsClear(), Tune, Bite)) // in a friend's game the ground itself shows the dust of a bite
+		if (!IsHeld() && Work.Run(GetClock(), Ground->GetField(), Stand.Foot, Power, IsClear(), Tune, Bite)) // in a friend's game the ground itself shows the dust of a bite
 		{
 			const FKraterBiteResult Result = Ground->Dig(Bite);
 			Work.Take(Result, Power);

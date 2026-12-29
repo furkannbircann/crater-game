@@ -183,7 +183,7 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 		Show<AKraterLamps>()->Preview(Lamp, Problem.IsEmpty(), Ground.GetField());
 		return;
 	}
-	if (Moved && Crew.Bores.Contains(Moved) && !Moved->IsCalled())
+	if (Moved && Crew.Bores.Contains(Moved) && !Moved->IsHeld())
 	{
 		FVector Aim;
 		const bool bRider = Moved->GetRider() != nullptr;

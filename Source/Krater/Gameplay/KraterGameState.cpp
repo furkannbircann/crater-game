@@ -108,11 +108,15 @@ FKraterSite AKraterGameState::GetSite() const
 	for (const AKraterShaker* Shaker : Shakers)
 	{
 		Site.Shakers.Add(Shaker->GetStand().Foot);
+		if (Shaker->IsCalled()) // nobody builds where it will stand
+		{
+			Site.Shakers.Add(Shaker->GetGoal().Foot);
+		}
 	}
 	for (const AKraterBore* Bore : Bores)
 	{
 		Site.Bores.Add(Bore->GetStand().Foot);
-		if (Bore->IsCalled()) // nobody builds where it will stand
+		if (Bore->IsCalled())
 		{
 			Site.Bores.Add(Bore->GetGoal().Foot);
 		}
@@ -137,12 +141,32 @@ FKraterSite AKraterGameState::GetSite() const
 	for (const AKraterLaser* Laser : Lasers)
 	{
 		Site.Lasers.Add(Laser->GetStand().Foot);
+		if (Laser->IsCalled())
+		{
+			Site.Lasers.Add(Laser->GetGoal().Foot);
+		}
 	}
 	if (Giant.State == FKraterGiantWork::Comes)
 	{
 		Site.Crystal = Giant.GetLanding(*GetDefault<UKraterTuning>());
 	}
 	return Site;
+}
+
+TArray<AKraterRig*> AKraterGameState::GetMovable() const
+{
+	TArray<AKraterRig*> Rigs;
+	const auto Add = [&Rigs](const auto& All)
+	{
+		for (AKraterRig* Rig : All)
+		{
+			Rigs.Add(Rig);
+		}
+	};
+	Add(Bores);
+	Add(Shakers);
+	Add(Lasers);
+	return Rigs;
 }
 
 TArray<FVector> AKraterGameState::GetFloorFeet() const

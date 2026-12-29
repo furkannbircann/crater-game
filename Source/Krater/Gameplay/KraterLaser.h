@@ -31,6 +31,11 @@ public:
 	virtual int32 GetKind() const override { return EKraterMachine::Laser; }
 	/** From the edge of its shaft too, however deep that is. */
 	virtual bool IsInReach(const FVector& Place) const override;
+	virtual bool IsStuck() const override { return Work.State == FKraterLaserWork::Hard || Work.State == FKraterLaserWork::Bottom; }
+	virtual int32 GetHardest() const override { return GetPower().MaxLayer; }
+	virtual FKraterPlan PlanMove(const FKraterSite& Site, const FVector& Aim, const FVector& Player) const override;
+	/** The satellite comes after it. */
+	virtual void Leave() override;
 	/** What is on its way up. */
 	virtual FKraterLoad TakeAll() override { return Work.Load.Take(Work.Load.Kg); }
 

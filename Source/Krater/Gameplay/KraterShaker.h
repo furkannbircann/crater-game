@@ -32,6 +32,10 @@ public:
 	/** Whether it cracks a layer of this hardness. */
 	bool Breaks(int32 Layer) const { return GetPower().MaxLayer >= Layer; }
 	virtual bool IsHeld() const override;
+	/** Whether all in its reach is loose and what comes under that is too hard. Where it only waits until somebody digs, it stays. */
+	virtual bool IsStuck() const override;
+	virtual int32 GetHardest() const override { return GetPower().MaxLayer; }
+	virtual FKraterPlan PlanMove(const FKraterSite& Site, const FVector& Aim, const FVector& Player) const override;
 	/** The drill it stands on, or null. */
 	const AKraterBore* GetCarrier() const;
 

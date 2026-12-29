@@ -27,6 +27,7 @@ class AKraterLaser;
 class AKraterMachine;
 class AKraterMole;
 class AKraterNest;
+class AKraterRig;
 class AKraterShaker;
 struct FKraterSite;
 
@@ -110,6 +111,8 @@ public:
 	TArray<FVector> GetFloorFeet() const;
 	/** All that the next machine has to fit in with. */
 	FKraterSite GetSite() const;
+	/** The machines that a drone can bring to another place. */
+	TArray<AKraterRig*> GetMovable() const;
 	/** How many of them are not over a belt. */
 	int32 GetHoppersWithoutBelt() const;
 	/** Whether one more belt would be of use: to a hopper that has none, or to one that still waits to be built. */

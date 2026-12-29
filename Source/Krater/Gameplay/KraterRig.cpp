@@ -1,7 +1,10 @@
 #include "KraterRig.h"
 #include "KraterDigger.h"
+#include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterNest.h"
 #include "KraterSpeaker.h"
+#include "Algo/AnyOf.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -75,6 +78,25 @@ void AKraterRig::Start(const FKraterStand& NewStand)
 	Go();
 }
 
+bool AKraterRig::IsHeld() const
+{
+	return GetWorld()->GetGameStateChecked<AKraterGameState>()->Nests.ContainsByPredicate([this](const AKraterNest* Nest) { return Algo::AnyOf(Nest->GetWork().Drones, [this](const FKraterDrone& Drone) { return Drone.Holds() && Drone.Cargo == this; }); });
+}
+
+void AKraterRig::Call(const FKraterStand& NewGoal)
+{
+	Goal = NewGoal;
+	Goal.Face = Stand.Face; // it does not turn on the way
+	bCalled = true;
+	NextSearch = 0;
+}
+
+void AKraterRig::Leave()
+{
+	bCalled = false;
+	Place(Goal);
+}
+
 bool AKraterRig::IsInReach(const FVector& Place) const
 {
 	const FVector Foot = GetWorkPlace() * 100;
@@ -102,18 +124,24 @@ bool AKraterRig::IsAboveSomebody() const
 
 void AKraterRig::Settle(float DeltaSeconds, double Slow)
 {
+	const bool bHeld = IsHeld();
+	if (bWasHeld && !bHeld)
+	{
+		Place(Stand); // also when the nest was taken down while it hung in the air
+	}
+	bWasHeld = bHeld;
 	if (IsTold())
 	{
 		FKraterStand Now = Stand;
 		Now.Foot = ShownFoot.Show(Stand.Foot, DeltaSeconds);
 		Now.Lean = ShownLean.Show(Stand.Lean, DeltaSeconds);
-		if (!IsHeld())
+		if (!bHeld)
 		{
 			Place(Now);
 		}
 		return;
 	}
-	if (IsHeld())
+	if (bHeld)
 	{
 		bSettled = false;
 		UntilSettle = 0;

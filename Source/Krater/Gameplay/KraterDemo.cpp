@@ -1554,6 +1554,52 @@ void AKraterDemo::PlayHaul()
 		{
 			Check(TEXT("it works at its new place, with the shaker on top"), !Bore->IsHeld() && !Bore->IsStuck() && Bore->GetRider() && FVector::Dist2D(Bore->GetActorLocation(), FVector(-1000, -1000, 0)) < 200);
 			Next(TEXT("works"));
+		}
+		break;
+	case 5: // a shaker and an orbital laser in deep shafts, which the drones bring out by themselves
+		if (Crew.Lasers.IsEmpty())
+		{
+			for (double Z = 0; Z > -57; Z -= 1.5)
+			{
+				if (Z > -24) { Ground.Dig({ FVector(8, 10, Z), 4, EKraterLayer::VoidGlass }); }
+				Ground.Dig({ FVector(10, -8, Z), 4, EKraterLayer::VoidGlass });
+			}
+			AKraterShaker* Shaker = GetWorld()->SpawnActor<AKraterShaker>();
+			Shaker->Start(Settle(8, 10, 1, FKraterShakerWork::Bulk()));
+			Crew.Shakers.Add(Shaker);
+			AKraterLaser* Laser = GetWorld()->SpawnActor<AKraterLaser>();
+			Laser->Start(Settle(10, -8, 1, FKraterLaserWork::Bulk()));
+			Crew.Lasers.Add(Laser);
+		}
+		Film(FVector(1400, 1500, 900), FVector(800, 1000, -300));
+		if (Crew.Shakers[1]->IsHeld() || StepTime > 60)
+		{
+			Check(TEXT("a drone comes without being asked"), StepTime < 60);
+			Next(TEXT("comes by itself"));
+		}
+		break;
+	case 6:
+	case 7: // each through the air, and at work on high ground
+	{
+		const AKraterRig* Rig = Step == 6 ? static_cast<AKraterRig*>(Crew.Shakers[1]) : static_cast<AKraterRig*>(Crew.Lasers[0]);
+		if (Rig->IsHeld() && Rig->GetActorLocation().Z > 100) { Poured = Poured > 0 ? Poured : StepTime; }
+		Film(Rig->GetActorLocation() + FVector(500, -520, 420), Rig->GetActorLocation() + FVector(0, 0, 250));
+		if (Poured > 0) { ShootAt(Poured + 1.2f, Step == 6 ? TEXT("shaker-flies") : TEXT("laser-flies")); }
+		if ((Poured > 0 && !Rig->IsHeld()) || StepTime > 60)
+		{
+			Check(TEXT("it is brought out of its shaft"), Poured > 0);
+			Poured = 0;
+			Next(TEXT("brought by itself"));
+		}
+		break;
+	}
+	case 8:
+		Film(FVector(-300, -300, 1500), FVector(900, 200, 0));
+		ShootAt(14, TEXT("both-work"));
+		if (StepTime > 15)
+		{
+			Check(TEXT("both work on high ground"), !Crew.Shakers[1]->IsStuck() && !Crew.Lasers[0]->IsStuck() && Crew.Shakers[1]->GetStand().Foot.Z > -4 && Crew.Lasers[0]->GetStand().Foot.Z > -8);
+			Next(TEXT("work"));
 			Step = Over;
 		}
 		break;

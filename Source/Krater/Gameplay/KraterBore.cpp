@@ -7,7 +7,6 @@
 #include "KraterNest.h"
 #include "KraterShaker.h"
 #include "KraterSpeaker.h"
-#include "Algo/AnyOf.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -83,27 +82,25 @@ AKraterShaker* AKraterBore::GetRider() const
 
 bool AKraterBore::IsStuck() const
 {
-	const AKraterShaker* Rider = Work.State == FKraterBoreWork::Hard ? GetRider() : nullptr;
-	return Work.State == FKraterBoreWork::Bottom || (Work.State == FKraterBoreWork::Hard && !(Rider && Rider->Breaks(Work.HardLayer)));
+	return Work.State == FKraterBoreWork::Bottom || (Work.State == FKraterBoreWork::Hard && Work.HardLayer > GetHardest());
 }
 
-void AKraterBore::Call(const FKraterStand& NewGoal)
+int32 AKraterBore::GetHardest() const
 {
-	Goal = NewGoal;
-	Goal.Face = Stand.Face; // it does not turn on the way
-	bCalled = true;
+	const int32 Own = GetPower().MaxLayer;
+	const AKraterShaker* Rider = GetRider();
+	return Rider && Rider->Breaks(Own + 1) ? Own + 1 : Own;
 }
 
-bool AKraterBore::IsHeld() const
+FKraterPlan AKraterBore::PlanMove(const FKraterSite& Site, const FVector& Aim, const FVector& Player) const
 {
-	return GetWorld()->GetGameStateChecked<AKraterGameState>()->Nests.ContainsByPredicate([this](const AKraterNest* Nest) { return Algo::AnyOf(Nest->GetWork().Drones, [this](const FKraterDrone& Drone) { return Drone.Holds() && Drone.Cargo == this; }); });
+	return Site.PlaceHauled(Ground->GetField(), Aim, Player, GetRider() != nullptr);
 }
 
 void AKraterBore::Leave()
 {
 	AKraterShaker* Rider = GetRider();
-	bCalled = false;
-	Place(Goal);
+	Super::Leave();
 	Work.Restart();
 	if (Rider)
 	{
@@ -114,7 +111,7 @@ void AKraterBore::Leave()
 void AKraterBore::Hang(const FVector& Foot, const FQuat& Lean)
 {
 	AKraterShaker* Rider = GetRider();
-	SetActorLocationAndRotation(Foot, Lean);
+	Super::Hang(Foot, Lean);
 	if (Rider)
 	{
 		Rider->SetActorLocationAndRotation(GetActorTransform().TransformPosition(FVector(0, 0, Bulk.Tall * 100)), Lean);
@@ -124,7 +121,8 @@ void AKraterBore::Hang(const FVector& Foot, const FQuat& Lean)
 void AKraterBore::TellStuck() const
 {
 	const FString Why = Work.State == FKraterBoreWork::Bottom ? FString(TEXT("ana kayaya vardı")) : FString::Printf(TEXT("%s çok sert"), KraterLayerNames[Work.HardLayer]);
-	const TCHAR* Help = GetWorld()->GetGameStateChecked<AKraterGameState>()->Nests.IsEmpty() ? TEXT("söküp başka yere kur") : TEXT("yanına gidip dronla başka yere taşıt");
+	const TCHAR* Help = GetWorld()->GetGameStateChecked<AKraterGameState>()->Nests.IsEmpty() ? TEXT("söküp başka yere kur")
+		: FKraterNestWork::IsOpen(Ground->GetField(), Stand.Foot) ? TEXT("dron yeni yerine taşıyacak") : TEXT("üstü kapalı, dron inemez: söküp başka yere kur");
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
 	{
 		It->ClientTell(FString::Printf(TEXT("Otomatik matkap durdu, %s: %s"), *Why, Help), false);
@@ -158,11 +156,6 @@ void AKraterBore::Tick(float DeltaSeconds)
 	const FKraterBorePower Power = GetPower();
 	const FKraterField& Field = Ground->GetField();
 	const bool bHeld = IsHeld();
-	if (bWasHeld && !bHeld)
-	{
-		Place(Stand); // also when the nest was taken down while it hung in the air
-	}
-	bWasHeld = bHeld;
 	Settle(Seconds, 0.6);
 	const auto IsFree = [this](const FVector& At) // the arm works around those who stand in its way
 	{

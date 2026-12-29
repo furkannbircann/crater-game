@@ -4,6 +4,7 @@
 #include "KraterDust.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterNestWork.h"
 #include "KraterSite.h"
 #include "KraterSpeaker.h"
 #include "Components/StaticMeshComponent.h"
@@ -52,7 +53,25 @@ FKraterShakerPower AKraterShaker::GetPower() const
 bool AKraterShaker::IsHeld() const
 {
 	const AKraterBore* Carrier = GetCarrier();
-	return Carrier && Carrier->IsHeld();
+	return Carrier ? Carrier->IsHeld() : Super::IsHeld();
+}
+
+bool AKraterShaker::IsStuck() const
+{
+	const FKraterShakerPower Power = GetPower();
+	return Work.bWaits && !GetCarrier() && Ground->GetField().LayerAt(Stand.Foot - FVector(0, 0, Power.Radius)) > Power.MaxLayer;
+}
+
+FKraterPlan AKraterShaker::PlanMove(const FKraterSite& Site, const FVector& Aim, const FVector& Player) const
+{
+	const FKraterField& Field = Ground->GetField();
+	const FKraterShakerPower Power = GetPower();
+	const double Whole = UE_DOUBLE_TWO_PI / 3 * FMath::Cube(Power.Radius / FKraterField::Cell); // the voxels of the half ball under its foot
+	FKraterPlan Plan = Site.PlaceShaker(Field, Aim, Player);
+	Plan.Problem = Plan.Problem ? Plan.Problem
+		: !FKraterNestWork::IsOpen(Field, Plan.Stand.Foot) ? TEXT("Üstü kapalı: dron buraya inemez")
+		: Field.CountFirm(Plan.Stand.Foot, Power.Radius, Power.MaxLayer) < Whole * 0.6 ? TEXT("Burası zaten gevşek") : nullptr;
+	return Plan;
 }
 
 const AKraterBore* AKraterShaker::GetCarrier() const

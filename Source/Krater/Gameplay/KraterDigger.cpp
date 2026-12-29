@@ -338,7 +338,7 @@ void AKraterDigger::Build()
 
 bool AKraterDigger::CanMove(const AKraterBore& Bore) const
 {
-	return Crew().Nests.ContainsByPredicate([](const AKraterNest* Nest) { return !Nest->IsBroken(); }) && !Bore.IsBroken() && Bore.IsStuck() && !Bore.IsCalled() && !Bore.IsHeld() && FKraterNestWork::IsOpen(Ground->GetField(), Bore.GetStand().Foot);
+	return Crew().Nests.ContainsByPredicate([](const AKraterNest* Nest) { return !Nest->IsBroken(); }) && !Bore.IsBroken() && Bore.IsStuck() && !Bore.IsHeld() && FKraterNestWork::IsOpen(Ground->GetField(), Bore.GetStand().Foot);
 }
 
 void AKraterDigger::ServerMoveBore_Implementation(AKraterBore* Bore, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)

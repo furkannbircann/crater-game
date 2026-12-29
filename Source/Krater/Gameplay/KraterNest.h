@@ -104,7 +104,9 @@ private:
 	FKraterNestWork::FPlaces GetPlaces() const;
 	/** The machines whose loads wait for a drone. */
 	TArray<FKraterDroneSource> FindSources() const;
-	/** Gives the drones the drills that they lift, and moves those out that they carry off. Only for the host's game. */
+	/** Finds a new place for a machine that is stuck, and calls the drones to it. Only for the host's game. */
+	void Rescue();
+	/** Gives the drones the machines that they lift, and moves those out that they carry off. Only for the host's game. */
 	void Haul();
 	/** Shows the drill under a drone. */
 	void ShowCargo(int32 Drone, const FVector& Lean, float DeltaSeconds);
@@ -115,6 +117,8 @@ private:
 	FKraterNestWork Work;
 	/** What its drones did a moment ago. */
 	FKraterNestWork Known;
+	/** When it looks for stuck machines again, by its clock. */
+	double NextRescue = 0;
 
 	UPROPERTY(Transient)
 	FKraterDroneModel Models[FKraterNestWork::Most];

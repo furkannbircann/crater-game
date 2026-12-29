@@ -74,7 +74,7 @@ Sayılar `KraterTuning.h` içinde, "Laser" bölümünde.
 - **Hız:** kiloyla ölçülür: sıradaki ısırık, öncekinin kilosu kadar beklenince gelir. Boş yerde beklemez.
 - **Yük:** ışının içinden göğe çıkar, `LaserSell` (2,5) saniyede bir satılır. Taşımak gerekmez.
 - **Bekleme:** biri çemberin içindeyse ışın söner. Çember boşalınca yeniden nişan alır.
-- **Durma:** sert katmanda durur ve bunu söyler; lazer yükseltilince kendiliğinden sürer. Ana kayada işi biter: **X** ile sökülüp başka yere bedava kurulur.
+- **Durma:** sert katmanda durur ve bunu söyler; lazer yükseltilince kendiliğinden sürer. Ana kayada işi biter: **X** ile sökülüp başka yere bedava kurulur; dron yuvası varsa dronlar onu kendiliğinden yeni yere taşır (30 Aralık 2026).
 
 | Seviye | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|

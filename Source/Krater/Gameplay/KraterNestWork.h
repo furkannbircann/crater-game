@@ -57,7 +57,7 @@ struct FKraterDrone
 	 *   Pours   hangs there                     -> Fetches the next load, or Returns
 	 *   Returns flies home                      -> Rests
 	 *
-	 * A drill that is to stand elsewhere is no load, but hangs under the drone itself:
+	 * A machine that is to stand elsewhere is no load, but hangs under the drone itself:
 	 *   Fetches flies to it                     -> Lifts   over it
 	 *   Lifts   hangs there with its light on   -> Hauls
 	 *   Hauls   flies to the new place          -> Sets    over it
@@ -85,12 +85,12 @@ struct FKraterDrone
 	FKraterLoad Load;
 	/** The machine it is on its way to or hangs over, or INDEX_NONE. Only the host's game knows it. */
 	int32 Source = INDEX_NONE;
-	/** The drill that hangs under it, or that it has its light on to lift it. */
+	/** The machine that hangs under it, or that it has its light on to lift it. */
 	UPROPERTY()
 	TObjectPtr<AActor> Cargo;
 
 	bool Flies() const { return State == Fetches || State == Brings || State == Returns || State == Hauls; }
-	/** Whether it moves a whole drill just now. */
+	/** Whether it moves a whole machine just now. */
 	bool Holds() const { return State == Lifts || State == Hauls || State == Sets; }
 	/** Whether no other drone should go to its machine. */
 	bool IsBusyAt(int32 Machine) const { return Source == Machine && (State == Fetches || State == Takes || Holds()); }
@@ -103,7 +103,7 @@ struct FKraterDroneSource
 	int32 Id = INDEX_NONE;
 	/** Where a drone hangs over it, and where its load comes out, in the field's metres. */
 	FVector Hover = FVector::ZeroVector, Mark = FVector::ZeroVector;
-	FKraterLoad* Load = nullptr;
+	FKraterLoad* Load = nullptr; // null only when it is to be moved
 	/** Kilos it holds when it is full. */
 	double Cap = 0;
 	/** Whether it has stopped, so that nothing more comes into it. */

@@ -11,7 +11,12 @@
 - Yalnızca bulunduğu yerde artık kazamayan matkap taşınır: ana kayaya varmış ya da katman hem ona hem üstündeki sarsıcıya sert gelmiş. O zaman `E` yük almaz, taşıtır; yük matkapla gider.
 - Dronun işleri `Lifts`, `Hauls`, `Sets` (`FKraterNestWork`). Yerden kalktığı an matkap yeni yerine aittir: o sırada kaydedilen oyun yeni yerinde açılır. Çağrılmış ama daha alınmamış matkabın emrini kayıt tutmaz.
 - Vincin kolu altından geçerken dron kolun içinden geçer görünür: vincin altındaki matkap da taşınabilsin diye.
-- **Seçilmeyen:** yeri dronun bulması. Kendi kendine yürür, ama istenmeyen yeri kazar.
+- **Kendiliğinden taşıma (30 Aralık 2026, kullanıcı istedi; önce "istenmeyen yeri kazar" diye seçilmemişti):** otomasyon durmasın diye dron yuvası, takılan makineye yeri kendisi bulur ve taşır.
+  - Hangi makineler: otomatik matkap (üstündeki sarsıcıyla), tek başına duran sarsıcı ve yörünge lazeri. Vinçler çukurun kenarına bağlı olduğu için taşınmaz.
+  - Ne zaman: altındaki zemin ona çok sertse ya da ana kayaya vardıysa. Yalnızca kazılmayı bekleyen sarsıcı yerinde kalır.
+  - Nereye: önce en yüksek zemin (2 metrelik basamaklarla), aynı yükseklikte en yakını. Altında kırabildiği en az 2 m toprak olmalı; yer, elle kurmanın kurallarına uyar, üstü açıktır ve oyunculara 3 m'den yakın değildir (`FKraterSite::FindHighest`, `AKraterNest::Rescue`).
+  - Uygun yer yoksa bir kez haber verir, 20 saniyede bir yeniden bakar.
+  - Matkabın yerini oyuncu yine seçebilir: dron onu kaldırana kadar `E`, "Yerini Kendin Seç".
 
 ## 2. İki adımlı geçit
 - Önce kamptaki uç ("1/2"), sonra çukurdaki uç ("2/2", derinliği metre olarak yazar). Vazgeçilirse para ve geçit elde kalır.

@@ -67,6 +67,12 @@ struct FKraterSite
 	/** Why no bridge can go through here, or null when one can. */
 	const TCHAR* BridgeProblem(const FKraterBeam& Bridge) const;
 
+	/**
+	 * Where a machine goes on that is stuck: the nearest of the highest places that Plan finds nothing wrong with and that have ground under them which it
+	 * gets through, up to the layer Hardest. Nothing when the pit has none.
+	 */
+	static TOptional<FKraterStand> FindHighest(const FKraterField& Field, const FVector& From, int32 Hardest, TFunctionRef<FKraterPlan(const FVector& Aim)> Plan);
+
 	/** How many metres round their middle a nest and an asteroid catcher take, to their corners. */
 	static const double NestRound, CatcherRound;
 	/** Whether something that stands or hangs here is right over a drill's deck. */

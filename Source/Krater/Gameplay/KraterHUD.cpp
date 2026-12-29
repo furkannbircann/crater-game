@@ -876,18 +876,20 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 		const FString Doing = bComes ? TEXT("Dron taşımaya geliyor") : Work.State == FKraterBoreWork::Full ? bHoist ? TEXT("Dolu, vinci bekliyor") : bRoofed ? TEXT("Dolu, üstü kapalı: dron inemez") : bNest ? TEXT("Dolu, dronu bekliyor") : TEXT("Dolu, buraya uzanan vinç yok")
 			: Work.State == FKraterBoreWork::Bottom ? *FString::Printf(TEXT("Ana kayaya vardı: %s"), Elsewhere)
 			: Work.State == FKraterBoreWork::Hard ? *FString::Printf(TEXT("%s çok sert: matkabı yükselt ya da %s"), KraterLayerNames[Work.HardLayer], bMoves || Bore->GetRider() ? Elsewhere : TEXT("tepesine sarsıcı kur")) : bRoofed ? TEXT("Matkap kazıyor, üstü kapalı: dron inemez") : TEXT("Matkap kazıyor");
-		const FKraterKeyLine Hand = { TEXT("E"), bMoves ? FString(TEXT("Dronla Taşı")) : FString::Printf(TEXT("Al: %s / %s kg"), *KraterText::Amount(Work.Load.Kg), *KraterText::Amount(Bore->GetCap())) };
+		const FKraterKeyLine Hand = { TEXT("E"), bMoves ? FString(bComes ? TEXT("Yerini Kendin Seç") : TEXT("Dronla Taşı")) : FString::Printf(TEXT("Al: %s / %s kg"), *KraterText::Amount(Work.Load.Kg), *KraterText::Amount(Bore->GetCap())) };
 		return { { None, Doing }, Hand, Digger.GetRigInReach() == Bore ? Off : FKraterKeyLine{ TEXT("X"), TEXT("Sarsıcıyı sök") } };
 	}
 	if (const AKraterShaker* Shaker = Digger.GetShakerInReach())
 	{
 		const FKraterShakerWork& Work = Shaker->GetWork();
-		return { { None, Work.bWaits ? FString(TEXT("Buradaki zemin gevşek: kaz, sarsıcı aşağı insin")) : FString::Printf(TEXT("Sarsıcı kuruluyor: %%%d"), FMath::RoundToInt32(Work.Weight * 100)) }, Off };
+		const TCHAR* Elsewhere = Shaker->IsCalled() ? TEXT("dron taşımaya geliyor") : TEXT("söküp başka yere kur");
+		return { { None, Shaker->IsStuck() ? FString::Printf(TEXT("Alttaki zemin sarsıcıya çok sert: %s"), Elsewhere) : Work.bWaits ? FString(TEXT("Buradaki zemin gevşek: kaz, sarsıcı aşağı insin")) : FString::Printf(TEXT("Sarsıcı kuruluyor: %%%d"), FMath::RoundToInt32(Work.Weight * 100)) }, Off };
 	}
 	if (const AKraterLaser* Laser = Digger.GetLaserInReach())
 	{
 		const FKraterLaserWork& Work = Laser->GetWork();
-		const FString Doing = Work.State == FKraterLaserWork::Comes ? FString(TEXT("Uydu geliyor: dairenin dışına çık"))
+		const FString Doing = Laser->IsCalled() ? FString(TEXT("Dron taşımaya geliyor"))
+			: Work.State == FKraterLaserWork::Comes ? FString(TEXT("Uydu geliyor: dairenin dışına çık"))
 			: Work.State == FKraterLaserWork::Aims ? FString(TEXT("Lazer nişan alıyor"))
 			: Work.State == FKraterLaserWork::Waits ? FString(TEXT("Dairenin içinde biri var: lazer bekliyor"))
 			: Work.State == FKraterLaserWork::Hard ? FString::Printf(TEXT("%s çok sert: lazeri yükselt"), KraterLayerNames[FMath::Max(0, Work.HardLayer)])

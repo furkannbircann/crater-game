@@ -1,6 +1,7 @@
 #include "KraterNest.h"
 #include "KraterBore.h"
 #include "KraterCatcher.h"
+#include "KraterDigger.h"
 #include "KraterDust.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
@@ -9,7 +10,9 @@
 #include "KraterHoist.h"
 #include "KraterLumps.h"
 #include "KraterMole.h"
+#include "KraterSite.h"
 #include "KraterSpeaker.h"
+#include "KraterStock.h"
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
 #include "Algo/AnyOf.h"
@@ -17,6 +20,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -179,15 +183,20 @@ TArray<FKraterDroneSource> AKraterNest::FindSources() const
 		const bool bTaken = All.Nests.ContainsByPredicate([Id](const AKraterNest* Nest) { return Algo::AnyOf(Nest->Work.Drones, [Id](const FKraterDrone& Drone) { return Drone.IsBusyAt(Id); }); });
 		Sources.Add({ Id, Hover, Mark, &Load, Cap, bStopped, bTaken });
 	};
+	FKraterLoad None;
+	for (const AKraterRig* Rig : All.GetMovable())
+	{
+		if (Rig->IsCalled())
+		{
+			const FVector High(0, 0, FKraterNestWork::Height), Foot = Rig->GetStand().Foot;
+			Add(*Rig, Foot + High, Foot, None, 1, true);
+			Sources.Last().Load = nullptr;
+			Sources.Last().Goal = Rig->GetGoal().Foot + High;
+		}
+	}
 	for (AKraterBore* Bore : All.Bores)
 	{
-		if (Bore->IsCalled())
-		{
-			const FVector High(0, 0, FKraterNestWork::Height), Foot = Bore->GetStand().Foot;
-			Add(*Bore, Foot + High, Foot, Bore->GetLoad(), Bore->GetCap(), true);
-			Sources.Last().Goal = Bore->GetGoal().Foot + High;
-		}
-		else if (SeesTo(All, *Bore) && FKraterNestWork::IsOpen(Ground->GetField(), Bore->GetStand().Foot))
+		if (!Bore->IsCalled() && SeesTo(All, *Bore) && FKraterNestWork::IsOpen(Ground->GetField(), Bore->GetStand().Foot))
 		{
 			const FVector Foot = Bore->GetStand().Foot, Hatch = Bore->GetHatch() / 100, Side = (Hatch - Foot).GetSafeNormal2D();
 			Add(*Bore, Foot + Side * HatchSide + FVector(0, 0, FKraterNestWork::Height), Hatch + Side * HatchOut, Bore->GetLoad(), Bore->GetCap(), Bore->GetWork().State != FKraterBoreWork::Cuts);
@@ -261,6 +270,10 @@ void AKraterNest::Tick(float DeltaSeconds)
 	const float Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	Wind(DeltaSeconds);
+	if (!IsTold())
+	{
+		Rescue();
+	}
 	if (!IsTold() && Work.IsDue(GetClock(), Tune))
 	{
 		TArray<FKraterDroneSource> Sources = FindSources();
@@ -303,18 +316,66 @@ void AKraterNest::Idle(float DeltaSeconds)
 		{
 			continue;
 		}
-		AKraterBore* Bore = Drone.Holds() && Drone.State != FKraterDrone::Lifts ? Cast<AKraterBore>(Drone.Cargo) : nullptr;
+		AKraterRig* Rig = Drone.Holds() && Drone.State != FKraterDrone::Lifts ? Cast<AKraterRig>(Drone.Cargo) : nullptr;
 		const FVector Here = Ground->ToField(Model.Place);
-		const double Floor = (Ground->GetField().TopAt(Here.X, Here.Y, Here.Z) + (Bore ? FKraterNestWork::Height : 0.35)) * 100, Falls = FMath::Min(Model.Speed.Z, 0.0) + FKraterSpray::Falls * Seconds;
+		const double Floor = (Ground->GetField().TopAt(Here.X, Here.Y, Here.Z) + (Rig ? FKraterNestWork::Height : 0.35)) * 100, Falls = FMath::Min(Model.Speed.Z, 0.0) + FKraterSpray::Falls * Seconds;
 		const double Was = Model.Place.Z;
 		Model.Place.Z = FMath::Min(Was, FMath::Max(Floor, Was + Falls * Seconds));
 		Model.Speed = FVector(0, 0, Model.Place.Z > Floor ? Falls : 0);
 		Model.Behind += FVector(0, 0, Model.Place.Z - Was); // it climbs back softly
 		Model.Hull->SetWorldLocationAndRotation(Model.Place, FRotator(0, Model.Face, Model.Place.Z > Floor ? 0 : 9).Quaternion());
-		if (Bore)
+		if (Rig)
 		{
-			Bore->Hang(Model.Place + Model.Below, Model.Tilt);
+			Rig->Hang(Model.Place + Model.Below, Model.Tilt);
 		}
+	}
+}
+
+void AKraterNest::Rescue()
+{
+	/** Seconds between two looks, and until a machine is looked at again that no place was found for, which takes long. And how far a machine comes down from anybody, in metres. */
+	constexpr double Every = 2, InVain = 20, Aside = 3;
+	if (GetClock() < NextRescue)
+	{
+		return;
+	}
+	NextRescue = GetClock() + Every;
+	const FKraterField& Field = Ground->GetField();
+	for (AKraterRig* Rig : Crew().GetMovable())
+	{
+		if (Rig->IsBroken() || Rig->IsCalled() || Rig->IsHeld() || GetClock() < Rig->NextSearch || !Rig->IsStuck() || !FKraterNestWork::IsOpen(Field, Rig->GetStand().Foot))
+		{
+			continue;
+		}
+		const FKraterSite Site = Crew().GetSite();
+		const TOptional<FKraterStand> Found = FKraterSite::FindHighest(Field, Rig->GetStand().Foot, Rig->GetHardest(), [&](const FVector& Aim)
+		{
+			for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+			{
+				const FVector Feet = Ground->ToField(It->GetActorLocation());
+				if (FVector::Dist2D(Feet, Aim) < Aside)
+				{
+					return FKraterPlan{ {}, TEXT("Biraz geri çekil") };
+				}
+			}
+			return Rig->PlanMove(Site, Aim, FVector(0, 0, 1000));
+		});
+		NextRescue = 0; // the next one at once, but not in the same frame
+		if (Found)
+		{
+			Rig->Call(*Found);
+			return;
+		}
+		const bool bFirst = Rig->NextSearch == 0;
+		Rig->NextSearch = GetClock() + InVain;
+		if (bFirst)
+		{
+			for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+			{
+				It->ClientTell(FString::Printf(TEXT("%s durdu: dronlar kazabileceği boş bir yer bulamadı"), KraterMachineNames[Rig->GetKind()]), false);
+			}
+		}
+		return;
 	}
 }
 
@@ -329,15 +390,16 @@ void AKraterNest::Haul()
 		}
 		if (!Drone.Cargo)
 		{
-			const TObjectPtr<AKraterBore>* Found = Crew().Bores.FindByPredicate([&Drone](const AKraterBore* Bore) { return int32(Bore->GetUniqueID()) == Drone.Source; });
-			Drone.Cargo = Found ? Found->Get() : nullptr;
+			const TArray<AKraterRig*> Rigs = Crew().GetMovable();
+			AKraterRig* const* Found = Rigs.FindByPredicate([&Drone](const AKraterRig* Rig) { return int32(Rig->GetUniqueID()) == Drone.Source; });
+			Drone.Cargo = Found ? *Found : nullptr;
 		}
-		if (AKraterBore* Bore = Cast<AKraterBore>(Drone.Cargo); Bore && Bore->IsCalled() && Drone.State != FKraterDrone::Lifts)
+		if (AKraterRig* Rig = Cast<AKraterRig>(Drone.Cargo); Rig && Rig->IsCalled() && Drone.State != FKraterDrone::Lifts)
 		{
-			const FVector Foot = Bore->GetActorLocation();
-			const FQuat Lean = Bore->GetActorQuat();
-			Bore->Leave();
-			Bore->Hang(Foot, Lean); // it is still where the drone has it
+			const FVector Foot = Rig->GetActorLocation();
+			const FQuat Lean = Rig->GetActorQuat();
+			Rig->Leave();
+			Rig->Hang(Foot, Lean); // it is still where the drone has it
 		}
 	}
 }
@@ -346,23 +408,23 @@ void AKraterNest::ShowCargo(int32 N, const FVector& Next, float DeltaSeconds)
 {
 	const FKraterDrone& Drone = Work.Drones[N];
 	FKraterDroneModel& Model = Models[N];
-	AKraterBore* Bore = Drone.Holds() ? Cast<AKraterBore>(Drone.Cargo) : nullptr;
-	if (!Bore)
+	AKraterRig* Rig = Drone.Holds() ? Cast<AKraterRig>(Drone.Cargo) : nullptr;
+	if (!Rig)
 	{
 		return;
 	}
 	if (Drone.State == FKraterDrone::Lifts)
 	{
-		Model.Below = Bore->GetActorLocation() - Next;
-		Model.Tilt = Bore->GetActorQuat();
+		Model.Below = Rig->GetActorLocation() - Next;
+		Model.Tilt = Rig->GetActorQuat();
 		return;
 	}
-	const FVector2D Lean = Bore->GetStand().Lean;
+	const FVector2D Lean = Rig->GetStand().Lean;
 	const FQuat Sway(FVector::UpVector ^ -Model.Speed.GetSafeNormal2D(), FMath::DegreesToRadians(DroneLean * 0.4 * FMath::Min(1.0, Model.Speed.Size2D() / 600))); // it hangs back
 	const FQuat Wish = Drone.State == FKraterDrone::Sets ? FRotator(Lean.X, 0, -Lean.Y).Quaternion() : Sway;
 	Model.Below = FMath::VInterpTo(Model.Below, FVector(0, 0, -FKraterNestWork::Height * 100), DeltaSeconds, 3);
 	Model.Tilt = FQuat::Slerp(Model.Tilt, Wish, FMath::Min(1.f, 3 * DeltaSeconds));
-	Bore->Hang(Next + Model.Below, Model.Tilt);
+	Rig->Hang(Next + Model.Below, Model.Tilt);
 }
 
 void AKraterNest::Show(int32 N, double Clock, float DeltaSeconds)

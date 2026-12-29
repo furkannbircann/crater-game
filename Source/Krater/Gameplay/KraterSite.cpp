@@ -163,6 +163,35 @@ FKraterPlan FKraterSite::PlaceHauled(const FKraterField& Field, const FVector& A
 	return Plan;
 }
 
+TOptional<FKraterStand> FKraterSite::FindHighest(const FKraterField& Field, const FVector& From, int32 Hardest, TFunctionRef<FKraterPlan(const FVector& Aim)> Plan)
+{
+	/** Metres from one place that is looked at to the next, metres of height that count as the same, and metres of ground that make a place worth the way. */
+	constexpr double Step = 1.1, Same = 2, Worth = 2;
+	struct FSpot { FVector Top; int32 Low; double Far; };
+	TArray<FSpot> Spots;
+	for (double X = -FKraterField::Edge + 1; X < FKraterField::Edge; X += Step)
+	{
+		for (double Y = -FKraterField::Edge + 1; Y < FKraterField::Edge; Y += Step)
+		{
+			const FVector Top(X, Y, Field.TopAt(X, Y)), Under = Top - FVector(0, 0, Worth);
+			if (Field.LayerAt(Under) <= Hardest && Field.Sample(Under) > 0 && Field.Sample(Top - FVector(0, 0, Worth / 2)) > 0)
+			{
+				Spots.Add({ Top, FMath::RoundToInt32(-Top.Z / Same), FVector::Dist2D(Top, From) });
+			}
+		}
+	}
+	Spots.Sort([](const FSpot& A, const FSpot& B) { return A.Low != B.Low ? A.Low < B.Low : A.Far < B.Far; });
+	for (const FSpot& Spot : Spots)
+	{
+		const FKraterPlan Found = Plan(Spot.Top);
+		if (!Found.Problem && FVector::Dist(Found.Stand.Foot, Spot.Top) < 1) // not drawn to a bucket that hangs far below
+		{
+			return Found.Stand;
+		}
+	}
+	return {};
+}
+
 FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim, const FVector& Player, const UKraterTuning& Tuning) const
 {
 	const FKraterBulk Bulk = FKraterGateWork::Bulk();

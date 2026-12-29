@@ -492,6 +492,86 @@ bool FKraterNestMoveTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestHighTest, "Krater.Nest.AStuckMachineGoesToTheNearestOfTheHighestPlaces", KraterTest::Kind)
+bool FKraterNestHighTest::RunTest(const FString& Parameters)
+{
+	FKraterField Field = KraterTest::MakeGround();
+	const TArray<float>& Depth = GetDefault<UKraterTuning>()->LayerDepth;
+	for (double X = -18; X <= 6; X += 2) // a wide pit, with high ground left all round it
+	{
+		for (double Y = -12; Y <= 12; Y += 2)
+		{
+			for (double Z = 0; Z > -8; Z -= 1.5)
+			{
+				Field.Dig({ FVector(X, Y, Z), 2.4f, EKraterLayer::VoidGlass });
+			}
+		}
+	}
+	const FVector From(2, 0, -8);
+	const FVector Away(0, 0, 1000);
+	const auto Plan = [&](const FVector& Aim) { return FKraterSite().PlaceHauled(Field, Aim, Away, false); };
+	const double Began = FPlatformTime::Seconds();
+	const TOptional<FKraterStand> Found = FKraterSite::FindHighest(Field, From, EKraterLayer::Clay, Plan);
+	TestTrue(TEXT("there is one"), Found.IsSet());
+	if (Found)
+	{
+		AddInfo(FString::Printf(TEXT("it goes to %s"), *Found->Foot.ToString()));
+		TestTrue(TEXT("out of the pit, on the near side"), Found->Foot.Z > -2 && Found->Foot.X > 5 && FVector::Dist2D(Found->Foot, From) < 11);
+	}
+	const TOptional<FKraterStand> Next = FKraterSite::FindHighest(Field, From, EKraterLayer::Clay, [&](const FVector& Aim) { return FKraterSite({ {}, { Found->Foot } }).PlaceHauled(Field, Aim, Away, false); });
+	TestTrue(TEXT("a second one goes elsewhere"), Next && FVector::Dist2D(Next->Foot, Found->Foot) > 3 && Next->Foot.Z > -2);
+	const FKraterField Bare = KraterTest::MakeGround();
+	TestTrue(TEXT("nowhere, where all is too hard"), Depth[0] > 2 && !FKraterSite::FindHighest(Bare, From, -1, Plan));
+	const double Middle = FPlatformTime::Seconds();
+	FKraterSite::FindHighest(Field, From, EKraterLayer::Clay, [&](const FVector& Aim) { FKraterPlan None = Plan(Aim); None.Problem = TEXT("no"); return None; });
+	AddInfo(FString::Printf(TEXT("%.1f ms to look at all but the last, %.1f ms when there is none"), (Middle - Began) * 1000 / 3, (FPlatformTime::Seconds() - Middle) * 1000));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestRescueTest, "Krater.Nest.StuckMachinesAreCarriedToNewGroundByThemselves", KraterTest::Kind)
+bool FKraterNestRescueTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	KraterTest::Sink(Pit.Ground(), -10, 6, 27);
+	KraterTest::Sink(Pit.Ground(), 8, 10, 27);
+	KraterTest::Sink(Pit.Ground(), 10, -8, 60);
+	const FKraterField& Field = Pit.Ground().GetField();
+	const auto On = [&Field](double X, double Y, const FKraterBulk& Bulk) { return FKraterStand::On(Field, FVector(X, Y, Field.TopAt(X, Y)), Bulk); };
+	AKraterBore& Bore = *Pit.Build(Pit.Crew().Bores, On(-10, 6, FKraterBoreWork::Bulk()));
+	AKraterShaker& Shaker = *Pit.Build(Pit.Crew().Shakers, On(8, 10, FKraterShakerWork::Bulk()));
+	AKraterShaker& Waits = *Pit.Build(Pit.Crew().Shakers, On(-10, -10, FKraterShakerWork::Bulk()));
+	AKraterLaser& Laser = *Pit.Build(Pit.Crew().Lasers, On(10, -8, FKraterLaserWork::Bulk()));
+	const TArray<AKraterRig*> Rigs = { &Bore, &Shaker, &Laser };
+	const auto All = [&Rigs](auto&& Is) { return !Rigs.ContainsByPredicate([&](AKraterRig* Rig) { return !Is(*Rig); }); };
+	for (int32 N = 0; N < 240 && !(All([](const AKraterRig& Rig) { return Rig.IsStuck(); }) && Waits.GetWork().bWaits); N++)
+	{
+		Pit.Run(1);
+	}
+	TestTrue(TEXT("the drill, the shaker and the laser are stuck"), All([](const AKraterRig& Rig) { return Rig.IsStuck(); }));
+	TestTrue(TEXT("the shaker on soft ground only waits until somebody digs"), Waits.GetWork().bWaits && !Waits.IsStuck());
+	const FVector Rests = Waits.GetStand().Foot;
+	Pit.Run(5);
+	TestTrue(TEXT("without a nest they stay"), All([](const AKraterRig& Rig) { return !Rig.IsCalled() && Rig.GetStand().Foot.Z < -15; }));
+	Pit.BuildOne(EKraterMachine::Nest);
+	for (int32 N = 0; N < 3000 && !All([](const AKraterRig& Rig) { return Rig.GetStand().Foot.Z > -4 && !Rig.IsHeld() && !Rig.IsCalled(); }); N++)
+	{
+		Pit.Run(0.1);
+	}
+	for (const AKraterRig* Rig : Rigs)
+	{
+		TestTrue(FString::Printf(TEXT("the %s stands high: %s"), *Rig->GetClass()->GetName(), *Rig->GetStand().Foot.ToString()), Rig->GetStand().Foot.Z > -4 && !Rig->IsHeld() && !Rig->IsStuck() && Rig->GetActorLocation().Equals(Rig->GetStand().Foot * 100, 60));
+	}
+	const int32 Firm = Field.CountFirm(Shaker.GetStand().Foot, 3, EKraterLayer::Clay);
+	const double Laid = Laser.GetStand().Foot.Z, Kilos = Bore.GetLoad().Kg;
+	Pit.Run(25);
+	TestTrue(TEXT("the shaker strikes there"), Field.CountFirm(Shaker.GetStand().Foot, 3, EKraterLayer::Clay) < Firm || Shaker.GetWork().bWaits);
+	TestTrue(TEXT("the laser burns there"), Laser.GetStand().Foot.Z < Laid && !Laser.IsStuck());
+	TestTrue(TEXT("the drill cuts there"), Bore.GetLoad().Kg != Kilos && !Bore.IsStuck());
+	TestTrue(TEXT("and the one that waited has not been touched"), Waits.GetStand().Foot.Equals(Rests, 0.5));
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestDropTest, "Krater.Nest.TakenDownWhileItCarriesADrillLeavesThatAtItsNewPlace", KraterTest::Kind)
 bool FKraterNestDropTest::RunTest(const FString& Parameters)
 {

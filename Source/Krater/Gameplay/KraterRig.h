@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "KraterMachine.h"
 #include "KraterShapes.h"
+#include "KraterSite.h"
 #include "KraterStand.h"
 #include "KraterRig.generated.h"
 
@@ -31,7 +32,24 @@ public:
 	virtual bool IsInReach(const FVector& Place) const override;
 	virtual FVector GetHurt() const override { return GetActorTransform().TransformPosition(FVector(0, 0, Bulk.Tall * 100)); }
 	/** Whether a drone has it: it neither works nor stands on the ground then, and nobody reaches it. */
-	virtual bool IsHeld() const { return false; }
+	virtual bool IsHeld() const;
+	/** Whether it does nothing more here, because the ground is too hard for it. */
+	virtual bool IsStuck() const { return false; }
+	/** The hardest layer that it works its way through. */
+	virtual int32 GetHardest() const { return 0; }
+	/** Whether a drone can put it down where Aim is. */
+	virtual FKraterPlan PlanMove(const FKraterSite& Site, const FVector& Aim, const FVector& Player) const { return {}; }
+	/** Asks the drones to bring it to another place. Only for the host's game. */
+	void Call(const FKraterStand& NewGoal);
+	/** Whether it waits for a drone that brings it to its goal. */
+	bool IsCalled() const { return bCalled; }
+	const FKraterStand& GetGoal() const { return Goal; }
+	/** Belongs to its goal from now on, while a drone still has it in the air. Only for the host's game. */
+	virtual void Leave();
+	/** Shows it in the air. */
+	virtual void Hang(const FVector& Foot, const FQuat& Lean) { SetActorLocationAndRotation(Foot, Lean); }
+	/** When the drones look for a place for it again, by the clock of the crew's machines, or 0 when they have not looked in vain. Only the host's game knows it. */
+	double NextSearch = 0;
 	/** Whether a line of sight, in world centimetres, runs into it. */
 	bool IsInSight(const FVector& Eye, const FVector& Way) const;
 
@@ -67,6 +85,13 @@ private:
 	/** Where its foot is and how it leans, in a friend's game. */
 	TKraterEase<FVector> ShownFoot;
 	TKraterEase<FVector2D> ShownLean;
+	/** Where a drone is to bring it. A save forgets that. */
+	UPROPERTY(Replicated)
+	FKraterStand Goal;
+	UPROPERTY(Replicated)
+	bool bCalled = false;
+	/** What it was a moment ago. */
+	bool bWasHeld = false;
 	/** From the first to light up to the last. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Lamps;
