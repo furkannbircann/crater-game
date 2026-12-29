@@ -297,6 +297,9 @@ public:
 	/** Hardest layer it breaks up at each level: always one that the tools of its day cannot dig yet. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
 	TArray<int32> ShakerMaxLayer = { 2, 2, 3, 3, 4, 4, 5, 5 };
+	/** How many times dearer a level is that breaks up a harder layer than the one before, so that nobody gets down with the shaker alone. Less than its growth, or the level after it would be cheaper. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float ShakerLeap = 2.5f;
 
 	/** Seconds an automatic drill takes for a bite at level 1, and how many times that with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.2))

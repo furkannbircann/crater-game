@@ -24,7 +24,8 @@ TOptional<double> FKraterUpgrades::Price(int32 Kind, int32 From, const UKraterTu
 		return {};
 	}
 	const FKraterPrice& Price = Tuning.UpgradePrice[Kind];
-	return FMath::RoundToDouble(Price.First * FMath::Pow(double(Price.Growth), From - 1));
+	const bool bLeap = Kind == EKraterUpgrade::Shaker && FKraterShakerPower::At(From + 1, Tuning).MaxLayer > FKraterShakerPower::At(From, Tuning).MaxLayer;
+	return FMath::RoundToDouble(Price.First * FMath::Pow(double(Price.Growth), From - 1) * (bLeap ? Tuning.ShakerLeap : 1.f));
 }
 
 double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)

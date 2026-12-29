@@ -32,6 +32,19 @@ bool FKraterUpgradePriceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterShakerLeapTest, "Krater.Upgrade.AShakerForAHarderLayerIsMuchDearer", KraterTest::Kind)
+bool FKraterShakerLeapTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	for (int32 Level = 2; Level < FKraterUpgrades::Top(EKraterUpgrade::Shaker, Tune); Level++)
+	{
+		const double Times = *FKraterUpgrades::Price(EKraterUpgrade::Shaker, Level, Tune) / *FKraterUpgrades::Price(EKraterUpgrade::Shaker, Level - 1, Tune);
+		const bool bHarder = Tune.ShakerMaxLayer[Level] > Tune.ShakerMaxLayer[Level - 1];
+		TestTrue(TEXT("only a harder layer costs more than the usual step"), bHarder == (Times > Tune.UpgradePrice[EKraterUpgrade::Shaker].Growth * 1.01));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterUpgradeBuyTest, "Krater.Upgrade.BuyingTakesExactlyThePrice", KraterTest::Kind)
 bool FKraterUpgradeBuyTest::RunTest(const FString& Parameters)
 {
