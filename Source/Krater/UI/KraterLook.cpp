@@ -23,10 +23,11 @@ namespace
 	constexpr FPart Parts[] = {
 		{ TEXT("PackPlate"), 470, 177 }, { TEXT("BeltPlate"), 468, 133 }, { TEXT("DepthTag"), 160, 92 }, { TEXT("FriendTag"), 100, 78 }, { TEXT("FullSign"), 132, 42 }, { TEXT("Ruler"), 48, 500 },
 		{ TEXT("PackLines"), 161, 164 }, { TEXT("Rocks"), 136, 63 }, { TEXT("Coins"), 46, 41 }, { TEXT("Pump"), 27, 38 }, { TEXT("HeadLamp"), 26, 30 }, { TEXT("House"), 19, 22 }, { TEXT("Flag"), 34, 40 }, { TEXT("Warning"), 46, 44 }, { TEXT("Clock"), 42, 42 } };
-	/** The painted parts of the menu in Interface/Menu, likewise. */
+	/** The painted parts of the menu and of the friends' screen in Interface/Menu, likewise. */
 	constexpr FPart MenuParts[] = {
 		{ TEXT("Scene"), 2520, 1080 }, { TEXT("Front"), 905, 720 }, { TEXT("Board"), 980, 1040 }, { TEXT("Name"), 900, 290 }, { TEXT("PlateBig"), 1111, 394 }, { TEXT("PlateMiddle"), 814, 308 }, { TEXT("PlateSmall"), 554, 308 },
-		{ TEXT("ChalkBig"), 1111, 394 }, { TEXT("ChalkMiddle"), 814, 308 }, { TEXT("ChalkSmall"), 554, 308 } };
+		{ TEXT("ChalkBig"), 1111, 394 }, { TEXT("ChalkMiddle"), 814, 308 }, { TEXT("ChalkSmall"), 554, 308 },
+		{ TEXT("Panel"), 900, 780 }, { TEXT("RowLong"), 890, 88 }, { TEXT("ChalkLong"), 780, 100 } };
 	/** The painted parts of the shops' screens in Interface/Shop, which have 1.25 pixels for a unit. */
 	constexpr FPart ShopParts[] = {
 		{ TEXT("Back"), 1280, 800 }, { TEXT("Row"), 425.6f, 104 }, { TEXT("Plate"), 346.4f, 120 }, { TEXT("Chalk"), 348.8f, 115.2f }, { TEXT("Line"), 838.4f, 18.4f }, { TEXT("Post"), 16, 107.2f }, { TEXT("Lock"), 33.6f, 38.4f } };

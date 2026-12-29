@@ -6,10 +6,10 @@
 #include "KraterTuning.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
-#include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -28,6 +28,21 @@ const FSlateBrush* SKraterScreen::White()
 FSlateFontInfo SKraterScreen::Letters(int32 Size, bool bBold)
 {
 	return FKraterLook::Letters(bBold ? EKraterLetters::Bold : EKraterLetters::Regular, Size * 1.22f); // the screens count in points, 1.33 of these units, and were laid out for narrower letters
+}
+
+FSlateColor SKraterScreen::Cream(float Alpha)
+{
+	return FKraterLook::Ink(FKraterLook::Cream).CopyWithNewOpacity(Alpha);
+}
+
+FSlateColor SKraterScreen::Engraved()
+{
+	return FKraterLook::Ink(FKraterLook::Dark) * FLinearColor(0.4f, 0.4f, 0.4f);
+}
+
+TSharedRef<SWidget> SKraterScreen::Fitted(const TSharedRef<SWidget>& Of)
+{
+	return SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[Of];
 }
 
 FText SKraterScreen::Amount(double Number)

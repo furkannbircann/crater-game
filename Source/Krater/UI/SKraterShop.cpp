@@ -43,28 +43,11 @@ namespace
 	constexpr float Strip = 58, Foot = 62, ListWide = 402, LineTall = 74, OfferTall = 124;
 
 	const FSlateBrush* Art(const TCHAR* Name) { return FKraterLook::Drawing(*(FString(TEXT("Shop")) + Name)); }
-	FSlateColor Cream(float Alpha = 1) { return FKraterLook::Ink(FKraterLook::Cream).CopyWithNewOpacity(Alpha); }
-
-	/** What stands on a plate. */
-	FSlateColor Engraved() { return FKraterLook::Ink(FKraterLook::Dark) * FLinearColor(0.4f, 0.4f, 0.4f); }
-
-	/** A button without the engine's blue line round it: a plate or a light shows where the keys are. */
-	class SPlainButton : public SButton
-	{
-	public:
-		virtual const FSlateBrush* GetFocusBrush() const override { return FCoreStyle::Get().GetBrush("NoBrush"); }
-	};
 
 	/** Gives all that is in it one tint, and draws nothing itself. */
 	TSharedRef<SWidget> Tinted(TAttribute<FLinearColor> Tint, const TSharedRef<SWidget>& Of)
 	{
 		return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBrush")).Padding(FMargin(0)).ColorAndOpacity(Tint)[Of];
-	}
-
-	/** Lets something shrink that is too wide for its place. */
-	TSharedRef<SWidget> Fitted(const TSharedRef<SWidget>& Of)
-	{
-		return SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[Of];
 	}
 }
 

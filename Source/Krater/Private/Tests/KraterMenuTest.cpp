@@ -248,6 +248,10 @@ bool FKraterMenuHeldTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(*FString::Printf(TEXT("%s has its file for the shops"), Name), FPaths::FileExists(FKraterLook::Drawing(*(FString(TEXT("Shop")) + Name))->GetResourceName().ToString()));
 	}
+	for (const TCHAR* Name : { TEXT("Panel"), TEXT("RowLong"), TEXT("ChalkLong") })
+	{
+		TestTrue(*FString::Printf(TEXT("%s has its file for the friends' screen"), Name), FPaths::FileExists(FKraterLook::Drawing(Name)->GetResourceName().ToString()));
+	}
 	for (int32 Figure = 0; Figure < EKraterFigure::Crystal; Figure++) // a crystal is not for sale
 	{
 		for (int32 Level = 1; Level <= KraterToolCount; Level++)

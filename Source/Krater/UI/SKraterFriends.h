@@ -33,6 +33,8 @@ private:
 	bool IsGuest() const;
 	bool IsHere(const FKraterPal& Friend) const;
 	int32 CountPlayers() const;
+	/** Whether this button is the plate now: the mouse goes before the keys. */
+	bool IsPicked(const TWeakPtr<SWidget>& Button) const;
 
 	TWeakObjectPtr<UKraterParty> Party;
 	TSharedPtr<class SScrollBox> Rows;
@@ -44,5 +46,4 @@ private:
 	double AskedAt = 0;
 	/** The button at the end waits for a second press. */
 	bool bAsking = false;
-	double EndedAt = -1;
 };

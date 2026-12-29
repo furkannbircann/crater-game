@@ -3,10 +3,19 @@
 #include "CoreMinimal.h"
 #include "Fonts/SlateFontInfo.h"
 #include "Styling/SlateBrush.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/SCompoundWidget.h"
 
 class AKraterDigger;
 class AKraterGameState;
+
+/** A button without the engine's blue line round it: a plate or a light shows where the keys are. */
+class SPlainButton : public SButton
+{
+public:
+	virtual const FSlateBrush* GetFocusBrush() const override { return FCoreStyle::Get().GetBrush("NoBrush"); }
+};
 
 /** A screen that has the mouse and the keys until E, Escape or the right button of a gamepad closes it. It gives all of them one look. */
 class SKraterScreen : public SCompoundWidget
@@ -26,6 +35,12 @@ protected:
 	static FLinearColor Colour(const TCHAR* Hex);
 	static const FSlateBrush* White();
 	static FSlateFontInfo Letters(int32 Size, bool bBold);
+	/** Chalk and letters on enamel. */
+	static FSlateColor Cream(float Alpha = 1);
+	/** What stands on a cast plate. */
+	static FSlateColor Engraved();
+	/** Lets something shrink that is too wide for its place. */
+	static TSharedRef<SWidget> Fitted(const TSharedRef<SWidget>& Of);
 	static FText Amount(double Number);
 	/** How far something that changed at this time has faded in. It starts empty for a few frames, in which the anti-aliasing forgets the old letters: or they shine through the new ones. */
 	static FLinearColor FadeIn(double Since);
