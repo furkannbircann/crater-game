@@ -243,27 +243,50 @@ bool FKraterGiantPassOnTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("then it burns, and does not go out"), Work.GetSmallFire(Lands + 4) == 1 && Work.GetSmallFire(Lands + 1e5) == 1);
 	TestTrue(TEXT("the small robots look up, and dig on"), Work.GetSmallGaze(Lands + 2) == 1 && Work.GetSmallGaze(Lands + 5) == 0);
 
-	double First = 0, Last = 0;
+	double Rests = 0, Looks = 0, Told = 0;
+	const FVector Digging = Work.GetPose(1e6, Tune).Feet.GetLocation();
 	for (double Now = 102; Now < 200; Now += 0.1)
 	{
 		const FKraterGiantPose Pose = Work.GetPose(Now, Tune);
+		Rests = Rests == 0 && Pose.bRests ? Now : Rests;
+		Looks = Looks == 0 && Pose.Wonders > 0 ? Now : Looks;
+		Told = Told == 0 && Work.GetOver(Now, Tune) >= 0 ? Now : Told;
+		if (Pose.bRests)
+		{
+			TestTrue(TEXT("it stays upright where it digs: nothing but its head moves"), Pose.Near == 0 && Pose.Lean == 0 && !Pose.bDigs && Pose.Feet.GetRotation().Equals(FQuat::Identity) && Pose.Feet.GetLocation().Equals(Digging));
+		}
 		if (Pose.Wonders > 0)
 		{
-			First = First == 0 ? Now : First;
-			Last = Now;
-			TestTrue(TEXT("the giant looks up only from its work, with its shovel in its hands"), Pose.Near == 0 && Pose.Stuck == 0 && Pose.bGrips && !Pose.bDigs);
+			TestTrue(TEXT("the giant looks up only when its shovel is stuck in the ground, and out of its hands"), Pose.Stuck == 1 && !Pose.bGrips);
+			TestEqual(TEXT("and its body does not turn any more"), Pose.Yaw, Work.GetPose(Now + 5, Tune).Yaw, 0.01);
 		}
 	}
-	TestTrue(TEXT("once it has gone back to that"), First > 100 + Tune.GiantComes && Last - First > 12 && Last - First < 16);
-	TestTrue(TEXT("and it digs on"), Work.GetPose(Last + 0.2, Tune).bDigs);
-	Work.Since = -1e6;
-	const auto Nobody = [&](double Now) { return Work.GetSmallGaze(Now) == 0 && Work.GetSmallNod(Now) == 0; };
-	TestTrue(TEXT("a giant that has long dug again waits for the small robots to dig on"), Work.GetWonder(Lands + 4.3, Tune) == 0 && Nobody(Lands + 4.4));
-	TestTrue(TEXT("then it looks up, for long enough to turn round and see it"), Work.GetWonder(Lands + 6.5, Tune) == 1 && Work.GetWonder(Lands + 16, Tune) == 1);
-	const FKraterGiantPose Up = Work.GetPose(Lands + 10, Tune), Digging = Work.GetPose(Lands + 30, Tune);
-	TestTrue(TEXT("with its whole body leant back"), Up.Head.Size2D() < Digging.Head.Size2D() - 100 && Digging.bDigs);
-	Work.PassedOn = -1e6;
-	TestTrue(TEXT("in a save all of that was long ago"), Work.GetSmallFire(0) == 1 && Work.GetSmallGaze(0) == 0 && Work.GetWonder(0, Tune) == 0);
+	TestTrue(TEXT("it goes back to its work first"), Rests > 100 + Tune.GiantComes && Work.GetPose(Rests - 0.2, Tune).bDigs);
+	TestTrue(TEXT("the story is over while it looks up"), Looks > Rests + 2 && Told > Looks + 4 && Work.GetWonder(Told, Tune) == 1);
+	TestFalse(TEXT("it does not come before that"), Work.Watch(true, Told - 0.2, Tune));
+	TestFalse(TEXT("nor while somebody reads"), Work.Watch(false, Told + 30, Tune));
+	TestTrue(TEXT("and it still looks up then"), Work.GetWonder(Told + 30, Tune) == 1);
+	FKraterGiantWork Waits = Work;
+	TestTrue(TEXT("nobody holds it up for ever"), Waits.Watch(false, Told + 100, Tune));
+
+	const double Shut = Told + 31, WasYaw = Work.GetPose(Shut, Tune).Yaw;
+	TestTrue(TEXT("when all have read, it comes"), Work.Watch(true, Shut, Tune) && Work.State == FKraterGiantWork::Watches);
+	TestFalse(TEXT("once"), Work.Watch(true, Shut + 1, Tune));
+	FKraterGiantPose Last = Work.GetPose(Shut, Tune);
+	TestTrue(TEXT("from where it stood"), Last.Wonders == 1 && Last.Near == 0 && Last.Feet.GetLocation().Equals(Digging) && FMath::IsNearlyEqual(Last.Yaw, WasYaw));
+	for (double Now = Shut; Now < Shut + 40; Now += 0.1)
+	{
+		const FKraterGiantPose Pose = Work.GetPose(Now, Tune);
+		TestTrue(TEXT("without a jump, and its shovel stays behind"), FVector::Dist(Pose.Head, Last.Head) < 40 && FMath::Abs(Pose.Yaw - Last.Yaw) < 8 && Pose.Stuck == 1 && !Pose.bGrips && !Pose.bDigs);
+		TestTrue(TEXT("the end that a friend still reads does not go"), Work.GetOver(Now, Tune) >= 0);
+		Last = Pose;
+	}
+	TestTrue(TEXT("it stays there, near us and with its eyes on us"), Last.Near == 1 && Last.Wonders == 0 && Work.GetPose(1e6, Tune).Near == 1);
+	Work.Since = Work.PassedOn = -1e6;
+	TestTrue(TEXT("in a save it still does"), Work.GetPose(0, Tune).Near == 1 && Work.GetSmallFire(0) == 1 && Work.GetSmallGaze(0) == 0 && Work.GetOver(0, Tune) > 1000);
+	TestFalse(TEXT("and has nothing to give"), Work.HasCrystal() || Work.PassOn(nullptr, 5));
+	Work.State = FKraterGiantWork::Given;
+	TestTrue(TEXT("a save from before that lets it come"), Work.Watch(false, 0, Tune));
 	return true;
 }
 
@@ -277,10 +300,6 @@ bool FKraterEndingTest::RunTest(const FString& Parameters)
 	Work.Since = -1e6;
 	Work.PassOn(nullptr, 100);
 	TestTrue(TEXT("nor while the giant looks up"), Work.GetOver(115, Tune) < 0 && Work.GetWonder(115, Tune) > 0);
-	double Ends = 100;
-	while (Work.GetOver(Ends, Tune) < 0) { Ends += 0.1; }
-	TestTrue(TEXT("but as soon as it digs on"), Work.GetPose(Ends + 0.1, Tune).bDigs && Work.GetWonder(Ends - 0.3, Tune) > 0);
-
 	const auto Watch = [](FKraterEnding& Ending, double From, double Giving, double Seconds, bool bPlaying, bool bShuts)
 	{
 		int32 Begins = 0;

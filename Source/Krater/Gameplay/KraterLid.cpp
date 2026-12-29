@@ -36,8 +36,8 @@ namespace
 	/** And at its shovel when it sticks that in the ground, or takes hold of it. */
 	constexpr double LooksAtShovel = -44;
 	constexpr float GiantTurnsSlow = 0.4f;
-	/** Degrees that it looks up at a sky of its own. */
-	constexpr double LooksUpAt = 75;
+	/** Degrees that its head goes up to a sky of its own. */
+	constexpr double LooksUpAt = 50;
 	/** Its shovel in the ground before it, from where it stands and looks as it digs: the blade down. It comes there from so far over it. In a robot's centimetres. */
 	const FTransform ShovelStuck(FRotationMatrix::MakeFromXY(FVector(0.10, 0.03, -1), FVector::RightVector).ToQuat(), FVector(34, 12, 50));
 	constexpr double StuckFrom = 34;
@@ -274,13 +274,26 @@ void AKraterLid::MoveGiant(float DeltaSeconds, AKraterDigger* Own)
 		}
 		Crew.ForceNetUpdate();
 	}
+	if (HasAuthority() && Crew.Giant.GetOver(Now, Tuning) >= 0)
+	{
+		bool bAll = true;
+		for (FConstPlayerControllerIterator Each = GetWorld()->GetPlayerControllerIterator(); Each; ++Each)
+		{
+			const AKraterDigger* One = Cast<AKraterDigger>(Each->Get()->GetPawn());
+			bAll &= !One || One->HasReadTheEnd();
+		}
+		if (Crew.Giant.Watch(bAll, Now, Tuning))
+		{
+			Crew.ForceNetUpdate();
+		}
+	}
 	const FKraterGiantWork& Work = Crew.Giant;
 	const FKraterGiantPose Pose = Work.GetPose(Now, Tuning);
 	const double Gone = Now - Work.Since;
 	WasGone = WasState != Work.State ? -1 : WasGone;
 	WasState = Work.State;
 	const auto Passes = [&](double Moment) { return WasGone < Moment && Gone >= Moment && Gone < Moment + 1; }; // not when it was long ago, as in a save
-	const double Moves = Work.State == FKraterGiantWork::Turns ? 0.6 : Work.State == FKraterGiantWork::Comes ? FKraterGiantWork::Starts : 2.4;
+	const double Moves = Work.State == FKraterGiantWork::Turns ? 0.6 : Work.State == FKraterGiantWork::Comes ? FKraterGiantWork::Starts : Work.State == FKraterGiantWork::Watches ? 1.2 : 2.4;
 	if (Work.State != FKraterGiantWork::Digs && Passes(Moves))
 	{
 		Speaker->Play(EKraterSound::GiantTurn, 1, Work.State == FKraterGiantWork::Comes ? 0.9f : 1);
@@ -310,25 +323,20 @@ void AKraterLid::MoveGiant(float DeltaSeconds, AKraterDigger* Own)
 	Feet->SetRelativeLocationAndRotation(Pose.Feet.GetLocation() * 100, Pose.Feet.GetRotation());
 	Giant->SetRelativeRotation(FRotator(0, Pose.Yaw, 0));
 	const double Nods = Work.State == FKraterGiantWork::Given && Gone < 2.2 ? -9 * FMath::Square(FMath::Sin(Gone * UE_DOUBLE_PI / 1.1)) : 0;
-	const bool bLooks = Work.State != FKraterGiantWork::Digs && !Pose.bDigs && Pose.Wonders <= 0;
+	const bool bLooks = Work.State != FKraterGiantWork::Digs && !Pose.bDigs && !Pose.bRests;
 	const FTransform Holder = Giant->Holder->GetRelativeTransform();
 	const auto Grip = [&](int32 Side) { return Giant->GetShape().Bone[EKraterBone::Grip + Side]; };
 	Stoops = FMath::FInterpConstantTo(Stoops, Pose.bGrips ? FMath::SmoothStep(0.0, 0.3, Pose.Stuck) : 0.0, double(DeltaSeconds), 1.2);
 	Giant->Motion.bHolds = Pose.bDigs || Pose.bGrips || Pose.Gives > 0;
-	Giant->Motion.Pitch = FMath::Lerp(bLooks ? FMath::Lerp(LooksAtUs, LooksWhenNear, Pose.Near) : LooksDown, LooksAtShovel, Stoops) + Nods;
-	Giant->Motion.Pitch = FMath::Lerp(Giant->Motion.Pitch, LooksUpAt, Pose.Wonders);
-	if (WasWonder == 0 && Pose.Wonders > 0)
+	Giant->Motion.Pitch = FMath::Lerp(bLooks ? FMath::Lerp(LooksAtUs, LooksWhenNear, Pose.Near) : Pose.bRests && !Pose.bGrips ? 0 : LooksDown, LooksAtShovel, Stoops) + Nods;
+	Giant->Motion.Pitch *= 1 - Pose.Wonders; // the body stays upright, and only the head goes up
+	Giant->Motion.Raise = LooksUpAt * Pose.Wonders;
+	if (WasWonder == 0 && Pose.Wonders > 0 && Work.GetOver(Now, Tuning) < 0) // not in a save
 	{
 		Speaker->Play(EKraterSound::GiantVoice, 1.2f, 0.9f); // whoever gave the crystal stands with their back to it
-		Speaker->Play(EKraterSound::GiantTurn, 1, 0.8f);
-	}
-	if (Own && UntilShake <= 0 && Pose.Wonders > WasWonder && Own->GetDepth() < 80) // it moves its feet for that
-	{
-		UntilShake = 0.45f;
-		Own->Jolt(0.35f);
 	}
 	WasWonder = Pose.Wonders;
-	Giant->TickComponent(DeltaSeconds * (bLooks ? GiantTurnsSlow : GiantSlow), LEVELTICK_All, nullptr);
+	Giant->TickComponent(DeltaSeconds * (bLooks || Pose.bRests ? GiantTurnsSlow : GiantSlow), LEVELTICK_All, nullptr);
 
 	// The shovel: as it digs, or on its way over its place and then down into the ground. It stays there when the giant turns away
 	const double Size = Tuning.GiantTall / RobotTall;
@@ -390,7 +398,7 @@ void AKraterLid::MoveGiant(float DeltaSeconds, AKraterDigger* Own)
 	}
 	Hand->SetRelativeLocationAndRotation(Giant->GetShape().Bone[EKraterBone::Hand].GetLocation(), FRotationMatrix::MakeFromXY(Grip(0).GetRotation().GetAxisX(), -Grip(0).GetRotation().GetAxisY()).ToQuat());
 	Hand->SetOpen(FMath::Lerp(0.5, Pose.Open, FMath::Min(1.0, Pose.Gives * 2)));
-	const float Sees = Work.State == FKraterGiantWork::Comes ? FMath::Clamp(float(Gone), 0.f, 1.f) : Work.State == FKraterGiantWork::Given ? FMath::Clamp(float(3 - Gone), 0.f, 1.f) : 0;
+	const float Sees = Work.State == FKraterGiantWork::Comes ? FMath::Clamp(float(Gone), 0.f, 1.f) : Work.State == FKraterGiantWork::Given ? FMath::Clamp(float(3 - Gone), 0.f, 1.f) : float(Pose.Near);
 	for (UMaterialInstanceDynamic* Light : GiantLights)
 	{
 		const bool bLamp = Light->K2_GetVectorParameterValue(TEXT("Shine")).R > Light->K2_GetVectorParameterValue(TEXT("Shine")).B;

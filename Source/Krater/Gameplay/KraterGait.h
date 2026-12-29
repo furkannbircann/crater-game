@@ -45,6 +45,8 @@ struct FKraterMotion
 	double Yaw = 0, Pitch = 0;
 	FVector Velocity = FVector::ZeroVector;
 	bool bFlies = false;
+	/** Degrees that the head alone goes up over that. */
+	double Raise = 0;
 	/** Whether the hands hold something, and where its handles are for the left and the right one: as the grips, from the ground between the feet. */
 	bool bHolds = false;
 	/** Whole ways that its hands go in a second to what it holds, or back from there. */

@@ -214,7 +214,7 @@ void FKraterGait::Step(const FKraterMotion& Now, const FKraterBones& Rest, FHeig
 	Shoulders.Turn(Now.Yaw + (Now.bHolds ? ToTheTool : 0), 540, 5, 0.6f, Seconds);
 	Gaze.Turn(Now.Yaw, 480, 4, 0.45f, Seconds);
 	Twist.Go(bWalks ? (LastStamp == 0 ? -9 : 9) * Much : 0, 220, 5, 0.42f, Seconds); // the shoulder over the other foot goes ahead, with a click
-	Nod.Go(Now.Pitch * 0.75, 420, 4, 0.45f, Seconds);
+	Nod.Go(Now.Pitch * 0.75 + Now.Raise, 420, 4, 0.45f, Seconds);
 	Bend.Go(Now.Pitch < 0 ? -Now.Pitch * 0.45 : -Now.Pitch * 0.16, 200, 3, 0.6f, Seconds);
 	Lean.Go(FMath::Clamp(Going.X * (bFlies ? 2.4 : 1.2), -9.0, 16.0), 60, 1.8f, 0.5f, Seconds);
 	Tilt.Go(FMath::Clamp(Going.Y * (bFlies ? 2.0 : 0.8), -12.0, 12.0), 60, 1.8f, 0.5f, Seconds);

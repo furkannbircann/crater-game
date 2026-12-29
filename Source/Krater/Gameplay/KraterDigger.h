@@ -202,6 +202,9 @@ public:
 	/** Gives the giant's crystal on to the small world. */
 	UFUNCTION(Server, Reliable)
 	void ServerPassOn();
+	/** This player has shut the end of the story, or let it go by. */
+	UFUNCTION(Server, Reliable)
+	void ServerReadTheEnd();
 	UFUNCTION(Server, Reliable)
 	void ServerLight(); // the ring or the moon's heart, whichever is here
 	/** This player has just gone into the star labyrinth or to the moon, or out of it. */
@@ -304,6 +307,8 @@ public:
 	bool IsAtGift() const;
 	/** Whether the player stands before the small world on its stand, looks at it, and has the giant's crystal for it. */
 	bool IsAtSmallWorld() const;
+	/** Whether this player has shut the end of the story. Only the host's game knows. */
+	bool HasReadTheEnd() const;
 	/** Whether their hand is over the small world now, with the crystal or on its way back. */
 	bool IsGiving() const;
 	/** Whether the moon's heart can be lit from here. */
@@ -391,6 +396,8 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 private:
+	/** When the crystal was given whose end this player has shut. */
+	double ReadTheEnd = -2e6;
 	/** Lets everybody hear an EKraterSound where these hands are. */
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlay(uint8 Sound, float Loudness, float Pitch);

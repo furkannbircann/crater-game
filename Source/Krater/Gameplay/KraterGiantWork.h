@@ -19,6 +19,8 @@ struct FKraterGiantPose
 	/** How far the lean goes, in degrees. */
 	double Lean = 0;
 	bool bDigs = false;
+	/** Whether it has stopped its work for good, and stands beside its shovel. */
+	bool bRests = false;
 	/** From 0 to 1 with its head up to its own sky. */
 	double Wonders = 0;
 	/** From 0 with its shovel as it digs to 1 when that is stuck in the ground beside it, and whether its hands are on it. */
@@ -50,8 +52,10 @@ struct FKraterGiantWork
 		Turns,
 		/** It has seen the player. */
 		Comes,
-		/** The crew has the crystal. */
-		Given
+		/** The crew has the crystal. It digs on, until that is given on to the small world: then it rests, and looks up. */
+		Given,
+		/** The story has been told: it has come back to watch the player, and stays. */
+		Watches
 	};
 
 	UPROPERTY(SaveGame)
@@ -104,10 +108,14 @@ struct FKraterGiantWork
 	double GetSmallGaze(double Now) const;
 	/** Then they nod: from 0 to 1 and back. */
 	double GetSmallNod(double Now) const;
-	/** From 0 to 1: the giant stops too, and looks up at a sky of its own. It waits with that until it digs again. */
+	/** Seconds since the giant stopped too, to stick its shovel in the ground. It waits with that until it digs again. Below zero before. */
+	double GetRested(double Now, const UKraterTuning& Tuning) const;
+	/** From 0 to 1: how far its head is up then, to a sky of its own. */
 	double GetWonder(double Now, const UKraterTuning& Tuning) const;
-	/** Seconds since it digs on after that, which is the end of the story. Below zero before. */
+	/** Seconds since it has looked up for long enough, which is the end of the story. Below zero before. */
 	double GetOver(double Now, const UKraterTuning& Tuning) const;
+	/** Lets it come to watch the player, once all of them have read the end or enough time has gone by. True when it begins. Only the host's game does this. */
+	bool Watch(bool bAllHaveRead, double Now, const UKraterTuning& Tuning);
 
 	/** What the light has to fall on now, if there is something. */
 	TOptional<FVector> GetTarget(double Now, const UKraterTuning& Tuning) const;

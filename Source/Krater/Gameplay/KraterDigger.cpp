@@ -1980,6 +1980,16 @@ bool AKraterDigger::IsGiving() const
 	return State && Core && State->Giant.Giver == this && Core->IsSmallWorldInReach(GetActorLocation(), 25) && State->Giant.GetGiving(State->GetServerWorldTimeSeconds()) > 0;
 }
 
+void AKraterDigger::ServerReadTheEnd_Implementation()
+{
+	ReadTheEnd = Crew().Giant.PassedOn;
+}
+
+bool AKraterDigger::HasReadTheEnd() const
+{
+	return ReadTheEnd == Crew().Giant.PassedOn;
+}
+
 void AKraterDigger::ServerPassOn_Implementation()
 {
 	// Not where they look: the host's game hears of that a little later

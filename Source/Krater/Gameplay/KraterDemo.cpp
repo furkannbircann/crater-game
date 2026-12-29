@@ -3627,39 +3627,44 @@ void AKraterDemo::PlaySmallWorld()
 		break;
 	}
 	case 3: // the giant, with the player's own eyes, who turn round to it
-		if (StepTime < 9)
+		if (StepTime < 10)
 		{
 			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
 			LookTo(Crew.Giant.GetPose(Now, Tune).Head * 100 - FVector(0, 0, 12000));
 		}
-		ShootAt(0.4f, TEXT("giant-1"));
-		ShootAt(2, TEXT("giant-2"));
-		ShootAt(6, TEXT("giant-3"));
-		if (Pressed != -1 && StepTime > 7)
+		ShootAt(2, TEXT("giant-1"));
+		ShootAt(5.9f, TEXT("giant-2"));
+		ShootAt(9.4f, TEXT("giant-3"));
+		if (Pressed != -1 && StepTime > 9.2f)
 		{
 			Pressed = -1;
-			Check(TEXT("the giant looks up"), Crew.Giant.GetPose(Now, Tune).Wonders > 0.9 && Crew.Giant.GetSmallGaze(Now) == 0);
+			Check(TEXT("the giant looks up"), Crew.Giant.GetPose(Now, Tune).Wonders > 0.9 && Crew.Giant.GetPose(Now, Tune).Stuck == 1 && Crew.Giant.GetSmallGaze(Now) == 0);
 		}
-		if (StepTime > 9) { Watch(Seat + FVector(4, 52, 44), Seat + FVector(0, 4, -4), 60); }
-		ShootAt(10, TEXT("after"));
-		if (StepTime > 10.5f) { Watch(Seat + FVector(10, 20, 22), Seat + FVector(0, -24, 0), 30); }
-		ShootAt(11.5f, TEXT("furnace"));
-		if (StepTime > 12.5f)
+		if (StepTime > 10) { Watch(Seat + FVector(4, 52, 44), Seat + FVector(0, 4, -4), 60); }
+		ShootAt(10.6f, TEXT("after"));
+		if (StepTime > 11) { Watch(Seat + FVector(10, 20, 22), Seat + FVector(0, -24, 0), 30); }
+		ShootAt(11.6f, TEXT("furnace"));
+		if (StepTime > 12)
 		{
 			GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
 			Next(TEXT("looks up"));
 		}
 		break;
-	case 4: // the end of the story, over the dig that goes on
+	case 4: // the end of the story while the giant looks up, and then it comes to watch
 	{
 		const double Told = Crew.Giant.GetOver(Now, Tune);
 		LookTo(Crew.Giant.GetPose(Now, Tune).Head * 100 - FVector(0, 0, 12000));
-		const struct { double At; const TCHAR* Name; } Ends[] = { { 2, TEXT("end-1") }, { 4.6, TEXT("end-2") }, { 8, TEXT("end-3") }, { 11.5, TEXT("end-4") } };
-		if (Pressed < UE_ARRAY_COUNT(Ends) && Told > Ends[Pressed].At) { ShotTime = -1; ShootAt(StepTime - 0.001f, Ends[Pressed++].Name); }
-		Hold(EKeys::Enter, Told > 9.5 && Told < 9.8);
-		if (Told > (bGives ? 12.5 : 18)) // the friend leaves first
+		const struct { double At; const TCHAR* Name; } Ends[] = { { 2, TEXT("end-1") }, { 4.6, TEXT("end-2") }, { 8, TEXT("end-3") }, { 13.5, TEXT("end-4") }, { 19.5, TEXT("end-5") }, { 26, TEXT("end-6") } };
+		if (Pressed < UE_ARRAY_COUNT(Ends) && Told > Ends[Pressed].At)
 		{
-			Check(TEXT("all of them dig on"), Crew.Giant.GetPose(Now, Tune).bDigs);
+			if (Pressed == 2) { Check(TEXT("it waits for the card"), Crew.Giant.GetPose(Now, Tune).Wonders == 1); }
+			ShotTime = -1;
+			ShootAt(StepTime - 0.001f, Ends[Pressed++].Name);
+		}
+		Hold(EKeys::Enter, Told > 9.5 && Told < 9.8);
+		if (Told > (bGives ? 27 : 32)) // the friend leaves first
+		{
+			Check(TEXT("the giant watches from near"), Crew.Giant.State == FKraterGiantWork::Watches && Crew.Giant.GetPose(Now, Tune).Near == 1);
 			Next(TEXT("the end"));
 			Step = Over;
 		}

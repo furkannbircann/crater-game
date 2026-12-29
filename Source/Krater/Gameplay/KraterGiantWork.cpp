@@ -1,5 +1,6 @@
 #include "KraterGiantWork.h"
 #include "KraterDigger.h"
+#include "KraterEnding.h"
 #include "KraterLight.h"
 #include "KraterTuning.h"
 
@@ -36,10 +37,14 @@ namespace
 	constexpr double SmallCatches = 0.7, SmallBurns = 1.8, SmallLooks = 0.5, SmallStays = 3.8, SmallNods = 1.1;
 	/** The hand that gives it: how long it is over the small world, and on its way there and back. */
 	constexpr double GiverLasts = 2.9, GiverReaches = 0.85;
-	/** The giant looks up so long after that, when the small robots have nodded and nobody has to look at them any more, or after it has gone back to its digging. And how long it does: whoever stands at the altar has it behind them. */
-	constexpr double Wonders = 4.4, WondersOn = 1.5, WonderStays = 14, WonderTurns = 2;
-	/** How far its whole body leans back with that, as a share of how far it leans over the crater. It has its back to us, so that is towards us, too. */
-	constexpr double WonderLeans = 1.5;
+	/** The giant stops its work so long after that, when the small robots have nodded and nobody has to look at them any more, or after it has gone back to its digging. */
+	constexpr double RestsAfter = 4.4, RestsOn = 1.5;
+	/** Then it sticks its shovel in the ground as before. Its arms come down and it stands up, turned aside so that its pack does not hide its face from us, before the head moves: that moves alone. In seconds, and how long it looks up before the story is told to be over. */
+	constexpr double Straightens = 3.4, HeadRises = 2.5, LooksOn = 4, StartsToLook = LooksUp + Sticks + Straightens;
+	/** How far to the right it stands then, in degrees from its back. */
+	constexpr double RestsAside = 115;
+	/** To watch us at last, in seconds: its head comes down, then it turns, and stands for a moment before it comes near. And how long it waits for a player who does not read the end. */
+	constexpr double HeadLowers = 1.5, TurnsBack = 1, StandsStill = 0.5, WaitsMore = 5;
 
 	/** Up from 0 to 1 within so many seconds, and down again before the end. */
 	double Rises(double Gone, double Lasts, double Turns)
@@ -110,7 +115,7 @@ FKraterGiantPose FKraterGiantWork::GetPose(double Now, const UKraterTuning& Tuni
 	const double Gone = Now - Since, Back = Tuning.MoonHeading + 180, Away = Back + DigsAside, Facing = Back + 180;
 	FKraterGiantPose Pose;
 	Pose.Yaw = Away;
-	const double Turning = GetTurning(Tuning);
+	const double Turning = GetTurning(Tuning), Beside = Back + RestsAside;
 	double Turned = 0;
 	switch (State)
 	{
@@ -137,17 +142,28 @@ FKraterGiantPose FKraterGiantWork::GetPose(double Now, const UKraterTuning& Tuni
 			Pose.bGrips = Stands > 0;
 			Pose.Stuck = 1 - FMath::Clamp((Stands - TakesHold) / Pulls, 0.0, 1.0);
 		}
+		if (const double Rested = GetRested(Now, Tuning); Rested >= 0)
+		{
+			Pose.bRests = true;
+			Pose.Stuck = FMath::Clamp((Rested - LooksUp) / Sticks, 0.0, 1.0);
+			Pose.bGrips = Rested < LooksUp + Sticks + 0.1;
+		}
+		break;
+	case Watches:
+		Pose.Stuck = 1;
+		Turned = GiantEase((Gone - TurnsBack) / Turning);
+		Pose.Near = GiantEase((Gone - TurnsBack - Turning - StandsStill) / Tuning.GiantComes);
 		break;
 	default: break;
 	}
 	Pose.Wonders = GetWonder(Now, Tuning);
-	Pose.bGrips |= Pose.Wonders > 0; // its shovel stays in its hands
-	Pose.bDigs = State == Digs || (State == Given && Pose.Stuck <= 0 && Pose.Wonders <= 0);
-	Pose.Yaw = FMath::Lerp(Away, Facing, Turned);
+	Pose.bDigs = State == Digs || (State == Given && Pose.Stuck <= 0 && !Pose.bRests);
+	const double From = State == Watches ? Beside : FMath::Lerp(Away, Beside, GiantEase((GetRested(Now, Tuning) - LooksUp - Sticks - LetsGo / 2) / (Straightens - LetsGo / 2)));
+	Pose.Yaw = FMath::Lerp(From, Facing, Turned);
 	Pose.Lean = Leans * Pose.Near;
 	const FVector Way = GiantSide(Tuning, 0);
 	const double Size = Tuning.GiantTall / OwnTall;
-	const FQuat Leaning = GetLean(Tuning, Pose.Near + WonderLeans * Pose.Wonders);
+	const FQuat Leaning = GetLean(Tuning, Pose.Near);
 	const auto Face = [&](const FQuat& Bent, const FVector& Own) { return Bent.RotateVector(FRotator(0, Pose.Yaw, 0).RotateVector(Own)) * Size; };
 	const FQuat Most = GetLean(Tuning, 1);
 	// Its feet go far down behind the mountains, to where the whole lean has its face at its place
@@ -292,11 +308,28 @@ double FKraterGiantWork::GetSmallNod(double Now) const
 
 double FKraterGiantWork::GetWonder(double Now, const UKraterTuning& Tuning) const
 {
-	return bPassedOn ? Rises(GetOver(Now, Tuning) + WonderStays, WonderStays, WonderTurns) : 0;
+	return State == Watches ? 1 - FMath::SmoothStep(0.0, HeadLowers, Now - Since) : FMath::SmoothStep(0.0, HeadRises, GetRested(Now, Tuning) - StartsToLook);
+}
+
+double FKraterGiantWork::GetRested(double Now, const UKraterTuning& Tuning) const
+{
+	const double Told = PassedOn + SmallLands + RestsAfter, Digging = Since + GiantNods + Tuning.GiantComes + GetTurning(Tuning) + TakesHold + Pulls;
+	return bPassedOn ? Now - (State == Given ? FMath::Max(Told, Digging + RestsOn) : Told) : -1; // once it watches, the other clock counts from that
 }
 
 double FKraterGiantWork::GetOver(double Now, const UKraterTuning& Tuning) const
 {
-	const double Digging = Since + GiantNods + Tuning.GiantComes + GetTurning(Tuning) + TakesHold + Pulls;
-	return bPassedOn ? Now - FMath::Max(PassedOn + SmallLands + Wonders, Digging + WondersOn) - WonderStays : -1;
+	return bPassedOn ? GetRested(Now, Tuning) - StartsToLook - HeadRises - LooksOn : -1;
+}
+
+bool FKraterGiantWork::Watch(bool bAllHaveRead, double Now, const UKraterTuning& Tuning)
+{
+	const double Over = GetOver(Now, Tuning);
+	if (State != Given || Over < 0 || !(bAllHaveRead || Over > FKraterEnding::Stays + WaitsMore))
+	{
+		return false;
+	}
+	State = Watches;
+	Since = Now;
+	return true;
 }

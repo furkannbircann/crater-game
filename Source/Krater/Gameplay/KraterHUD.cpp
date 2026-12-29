@@ -460,12 +460,14 @@ void AKraterHUD::DrawHUD()
 	Gauges->Invalidate(EInvalidateWidgetReason::Paint);
 }
 
-void AKraterHUD::ShowEnding(const AKraterDigger& Digger, bool bPlaying)
+void AKraterHUD::ShowEnding(AKraterDigger& Digger, bool bPlaying)
 {
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const double Clock = Crew.GetServerWorldTimeSeconds();
-	if (Ending->Now.Step(Crew.Giant.GetOver(Clock, Tune), Crew.Giant.PassedOn, GetWorld()->GetDeltaSeconds(), bPlaying, PlayerOwner->WasInputKeyJustPressed(EKeys::Enter)))
+	const double Over = Crew.Giant.GetOver(Clock, Tune);
+	const bool bWasShown = Ending->Now.GetShown().IsSet();
+	if (Ending->Now.Step(Over, Crew.Giant.PassedOn, GetWorld()->GetDeltaSeconds(), bPlaying, PlayerOwner->WasInputKeyJustPressed(EKeys::Enter)))
 	{
 		TArray<FString> Friends;
 		for (const APlayerState* Player : Crew.PlayerArray)
@@ -479,6 +481,10 @@ void AKraterHUD::ShowEnding(const AKraterDigger& Digger, bool bPlaying)
 	if (Ending->Now.GetShown())
 	{
 		Ending->Invalidate(EInvalidateWidgetReason::Paint);
+	}
+	else if (bWasShown && Over >= 0)
+	{
+		Digger.ServerReadTheEnd(); // the giant waits for that
 	}
 }
 
