@@ -153,6 +153,7 @@ bool FKraterSceneSignsTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSceneShelvesTest, "Krater.Scene.TheSellersShelvesOpenOneByOne", KraterTest::Kind)
 bool FKraterSceneShelvesTest::RunTest(const FString& Parameters)
 {
+	const TGuardValue<bool> WithMole(GetMutableDefault<UKraterTuning>()->bMole, true);
 	FPit Pit;
 	const auto Of = [](const FPit& From) { return CastChecked<AKraterVendor>(UGameplayStatics::GetActorOfClass(From.GetTestWorld(), AKraterVendor::StaticClass())); };
 	const AKraterVendor& Seller = *Of(Pit);
@@ -175,6 +176,15 @@ bool FKraterSceneShelvesTest::RunTest(const FString& Parameters)
 	Kept.Crew().Stock.bOpen[EKraterMachine::Mole] = true;
 	Kept.Run(0.2);
 	TestEqual(TEXT("what a save has opened is open from the start"), Of(Kept)->GetOpened(EKraterMachine::Mole), 1.f);
+
+	const TGuardValue<bool> WithoutMole(GetMutableDefault<UKraterTuning>()->bMole, false);
+	FPit Without;
+	FBox Room;
+	TestFalse(TEXT("without the mole nothing stands in its bay"), Of(Without)->GetShown(EKraterMachine::Mole, Room).IsValid != 0);
+	TestTrue(TEXT("the bay beside it is as it was"), Of(Without)->GetShown(EKraterMachine::Bridge, Room).IsValid != 0);
+	Without.Crew().Stock.bOpen[EKraterMachine::Mole] = true;
+	Without.Run(4);
+	TestEqual(TEXT("and it stays shut"), Of(Without)->GetOpened(EKraterMachine::Mole), 0.f);
 	return true;
 }
 

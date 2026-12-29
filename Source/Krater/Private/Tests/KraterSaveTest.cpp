@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterTestPit.h"
+#include "EngineUtils.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/ScopeExit.h"
@@ -184,6 +185,7 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const TGuardValue<float> Rich(GetMutableDefault<UKraterTuning>()->StartMoney, 500.f);
+	const TGuardValue<bool> WithMole(GetMutableDefault<UKraterTuning>()->bMole, true);
 	const KraterTest::FTrial Trial;
 
 	TArray<FKraterRecord> Was;
@@ -257,6 +259,60 @@ bool FKraterSaveDigTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the belt earns on"), Crew.Money > 0);
 	Pit.EndPlayInTestWorld();
 	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSaveNoMoleTest, "Krater.Save.MolesOfAnOldDigArePaidBack", KraterTest::Kind)
+bool FKraterSaveNoMoleTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const TGuardValue<bool> Switch(GetMutableDefault<UKraterTuning>()->bMole, true);
+	const KraterTest::FTrial Trial;
+	constexpr int32 Mole = EKraterMachine::Mole, Belt = EKraterMachine::Belt;
+	constexpr double Before = 1e6;
+	double Money = Before, Carried = 0;
+	TArray<uint8> Dug;
+	{
+		FPit Pit;
+		AKraterGameState& Crew = Pit.Crew();
+		for (int32 N = 0; N < 3; N++) // its lock and two of them
+		{
+			TestTrue(TEXT("bought"), Crew.Stock.Buy(Mole, Money, Tune));
+		}
+		TestTrue(TEXT("and made better"), Crew.Upgrades.Buy(EKraterUpgrade::Mole, Money, Tune) && Crew.Upgrades.Buy(EKraterUpgrade::Mole, Money, Tune));
+		TestTrue(TEXT("one of them stands"), Pit.BuildOne(Mole));
+		Crew.Stock.Held[Mole] = 1;
+		const double Along = Crew.Moles[0]->GetSpot().Along;
+		Crew.Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along));
+		Crew.Stock.Owned[Belt] = 1;
+		Pit.Run(25);
+		Carried = Crew.Moles[0]->GetWork().Load.Value;
+		TestTrue(TEXT("it has dug and carries something"), Carried > 0);
+		Crew.Money = Money;
+		Dug = Pit.Ground().GetField().Pack();
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+	}
+
+	GetMutableDefault<UKraterTuning>()->bMole = false;
+	FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	int32 Standing = 0;
+	for (TActorIterator<AKraterMole> It(Pit.GetTestWorld()); It; ++It)
+	{
+		Standing++;
+	}
+	TestTrue(TEXT("none is left, in the pit or in the hand"), Standing == 0 && Crew.Moles.IsEmpty() && !Crew.Stock.bOpen[Mole] && Crew.Stock.Owned[Mole] == 0 && Crew.Stock.Held[Mole] == 0);
+	TestEqual(TEXT("nor its levels"), Crew.Upgrades.Level[EKraterUpgrade::Mole], 1);
+	TestTrue(FString::Printf(TEXT("all that was paid is back, and its load is sold: %.2f and %.2f"), Crew.Money - Before, Carried), FMath::IsNearlyEqual(Crew.Money, Before + Carried, 0.01));
+	TestTrue(TEXT("its belt is in the hand again"), !Crew.Belt.IsLaid() && Crew.Stock.Held[Belt] == 1);
+	TestTrue(TEXT("its tunnel stays"), Pit.Ground().GetField().Pack() == Dug);
+	const double Now = Crew.Money;
+	Pit.EndPlayInTestWorld();
+	Pit.ForwardErrorMessages(this);
+
+	FPit Again;
+	TestEqual(TEXT("it is paid back only once"), Again.Crew().Money, Now);
 	return true;
 }
 

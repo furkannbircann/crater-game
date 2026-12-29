@@ -56,6 +56,7 @@ namespace
 		return FVector(WindowLeft + (Shelf.At + 0.5) * WindowWide / Shelf.Of, GrilleOut, Sill + Shelf.Row * RowHigh);
 	}
 	double WideOf(int32 Machine) { return WindowWide / Shelves[Machine].Of; }
+	bool IsForSale(int32 Machine) { return FKraterStock::BuildPrice(Machine, 0, *GetDefault<UKraterTuning>()).IsSet(); }
 
 	/** The space that parts take on the axes of something, all as they stand now. */
 	FBox SpaceOf(TConstArrayView<TObjectPtr<UStaticMeshComponent>> Parts, const FTransform& On)
@@ -156,7 +157,14 @@ void AKraterVendor::BeginPlay()
 	StripOff = UKraterShapes::Paint(this, FColor::FromHex("2a2420"), 0, 0.5f);
 	for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
 	{
-		Fill(Machine);
+		if (IsForSale(Machine))
+		{
+			Fill(Machine);
+		}
+		else
+		{
+			Wind(Machine); // an empty bay behind its shutter
+		}
 	}
 	Crane->SetMaterial(1, UKraterShapes::Paint(this, FColor::FromHex("ffd9a0"), 5, 0.5f));
 	Tablet = GetWorld()->SpawnActor<AKraterTablet>(GetActorLocation() + FVector(-88, 128, 104), FRotator::ZeroRotator);
@@ -331,7 +339,7 @@ void AKraterVendor::Tick(float DeltaSeconds)
 	for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
 	{
 		FKraterBay& Bay = Bays[Machine];
-		if (Bay.Opened == 1 || !Stock.bOpen[Machine] || Tablet->IsInUse()) // whoever paid shall see it
+		if (Bay.Opened == 1 || !Stock.bOpen[Machine] || !IsForSale(Machine) || Tablet->IsInUse()) // whoever paid shall see it
 		{
 			continue;
 		}
@@ -343,7 +351,12 @@ void AKraterVendor::Tick(float DeltaSeconds)
 				Speaker->SetRelativeLocation(FrontOf(Machine) + FVector(0, 4, Clear));
 				Speaker->Play(EKraterSound::Shutter);
 			}
-			if (!MakeArrayView(Stock.bOpen).Contains(0))
+			bool bAll = true;
+			for (int32 Other = 0; Other < EKraterMachine::Count; Other++)
+			{
+				bAll &= Stock.bOpen[Other] || !IsForSale(Other);
+			}
+			if (bAll)
 			{
 				Front->SetMaterial(2, UKraterShapes::Paint(this, FColor::FromHex("3dff7a"), 6, 0.5f));
 			}

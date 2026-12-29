@@ -128,9 +128,12 @@ bool UKraterCheats::Use(int32 Cheat)
 		Crew.Money += Tune.CheatMoney;
 		break;
 	case EKraterCheat::OpenLocks:
-		for (uint8& bOpen : Crew.Stock.bOpen)
+		for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
 		{
-			bOpen = true;
+			if (FKraterStock::BuildPrice(Machine, 0, Tune)) // what is not for sale has none
+			{
+				Crew.Stock.bOpen[Machine] = true;
+			}
 		}
 		break;
 	case EKraterCheat::GiveMachines:

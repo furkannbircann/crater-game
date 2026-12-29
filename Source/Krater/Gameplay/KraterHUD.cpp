@@ -365,7 +365,7 @@ FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) c
 	}
 	for (const FGoal& Rig : Rigs)
 	{
-		if (Crew.Stock.Owned[Rig.Machine] == 0 && (!Price || Cost(Rig.Machine) <= *Price))
+		if (Crew.Stock.Owned[Rig.Machine] == 0 && FKraterStock::BuildPrice(Rig.Machine, 0, Tune) && (!Price || Cost(Rig.Machine) <= *Price))
 		{
 			bOutReady = Crew.Purse() >= Cost(Rig.Machine);
 			return { FString(), bOutReady ? FString(Rig.Buy) : FString::Format(Rig.Save, { KraterText::Amount(Cost(Rig.Machine)) }) };

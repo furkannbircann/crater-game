@@ -209,6 +209,7 @@ bool FKraterBlastMendTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterBlastSaveTest, "Krater.Blast.ASaveKeepsWhatIsBrokenAndCannotEscapeTheWave", KraterTest::Kind)
 bool FKraterBlastSaveTest::RunTest(const FString& Parameters)
 {
+	const TGuardValue<bool> WithMole(GetMutableDefault<UKraterTuning>()->bMole, true);
 	const FTrial Trial;
 	{
 		FPit Pit;

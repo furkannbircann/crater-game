@@ -9,6 +9,7 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterUpgradePriceTest, "Krater.Upgrade.EachLevelCostsMoreAndGivesMore", KraterTest::Kind)
 bool FKraterUpgradePriceTest::RunTest(const FString& Parameters)
 {
+	const TGuardValue<bool> WithMole(GetMutableDefault<UKraterTuning>()->bMole, true);
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	for (int32 Kind = 0; Kind < EKraterUpgrade::Count; Kind++)
 	{

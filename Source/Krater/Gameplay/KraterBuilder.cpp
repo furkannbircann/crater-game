@@ -222,7 +222,7 @@ void UKraterBuilder::Look(const FVector& Eye, const FVector& Way, const FVector&
 				To = &Hopper;
 			}
 		}
-		Problem = Hoppers.IsEmpty() ? TEXT("Önce bir vinç ya da köstebek kur: bant onun haznesinden başlar") : !To ? TEXT("Bütün hazneler bandın üstünde: yeni bant gerekmez") : Feet.Z < -1.2 ? TEXT("Bant yüzeyden kurulur") : TEXT("");
+		Problem = Hoppers.IsEmpty() ? TEXT("Önce bir vinç kur: bant onun haznesinden başlar") : !To ? TEXT("Bütün hazneler bandın üstünde: yeni bant gerekmez") : Feet.Z < -1.2 ? TEXT("Bant yüzeyden kurulur") : TEXT("");
 		if (!To)
 		{
 			Hide();

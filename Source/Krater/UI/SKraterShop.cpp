@@ -49,13 +49,16 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 	else if (Shop == EKraterShop::Machines)
 	{
 		Things.Add(Machine(EKraterMachine::Hoist, EKraterUpgrade::Hoist, LOCTEXT("Hoist", "Kovalı vinç"), LOCTEXT("HoistDoes", "Yanında kazarken çantanı boşaltır, yükü yukarı çeker."), EKraterFigure::Hoist));
-		Things.Add(Machine(EKraterMachine::Belt, EKraterUpgrade::Belt, LOCTEXT("Belt", "Bant"), LOCTEXT("BeltDoes", "Vinçlerin ve köstebeklerin yükünü fırına taşır. Bandın üstüne kurulan makineye yeni bant gerekmez."), EKraterFigure::Belt));
+		Things.Add(Machine(EKraterMachine::Belt, EKraterUpgrade::Belt, LOCTEXT("Belt", "Bant"), LOCTEXT("BeltDoes", "Haznelerin yükünü fırına taşır. Bandın üstüne kurulan makineye yeni bant gerekmez."), EKraterFigure::Belt));
 		FOffer& More = Things.Last().Offers[0];
 		More.Price = [this, Price = More.Price] { return Crew() && Crew()->HasUseForBelt() ? Price() : TOptional<double>(); };
 		More.NoPrice = [this, Full = More.NoPrice, Have = More.Have, Top = More.Top] { return Have() >= Top ? Full() : Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] + Crew()->Stock.Owned[EKraterMachine::Mole] + Crew()->Stock.Owned[EKraterMachine::Bridge] > 0 ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("HoistFirst", "önce vinç al"); };
 		Things.Add(Machine(EKraterMachine::Shaker, EKraterUpgrade::Shaker, LOCTEXT("Shaker", "Sarsıcı"), LOCTEXT("ShakerDoes", "Ağırlığını düşürüp çevresindeki kayayı çatlatır. Gevşek zemin çok daha hızlı, bir kat daha sert kazılır."), EKraterFigure::Shaker));
 		Things.Add(Machine(EKraterMachine::Bore, EKraterUpgrade::Bore, LOCTEXT("Bore", "Otomatik matkap"), LOCTEXT("BoreDoes", "Kendi başına kuyu açar. Vincin kovası tepesine iner, sarsıcı tepesinde durur: ikisinin de altına kurulur."), EKraterFigure::Bore));
-		Things.Add(Machine(EKraterMachine::Mole, EKraterUpgrade::Mole, LOCTEXT("Mole", "Köstebek"), LOCTEXT("MoleDoes", "Gösterdiğin yere tünel kazar, oradaki kristalleri toplar, dolunca istasyonuna döner. Tünelinden sen de inebilirsin."), EKraterFigure::Mole));
+		if (GetDefault<UKraterTuning>()->bMole)
+		{
+			Things.Add(Machine(EKraterMachine::Mole, EKraterUpgrade::Mole, LOCTEXT("Mole", "Köstebek"), LOCTEXT("MoleDoes", "Gösterdiğin yere tünel kazar, oradaki kristalleri toplar, dolunca istasyonuna döner. Tünelinden sen de inebilirsin."), EKraterFigure::Mole));
+		}
 		Things.Add(Machine(EKraterMachine::Bridge, EKraterUpgrade::Bridge, LOCTEXT("Bridge", "Raylı köprü vinci"), LOCTEXT("BridgeDoes", "Kenardan karşı kenara uzanır, kovasını çukurun ortasına da indirir. Kumanda direğindeki buton kovayı ilerletir, anahtar yönünü çevirir. Üstünde yürünür."), EKraterFigure::Bridge));
 		Things.Add(Machine(EKraterMachine::Gate, EKraterUpgrade::Gate, LOCTEXT("Gate", "Geçit"), LOCTEXT("GateDoes", "Bir ucunu çukurun dibine kurarsın, öbür ucu kampta belirir. E ile açılır, açıkken herkes çantasıyla içinden geçer."), EKraterFigure::Gate));
 		Things.Add(Machine(EKraterMachine::Nest, EKraterUpgrade::Nest, LOCTEXT("Nest", "Dron yuvası"), LOCTEXT("NestDoes", "Dronları, vincin uzanmadığı matkapların ve bantsız haznelerin yükünü fırına uçurur. Üstü kapalı matkaba inemezler. Bandın arkasına kurulur."), EKraterFigure::Nest));

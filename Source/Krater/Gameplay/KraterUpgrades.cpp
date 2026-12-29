@@ -13,7 +13,7 @@
 
 int32 FKraterUpgrades::Top(int32 Kind, const UKraterTuning& Tuning)
 {
-	const int32 Last = Tuning.UpgradePrice.IsValidIndex(Kind) ? FMath::Max(1, Tuning.UpgradePrice[Kind].Top) : 1;
+	const int32 Last = Tuning.UpgradePrice.IsValidIndex(Kind) && (Kind != EKraterUpgrade::Mole || Tuning.bMole) ? FMath::Max(1, Tuning.UpgradePrice[Kind].Top) : 1;
 	return Kind == EKraterUpgrade::Tool ? FMath::Min(Last, KraterToolCount) : Last;
 }
 

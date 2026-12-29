@@ -193,12 +193,13 @@ FText SKraterCheats::Describe(int32 Cheat) const
 	case EKraterCheat::GiveMoney: return FText::Format(LOCTEXT("GiveMoneyDoes", "Her basışta {0} para."), Amount(Tune.CheatMoney));
 	case EKraterCheat::OpenLocks:
 	{
-		int32 Open = 0;
-		for (const uint8 bOpen : Crew()->Stock.bOpen)
+		int32 Open = 0, Sold = 0;
+		for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
 		{
-			Open += bOpen;
+			Open += Crew()->Stock.bOpen[Machine];
+			Sold += FKraterStock::BuildPrice(Machine, 0, Tune).IsSet();
 		}
-		return FText::Format(LOCTEXT("OpenLocksDoes", "Makineler satışa açılır: {0} / {1} açık."), Open, int32(EKraterMachine::Count));
+		return FText::Format(LOCTEXT("OpenLocksDoes", "Makineler satışa açılır: {0} / {1} açık."), Open, Sold);
 	}
 	case EKraterCheat::GiveMachines: return LOCTEXT("GiveMachinesDoes", "Kemerine gelir, 4 ile kur.");
 	case EKraterCheat::RaiseLevels: return LOCTEXT("RaiseLevelsDoes", "Alet, çanta, jetpack, tank, fırın ve makineler.");

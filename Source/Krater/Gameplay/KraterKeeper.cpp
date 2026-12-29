@@ -16,6 +16,7 @@
 #include "KraterShaker.h"
 #include "KraterOpening.h"
 #include "KraterStage.h"
+#include "KraterText.h"
 #include "KraterTuning.h"
 #include "KraterWarmUp.h"
 #include "Krater.h"
@@ -31,6 +32,50 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "TimerManager.h"
+
+namespace
+{
+	/** Takes the moles out of a dig from when they were sold. The crew gets back all that it paid for them, and what they carried is sold. */
+	double BuyBackMoles(AKraterGameState& Crew, const UKraterTuning& Tune)
+	{
+		constexpr int32 Machine = EKraterMachine::Mole, Kind = EKraterUpgrade::Mole;
+		FKraterStock& Stock = Crew.Stock;
+		// The prices themselves: what is not for sale has none in the shop
+		const FKraterMachinePrice& Cost = Tune.MachinePrice[Machine];
+		const FKraterPrice& Better = Tune.UpgradePrice[Kind];
+		double Paid = Stock.bOpen[Machine] ? Cost.Open : 0;
+		for (int32 N = 0; N < Stock.Owned[Machine]; N++)
+		{
+			Paid += FMath::RoundToDouble(Cost.First * FMath::Pow(double(Cost.Growth), N));
+		}
+		for (int32 Level = 1; Level < Crew.Upgrades.Level[Kind]; Level++)
+		{
+			Paid += FMath::RoundToDouble(Better.First * FMath::Pow(double(Better.Growth), Level - 1));
+		}
+		Crew.Money += Paid;
+		Stock.bOpen[Machine] = Stock.Owned[Machine] = Stock.Held[Machine] = 0;
+		Crew.Upgrades.Level[Kind] = 1;
+
+		if (!Crew.Moles.IsEmpty())
+		{
+			FKraterLoad Left;
+			for (AKraterMole* Mole : Crew.Moles)
+			{
+				Left.Add(Mole->TakeAll());
+				Mole->Destroy();
+			}
+			Crew.Moles.Empty();
+			TArray<double> Ways[2];
+			for (const FKraterRimHopper& Other : Crew.GetHoppers())
+			{
+				Ways[FKraterBelts::SideOf(Other.Along)].Add(FKraterBelts::WayOf(Other.Along));
+			}
+			Stock.Held[EKraterMachine::Belt] += Crew.Belt.Lines[0].TakeUp(Ways[0], Left) + Crew.Belt.Lines[1].TakeUp(Ways[1], Left); // the lengths that led to them alone
+			Crew.Sell(Left);
+		}
+		return Paid;
+	}
+}
 
 bool AKraterKeeper::PlaysItself()
 {
@@ -235,6 +280,14 @@ void AKraterKeeper::Resume()
 			Crew.Moon.Add(Ground->GetField().GetGone(), *GetDefault<UKraterTuning>());
 		}
 		Crew.Moon.bCounted = true;
+	}
+
+	if (const UKraterTuning& Tune = *GetDefault<UKraterTuning>(); !Tune.bMole)
+	{
+		if (const double Paid = BuyBackMoles(Crew, Tune); Paid > 0)
+		{
+			News = FString::Printf(TEXT("Köstebek şimdilik oyunda yok: %s para geri verildi"), *KraterText::Amount(Paid));
+		}
 	}
 
 	// The levels that can be bought may have become fewer

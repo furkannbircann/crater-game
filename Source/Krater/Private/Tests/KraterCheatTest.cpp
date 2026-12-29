@@ -199,6 +199,7 @@ bool FKraterCheatSpeedTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCheatGiftsTest, "Krater.Cheat.APressGivesWhatTheButtonSays", KraterTest::Kind)
 bool FKraterCheatGiftsTest::RunTest(const FString& Parameters)
 {
+	const TGuardValue<bool> WithMole(GetMutableDefault<UKraterTuning>()->bMole, true);
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	FPit Pit;
 	AKraterGameState& Crew = Pit.Crew();
@@ -234,6 +235,30 @@ bool FKraterCheatGiftsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the time goes forward"), Crew.DayStart > Was);
 		TestTrue(FString::Printf(TEXT("some hours after %.1f"), Hour), FMath::IsNearlyEqual(Crew.GetDay().Hour, FMath::Fmod(Hour + Tune.CheatHours, 24.f), 0.01f));
 	}
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCheatNoMoleTest, "Krater.Cheat.NothingGivesAMoleWhileThereAreNone", KraterTest::Kind)
+bool FKraterCheatNoMoleTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const TGuardValue<bool> WithoutMole(GetMutableDefault<UKraterTuning>()->bMole, false);
+	constexpr int32 Mole = EKraterMachine::Mole;
+	FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	double Money = 1e12;
+	TestFalse(TEXT("its lock is not for sale"), Crew.Stock.Buy(Mole, Money, Tune));
+	TestFalse(TEXT("nor its levels"), Crew.Upgrades.Buy(EKraterUpgrade::Mole, Money, Tune));
+	TestEqual(TEXT("and nothing is paid"), Money, 1e12);
+	TestTrue(TEXT("the others are for sale"), Crew.Stock.Buy(EKraterMachine::Bore, Money, Tune));
+
+	UKraterCheats& Cheats = CheatsOf(Pit.Join());
+	Cheats.Use(EKraterCheat::OpenLocks);
+	Cheats.Use(EKraterCheat::GiveMachines);
+	Cheats.Use(EKraterCheat::RaiseLevels);
+	TestTrue(TEXT("no cheat gives one"), !Crew.Stock.bOpen[Mole] && Crew.Stock.Owned[Mole] == 0 && Crew.Stock.Held[Mole] == 0 && Crew.Upgrades.Level[EKraterUpgrade::Mole] == 1);
+	TestTrue(TEXT("they give the others"), Crew.Stock.bOpen[EKraterMachine::Gate] && Crew.Stock.Held[EKraterMachine::Gate] == 1);
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

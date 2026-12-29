@@ -3,7 +3,7 @@
 
 TOptional<double> FKraterStock::BuildPrice(int32 Machine, int32 Already, const UKraterTuning& Tuning)
 {
-	if (!Tuning.MachinePrice.IsValidIndex(Machine) || Already >= Tuning.MachinePrice[Machine].Top)
+	if (!Tuning.MachinePrice.IsValidIndex(Machine) || Already >= Tuning.MachinePrice[Machine].Top || (Machine == EKraterMachine::Mole && !Tuning.bMole))
 	{
 		return {};
 	}
@@ -12,7 +12,7 @@ TOptional<double> FKraterStock::BuildPrice(int32 Machine, int32 Already, const U
 
 TOptional<double> FKraterStock::Price(int32 Machine, const UKraterTuning& Tuning) const
 {
-	if (!bOpen[Machine] && Tuning.MachinePrice.IsValidIndex(Machine))
+	if (!bOpen[Machine] && BuildPrice(Machine, 0, Tuning))
 	{
 		return double(Tuning.MachinePrice[Machine].Open);
 	}

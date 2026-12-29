@@ -319,6 +319,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
 	TArray<int32> BoreMaxLayer = { 1, 1, 2, 2, 3, 3, 4, 5 };
 
+	/** Whether the mole is in the game. While it is not, nobody can buy it, and a dig that has some gets back what they cost. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines")
+	bool bMole = false;
+
 	/** Metres a second a mole gets on through firm ground and through its tunnels at level 1, and how many times faster with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.05))
 	float MoleDig = 0.25f;
