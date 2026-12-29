@@ -96,7 +96,7 @@ void AKraterKeeper::Remember(const AKraterPitController& Friend)
 	const AKraterDigger* Digger = Friend.GetPawn<AKraterDigger>();
 	if (Digger && !Friend.Who.IsEmpty())
 	{
-		Friends.Add(Friend.Who, { Digger->GetBag(), Digger->GetActorLocation(), Friend.GetControlRotation(), Digger->GetFuel(), Digger->GetBattery() });
+		Friends.Add(Friend.Who, { Digger->GetBag(), Digger->GetActorLocation(), Friend.GetControlRotation(), Digger->GetFuel(), Digger->GetBattery(), Digger->GetMazeRing() });
 	}
 }
 
@@ -280,6 +280,19 @@ void AKraterKeeper::Resume()
 			Crew.Moon.Add(Ground->GetField().GetGone(), *GetDefault<UKraterTuning>());
 		}
 		Crew.Moon.bCounted = true;
+	}
+	if (!Crew.Maze.bForAll) // a dig in which one walked the labyrinth for all of them: nobody has to go back
+	{
+		Crew.Maze.bSealBroken = Crew.Maze.Done >= FKraterMaze::Rings;
+		if (Digger)
+		{
+			Digger->ReachRing(Crew.Maze.Done);
+		}
+		for (TPair<FString, FKraterFriend>& Friend : Friends)
+		{
+			Friend.Value.MazeRing = Crew.Maze.Done;
+		}
+		Crew.Maze.bForAll = true;
 	}
 
 	if (const UKraterTuning& Tune = *GetDefault<UKraterTuning>(); !Tune.bMole)

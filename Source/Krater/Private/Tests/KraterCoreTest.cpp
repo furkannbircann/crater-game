@@ -107,7 +107,7 @@ bool FKraterCoreCarryTest::RunTest(const FString& Parameters)
 	GoTo(Digger, Pit, 150);
 	Digger.ServerMaze(EKraterMazeWish::Enter);
 	TestTrue(TEXT("in"), Digger.IsInMaze());
-	Pit.Crew().Maze.Done = FKraterMaze::Rings;
+	Pit.Crew().Maze.Break();
 	Digger.ServerMaze(EKraterMazeWish::Leave);
 	TestTrue(TEXT("and back beside it"), CoreOf(Pit).IsInReach(Digger.GetActorLocation()));
 
@@ -226,7 +226,7 @@ bool FKraterCoreSaveTest::RunTest(const FString& Parameters)
 	{
 		FPit Pit;
 		AKraterDigger& Digger = JoinAtCore(Pit);
-		Pit.Crew().Maze.Done = FKraterMaze::Rings;
+		Pit.Crew().Maze.Break();
 		Pit.Crew().Maze.Seen[2] = 5;
 		Digger.ServerCore(true);
 		Pit.Run(0.2);
@@ -250,7 +250,7 @@ bool FKraterTinySaveTest::RunTest(const FString& Parameters)
 	{
 		FPit Pit;
 		Pit.Join();
-		Pit.Crew().Maze.Done = FKraterMaze::Rings;
+		Pit.Crew().Maze.Break();
 		Pit.Crew().Core.State = EState::Stands;
 		Pit.Run(6);
 		Pit.ForwardErrorMessages(this);
@@ -404,7 +404,7 @@ bool FKraterTinyCampTest::RunTest(const FString& Parameters)
 	const AKraterCore& Core = CoreOf(Pit);
 	Pit.Run(0.3);
 	TestFalse(TEXT("not before the core is found"), Core.GetTiny().IsThere());
-	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Maze.Break();
 	Crew.Core.State = EState::Stands;
 	Pit.Run(6);
 	TestTrue(TEXT("there it is"), Core.GetTiny().IsThere() && Core.GetOpen() == 1);

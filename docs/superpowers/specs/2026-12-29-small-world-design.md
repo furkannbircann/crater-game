@@ -38,6 +38,7 @@ Kullanıcı 29 Aralık 2026'da seçti: "Son." ve kazının özeti. Önceki "yaz�
 |---|---|
 | Kural, saat, kim verdi | `FKraterGiantWork::PassOn` ve `Get...` süreleri (`Crew.Giant`, kaydedilir) |
 | `E` ve sunucu | `AKraterDigger::IsAtSmallWorld`, `ServerPassOn` |
+| Arkadaşın gördüğü el | Robotun yumruk eli o sırada gizlenir, yerine aynı parmaklı el gelir; kristal parmak uçlarında durur (`AKraterDigger::GiveByHand`) |
 | Uzanan kol | `UKraterArm`: giyilen robotun kendi kolu, ucunda devin parmaklı eli (`UKraterGiantHand`) |
 | Düşen kristal, toz | `AKraterGift::PassOn` |
 | Fırın, bakan robotlar | `AKraterCore::Burn` ve `Play`, `FKraterTinyDigger::Watch` |

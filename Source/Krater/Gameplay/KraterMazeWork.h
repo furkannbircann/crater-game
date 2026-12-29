@@ -61,9 +61,15 @@ struct FKraterMazeWork
 {
 	GENERATED_BODY()
 
-	/** How many rings are done. Their doors stay open. With all of them done the seal of the core is broken. */
+	/** How many rings are done. Their doors stay open, and with all of them done the way to the heart is. */
 	UPROPERTY(SaveGame)
 	int32 Done = 0;
+	/** Whether everybody has come to the heart, which breaks the seal of the core. */
+	UPROPERTY(SaveGame)
+	bool bSealBroken = false;
+	/** Whether everybody walks all of it. In a dig from before that the last door broke the seal. */
+	UPROPERTY(SaveGame)
+	bool bForAll = false;
 	/** Whether the light walls of each ring are turned over, as bits. */
 	UPROPERTY(SaveGame)
 	uint8 Flipped = 0;
@@ -72,7 +78,9 @@ struct FKraterMazeWork
 	uint64 Seen[FKraterMaze::Rings] = {};
 
 	bool IsFlipped(int32 Ring) const { return (Flipped >> Ring & 1) != 0; }
-	bool IsSealBroken() const { return Done >= FKraterMaze::Rings; }
+	bool IsSealBroken() const { return bSealBroken; }
+	/** Opens every door and breaks the seal. */
+	void Break() { Done = FKraterMaze::Rings; bSealBroken = true; }
 	bool HasSeen(int32 Ring, int32 Cell) const { return (Seen[Ring] >> Cell & 1) != 0; }
 
 	/** Somebody stands on a cell: it stays lit, and the door in it opens. True when that was the door of a ring that was not done. */

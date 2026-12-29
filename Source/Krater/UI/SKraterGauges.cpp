@@ -522,6 +522,21 @@ void SKraterGauges::PaintGuide(FKraterPen& Pen, float Wide) const
 	}
 }
 
+void SKraterGauges::PaintNames(FKraterPen& Pen, const FVector2f& Size) const
+{
+	for (const FKraterGauges::FName& Friend : Now.Names)
+	{
+		const FVector2f Foot = Friend.At * Size;
+		const bool bFar = Friend.Metres >= 8; // near by one sees that
+		const float Top = Foot.Y - (bFar ? 62 : 36);
+		Pen.Write(Friend.Name, Foot.X, Top, FKraterLook::Letters(EKraterLetters::Bold, 26, FKraterLook::Rim), Ink(FKraterLook::Cream), 0.5f);
+		if (bFar)
+		{
+			Pen.Write(FString::Printf(TEXT("%.0f m"), Friend.Metres), Foot.X, Top + 30, FKraterLook::Letters(EKraterLetters::Bold, 22, FKraterLook::Rim), Ink(FKraterLook::Orange), 0.5f);
+		}
+	}
+}
+
 int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
 {
 	const FVector2f Size(Geometry.GetLocalSize());
@@ -539,6 +554,7 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 	else if (Now.bPlaying)
 	{
 		const FVector2f Middle = Size / 2;
+		PaintNames(Pen, Size);
 		Pen.Box(Middle.X - 5, Middle.Y - 5, 10, 10, Ink(FKraterLook::Dark, 0.6f), FVector4(5, 5, 5, 5));
 		Pen.Box(Middle.X - 3, Middle.Y - 3, 6, 6, FLinearColor::White, FVector4(3, 3, 3, 3));
 		PaintDepth(Pen);

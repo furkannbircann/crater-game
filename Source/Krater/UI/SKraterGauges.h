@@ -16,6 +16,9 @@ struct FKraterGauges
 	TArray<TPair<int32, float>> Shells;
 	struct FFriend { FString Name; float Depth; };
 	TArray<FFriend> Friends;
+	/** The names over the friends' heads, whatever stands before them: where, as shares of the view, and how many metres away. */
+	struct FName { FString Name; FVector2f At; float Metres; };
+	TArray<FName> Names;
 
 	FString Money;
 	/** What to do next, and whether that can be done now, or asks for it. */
@@ -90,6 +93,7 @@ private:
 	void PaintPack(FKraterPen& Pen, float Tall) const;
 	void PaintBelt(FKraterPen& Pen, const FVector2f& Size) const;
 	void PaintRight(FKraterPen& Pen, float Wide) const;
+	void PaintNames(FKraterPen& Pen, const FVector2f& Size) const;
 	void PaintGuide(FKraterPen& Pen, float Wide) const;
 
 	FSlateBrush Core, Grain;

@@ -289,6 +289,7 @@ void AKraterGift::PassOn(double Now, float Day)
 	else
 	{
 		Arm->PutAway();
+		Tips = Who ? Who->GetGiverTips().Get(Tips) : Tips;
 	}
 	const double Share = FMath::Clamp((Passed - FKraterGiantWork::GiverOpens) / (FKraterGiantWork::SmallLands - FKraterGiantWork::GiverOpens), 0.0, 1.0);
 	const FVector Place = Share > 0 ? FMath::Lerp(Core->GetSmallHand() - Hangs, Landing, Share * Share) : Tips - Hangs;

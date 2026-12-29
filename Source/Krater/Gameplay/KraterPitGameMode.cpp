@@ -127,6 +127,7 @@ void AKraterPitGameMode::Welcome(AKraterPitController& Friend, const FString& Wh
 	Digger->SetBag(Had->Bag);
 	Digger->SetFuel(Had->Fuel);
 	Digger->SetBattery(Had->Battery);
+	Digger->ReachRing(Had->MazeRing);
 	if (AKraterScene::IsInside(Had->Place) && Digger->TeleportTo(Had->Place, FRotator(0, Had->View.Yaw, 0))) // or they stay at the start: something stands there now
 	{
 		Friend.SetControlRotation(Had->View);

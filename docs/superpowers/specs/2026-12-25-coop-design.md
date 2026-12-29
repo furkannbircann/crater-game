@@ -130,6 +130,8 @@ Motor 512'den çok onaylanmamış mesajda bağlantıyı kapatır ve büyük mesa
 ### Arkadaşın oyunu
 - Zemin gelene kadar koyu bir bekleme ekranı ve yüzde görür **(karar)**.
 - Kaydetmez, kaydı açmaz.
+- Arkadaşın adı başının üstünde yazar ve duvarın, toprağın arkasından da görünür; 8 metreden uzaktaysa altında uzaklığı da yazar (kullanıcının isteği, 30 Aralık 2026). Yalnızca aynı yerdekiler görünür: kamp ve çukur, labirent, ay ayrı yerlerdir.
+- Beden kampta ve labirentte hep dik durur, yalnızca ayda ayın yüzüne göre eğilir (`AKraterDigger::FaceRotation`). Motor, bedenin konurken aldığı eğimi kendisi düzeltmez.
 - Oyuncu bastığı makineye ya da zemine bağlanmaz (`SetBase`): zemin parçalarının ağda adı yok, motor her adımda yer düzeltirdi.
 - Hileler yalnızca oyunu kuranda çalışır.
 

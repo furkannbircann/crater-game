@@ -29,7 +29,7 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 
 ## Çekirdek: kurallar
 1. Yaklaşık 58 m derinde, ortaya yakın, mühürlü bir odadadır. Boşluk camını kıran alet gerekir.
-2. **E** ile labirente girilir. Kalbe varınca mühür kırılır, çekirdek madalyon gibi açılır.
+2. **E** ile labirente girilir. Oyundaki herkes kalbe varınca mühür kırılır, çekirdek madalyon gibi açılır.
 3. Taşırken iki el doludur, kazılmaz; biraz yavaşlanır, yakıt 1,4 kat hızlı biter. Işınlanma geçidinden geçmez. Yakıt biterse çekirdek düştüğü yerde kalır.
 4. Kampta fırının yanındaki ayağa konur. İçindeki çukur, kazılan şeklin üstten görünüşüdür ve her sabah güncellenir.
 5. Çekirdek ayağına konunca ışık tohumu aya uçar: `2026-12-27-moon-design.md`, "Tohum ve ayın kalbi".
@@ -44,7 +44,12 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 - Ayaktaki çekirdeğe bakana yanındaki şarj istasyonu önerilmez.
 
 ## Co-op
-Labirente herkes girebilir, ilerleme ortaktır. Çekirdeği bir kişi taşır, bırakırsa başkası alabilir. Minik dünyada oyuncu sayısı kadar robot kazar.
+Labirente herkes girebilir. Açılan kapılar ve şalterler ortaktır, ama yolu herkes kendi yürür (kullanıcının isteği, 30 Aralık 2026):
+- Mühür, oyundaki herkes kalbe varınca kırılır. Kalbe varan "Diğer oyuncular bekleniyor: 1 / 2 kalbe vardı" yazısını görür, yoldakiler de kalpte beklendiklerini okur.
+- Labirente giren, kendi vardığı en iç halkadan başlar. Kalbe bir kez varan çıkabilir, yine sayılır. Vardığı halka oyuncuyla birlikte kaydedilir.
+- Oyundan ayrılan beklenmez. Önceki kurala göre açılmış mühür eski kayıtlarda açık kalır.
+
+Çekirdeği bir kişi taşır, bırakırsa başkası alabilir. Minik dünyada oyuncu sayısı kadar robot kazar.
 
 ## Yapım sırası
 1. **Bitti.** Labirentin kuralları, üretimi ve çözülebilirlik denetimi, testleriyle.

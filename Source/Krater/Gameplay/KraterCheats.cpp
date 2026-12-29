@@ -270,7 +270,7 @@ void UKraterCheats::ShowCore() const
 	}
 	const FVector Middle = FKraterCoreWork::ChooseRoom(Crew.GetFeet(), Tune);
 	Ground.Dig(FKraterCoreWork::CutRoom(Middle, Tune), true);
-	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Maze.Break();
 	Crew.Core = {};
 	Crew.Core.Find(Ground.GetField(), Middle);
 	Crew.ForceNetUpdate();
@@ -299,7 +299,7 @@ void UKraterCheats::LightRing() const
 	{
 		FeedMoon();
 	}
-	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Maze.Break();
 	Crew.Core = {};
 	Crew.Core.State = FKraterCoreWork::Stands;
 	Crew.Ring.State = FKraterMoonGateWork::Lit;
@@ -464,7 +464,7 @@ void UKraterCheats::BringCrystal() const
 	Crew.Giant.Came = Crew.Giant.Since = -1e6; // it has long dug again
 	if (Crew.Core.State != FKraterCoreWork::Stands) // another cheat has hung it in its room again
 	{
-		Crew.Maze.Done = FKraterMaze::Rings;
+		Crew.Maze.Break();
 		Crew.Core = {};
 		Crew.Core.State = FKraterCoreWork::Stands;
 	}
@@ -509,7 +509,7 @@ void UKraterCheats::GrowMoon() const
 		Digger.LeaveShop();
 	}
 	FeedMoon();
-	Crew.Maze.Done = FKraterMaze::Rings;
+	Crew.Maze.Break();
 	Crew.Core.Take(&Digger);
 	Crew.ForceNetUpdate();
 	Digger.PutAt(AKraterCore::GetSeat() + FVector(-60, 190, 0), FRotator(6, -68, 0)); // the moon is over the stand from there

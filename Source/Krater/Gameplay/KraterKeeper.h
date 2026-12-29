@@ -29,6 +29,9 @@ struct FKraterFriend
 	FKraterFuel Fuel;
 	UPROPERTY(SaveGame)
 	FKraterBattery Battery;
+	/** See AKraterDigger::GetMazeRing. */
+	UPROPERTY(SaveGame)
+	int32 MazeRing = 0;
 };
 
 /**

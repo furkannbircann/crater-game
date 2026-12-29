@@ -408,12 +408,26 @@ void AKraterMaze::Watch()
 		if (Ring > Work.Done || Place.Z < Shape->GetFloor(Ring) - 2 || Place.Size2D() > Shape->GetEdge(0, 0)) // where nobody can have walked
 		{
 			It->GoToRing(FMath::Min(Ring, Work.Done));
+			continue;
 		}
-		else if (Spot)
+		It->ReachRing(Ring);
+		if (Spot)
 		{
 			Work.Walk(Maze, Spot->Ring, Spot->Cell);
 		}
 	}
+	const FIntPoint AtHeart = CountAtHeart();
+	Work.bSealBroken |= AtHeart.Y > 0 && AtHeart.X == AtHeart.Y;
+}
+
+FIntPoint AKraterMaze::CountAtHeart() const
+{
+	FIntPoint Count(0, 0);
+	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+	{
+		Count += FIntPoint(It->GetMazeRing() >= FKraterMaze::Rings, 1);
+	}
+	return Count;
 }
 
 void AKraterMaze::Show(float DeltaSeconds)
@@ -425,10 +439,14 @@ void AKraterMaze::Show(float DeltaSeconds)
 		Voice->Play(Sound);
 	};
 	const bool bHeard = bKnown && !IsHidden(); // who has just come hears nothing of what was done before
-	if (bHeard && Work.Done > Done)
+	if (bHeard && Work.IsSealBroken() && !bBroken)
+	{
+		Say(FVector(0, 0, HeartHigh), EKraterSound::MazeSeal);
+	}
+	else if (bHeard && Work.Done > Done)
 	{
 		const int32 Ring = Work.Done - 1;
-		Say(Work.IsSealBroken() ? FVector(0, 0, HeartHigh) : FKraterMazeShape::At(Shape->GetDoorTurn(Ring), Shape->GetEdge(Ring, 2), Shape->GetFloor(Ring) + 1), Work.IsSealBroken() ? EKraterSound::MazeSeal : EKraterSound::MazeDoor);
+		Say(FKraterMazeShape::At(Shape->GetDoorTurn(Ring), Shape->GetEdge(Ring, 2), Shape->GetFloor(Ring) + 1), EKraterSound::MazeDoor);
 	}
 	for (int32 Ring = 0; Ring < FKraterMaze::Rings; Ring++)
 	{
@@ -486,6 +504,7 @@ void AKraterMaze::Show(float DeltaSeconds)
 	}
 	Line->SetVisibility(WayTime > 0);
 	Done = Work.Done;
+	bBroken = Work.IsSealBroken();
 	Flipped = Work.Flipped;
 	bKnown = true;
 

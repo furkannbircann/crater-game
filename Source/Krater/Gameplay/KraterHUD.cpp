@@ -54,6 +54,8 @@ namespace
 {
 	/** The screens that lie over the view. The shops stay on their tablets. */
 	constexpr EKraterShop Covers[] = { EKraterShop::Friends, EKraterShop::Cheats, EKraterShop::Front, EKraterShop::Menu };
+	/** Centimetres from the middle of a friend's body up to their name. */
+	constexpr double NameHigh = 116;
 }
 
 #if UE_WITH_CHEAT_MANAGER
@@ -249,6 +251,15 @@ TArray<FKraterKeyLine> AKraterHUD::AskHere(const AKraterDigger& Digger) const
 	return Keys;
 }
 
+namespace
+{
+	FString WaitsAtHeart(const AKraterDigger& Digger)
+	{
+		const FIntPoint There = Digger.GetMaze()->CountAtHeart();
+		return FString::Printf(TEXT("Diğer oyuncular bekleniyor: %d / %d kalbe vardı"), There.X, There.Y);
+	}
+}
+
 TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, const AKraterGameState& Crew) const
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -261,7 +272,7 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 	case FKraterCoreWork::Lies:
 		return Line(Work.Place.Z < -1 ? FString::Printf(TEXT("Çekirdek %.0f m derinde yatıyor: kampa taşı"), -Work.Place.Z) : FString(TEXT("Çekirdek yerde yatıyor: fırının solundaki ayağa koy")));
 	case FKraterCoreWork::Waits:
-		return Line(Crew.Maze.IsSealBroken() ? TEXT("Mühür kırıldı: çekirdeği al") : TEXT("Çekirdek mühürlü: yanına git ve labirente gir"));
+		return Line(Crew.Maze.IsSealBroken() ? TEXT("Mühür kırıldı: çekirdeği al") : Digger.GetMazeRing() < FKraterMaze::Rings ? TEXT("Çekirdek mühürlü: yanına git ve labirente gir") : *WaitsAtHeart(Digger));
 	case FKraterCoreWork::Stands:
 		if (Crew.Ring.State == FKraterMoonGateWork::Away && Digger.GetMoonGate() && Digger.GetMoonGate()->IsBlocked())
 		{
@@ -639,6 +650,13 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 		if (const AKraterDigger* Friend = Player ? Player->GetPawn<AKraterDigger>() : nullptr; Friend && Friend != &Digger && Friend->IsOnMoon() == Digger.IsOnMoon()) // depth is another thing there
 		{
 			Now.Friends.Add({ Player->GetPlayerName().Left(16), Friend->GetDepth() });
+			FVector2D Seen;
+			if (const FVector Over = Friend->GetActorLocation() + Friend->GetActorUpVector() * NameHigh; Friend->IsInMaze() == Digger.IsInMaze() && PlayerOwner->ProjectWorldLocationToScreen(Over, Seen))
+			{
+				FVector2D View;
+				GetWorld()->GetGameViewport()->GetViewportSize(View);
+				Now.Names.Add({ Now.Friends.Last().Name, FVector2f(Seen / View), float(FVector::Dist(Friend->GetActorLocation(), Digger.GetActorLocation()) / 100) });
+			}
 		}
 	}
 
@@ -695,7 +713,8 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	if (bMaze)
 	{
 		const TOptional<FKraterMazeShape::FSpot> Spot = Digger.GetMaze()->Find(Digger.GetActorLocation());
-		Next = { FString(), Crew.Maze.IsSealBroken() ? FString(TEXT("Mühür kırıldı")) : FString::Printf(TEXT("Yıldız labirenti: %d / %d kapı açık. Kalbe in"), Crew.Maze.Done, FKraterMaze::Rings) };
+		Next = { FString(), Crew.Maze.IsSealBroken() ? FString(TEXT("Mühür kırıldı")) : Digger.GetMazeRing() >= FKraterMaze::Rings ? WaitsAtHeart(Digger)
+			: FString::Printf(TEXT("%s: %d / %d kapı geçtin. Kalbe in"), Digger.GetMaze()->CountAtHeart().X > 0 ? TEXT("Arkadaşların kalpte bekliyor") : TEXT("Yıldız labirenti"), Digger.GetMazeRing(), FKraterMaze::Rings) };
 		bReady = false;
 		Now.Layer = Spot ? KraterLayerNames[EKraterLayer::Dust + Spot->Ring] : TEXT("Kalp");
 	}
@@ -716,7 +735,7 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 		}
 		if (!Digger.GetMaze()->Find(Digger.GetActorLocation()))
 		{
-			return { { TEXT("E"), TEXT("Çukura dön") } };
+			return Crew.Maze.IsSealBroken() ? TArray<FKraterKeyLine>{ { TEXT("E"), TEXT("Çukura dön") } } : TArray<FKraterKeyLine>{ { TEXT("E"), TEXT("Çukura dön") }, { None, WaitsAtHeart(Digger) } };
 		}
 		return { Digger.IsAtMazeExit() ? FKraterKeyLine{ TEXT("E"), TEXT("Çukura dön") } : FKraterKeyLine{ TEXT("X"), TEXT("Halkanın başı") }, { TEXT("Q"), TEXT("Yolu göster") } };
 	}

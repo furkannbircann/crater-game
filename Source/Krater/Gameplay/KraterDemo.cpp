@@ -2269,7 +2269,7 @@ void AKraterDemo::PlayMoonGate()
 			FKraterLoad Sold;
 			for (int32 Layer = EKraterLayer::Dust; Layer <= EKraterLayer::VoidGlass; Layer++) { Sold.Ground[Layer] = 40000; }
 			Crew.Moon.Add(Sold, Tune);
-			Crew.Maze.Done = FKraterMaze::Rings;
+			Crew.Maze.Break();
 			Crew.Core.State = FKraterCoreWork::Stands;
 			Crew.DayStart = FKraterDay::Until(22.5f, Tune) - Crew.GetServerWorldTimeSeconds();
 			const FVector Eyes = (Heart + Seat) / 2;
@@ -2452,7 +2452,7 @@ void AKraterDemo::PlayCore()
 		if (StepTime > 4)
 		{
 			Check(TEXT("E leads into the labyrinth"), Digger->IsInMaze());
-			Crew.Maze.Done = FKraterMaze::Rings;
+			Crew.Maze.Break();
 			Digger->GoToRing(FKraterMaze::Rings);
 			Next(TEXT("in"));
 		}
@@ -3190,7 +3190,7 @@ void AKraterDemo::PlayMoonDig()
 				Sold.Ground[Layer] = 24000;
 				Crew.Moon.Add(Sold, Tune);
 			}
-			Crew.Maze.Done = FKraterMaze::Rings;
+			Crew.Maze.Break();
 			Crew.Core.State = FKraterCoreWork::Stands;
 			Crew.Upgrades.Level[EKraterUpgrade::Tool] = FKraterUpgrades::Top(EKraterUpgrade::Tool, Tune);
 			Crew.Upgrades.Level[EKraterUpgrade::Tank] = FKraterUpgrades::Top(EKraterUpgrade::Tank, Tune);
@@ -3670,6 +3670,7 @@ void AKraterDemo::PlaySmallWorld()
 		LookTo(bGives ? Seat + FVector(0, 6, -6) : Seat + FVector(0, 30, 20));
 		if (Pressed < UE_ARRAY_COUNT(Shots) && Passed > Shots[Pressed].At) { ShotTime = -1; ShootAt(StepTime - 0.001f, Shots[Pressed++].Name); }
 		if (bGives && Passed > 3.6 && Passed < 6.1) { Watch(Digger->GetPawnViewLocation(), Seat + FVector(0, 6, -6), 42); }
+		if (!bGives && Passed > 0.05 && Passed < 6.1) { Watch(Seat + (Passed < 1.2 ? FVector(95, 50, 45) : FVector(-95, 60, 50)), Seat + FVector(0, 40, 22), 60); } // the giver's hand, from both sides
 		if (Passed > 6.2)
 		{
 			Check(TEXT("the small furnace burns"), Crew.Giant.GetSmallFire(Now) == 1);
@@ -5083,7 +5084,7 @@ void AKraterDemo::PlayCoreTogether()
 	const auto Check = [bHost](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s, %s: %s"), bHost ? TEXT("host") : TEXT("friend"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
 	constexpr double AllAreIn = 26; // on the crew's clock, which is the same in both
 	static constexpr const TCHAR* Names[] = { TEXT("before-the-core"), TEXT("first-ring"), TEXT("switch"), TEXT("it-opens"), TEXT("friend-takes-it"), TEXT("to-the-stand"), TEXT("small-world"), TEXT("moon-is-lit"), TEXT("friend-sells") };
-	static constexpr float Longs[] = { 7, 7, 7, 11, 5, 9, 7, 6, 8 };
+	static constexpr float Longs[] = { 7, 7, 7, 14, 5, 9, 7, 6, 8 };
 	AKraterDigger* Other = nullptr;
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Other = *It != Digger ? *It : Other; }
 	const FVector Seat = AKraterCore::GetSeat();
@@ -5143,7 +5144,6 @@ void AKraterDemo::PlayCoreTogether()
 		case 3:
 			Crew.Maze.Done = FKraterMaze::Rings;
 			Digger->GoToRing(FKraterMaze::Rings);
-			Other->GoToRing(FKraterMaze::Rings);
 			break;
 		case 5:
 			Digger->PutAt(Seat + FVector(260, 330, 0), FRotator(0, -90, 0));
@@ -5199,10 +5199,19 @@ void AKraterDemo::PlayCoreTogether()
 		ShootAt(5, TEXT("switch-after"));
 		bRight = Crew.Maze.IsFlipped(1) && Crew.Maze.Done == 1;
 		break;
-	case 3: // out, and it opens before both
-		if (StepTime > 3.4f) { LookAt(Core.GetMiddle()); }
-		Uses(bHost ? 3 : 2.6f);
-		ShootAt(9.4f, Names[Now]);
+	case 3: // the host waits at the heart for the friend. Then out, and it opens before both
+		if (StepTime < 4) { LookAt(Other->GetActorLocation()); }
+		if (StepTime > 6.4f) { LookAt(Core.GetMiddle()); }
+		ShootAt(2.6f, TEXT("waits"));
+		if (bHost && Pressed == 1 && StepTime > 3.2f)
+		{
+			Pressed = 2;
+			Check(TEXT("the seal waits for the friend"), !Crew.Maze.IsSealBroken() && Maze.CountAtHeart() == FIntPoint(1, 2));
+			Other->GoToRing(FKraterMaze::Rings);
+		}
+		ShootAt(4.6f, TEXT("breaks"));
+		Uses(bHost ? 6 : 5.6f);
+		ShootAt(12.4f, Names[Now]);
 		bRight = !Digger->IsInMaze() && !Other->IsInMaze() && Core.GetOpen() == 1;
 		break;
 	case 4:
@@ -5395,7 +5404,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 	}
 	case 13: // the core on its stand, the gate, the nests, the belts, and enough in the moles' hoppers to keep them full to the end
 	{
-		Crew->Maze.Done = FKraterMaze::Rings;
+		Crew->Maze.Break();
 		Crew->Core.State = FKraterCoreWork::Stands;
 		const FKraterPlan Plan = Site.PlaceGate(Field, Shelf(FreeDrill.GetRotated(180)), Feet, Tune);
 		AKraterGate* Gate = GetWorld()->SpawnActor<AKraterGate>();

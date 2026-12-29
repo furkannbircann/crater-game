@@ -1447,7 +1447,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		static const FVector HostAt(130, 0, -5830), FriendAt(-130, 0, -5830), Middle(0, 0, -5850);
 		ThenAllAreIn().ThenServer(TEXT("The host comes near the core"), [bBroken](FGame& Game)
 		{
-			Game.Crew().Maze.Done = bBroken ? FKraterMaze::Rings : 0;
+			if (bBroken) { Game.Crew().Maze.Break(); }
 			Game.Digger()->SetActorLocation(HostAt, false, nullptr, ETeleportType::TeleportPhysics);
 			Game.Digger()->GetController()->SetControlRotation(Toward(HostAt, Middle));
 		})
@@ -1528,11 +1528,51 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		})
 		.ThenClient(TEXT("From there too"), 0, [](FGame& Friend) { Friend.Digger()->TakeDown(); })
 		.UntilClient(TEXT("They stand at the start"), 0, [](FGame& Friend) { return FVector::Dist2D(Friend.Digger()->GetActorLocation(), StartOf(Friend)) < 30; })
-		.ThenServer(TEXT("The crew breaks the seal"), [](FGame& Game) { Game.Crew().Maze.Done = FKraterMaze::Rings; })
+		.ThenServer(TEXT("The crew breaks the seal"), [](FGame& Game) { Game.Crew().Maze.Break(); })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Maze.IsSealBroken(); })
 		.ThenClient(TEXT("The friend leaves alone"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(TEXT("They are beside the core, and it opens for them"), 0, [](FGame& Friend) { return !Friend.Digger()->IsInMaze() && CoreOf(Friend).IsInReach(Friend.Digger()->GetActorLocation()) && CoreOf(Friend).GetOpen() == 1; })
 		.ThenServer(TEXT("The host is still in, and has not seen it"), [this](FGame& Game) { ASSERT_THAT(IsTrue(Game.Digger()->IsInMaze() && !Game.Digger(false)->IsInMaze() && CoreOf(Game).GetOpen() == 0)); });
+	}
+
+	TEST_METHOD(TheSealWaitsForTheFriendAndBothComeOutUpright)
+	{
+		static const auto Heart = [](const FGame& Game, double Aside) { return FKraterMazeShape::ToWorld(FVector(Aside, 0, Game.Digger()->GetMaze()->GetShape().GetFloor(FKraterMaze::Rings) + 0.95)); };
+		static const auto IsUpright = [](const AKraterDigger& Digger) { return !Digger.IsInMaze() && Digger.GetActorUpVector().Equals(FVector::UpVector, 0.01) && Digger.GetRobot().GetUpVector().Equals(FVector::UpVector, 0.01); };
+		GoToCore(false);
+		Network.ThenServer(TEXT("The host opens every door and comes to the heart"), [](FGame& Game)
+		{
+			Game.Crew().Maze.Done = FKraterMaze::Rings;
+			Game.Digger()->Use();
+			Game.Digger()->SetActorLocation(Heart(Game, 1), false, nullptr, ETeleportType::TeleportPhysics);
+		})
+		.UntilClient(TEXT("The friend's game counts one of two"), 0, [](FGame& Friend) { return Friend.Digger()->GetMaze()->CountAtHeart() == FIntPoint(1, 2); })
+		.ThenClient(TEXT("The friend looks down at the core and goes in"), 0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsFalse(Friend.Crew().Maze.IsSealBroken()));
+			Friend.Digger()->GetController()->SetControlRotation(Friend.Digger()->GetControlRotation() + FRotator(-25, 0, 0));
+			Until = 0;
+		})
+		.UntilClient(0, [this](FGame& Friend) { return Wait(Friend, 0.5); })
+		.ThenClient(0, [this](FGame& Friend)
+		{
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetCoreInSight() != nullptr));
+			Friend.Digger()->Use();
+		})
+		.UntilServer(TEXT("They begin at the first ring"), [](FGame& Game) { return Game.Digger(false)->IsInMaze() && !Game.Digger()->GetMaze()->IsAtHeart(Game.Digger(false)->GetActorLocation()); })
+		.ThenServer(TEXT("They come to the heart"), [](FGame& Game) { Game.Digger(false)->GoToRing(FKraterMaze::Rings); })
+		.UntilClient(TEXT("Now the seal breaks"), 0, [](FGame& Friend) { return Friend.Crew().Maze.IsSealBroken(); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->IsAtMazeExit(); })
+		.ThenClient(TEXT("The friend leaves"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
+		.UntilServer(TEXT("And stands upright before the host, who sees them look down"), [](FGame& Game) { return IsUpright(*Game.Digger(false)) && Game.Digger(false)->GetControlRotation().GetNormalized().Pitch < -10; })
+		.ThenServer(TEXT("So does the host"), [](FGame& Game) { Game.Digger()->Use(); })
+		.UntilClient(0, [](FGame& Friend) { return IsUpright(*Friend.Digger(false)) && IsUpright(*Friend.Digger()); })
+		.ThenServer(TEXT("Whoever is put down looking at the ground stands upright at once, before their next move is heard"), [this](FGame& Game)
+		{
+			AKraterDigger& Other = *Game.Digger(false);
+			Other.PutAt(Other.GetActorLocation(), FRotator(-40, 90, 0));
+			ASSERT_THAT(IsTrue(IsUpright(Other)));
+		});
 	}
 
 	TEST_METHOD(TwoWantTheCoreAndItGoesFromHandToHand)

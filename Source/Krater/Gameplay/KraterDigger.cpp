@@ -16,6 +16,8 @@
 #include "KraterLaser.h"
 #include "KraterLight.h"
 #include "KraterMaze.h"
+#include "KraterArm.h"
+#include "KraterGiantHand.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
 #include "KraterVeins.h"
@@ -664,9 +666,9 @@ bool AKraterDigger::IsOnMoon() const
 
 void AKraterDigger::FaceRotation(FRotator View, float DeltaSeconds)
 {
-	if (!IsOnMoon())
+	if (!IsOnMoon()) // upright: the engine would keep the lean that a body was put down with, or has from the moon
 	{
-		Super::FaceRotation(View, DeltaSeconds);
+		SetActorRotation(FRotator(0, View.Yaw, 0));
 		return;
 	}
 	const FQuat Stand = FKraterMoonPlace::Stand(GetActorLocation());
@@ -830,12 +832,41 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	{
 		Robot->Handles[Hand] = bCarries ? AKraterCore::GetHandle(Hand) : Tool->GetHandle(Hand);
 	}
-	if (IsGiving()) // the left hand goes over the small world: its palm down, the thumb to the right
+	GiveByHand();
+}
+
+void AKraterDigger::GiveByHand()
+{
+	const bool bGives = IsGiving() && Robot->IsReady();
+	Robot->Without = bGives ? int32(EKraterBone::Hand) : INDEX_NONE; // that one is a fist, made to hold a tool
+	if (GiverHand && GiverHand->IsVisible() != bGives)
 	{
-		const FVector Ahead = FRotator(0, Sight.Yaw, 0).Vector();
-		const FTransform Over(FRotationMatrix::MakeFromXY(FVector::DownVector, Ahead ^ FVector::UpVector).ToQuat(), Core->GetSmallHand() + FVector(0, 0, 6) - Ahead * 8);
-		Robot->Handles[0].Blend(Robot->Handles[0], Over.GetRelativeTransform(Robot->Holder->GetComponentTransform()), Crew().Giant.GetGiving(Crew().GetServerWorldTimeSeconds()));
+		GiverHand->SetVisibility(bGives, true);
 	}
+	if (!bGives)
+	{
+		return;
+	}
+	if (!GiverHand)
+	{
+		GiverHand = NewObject<UKraterGiantHand>(this);
+		GiverHand->SetupAttachment(Robot);
+		GiverHand->RegisterComponent();
+	}
+	const double Now = Crew().GetServerWorldTimeSeconds();
+	const FKraterBones& Shape = Robot->GetShape();
+	const FTransform& Grip = Shape.Bone[EKraterBone::Grip], &Fist = Shape.Bone[EKraterBone::Hand];
+	const FTransform Wrist = UKraterArm::GetWrist(Core->GetSmallHand(), Robot->GetComponentTransform().TransformPosition(Shape.Bone[EKraterBone::UpperArm].GetLocation()));
+	const FQuat Turned = FRotationMatrix::MakeFromXY(Wrist.GetUnitAxis(EAxis::X), -Wrist.GetUnitAxis(EAxis::Y)).ToQuat(); // a grip has its thumb the other way
+	const FTransform Over(Turned, Wrist.GetLocation() + Turned.RotateVector(Grip.GetRotation().UnrotateVector(Grip.GetLocation() - Fist.GetLocation())));
+	Robot->Handles[0].Blend(FTransform(Robot->Handles[0]), Over.GetRelativeTransform(Robot->Holder->GetComponentTransform()), Crew().Giant.GetGiving(Now));
+	GiverHand->SetRelativeLocationAndRotation(Fist.GetLocation(), FRotationMatrix::MakeFromXY(Grip.GetUnitAxis(EAxis::X), -Grip.GetUnitAxis(EAxis::Y)).ToQuat());
+	GiverHand->SetOpen(Crew().Giant.GetGiverOpen(Now));
+}
+
+TOptional<FVector> AKraterDigger::GetGiverTips() const
+{
+	return GiverHand && GiverHand->IsVisible() ? GiverHand->GetComponentTransform().TransformPosition(UKraterGiantHand::Pinch) : TOptional<FVector>();
 }
 
 void AKraterDigger::UseHands(float DeltaSeconds)
@@ -1346,6 +1377,7 @@ void AKraterDigger::PutAt(const FVector& Place, const FRotator& Way)
 	{
 		SetActorLocation(Place, false, nullptr, ETeleportType::TeleportPhysics);
 	}
+	FaceRotation(Way, 0); // upright at once: a friend's next move, which would do it, may be long in coming
 	if (APlayerController* Player = Cast<APlayerController>(GetController()))
 	{
 		if (!Player->IsLocalController())
@@ -1423,7 +1455,7 @@ void AKraterDigger::EnterMaze()
 	}
 	LetCoreGo();
 	CameFrom = FTransform(GetControlRotation(), GetActorLocation());
-	GoToRing(Crew().Maze.Done);
+	GoToRing(FMath::Min(MazeRing, Crew().Maze.Done));
 	ClientDazzle();
 }
 

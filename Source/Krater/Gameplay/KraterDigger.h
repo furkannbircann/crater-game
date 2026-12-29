@@ -25,6 +25,7 @@ class AKraterHoist;
 class AKraterLaser;
 class AKraterMachine;
 class AKraterMaze;
+class UKraterGiantHand;
 class AKraterMoonGate;
 class AKraterMoonGround;
 class AKraterMole;
@@ -212,6 +213,9 @@ public:
 	void ClientDazzle(FLinearColor Colour = FLinearColor(0.10f, 0.75f, 0.62f));
 	/** Takes this player into the star labyrinth, from wherever they are. Only for the host's game: a player asks for it at the core. */
 	void EnterMaze();
+	/** How far this player has walked the labyrinth: the innermost ring they have been in, or as many as there are once they were at the heart. Friends open doors for them, but do not walk for them. */
+	int32 GetMazeRing() const { return MazeRing; }
+	void ReachRing(int32 Ring) { MazeRing = FMath::Max(MazeRing, Ring); }
 	/** That the core be picked up, or put on its stand or down here. */
 	UFUNCTION(Server, Reliable)
 	void ServerCore(bool bTake);
@@ -315,6 +319,8 @@ public:
 	bool HasReadTheEnd() const;
 	/** Whether their hand is over the small world now, with the crystal or on its way back. */
 	bool IsGiving() const;
+	/** Between the finger tips of a friend who holds it over the small world, in the world. */
+	TOptional<FVector> GetGiverTips() const;
 	/** Whether the moon's heart can be lit from here. */
 	bool IsAtMoonHeart() const;
 	const AKraterMoonGate* GetMoonGate() const { return MoonGate; }
@@ -447,6 +453,8 @@ private:
 	void ServerSetLamp(bool bOn);
 	/** What only the player's own game does: the keys, the screens and the machine in hand. */
 	void UseHands(float DeltaSeconds);
+	/** A friend's robot holds the crystal over the small world, in a hand with fingers that open. */
+	void GiveByHand();
 	/** Dresses the robot, and moves the lamp, the tool and the sounds from the player's eyes to it. */
 	void Embody();
 	/** Fills the bag out of a machine. */
@@ -510,6 +518,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterMaze> Maze;
 	UPROPERTY(Transient)
+	TObjectPtr<UKraterGiantHand> GiverHand;
+	UPROPERTY(Transient)
 	TObjectPtr<AKraterCore> Core;
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterMoonGate> MoonGate;
@@ -538,6 +548,8 @@ private:
 	FKraterFuel Fuel;
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBattery Battery;
+	UPROPERTY(SaveGame, Replicated)
+	int32 MazeRing = 0;
 	/** A bit for each EKraterStation that is plugged in. */
 	UPROPERTY(Replicated)
 	uint8 Filling = 0;

@@ -33,6 +33,8 @@ public:
 	TOptional<FKraterMazeShape::FSpot> Find(const FVector& World) const { return Shape->Find(FKraterMazeShape::FromWorld(World)); }
 	/** Whether somebody at this place in the world stands under the heart. */
 	bool IsAtHeart(const FVector& World) const { return Shape->IsAtHeart(FKraterMazeShape::FromWorld(World)); }
+	/** How many of the players have been at the heart, and how many there are. The seal waits for all of them. */
+	FIntPoint CountAtHeart() const;
 	/** Where somebody stands who comes to the start of a ring, in the world, and the way they look. One more than the last ring is under the heart. */
 	FTransform GetStart(int32 Ring) const;
 	/** Where the switch of a cell is pressed, in the world. */
@@ -74,6 +76,7 @@ private:
 	float WayTime = 0, Wait = 0;
 	/** What this game showed a moment ago. */
 	int32 Done = 0;
+	bool bBroken = false;
 	uint8 Flipped = 0;
 	bool bKnown = false;
 	/** How far the heart has come down, from 0 to 1. */

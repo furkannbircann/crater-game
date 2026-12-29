@@ -211,9 +211,10 @@ bool FKraterMazeProgressTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("no such cell, no such ring"), Work.Press(Maze, 1, 999) || Work.Press(Maze, 9, 0) || Work.Walk(Maze, 0, -1) || Work.Walk(Maze, -1, 0) || Work.Walk(Maze, 0, 64));
 	for (int32 N = 1; N < FKraterMaze::Rings; N++)
 	{
-		TestFalse(TEXT("sealed until the last"), Work.IsSealBroken());
 		TestTrue(TEXT("the next door"), Work.Walk(Maze, N, Maze.Ring[N].Door));
 	}
+	TestFalse(TEXT("the seal waits until they are at the heart"), Work.IsSealBroken());
+	Work.Break();
 	TestTrue(TEXT("the seal is broken"), Work.IsSealBroken());
 	return true;
 }
@@ -325,6 +326,7 @@ bool FKraterMazeVisitTest::RunTest(const FString& Parameters)
 
 	const FVector Pithole(300, 200, -400);
 	Digger.SetActorLocation(Pithole);
+	Digger.GetController()->SetControlRotation(FRotator(-50, 30, 0)); // down at the core
 	Digger.ServerMaze(EKraterMazeWish::Leave);
 	TestTrue(TEXT("who is not in cannot leave"), Digger.GetActorLocation().Equals(Pithole, 1) && !Digger.IsInMaze());
 	Digger.ServerMaze(EKraterMazeWish::Enter);
@@ -371,15 +373,82 @@ bool FKraterMazeVisitTest::RunTest(const FString& Parameters)
 		Pit.Run(0.2);
 		TestEqual(TEXT("the door opens"), Work.Done, Ring + 1);
 	}
-	TestTrue(TEXT("the seal is broken"), Work.IsSealBroken());
+	TestFalse(TEXT("the last door alone does not break the seal"), Work.IsSealBroken());
 	Digger.SetActorLocation(FKraterMazeShape::ToWorld(FVector(1, 0, Shape.GetFloor(FKraterMaze::Rings) + 0.9)));
 	Pit.Run(0.2);
 	TestTrue(TEXT("under the heart"), Built.IsAtHeart(Digger.GetActorLocation()) && Digger.IsAtMazeExit());
+	TestTrue(TEXT("which breaks it"), Work.IsSealBroken());
 	Digger.Use();
 	TestTrue(TEXT("out, to where one came from"), Digger.GetActorLocation().Equals(Pithole, 60) && !Digger.IsInMaze());
+	Digger.FaceRotation(Digger.GetControlRotation(), 0.01f);
+	TestTrue(TEXT("who went in looking down stands upright"), Digger.GetControlRotation().Pitch != 0 && Digger.GetActorUpVector().Equals(FVector::UpVector, 0.001));
 	Digger.EnterMaze();
 	TestTrue(TEXT("and in again under the heart"), Built.IsAtHeart(Digger.GetActorLocation()));
 	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMazeAllTest, "Krater.Maze.TheSealWaitsForEverybody", KraterTest::Kind)
+bool FKraterMazeAllTest::RunTest(const FString& Parameters)
+{
+	KraterTest::FPit Pit;
+	AKraterDigger& One = Pit.Join();
+	AKraterDigger& Two = Pit.Join();
+	AKraterDigger& Three = Pit.Join();
+	const AKraterMaze& Built = *One.GetMaze();
+	const FKraterMazeShape& Shape = Built.GetShape();
+	FKraterMazeWork& Work = Pit.Crew().Maze;
+	const auto GoToHeart = [&](AKraterDigger& Who, double Aside)
+	{
+		Who.SetActorLocation(FKraterMazeShape::ToWorld(FVector(Aside, 0, Shape.GetFloor(FKraterMaze::Rings) + 0.9)));
+		Pit.Run(0.2);
+	};
+	Work.Done = FKraterMaze::Rings; // the first one opens every door
+	One.EnterMaze();
+	GoToHeart(One, 1);
+	TestTrue(TEXT("one of three is there"), !Work.IsSealBroken() && Built.CountAtHeart() == FIntPoint(1, 3));
+	One.Use();
+	Pit.Run(0.2);
+	TestTrue(TEXT("who has been there may leave"), !One.IsInMaze() && Built.CountAtHeart() == FIntPoint(1, 3));
+
+	Two.EnterMaze();
+	TestTrue(TEXT("a friend begins at the first ring, whatever doors are open"), Built.Find(Two.GetActorLocation()) == FKraterMazeShape::FSpot{ 0, Built.GetMaze().Ring[0].Start });
+	Two.SetActorLocation(FKraterMazeShape::ToWorld(Shape.GetCell({ 3, Built.GetMaze().Ring[3].Start }) + FVector(0, 0, 0.9)));
+	Pit.Run(0.2);
+	Two.ServerMaze(EKraterMazeWish::Leave);
+	Two.EnterMaze();
+	TestTrue(TEXT("and goes on where they were"), Built.Find(Two.GetActorLocation()) == FKraterMazeShape::FSpot{ 3, Built.GetMaze().Ring[3].Start });
+	GoToHeart(Two, -1);
+	TestTrue(TEXT("two of three"), !Work.IsSealBroken() && Built.CountAtHeart() == FIntPoint(2, 3));
+	Three.GetController()->Destroy();
+	Pit.Run(0.2);
+	TestTrue(TEXT("nobody waits for who has left the game"), Work.IsSealBroken());
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMazeOldTest, "Krater.Maze.AnOldDigKeepsWhatOneWalkedForAll", KraterTest::Kind)
+bool FKraterMazeOldTest::RunTest(const FString& Parameters)
+{
+	const KraterTest::FTrial Trial;
+	for (const bool bOld : { false, true })
+	{
+		{
+			KraterTest::FPit Pit;
+			Pit.Join();
+			Pit.Crew().Maze.Done = FKraterMaze::Rings;
+			Pit.Crew().Maze.bForAll = !bOld;
+			Pit.EndPlayInTestWorld();
+			Pit.ForwardErrorMessages(this);
+		}
+		AddExpectedMessagePlain(TEXT("Nobody takes what was kept of /Script/Krater.KraterDigger"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 0); // the host joins later here
+		KraterTest::FPit Pit;
+		TestEqual(bOld ? TEXT("the last door broke the seal then") : TEXT("now it waits for the heart"), Pit.Crew().Maze.IsSealBroken(), bOld);
+		TestTrue(TEXT("and from now on it is as it is now"), Pit.Crew().Maze.bForAll);
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+		Trial.Forget();
+	}
 	return true;
 }
 
