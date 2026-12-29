@@ -32,9 +32,9 @@ namespace
 	constexpr int32 LetterCount = 6;
 	/** Where the last bit of each letter is, as a share of all of them. */
 	constexpr float LetterEnds[LetterCount] = { 0.23f, 0.38f, 0.56f, 0.70f, 0.87f, 1 };
-	// The foundry's picture: how wide it is on that view, how much of its left side a usual screen leaves out, and from where to where, counted from the right, its two sides melt together there
-	constexpr float BackWide = 2515.2f, LeftOut = 165, MeltFrom = 1120, MeltTo = 800;
-	const FVector2f Fire(470, 830);
+	/** How wide the picture of the camp is on that view. It is one that the game took of itself. */
+	constexpr float BackWide = 2515.2f;
+	const FVector2f Fire(537, 715);
 
 	std::atomic<float> Goal = 0;
 	std::atomic<double> Left = 0;
@@ -97,31 +97,22 @@ namespace
 				Own = FVector2f(Dice.FRandRange(-1.f, 1.f), Dice.FRandRange(-1.f, 1.f));
 			};
 
-			// The foundry fills any screen. On one that is less wide its left and its right side move together, and only the dark wall between them is lost
+			// The camp fills any screen, with its middle in the middle
 			const float RoomScale = FMath::Max(Size.Y / High, Size.X / BackWide), View = Size.X / RoomScale;
 			const FGeometry Room = Geometry.MakeChild(FVector2f(View, High), FSlateLayoutTransform(RoomScale));
-			const float Lost = BackWide - View, Skipped = FMath::Clamp(Lost / (BackWide - Wide), 0.f, 1.f) * LeftOut;
+			const float Skipped = (BackWide - View) / 2;
 			FSlateDrawElement::MakeBox(Out, Layer++, Geometry.ToPaintGeometry(), Look->GetBrush(TEXT("White")), ESlateDrawEffect::None, Ink(TEXT("120906"), Cover));
 			Part(Room, TEXT("Back"), FBox2f({ 0, 0 }, { View, High }), FBox2f({ Skipped / BackWide, 0 }, { (Skipped + View) / BackWide, 1 }), FLinearColor(1, 1, 1, Cover));
-			if (Lost - Skipped > 1)
-			{
-				constexpr int32 Steps = 40;
-				for (int32 N = 0; N <= Steps; N++)
-				{
-					const float From = View - FMath::Lerp(MeltFrom, MeltTo, float(N) / Steps), Until = N < Steps ? From + (MeltFrom - MeltTo) / Steps : View;
-					Part(Room, TEXT("Back"), FBox2f({ From, 0 }, { Until, High }), FBox2f({ (Lost + From) / BackWide, 0 }, { (Lost + Until) / BackWide, 1 }), FLinearColor(1, 1, 1, Cover * FMath::SmoothStep(0.f, 1.f, (N + 0.5f) / Steps)));
-				}
-			}
 			const FVector2f Hearth = Fire - FVector2f(Skipped, 0);
 			const float Flicker = 0.5f + 0.28f * FMath::Sin(Time * 6.1) + 0.22f * FMath::Sin(Time * 14.7 + 1.3);
-			Shine(Room, Hearth, { 330, 300 }, TEXT("ff7a1e"), See * (0.08f + 0.17f * Flicker));
-			Shine(Room, Hearth + FVector2f(190, 160), { 520, 70 }, TEXT("ff6a14"), See * (0.05f + 0.13f * Flicker));
+			Shine(Room, Hearth, { 260, 230 }, TEXT("ff7a1e"), See * (0.08f + 0.17f * Flicker));
+			Shine(Room, Hearth + FVector2f(-160, 215), { 480, 75 }, TEXT("ff6a14"), See * (0.05f + 0.13f * Flicker));
 			for (int32 N = 0; N < 9; N++)
 			{
 				float Age;
 				FVector2f Own;
 				Spark(N, 2.3f, Age, Own);
-				const FVector2f At = Hearth + FVector2f(Own.X * 70 + 26 * FMath::Sin(Age * 7 + Own.Y * 3), 10 - Age * (190 + 70 * Own.Y));
+				const FVector2f At = Hearth + FVector2f(Own.X * 60 + 20 * FMath::Sin(Age * 7 + Own.Y * 3), 10 - Age * (130 + 50 * Own.Y));
 				Shine(Room, At, FVector2f(5, 5), TEXT("ffb040"), See * FMath::Min(1.f, (1 - Age) * 1.6f) * FMath::Min(1.f, Age * 6));
 			}
 

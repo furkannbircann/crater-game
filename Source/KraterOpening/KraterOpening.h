@@ -5,7 +5,7 @@
 class SWidget;
 
 /**
- * The loading screen: in the crew's foundry a pot pours molten metal into a mould, and the letters of the game's name fill as the loading goes on. The engine shows it while it starts, long before the game's own module is there,
+ * The loading screen: in the crew's camp at night a pot pours molten metal into a mould, and the letters of the game's name fill as the loading goes on. The engine shows it while it starts, long before the game's own module is there,
  * and then it lies over the game until everything has been drawn once (see AKraterWarmUp).
  */
 struct KRATEROPENING_API FKraterOpening
