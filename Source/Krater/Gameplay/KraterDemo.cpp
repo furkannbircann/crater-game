@@ -4493,8 +4493,8 @@ namespace
 	/** The first shaker and the first laser among the parts of the crowd, and how many parts there are. */
 	constexpr int32 CrowdShakers = 14, CrowdLasers = CrowdShakers + 4, CrowdParts = CrowdLasers + 2;
 	/** In the pit, in metres: a drill with a shaker on it, another shaker, and between them the place to dig from. The same is there a quarter of the way round. */
-	/** Half of the crowd's belts are left out, so that its drones have to fly. */
-	const bool bDrones = FParse::Param(FCommandLine::Get(), TEXT("KraterDrones"));
+	/** Half of the crowd's belts are left out, so that its drones have to fly. Not a constant: a packaged game would ask for its command line before there is one, and stop. */
+	bool HasDrones() { return FParse::Param(FCommandLine::Get(), TEXT("KraterDrones")); }
 	const FVector2D FreeDrill(-2, 15), NearDig(-12.3, 8.6), DigFrom(-9.2, 11.8);
 }
 
@@ -4594,7 +4594,7 @@ void AKraterDemo::PlayCrowd()
 		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %d hoists, %d of %d drills cut and are down at%s, %d of %d shakers have struck, %d of %d moles dig, %d piles on the belts, %d hoppers without one, %d drones away, %d drills for them, %d bites by the player"),
 			Crew->Hoists.Num(), Cut, Crew->Bores.Num(), *Feet, Struck, Crew->Shakers.Num(), Dig, Crew->Moles.Num(), Crew->Belt.Lines[0].Piles.Num() + Crew->Belt.Lines[1].Piles.Num(), Crew->GetHoppersWithoutBelt(), Away, Alone, Pressed);
 		const auto IsAll = [&Tune](int32 Machine, int32 Count) { return Count == Tune.MachinePrice[Machine].Top; };
-		const bool bCarried = bDrones ? Away >= 6 : IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0;
+		const bool bCarried = HasDrones() ? Away >= 6 : IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0;
 		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && bCarried
 			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && IsAll(EKraterMachine::Nest, Crew->Nests.Num()) && IsAll(EKraterMachine::Catcher, Crew->Catchers.Num()) && IsAll(EKraterMachine::Laser, Burn) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
 		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
@@ -5376,7 +5376,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		}
 		for (const double Along : { 47, 88, 130, 209, 184, 155 })
 		{
-			if (bDrones && FKraterBelts::SideOf(Along) == 1) { continue; }
+			if (HasDrones() && FKraterBelts::SideOf(Along) == 1) { continue; }
 			Crew->Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along));
 		}
 		for (AKraterMole* Mole : Crew->Moles)
