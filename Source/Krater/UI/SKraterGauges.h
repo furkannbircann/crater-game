@@ -21,6 +21,9 @@ struct FKraterGauges
 	/** What to do next, and whether that can be done now, or asks for it. */
 	TArray<FKraterKeyLine> Goal;
 	bool bGoalCalls = false;
+	/** The card that helps a new crew: which of so many steps it is, what to do, and how. It is there while Step is over 0; one more than Steps says that all are done. Fresh goes from 1 to 0 after a new step has come. */
+	struct FGuide { int32 Step = 0, Steps = 0; FString Title, Line; float Fresh = 0; };
+	FGuide Guide;
 	/** The key of the friends' screen, or nothing. */
 	TArray<FKraterKeyLine> Crew;
 
@@ -87,6 +90,7 @@ private:
 	void PaintPack(FKraterPen& Pen, float Tall) const;
 	void PaintBelt(FKraterPen& Pen, const FVector2f& Size) const;
 	void PaintRight(FKraterPen& Pen, float Wide) const;
+	void PaintGuide(FKraterPen& Pen, float Wide) const;
 
 	FSlateBrush Core, Grain;
 };

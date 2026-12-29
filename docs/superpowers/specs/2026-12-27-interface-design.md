@@ -50,6 +50,15 @@ Her değişiklik anında uygulanır ve saklanır.
 - **Tuşlar** çizilmiş kapaklardır. Uyarılar nişangâhın üstünde, kutusuz.
 - En derin yer (`AKraterGameState::Deepest`) kayda girer ve arkadaşlara gider. Bu değer olmayan eski kayıtta zeminden okunur.
 
+## Adım rehberi
+
+Yeni kazıda ekranın üst ortasındaki kart ne yapılacağını söyler: numara, başlık, tuş ve yön, altında adım noktaları. Sekiz adım: kaz, sat, vinç için biriktir, vinç al, vinci kur, bant için biriktir, bant al, bandı kur. Bant kurulunca 7 saniye kapanış kartı durur, sonra bir daha gelmez.
+
+- Adım kayıtta tutulmaz, ekibin o anki durumundan çıkar (`FKraterGuide`). Erken yapılan adım atlanır.
+- Başka bir makinenin kilidi açılmışsa, ayda ve labirentte görünmez.
+- Kart varken sağ üstteki hedef yazısı susar. Yakıt ve pil uyarısı kalır.
+- Dükkânların tabelası olmadığı için kart fırının ve makine satıcısının yönünü, uzaklığını yazar.
+
 ## Yazı tipi
 [Geologica](https://fontsource.org/fonts/geologica/about), OFL 1.1: `Content/Krater/Interface` içinde üç kalınlık ve lisansı. `tools/asset-pipeline/make_letters.py` değişken dosyadan keser. Dükkân ekranlarının da yazı tipi değişir, düzenleri değişmez. Harfler daha geniş olduğu için orada biraz küçültüldü.
 

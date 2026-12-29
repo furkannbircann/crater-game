@@ -11,6 +11,7 @@
 #include "KraterGate.h"
 #include "KraterMirrors.h"
 #include "KraterGround.h"
+#include "KraterGuide.h"
 #include "KraterCore.h"
 #include "KraterMoonGate.h"
 #include "KraterMoonGround.h"
@@ -40,6 +41,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
+#include "EngineUtils.h"
 #include "Widgets/SViewport.h"
 #include "GameFramework/PlayerController.h"
 #include "DynamicRHI.h"
@@ -379,6 +381,104 @@ FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) c
 	return { FString(), !Price ? FString() : bOutReady ? FString::Printf(TEXT("Tezgâhtan %s al"), KraterToolNames[Tool]) : FString::Printf(TEXT("Sonraki alet: %s, %s para"), KraterToolNames[Tool], *KraterText::Amount(*Price)) };
 }
 
+/** Whether the player holds one of the two machines that the guide leads to. */
+static bool IsHeldByGuide(const AKraterDigger& Digger)
+{
+	const int32 Held = Digger.GetBuilder().GetInHand();
+	return Held == EKraterMachine::Hoist || Held == EKraterMachine::Belt;
+}
+
+void AKraterHUD::Guide(FKraterGauges& Now, const AKraterDigger& Digger, const AKraterGameState& Crew)
+{
+	constexpr int32 Hoist = EKraterMachine::Hoist, Belt = EKraterMachine::Belt;
+	constexpr double Stays = 7, Fresh = 0.45; // seconds that the last card is there, and that a new one takes to come
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const auto Cost = [&](int32 Machine) { return FKraterStock::BuildPrice(Machine, Crew.Stock.Owned[Machine], Tune).Get(0) + (Crew.Stock.bOpen[Machine] ? 0 : Tune.MachinePrice[Machine].Open); };
+	FKraterGuide Has;
+	Has.bHoist = !Crew.Hoists.IsEmpty();
+	Has.bBelt = !Crew.Belt.Lines[0].Ends.IsEmpty() || !Crew.Belt.Lines[1].Ends.IsEmpty();
+	Has.bHoistWaits = Crew.Stock.Held[Hoist] > 0;
+	Has.bBeltWaits = Crew.Stock.Held[Belt] > 0;
+	for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++)
+	{
+		Has.bFurther |= Machine != Hoist && Machine != Belt && Crew.Stock.bOpen[Machine];
+	}
+	Has.bSold = !Crew.Moon.Bands.IsEmpty(); // every load that is sold goes up there
+	Has.bFull = Digger.GetBag().Kg > Digger.GetBagCap() * (Now.Depth < 0.5f ? 0.5 : 0.95); // who has come up with half a bag wants to sell it
+	Has.Money = Crew.Purse();
+	Has.HoistCost = Cost(Hoist);
+	Has.BeltCost = Cost(Belt);
+
+	const double Time = GetWorld()->GetRealTimeSeconds();
+	int32 Step = Has.GetStep();
+	if (Step == FKraterGuide::None && Has.bBelt && (Guided == FKraterGuide::BuildBelt || (Guided > FKraterGuide::Last && Time - GuidedAt < Stays)))
+	{
+		Step = FKraterGuide::Last + 1;
+	}
+	if (Step != Guided)
+	{
+		Guided = Step;
+		GuidedAt = Time;
+	}
+	if (Step == FKraterGuide::None)
+	{
+		return;
+	}
+	const auto Way = [&Digger](const AActor* Place) // nothing over a shop says what it is, so a new player is told where to look
+	{
+		const FVector To = Place ? Place->GetActorLocation() - Digger.GetActorLocation() : FVector::ZeroVector;
+		const double Turn = FRotator::NormalizeAxis(To.Rotation().Yaw - Digger.GetControlRotation().Yaw);
+		return FString::Printf(TEXT("%.0f m %s"), To.Size2D() / 100, FMath::Abs(Turn) < 30 ? TEXT("İLERİDE") : FMath::Abs(Turn) > 150 ? TEXT("ARKANDA") : Turn > 0 ? TEXT("SAĞINDA") : TEXT("SOLUNDA"));
+	};
+	const auto ToFurnace = [&] { return FString::Printf(TEXT("FIRIN %s  ·  E TUŞUNA BAS"), *Way(*TActorIterator<AKraterFurnace>(GetWorld()))); };
+	const auto ToVendor = [&](int32 Machine) { return Crew.Stock.bOpen[Machine] && Digger.GetVendorInReach() ? FString(TEXT("KİLİT AÇILDI  ·  ŞİMDİ BİR TANE SATIN AL")) : FString::Printf(TEXT("MAKİNE SATICISI %s  ·  E TUŞUNA BAS"), *Way(*TActorIterator<AKraterVendor>(GetWorld()))); };
+	const auto Saved = [&](double Needed) { return FString::Printf(TEXT("%s / %s PARA"), *KraterText::Amount(Has.Money), *KraterText::Amount(Needed)); };
+	const bool bInHand = IsHeldByGuide(Digger);
+	FString Title, Line;
+	switch (Step)
+	{
+	case FKraterGuide::Dig:
+		Title = TEXT("TOPRAĞI KAZ");
+		Line = TEXT("SOL TIKA BASILI TUT  ·  ÇANTANI DOLDUR");
+		break;
+	case FKraterGuide::Sell:
+		Title = TEXT("ÇANTANI SAT");
+		Line = ToFurnace();
+		break;
+	case FKraterGuide::SaveForHoist:
+		Title = TEXT("VİNÇ İÇİN PARA BİRİKTİR");
+		Line = Saved(Has.HoistCost) + TEXT("  ·  ") + (Has.bFull ? TEXT("FIRIN ") + Way(*TActorIterator<AKraterFurnace>(GetWorld())) : FString(TEXT("KAZ VE FIRINA SAT")));
+		break;
+	case FKraterGuide::BuyHoist:
+		Title = TEXT("KOVALI VİNÇ AL");
+		Line = ToVendor(Hoist);
+		break;
+	case FKraterGuide::BuildHoist:
+		Title = TEXT("VİNCİ KUR");
+		Line = bInHand ? TEXT("ÇUKURUN KENARINA BAK  ·  SOL TIKLA KUR") : TEXT("4 TUŞUYLA ELİNE AL  ·  ÇUKURUN KENARINA GİT");
+		break;
+	case FKraterGuide::SaveForBelt:
+	{
+		const TObjectPtr<AKraterHoist>* Loaded = Crew.Hoists.FindByPredicate([](AKraterHoist* Each) { return Each->GetHopper().Kg > 50; });
+		Title = TEXT("BANT İÇİN PARA BİRİKTİR");
+		Line = Saved(Has.BeltCost) + TEXT("  ·  ") + (Loaded ? TEXT("HAZNEYİ E İLE BOŞALT, FIRINA SAT") : TEXT("KOVANIN YANINDA KAZ, VİNÇ ÇIKARSIN"));
+		break;
+	}
+	case FKraterGuide::BuyBelt:
+		Title = TEXT("BANT AL");
+		Line = ToVendor(Belt);
+		break;
+	case FKraterGuide::BuildBelt:
+		Title = TEXT("BANDI KUR");
+		Line = bInHand ? TEXT("VİNCİN HAZNESİNE BAK  ·  SOL TIKLA BAĞLA") : TEXT("4 TUŞUYLA ELİNE AL  ·  VİNCİN HAZNESİNE GİT");
+		break;
+	default:
+		Title = TEXT("ARTIK SENİN İÇİN ÇALIŞIYORLAR");
+		Line = TEXT("VİNÇ ÇIKARIR, BANT FIRINA TAŞIR  ·  SEN KAZ");
+	}
+	Now.Guide = { Step, FKraterGuide::Last, MoveTemp(Title), MoveTemp(Line), float(FMath::Clamp(1 - (Time - GuidedAt) / Fresh, 0.0, 1.0)) };
+}
+
 void AKraterHUD::FillBelt(FKraterGauges& Now, const AKraterDigger& Digger, const AKraterGameState& Crew)
 {
 	constexpr int32 MachineFigures[EKraterMachine::Count] = { EKraterFigure::Hoist, EKraterFigure::Belt, EKraterFigure::Shaker, EKraterFigure::Bore, EKraterFigure::Mole, EKraterFigure::Gate, EKraterFigure::Nest, EKraterFigure::Catcher, EKraterFigure::Laser, EKraterFigure::Bridge };
@@ -566,13 +666,21 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	bool bReady = false;
 	FKraterKeyLine Next;
 	const TOptional<FKraterKeyLine> OfCore = GoalOfCore(Digger, Crew);
+	if (!bMaze && !Moon && !OfCore)
+	{
+		Guide(Now, Digger, Crew);
+	}
 	if (!Builder.IsBuilding())
 	{
-		Next = bAsksFuel ? FKraterKeyLine{ FString(), TEXT("Yakıtın az: fırının solundaki pompadan doldur") } : bAsksCharge ? FKraterKeyLine{ FString(), TEXT("Kafa fenerinin pili az: fırının sağındaki istasyonda şarj et") } : OfCore ? *OfCore : Goal(Crew, bReady);
+		Next = bAsksFuel ? FKraterKeyLine{ FString(), TEXT("Yakıtın az: fırının solundaki pompadan doldur") } : bAsksCharge ? FKraterKeyLine{ FString(), TEXT("Kafa fenerinin pili az: fırının sağındaki istasyonda şarj et") } : OfCore ? *OfCore : Now.Guide.Step > 0 ? FKraterKeyLine() : Goal(Crew, bReady); // the card says it already
 	}
 	else
 	{
 		Next.Line = !Builder.GetNote().IsEmpty() ? *Builder.GetNote() : Builder.GetGuided() ? TEXT("Köstebeğe yol gösteriyorsun") : Builder.GetGear() == EKraterGear::Mirror ? TEXT("Ayna için duvara ya da zemine bak") : Builder.GetGear() != INDEX_NONE ? TEXT("Fener için duvara, zemine ya da tavana bak") : Places[Builder.GetInHand()];
+	}
+	if (Now.Guide.Step > 0 && IsHeldByGuide(Digger) && Builder.GetNote().IsEmpty())
+	{
+		Next = {}; // the card says where to look
 	}
 	if (bMaze)
 	{

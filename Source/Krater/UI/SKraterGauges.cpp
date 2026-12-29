@@ -482,6 +482,46 @@ void SKraterGauges::PaintRight(FKraterPen& Pen, float Wide) const
 	Pen.Keys(Now.Crew, Right, 130, 21, EKraterLetters::Regular, 1);
 }
 
+void SKraterGauges::PaintGuide(FKraterPen& Pen, float Wide) const
+{
+	const FKraterGauges::FGuide& Guide = Now.Guide;
+	if (Guide.Step <= 0)
+	{
+		return;
+	}
+	constexpr float Tall = 104, Tile = 72, Pad = 16, Edge = 5, Dot = 14, Gap = 26;
+	const FLinearColor Cream = Ink(FKraterLook::Cream), Orange = Ink(FKraterLook::Orange), Dark = Ink(FKraterLook::Dark);
+	const FSlateFontInfo Big = FKraterLook::Letters(EKraterLetters::Heavy, 40), Small = FKraterLook::Letters(EKraterLetters::Bold, 26);
+	const float Words = FMath::Max(FKraterPen::Measure(Guide.Title, Big), FKraterPen::Measure(Guide.Line, Small));
+	const float Long = Pad + Tile + 20 + Words + 30, Left = (Wide - Long) / 2;
+	const bool bBeside = Now.Goal.ContainsByPredicate([](const FKraterKeyLine& Each) { return !Each.Line.IsEmpty(); });
+	const float Top = (Wide < 1700 || bBeside ? 150 : Margin) - 26 * FMath::Square(Guide.Fresh); // under what else is told up there, and on a narrow view under the money. A new step drops into its place
+	const auto Round = [](float Size) { return FVector4(Size, Size, Size, Size); };
+	Pen.Box(Left - Edge, Top - Edge, Long + 2 * Edge, Tall + 2 * Edge + 6, Dark, Round(20));
+	Pen.Box(Left, Top, Long, Tall, Cream, Round(15));
+	const float TileTop = Top + (Tall - Tile) / 2 - 2;
+	Pen.Box(Left + Pad, TileTop, Tile, Tile + 5, Dark, Round(14));
+	Pen.Box(Left + Pad + 4, TileTop + 4, Tile - 8, Tile - 8, FMath::Lerp(Orange, FLinearColor::White, Guide.Fresh), Round(10));
+	const float Middle = Left + Pad + Tile / 2;
+	if (Guide.Step > Guide.Steps)
+	{
+		Pen.Line({ { Middle - 16, TileTop + 37 }, { Middle - 4, TileTop + 49 }, { Middle + 17, TileTop + 23 } }, Dark, 8);
+	}
+	else
+	{
+		Pen.Write(FString::FromInt(Guide.Step), Middle, TileTop + 9, FKraterLook::Letters(EKraterLetters::Heavy, 44), Dark, 0.5f);
+	}
+	const float Text = Left + Pad + Tile + 20;
+	Pen.Write(Guide.Title, Text, Top + 12, Big, Dark);
+	Pen.Write(Guide.Line, Text, Top + 60, Small, Ink(TEXT("7a4a2a")));
+	for (int32 N = 1; N <= Guide.Steps; N++)
+	{
+		const float Size = N == Guide.Step ? Dot + 6 : Dot, X = Wide / 2 + (N - (Guide.Steps + 1) / 2.f) * Gap - Size / 2, Y = Top + Tall + 30 - Size / 2;
+		Pen.Box(X - 3, Y - 3, Size + 6, Size + 6, Dark, Round(Size / 2 + 3));
+		Pen.Box(X, Y, Size, Size, N == Guide.Step ? Cream : N < Guide.Step ? Orange : Ink(TEXT("6b4a35")), Round(Size / 2));
+	}
+}
+
 int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
 {
 	const FVector2f Size(Geometry.GetLocalSize());
@@ -503,6 +543,7 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 		Pen.Box(Middle.X - 3, Middle.Y - 3, 6, 6, FLinearColor::White, FVector4(3, 3, 3, 3));
 		PaintDepth(Pen);
 		PaintRight(Pen, Size.X);
+		PaintGuide(Pen, Size.X);
 		PaintPack(Pen, Size.Y);
 		PaintBelt(Pen, Size);
 		Pen.Keys(Now.Prompt, Middle.X, Size.Y * 0.765f, 28, EKraterLetters::Bold, 0.5f);

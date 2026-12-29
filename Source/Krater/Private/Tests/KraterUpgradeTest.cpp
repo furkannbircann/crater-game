@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterTestGround.h"
+#include "KraterGuide.h"
 #include "KraterText.h"
 #include "KraterUpgrades.h"
 
@@ -84,6 +85,40 @@ bool FKraterUpgradeToolsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("the named tool does"), Field.Dig({ Place, Radius, FKraterUpgrades::Breaks(Tool, Tune) }).Volume > 0.03);
 	}
 	TestEqual(TEXT("bedrock holds against all"), FKraterUpgrades::ToolFor(EKraterLayer::Bedrock, Tune), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGuideTest, "Krater.Text.TheGuideLeadsFromTheFirstBiteToTheBelt", KraterTest::Kind)
+bool FKraterGuideTest::RunTest(const FString& Parameters)
+{
+	FKraterGuide Has;
+	Has.HoistCost = 300;
+	Has.BeltCost = 900;
+	const auto Is = [&](const TCHAR* What, FKraterGuide::EStep Step) { TestEqual(What, int32(Has.GetStep()), int32(Step)); };
+	Is(TEXT("a new dig"), FKraterGuide::Dig);
+	Has.bFull = true;
+	Is(TEXT("the bag is full"), FKraterGuide::Sell);
+	Has.bFull = false;
+	Has.bSold = true;
+	Has.Money = 299;
+	Is(TEXT("the first load is sold"), FKraterGuide::SaveForHoist);
+	Has.Money = 300;
+	Is(TEXT("there is enough"), FKraterGuide::BuyHoist);
+	Has.Money = 0;
+	Has.bHoistWaits = true;
+	Is(TEXT("it is bought"), FKraterGuide::BuildHoist);
+	Has.bHoistWaits = false;
+	Has.bHoist = true;
+	Is(TEXT("it stands"), FKraterGuide::SaveForBelt);
+	Has.Money = 900;
+	Is(TEXT("there is enough for the belt"), FKraterGuide::BuyBelt);
+	Has.bBeltWaits = true;
+	Is(TEXT("that is bought"), FKraterGuide::BuildBelt);
+	Has.bBelt = true;
+	Is(TEXT("it runs"), FKraterGuide::None);
+	Has = FKraterGuide();
+	Has.bFurther = true;
+	Is(TEXT("a crew with other machines is left alone"), FKraterGuide::None);
 	return true;
 }
 

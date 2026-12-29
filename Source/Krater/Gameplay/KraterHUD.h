@@ -44,6 +44,12 @@ private:
 	double LongestAt = 0;
 	void FillPace(FKraterGauges& Now);
 
+	/** The step of the first ones that the card shows, and when that came. */
+	int32 Guided = 0;
+	double GuidedAt = 0;
+	/** Fills in the card with the next of the first steps. Not when the crew knows its way. */
+	void Guide(FKraterGauges& Now, const AKraterDigger& Digger, const AKraterGameState& Crew);
+
 	/** Counts up to the crew's money, so a sale can be watched. */
 	double ShownMoney = 0;
 
