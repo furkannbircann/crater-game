@@ -193,7 +193,7 @@ public:
 
 	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, of the fuel tank, of the ore scanner, of the fuel pump and the charging station, and of the levels of the gate, the drones' nest, the asteroid catcher, the orbital laser and the bridge crane. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 300.f, 3.9f, 10 }, { 250.f, 2.7f, 10 }, { 400.f, 3.2f, 7 }, { 1500.f, 2.5f, 12 }, { 900.f, 2.8f, 8 }, { 1000.f, 2.8f, 8 }, { 1200.f, 2.7f, 8 }, { 2500.f, 3.f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 }, { 150.f, 3.f, 8 }, { 200.f, 3.2f, 6 }, { 8000.f, 3.f, 6 }, { 20000.f, 2.5f, 6 }, { 150000.f, 2.5f, 6 }, { 400000.f, 2.f, 6 }, { 6000.f, 3.f, 8 } };
+	TArray<FKraterPrice> UpgradePrice = { { 300.f, 3.9f, 10 }, { 250.f, 2.7f, 10 }, { 400.f, 3.2f, 7 }, { 1500.f, 2.5f, 12 }, { 900.f, 2.8f, 8 }, { 1000.f, 2.8f, 8 }, { 1200.f, 3.3f, 8 }, { 2500.f, 3.f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 }, { 150.f, 3.f, 8 }, { 200.f, 3.2f, 6 }, { 8000.f, 3.f, 6 }, { 20000.f, 2.5f, 6 }, { 150000.f, 2.5f, 6 }, { 400000.f, 2.f, 6 }, { 6000.f, 3.f, 8 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
