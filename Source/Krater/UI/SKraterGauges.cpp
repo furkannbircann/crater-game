@@ -489,35 +489,35 @@ void SKraterGauges::PaintGuide(FKraterPen& Pen, float Wide) const
 	{
 		return;
 	}
-	constexpr float Tall = 104, Tile = 72, Pad = 16, Edge = 5, Dot = 14, Gap = 26;
+	constexpr float Tall = 76, Tile = 52, Pad = 12, Beyond = 14, Edge = 4, Dot = 10, Gap = 19;
 	const FLinearColor Cream = Ink(FKraterLook::Cream), Orange = Ink(FKraterLook::Orange), Dark = Ink(FKraterLook::Dark);
-	const FSlateFontInfo Big = FKraterLook::Letters(EKraterLetters::Heavy, 40), Small = FKraterLook::Letters(EKraterLetters::Bold, 26);
+	const FSlateFontInfo Big = FKraterLook::Letters(EKraterLetters::Heavy, 29), Small = FKraterLook::Letters(EKraterLetters::Bold, 20);
 	const float Words = FMath::Max(FKraterPen::Measure(Guide.Title, Big), FKraterPen::Measure(Guide.Line, Small));
-	const float Long = Pad + Tile + 20 + Words + 30, Left = (Wide - Long) / 2;
+	const float Long = Pad + Tile + Beyond + Words + 22, Left = (Wide - Long) / 2;
 	const bool bBeside = Now.Goal.ContainsByPredicate([](const FKraterKeyLine& Each) { return !Each.Line.IsEmpty(); });
-	const float Top = (Wide < 1700 || bBeside ? 150 : Margin) - 26 * FMath::Square(Guide.Fresh); // under what else is told up there, and on a narrow view under the money. A new step drops into its place
+	const float Top = (Wide < 1700 || bBeside ? 150 : Margin) - 20 * FMath::Square(Guide.Fresh); // under what else is told up there, and on a narrow view under the money. A new step drops into its place
 	const auto Round = [](float Size) { return FVector4(Size, Size, Size, Size); };
-	Pen.Box(Left - Edge, Top - Edge, Long + 2 * Edge, Tall + 2 * Edge + 6, Dark, Round(20));
-	Pen.Box(Left, Top, Long, Tall, Cream, Round(15));
+	Pen.Box(Left - Edge, Top - Edge, Long + 2 * Edge, Tall + 2 * Edge + 4, Dark, Round(15));
+	Pen.Box(Left, Top, Long, Tall, Cream, Round(11));
 	const float TileTop = Top + (Tall - Tile) / 2 - 2;
-	Pen.Box(Left + Pad, TileTop, Tile, Tile + 5, Dark, Round(14));
-	Pen.Box(Left + Pad + 4, TileTop + 4, Tile - 8, Tile - 8, FMath::Lerp(Orange, FLinearColor::White, Guide.Fresh), Round(10));
+	Pen.Box(Left + Pad, TileTop, Tile, Tile + 4, Dark, Round(10));
+	Pen.Box(Left + Pad + 3, TileTop + 3, Tile - 6, Tile - 6, FMath::Lerp(Orange, FLinearColor::White, Guide.Fresh), Round(7));
 	const float Middle = Left + Pad + Tile / 2;
 	if (Guide.Step > Guide.Steps)
 	{
-		Pen.Line({ { Middle - 16, TileTop + 37 }, { Middle - 4, TileTop + 49 }, { Middle + 17, TileTop + 23 } }, Dark, 8);
+		Pen.Line({ { Middle - 12, TileTop + 27 }, { Middle - 3, TileTop + 36 }, { Middle + 12, TileTop + 17 } }, Dark, 6);
 	}
 	else
 	{
-		Pen.Write(FString::FromInt(Guide.Step), Middle, TileTop + 9, FKraterLook::Letters(EKraterLetters::Heavy, 44), Dark, 0.5f);
+		Pen.Write(FString::FromInt(Guide.Step), Middle, TileTop + 6, FKraterLook::Letters(EKraterLetters::Heavy, 32), Dark, 0.5f);
 	}
-	const float Text = Left + Pad + Tile + 20;
-	Pen.Write(Guide.Title, Text, Top + 12, Big, Dark);
-	Pen.Write(Guide.Line, Text, Top + 60, Small, Ink(TEXT("7a4a2a")));
+	const float Text = Left + Pad + Tile + Beyond;
+	Pen.Write(Guide.Title, Text, Top + 9, Big, Dark);
+	Pen.Write(Guide.Line, Text, Top + 44, Small, Ink(TEXT("7a4a2a")));
 	for (int32 N = 1; N <= Guide.Steps; N++)
 	{
-		const float Size = N == Guide.Step ? Dot + 6 : Dot, X = Wide / 2 + (N - (Guide.Steps + 1) / 2.f) * Gap - Size / 2, Y = Top + Tall + 30 - Size / 2;
-		Pen.Box(X - 3, Y - 3, Size + 6, Size + 6, Dark, Round(Size / 2 + 3));
+		const float Size = N == Guide.Step ? Dot + 4 : Dot, X = Wide / 2 + (N - (Guide.Steps + 1) / 2.f) * Gap - Size / 2, Y = Top + Tall + 22 - Size / 2;
+		Pen.Box(X - 2, Y - 2, Size + 4, Size + 4, Dark, Round(Size / 2 + 2));
 		Pen.Box(X, Y, Size, Size, N == Guide.Step ? Cream : N < Guide.Step ? Orange : Ink(TEXT("6b4a35")), Round(Size / 2));
 	}
 }

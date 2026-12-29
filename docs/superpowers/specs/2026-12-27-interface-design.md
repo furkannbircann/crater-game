@@ -52,7 +52,7 @@ Her değişiklik anında uygulanır ve saklanır.
 
 ## Adım rehberi
 
-Yeni kazıda ekranın üst ortasındaki kart ne yapılacağını söyler: numara, başlık, tuş ve yön, altında adım noktaları. Sekiz adım: kaz, sat, vinç için biriktir, vinç al, vinci kur, bant için biriktir, bant al, bandı kur. Bant kurulunca 7 saniye kapanış kartı durur, sonra bir daha gelmez.
+Yeni kazıda ekranın üst ortasındaki kart ne yapılacağını söyler: numara, başlık, tuş ve yön, altında adım noktaları. Dokuz adım: kaz, sat, vinç için biriktir, vinç al, vinci kur, küreğini geliştir, bant için biriktir, bant al, bandı kur. Bant kurulunca 7 saniye kapanış kartı durur, sonra bir daha gelmez.
 
 - Adım kayıtta tutulmaz, ekibin o anki durumundan çıkar (`FKraterGuide`). Erken yapılan adım atlanır.
 - Başka bir makinenin kilidi açılmışsa, ayda ve labirentte görünmez.

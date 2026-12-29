@@ -109,7 +109,9 @@ bool FKraterGuideTest::RunTest(const FString& Parameters)
 	Is(TEXT("it is bought"), FKraterGuide::BuildHoist);
 	Has.bHoistWaits = false;
 	Has.bHoist = true;
-	Is(TEXT("it stands"), FKraterGuide::SaveForBelt);
+	Is(TEXT("it stands"), FKraterGuide::BetterTool);
+	Has.bBetterTool = true;
+	Is(TEXT("the shovel is a better one"), FKraterGuide::SaveForBelt);
 	Has.Money = 900;
 	Is(TEXT("there is enough for the belt"), FKraterGuide::BuyBelt);
 	Has.bBeltWaits = true;

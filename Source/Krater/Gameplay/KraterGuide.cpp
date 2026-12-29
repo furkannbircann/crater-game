@@ -8,7 +8,7 @@ FKraterGuide::EStep FKraterGuide::GetStep() const
 	}
 	if (bHoist)
 	{
-		return bBeltWaits ? BuildBelt : Money >= BeltCost ? BuyBelt : SaveForBelt;
+		return bBeltWaits ? BuildBelt : !bBetterTool ? BetterTool : Money >= BeltCost ? BuyBelt : SaveForBelt;
 	}
 	if (bHoistWaits)
 	{

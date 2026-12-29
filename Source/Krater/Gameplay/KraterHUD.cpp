@@ -403,6 +403,7 @@ void AKraterHUD::Guide(FKraterGauges& Now, const AKraterDigger& Digger, const AK
 	{
 		Has.bFurther |= Machine != Hoist && Machine != Belt && Crew.Stock.bOpen[Machine];
 	}
+	Has.bBetterTool = Crew.Upgrades.Level[EKraterUpgrade::Tool] > 1;
 	Has.bSold = !Crew.Moon.Bands.IsEmpty(); // every load that is sold goes up there
 	Has.bFull = Digger.GetBag().Kg > Digger.GetBagCap() * (Now.Depth < 0.5f ? 0.5 : 0.95); // who has come up with half a bag wants to sell it
 	Has.Money = Crew.Purse();
@@ -433,6 +434,11 @@ void AKraterHUD::Guide(FKraterGauges& Now, const AKraterDigger& Digger, const AK
 	const auto ToFurnace = [&] { return FString::Printf(TEXT("FIRIN %s  ·  E TUŞUNA BAS"), *Way(*TActorIterator<AKraterFurnace>(GetWorld()))); };
 	const auto ToVendor = [&](int32 Machine) { return Crew.Stock.bOpen[Machine] && Digger.GetVendorInReach() ? FString(TEXT("KİLİT AÇILDI  ·  ŞİMDİ BİR TANE SATIN AL")) : FString::Printf(TEXT("MAKİNE SATICISI %s  ·  E TUŞUNA BAS"), *Way(*TActorIterator<AKraterVendor>(GetWorld()))); };
 	const auto Saved = [&](double Needed) { return FString::Printf(TEXT("%s / %s PARA"), *KraterText::Amount(Has.Money), *KraterText::Amount(Needed)); };
+	const auto WithHoist = [&Crew] // how it earns before there is a belt
+	{
+		const bool bLoaded = Crew.Hoists.ContainsByPredicate([](AKraterHoist* Each) { return Each->GetHopper().Kg > 50; });
+		return bLoaded ? TEXT("  ·  HAZNEYİ E İLE BOŞALT, FIRINA SAT") : TEXT("  ·  KOVANIN YANINDA KAZ, VİNÇ ÇIKARSIN");
+	};
 	const bool bInHand = IsHeldByGuide(Digger);
 	FString Title, Line;
 	switch (Step)
@@ -457,13 +463,17 @@ void AKraterHUD::Guide(FKraterGauges& Now, const AKraterDigger& Digger, const AK
 		Title = TEXT("VİNCİ KUR");
 		Line = bInHand ? TEXT("ÇUKURUN KENARINA BAK  ·  SOL TIKLA KUR") : TEXT("4 TUŞUYLA ELİNE AL  ·  ÇUKURUN KENARINA GİT");
 		break;
-	case FKraterGuide::SaveForBelt:
+	case FKraterGuide::BetterTool:
 	{
-		const TObjectPtr<AKraterHoist>* Loaded = Crew.Hoists.FindByPredicate([](AKraterHoist* Each) { return Each->GetHopper().Kg > 50; });
-		Title = TEXT("BANT İÇİN PARA BİRİKTİR");
-		Line = Saved(Has.BeltCost) + TEXT("  ·  ") + (Loaded ? TEXT("HAZNEYİ E İLE BOŞALT, FIRINA SAT") : TEXT("KOVANIN YANINDA KAZ, VİNÇ ÇIKARSIN"));
+		const double Needed = FKraterUpgrades::Price(EKraterUpgrade::Tool, 1, Tune).Get(0);
+		Title = TEXT("KÜREĞİNİ GELİŞTİR");
+		Line = Has.Money < Needed ? Saved(Needed) + WithHoist() : FString::Printf(TEXT("TEZGÂH %s  ·  E TUŞUNA BAS"), *Way(*TActorIterator<AKraterBench>(GetWorld())));
 		break;
 	}
+	case FKraterGuide::SaveForBelt:
+		Title = TEXT("BANT İÇİN PARA BİRİKTİR");
+		Line = Saved(Has.BeltCost) + WithHoist();
+		break;
 	case FKraterGuide::BuyBelt:
 		Title = TEXT("BANT AL");
 		Line = ToVendor(Belt);

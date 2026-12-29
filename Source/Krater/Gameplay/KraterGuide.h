@@ -9,10 +9,12 @@
  */
 struct FKraterGuide
 {
-	enum EStep : int32 { None, Dig, Sell, SaveForHoist, BuyHoist, BuildHoist, SaveForBelt, BuyBelt, BuildBelt, Last = BuildBelt };
+	enum EStep : int32 { None, Dig, Sell, SaveForHoist, BuyHoist, BuildHoist, BetterTool, SaveForBelt, BuyBelt, BuildBelt, Last = BuildBelt };
 
 	/** Whether one stands, and whether one waits to be built. */
 	bool bHoist = false, bBelt = false, bHoistWaits = false, bBeltWaits = false;
+	/** Whether the crew has a better tool than the first. */
+	bool bBetterTool = false;
 	/** Whether the crew has opened any other machine: they know their way by then. */
 	bool bFurther = false;
 	/** Whether the furnace has ever had a load, and whether the player's bag is full. */
