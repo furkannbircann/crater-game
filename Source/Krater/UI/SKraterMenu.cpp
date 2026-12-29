@@ -367,8 +367,8 @@ void SKraterMenu::PaintList(FKraterPen& Pen) const
 	const FLinearColor Cream = FKraterLook::Ink(FKraterLook::Cream), Edge = FKraterLook::Ink(FKraterLook::Dark);
 	FSlateFontInfo Title = FKraterLook::Letters(EKraterLetters::Heavy, 172, 10);
 	Title.LetterSpacing = -23;
-	Pen.Write(TEXT("Krater"), 84, 67, Title, Edge);
-	Pen.Write(TEXT("Krater"), 84, 60, Title, Cream);
+	Pen.Write(TEXT("Crater"), 84, 67, Title, Edge);
+	Pen.Write(TEXT("Crater"), 84, 60, Title, Cream);
 
 	Pen.Write(Place == EKraterShop::Front ? TEXT("Başla") : TEXT("Devam"), 150, 610, FKraterLook::Letters(EKraterLetters::Heavy, 76, 4), Cream);
 	Pen.Write(Describe(), 153, 704, FKraterLook::Letters(EKraterLetters::Regular, 27, FKraterLook::Rim), Cream);
