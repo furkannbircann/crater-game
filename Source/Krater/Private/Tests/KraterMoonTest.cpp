@@ -130,7 +130,7 @@ bool FKraterMoonSaleTest::RunTest(const FString& Parameters)
 	Load.Value = 10;
 	const double Money = Crew.Money;
 	CastChecked<AKraterFurnace>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterFurnace::StaticClass()))->Burn(Load);
-	TestTrue(TEXT("it pays"), FMath::IsNearlyEqual(Crew.Money - Money, 10 * Crew.Give(EKraterUpgrade::Furnace), 1e-6));
+	TestTrue(TEXT("it pays"), FMath::IsNearlyEqual(Crew.Money - Money, 10 * Crew.GetSale(), 1e-6));
 	TestTrue(TEXT("by the furnace"), FMath::IsNearlyEqual(KgOf(Crew.Moon, EKraterLayer::Clay), 40, 1e-3));
 
 	AKraterLaser* Laser = Pit.Build(Crew.Lasers, FKraterStand::On(Pit.Ground().GetField(), FVector(-12, -12, 1), FKraterLaserWork::Bulk()));

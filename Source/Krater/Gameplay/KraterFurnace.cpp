@@ -149,7 +149,7 @@ bool AKraterFurnace::IsInReach(const FVector& Place) const
 
 double AKraterFurnace::GetPrice(const FKraterLoad& Load) const
 {
-	return Load.Value * GetWorld()->GetGameStateChecked<AKraterGameState>()->Give(EKraterUpgrade::Furnace);
+	return Load.Value * GetWorld()->GetGameStateChecked<AKraterGameState>()->GetSale();
 }
 
 void AKraterFurnace::Burn(const FKraterLoad& Load)

@@ -52,6 +52,11 @@ double FKraterUpgrades::Give(int32 Kind, int32 At, const UKraterTuning& Tuning)
 	}
 }
 
+double FKraterUpgrades::CrewShare(int32 Players, const UKraterTuning& Tuning)
+{
+	return 1 / (1 + FMath::Max(0, Players - 1) * double(Tuning.CrewCost));
+}
+
 int32 FKraterUpgrades::Breaks(int32 Tool, const UKraterTuning& Tuning)
 {
 	return Tuning.ToolMaxLayer.IsEmpty() ? 0 : Tuning.ToolMaxLayer[FMath::Clamp(Tool, 1, Tuning.ToolMaxLayer.Num()) - 1];

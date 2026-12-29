@@ -38,6 +38,9 @@ struct FKraterUpgrades
 	/** What a level gives: a bite's radius in metres, the bag's kilos, the jetpack's metres a second, how many times its worth a load is sold for, the kilos a hoist lifts, the kilos a belt takes each second, the metres a shaker breaks up around it, the kilos an automatic drill or a mole holds, the units of fuel in a full tank, the metres an ore scanner sees, the units of fuel a pump gives each second, the seconds a head lamp shines with the battery of a charging station, the openings a gate fills up each minute, the kilos that all drones of a nest carry at once, the money before the furnace that a catcher brings in a minute, or the kilos an orbital laser cuts each second. */
 	static double Give(int32 Kind, int32 At, const UKraterTuning& Tuning);
 
+	/** The share of a load's worth that is paid to a crew of this many. */
+	static double CrewShare(int32 Players, const UKraterTuning& Tuning);
+
 	/** Hardest layer a tool breaks. */
 	static int32 Breaks(int32 Tool, const UKraterTuning& Tuning);
 	/** The first tool that breaks a layer, or 0 when none does. */

@@ -208,6 +208,10 @@ TArray<FKraterKeyLine> AKraterHUD::AskHere(const AKraterDigger& Digger) const
 	{
 		const FKraterLoad& Bag = Digger.GetBag();
 		(Bag.Kg > 0 ? Do : Done) = Bag.Kg > 0 ? FString::Printf(TEXT("Fırına boşalt: %s para"), *KraterText::Amount(Furnace->GetPrice(Bag))) : FString(TEXT("Çanta boş"));
+		if (const int32 Players = GetWorld()->GetGameStateChecked<AKraterGameState>()->PlayerArray.Num(); Bag.Kg > 0 && Players > 1) // or nobody would know why it is less than alone
+		{
+			Do += FString::Printf(TEXT(" (ekip %d kişi: satış ×%.2f)"), Players, FKraterUpgrades::CrewShare(Players, *GetDefault<UKraterTuning>())).Replace(TEXT("."), TEXT(","));
+		}
 	}
 	else if (Place && !Place->IsA<AKraterStation>())
 	{

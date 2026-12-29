@@ -731,6 +731,8 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	/** How long each frame took in which Host got a number. */
 	TArray<double> Frames;
+	/** Where the friend's eye was in each. */
+	TArray<double> Eyes;
 
 	TEST_METHOD(AFriendWhoDigsUnderTheirFeetIsNotThrownAbout)
 	{
@@ -742,6 +744,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			AKraterDigger* Digger = Friend.Digger();
 			Digger->SetDigging(true);
 			Host.Add(Digger->GetActorLocation().Z);
+			Eyes.Add(Digger->GetEye().Z);
 			Frames.Add(Friend.World->GetDeltaSeconds());
 			return Wait(Friend, 4);
 		})
@@ -751,10 +754,12 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			int32 Jolts = 0;
 			for (int32 N = 1; N < Host.Num(); N++)
 			{
-				Jolts += FMath::Abs(Host[N] - Host[N - 1]) > FMath::Max(8.0, 500 * Frames[N]); // a fall this short is slower than 5 m a second
+				const double Even = FMath::Max(8.0, 500 * Frames[N]), Down = Host[N - 1] - Host[N]; // a fall this short is slower than 5 m a second
+				Jolts += FMath::Abs(Eyes[N] - Eyes[N - 1]) > Even;
+				Jolts += Down < -Even || Down > GetDefault<UKraterTuning>()->StepUp * 100 + Even; // the legs may take a stair down at once, which the eye does not show
 			}
 			ASSERT_THAT(IsTrue(Host[0] - Host.Last() > 100, FString::Printf(TEXT("%.0f cm down"), Host[0] - Host.Last())));
-			ASSERT_THAT(IsTrue(Jolts <= 1, FString::Printf(TEXT("%d jolts"), Jolts))); // the first bite is no deeper than a stair, which the legs take at once
+			ASSERT_THAT(IsTrue(Jolts == 0, FString::Printf(TEXT("%d jolts"), Jolts)));
 		});
 	}
 
@@ -988,7 +993,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		Network.UntilClient(0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg > 19 && Friend.Digger()->GetFurnaceInReach(); })
 		.ThenClient(TEXT("They empty it into the furnace"), 0, [this](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(TEXT("It is empty"), 0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg == 0; })
-		.UntilClient(TEXT("The crew's money is up"), 0, [this](FGame& Friend) { return FMath::IsNearlyEqual(Friend.Crew().Money, Place.X + 100 * Friend.Crew().Give(EKraterUpgrade::Furnace), 0.01); })
+		.UntilClient(TEXT("The crew's money is up"), 0, [this](FGame& Friend) { return FMath::IsNearlyEqual(Friend.Crew().Money, Place.X + 100 * Friend.Crew().GetSale(), 0.01); })
 		.UntilClient(TEXT("And the clay is in the moon that both see"), 0, [](FGame& Friend)
 		{
 			const TArray<FKraterMoonBand>& Bands = Friend.Crew().Moon.Bands;
@@ -1208,7 +1213,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(IsTrue(KraterTest::BuildOne(*Game.World, EKraterMachine::Nest)));
 			AKraterBore* Bore = KraterTest::Build(Crew.Bores, *Game.World, FKraterStand::On(Game.Ground().GetField(), FVector(-14, 6, 1), {}));
 			Bore->GetLoad().Kg = 100;
-			Bore->GetLoad().Value = 700;
+			Bore->GetLoad().Value = 1100; // two are paid two thirds of it
 			HostNest = Crew.Nests[0];
 			BeSlow(Game, 100);
 		});
@@ -1622,7 +1627,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			ASSERT_THAT(AreEqual(1, Game.Crew().Stock.Held[EKraterMachine::Hoist]));
 			ASSERT_THAT(AreEqual(1, Game.Crew().Stock.Held[EKraterMachine::Belt]));
-			ASSERT_THAT(IsNear(500 * Game.Crew().Give(EKraterUpgrade::Furnace), Game.Crew().Money, 0.01));
+			ASSERT_THAT(IsNear(500 * Game.Crew().GetSale(), Game.Crew().Money, 0.01));
 			ASSERT_THAT(AreEqual(0, Game.CountMachines()));
 		})
 		.UntilClients(TEXT("It is gone from the friend's game too"), [](FGame& Friend) { return Friend.CountMachines() == 0 && Friend.Crew().Hoists.IsEmpty() && Friend.Crew().Stock.Held[EKraterMachine::Hoist] == 1; });
@@ -1644,7 +1649,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		.ThenClient(TEXT("They take it down"), 0, [](FGame& Friend) { Friend.Digger()->TakeDown(); });
 		UntilTheyRead(TEXT("Kovalı vinç söküldü: 4 ile yeniden kur")).ThenServer(TEXT("What was left in it is sold"), [this](FGame& Game)
 		{
-			ASSERT_THAT(IsNear(600 * Game.Crew().Give(EKraterUpgrade::Furnace), Game.Crew().Money, 0.01));
+			ASSERT_THAT(IsNear(600 * Game.Crew().GetSale(), Game.Crew().Money, 0.01));
 			ASSERT_THAT(AreEqual(1, Game.Crew().Stock.Held[EKraterMachine::Hoist]));
 		})
 		.UntilClient(0, [](FGame& Friend) { return Friend.CountMachines() == 0 && Friend.Crew().Stock.Held[EKraterMachine::Hoist] == 1; });

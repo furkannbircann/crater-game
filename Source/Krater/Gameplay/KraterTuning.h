@@ -92,14 +92,14 @@ public:
 
 	/** Bite radius at level 1, and what each level adds. */
 	UPROPERTY(Config, EditAnywhere, Category = "Tool", meta = (ClampMin = 0.4, ClampMax = 2))
-	float ToolRadius = 0.72f;
+	float ToolRadius = 0.55f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Tool", meta = (ClampMin = 0, ClampMax = 0.4))
-	float ToolRadiusStep = 0.05f;
+	float ToolRadiusStep = 0.07f;
 
 	/** Seconds per bite, one entry for each tool level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Tool")
-	TArray<float> ToolTime = { 0.46f, 0.405f, 0.26f, 0.242f, 0.225f, 0.209f, 0.194f, 0.181f, 0.168f, 0.156f };
+	TArray<float> ToolTime = { 0.6f, 0.52f, 0.36f, 0.32f, 0.28f, 0.245f, 0.215f, 0.19f, 0.172f, 0.156f };
 
 	/** Hardest layer each tool level breaks: 0 dust, 1 clay, 2 blue rock, 3 basalt, 4 meteor iron, 5 void glass. */
 	UPROPERTY(Config, EditAnywhere, Category = "Tool")
@@ -183,13 +183,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
 	float SaleStep = 0.2f;
 
+	/** How much longer everything has to be paid for with each friend who is in, as a share: a bigger crew digs more, so the furnace pays less for each load. */
+	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 0))
+	float CrewCost = 0.5f;
+
 	/** How many times more the fuel tank holds with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades", meta = (ClampMin = 1))
 	float FuelStep = 1.35f;
 
 	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, of the fuel tank, of the ore scanner, of the fuel pump and the charging station, and of the levels of the gate, the drones' nest, the asteroid catcher, the orbital laser and the bridge crane. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 220.f, 4.0f, 10 }, { 220.f, 2.7f, 10 }, { 280.f, 3.3f, 7 }, { 900.f, 2.5f, 12 }, { 500.f, 2.9f, 8 }, { 550.f, 2.9f, 8 }, { 600.f, 2.8f, 8 }, { 1200.f, 3.1f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 }, { 150.f, 3.f, 8 }, { 200.f, 3.2f, 6 }, { 8000.f, 3.f, 6 }, { 20000.f, 2.5f, 6 }, { 150000.f, 2.5f, 6 }, { 400000.f, 2.f, 6 }, { 6000.f, 3.f, 8 } };
+	TArray<FKraterPrice> UpgradePrice = { { 300.f, 3.9f, 10 }, { 250.f, 2.7f, 10 }, { 400.f, 3.2f, 7 }, { 1500.f, 2.5f, 12 }, { 900.f, 2.8f, 8 }, { 1000.f, 2.8f, 8 }, { 1200.f, 2.7f, 8 }, { 2500.f, 3.f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 }, { 150.f, 3.f, 8 }, { 200.f, 3.2f, 6 }, { 8000.f, 3.f, 6 }, { 20000.f, 2.5f, 6 }, { 150000.f, 2.5f, 6 }, { 400000.f, 2.f, 6 }, { 6000.f, 3.f, 8 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
@@ -197,7 +201,7 @@ public:
 
 	/** Prices of the machines: the bucket hoist, the belt, the shaker, the automatic drill, the mole's station, the gate, the drones' nest, the asteroid catcher, the orbital laser and the bridge crane. There can only be one gate: its other end has one place in the camp. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
-	TArray<FKraterMachinePrice> MachinePrice = { { 20.f, 30.f, 5.f, 6 }, { 150.f, 200.f, 2.f, 6 }, { 200.f, 300.f, 3.f, 4 }, { 600.f, 800.f, 2.8f, 8 }, { 2500.f, 3500.f, 3.f, 4 }, { 15000.f, 25000.f, 1.f, 1 }, { 30000.f, 35000.f, 5.f, 3 }, { 200000.f, 250000.f, 2.4f, 3 }, { 1000000.f, 1300000.f, 1.9f, 2 }, { 3000.f, 5000.f, 4.f, 2 } };
+	TArray<FKraterMachinePrice> MachinePrice = { { 100.f, 200.f, 3.5f, 6 }, { 400.f, 500.f, 2.2f, 6 }, { 700.f, 900.f, 3.f, 4 }, { 1500.f, 2200.f, 2.8f, 8 }, { 2500.f, 3500.f, 3.f, 4 }, { 15000.f, 25000.f, 1.f, 1 }, { 30000.f, 35000.f, 5.f, 3 }, { 200000.f, 250000.f, 2.4f, 3 }, { 1000000.f, 1300000.f, 1.9f, 2 }, { 8000.f, 12000.f, 4.f, 2 } };
 
 	/** Kilos a hoist lifts at level 1, and how many times more with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")

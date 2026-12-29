@@ -70,6 +70,28 @@ void UKraterMovement::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorC
 		FindDown();
 	}
 	Super::TickComponent(DeltaSeconds, Kind, Function);
+	EaseEye(DeltaSeconds);
+}
+
+void UKraterMovement::EaseEye(float DeltaSeconds)
+{
+	constexpr double Hurry = 8;
+	AKraterDigger* Digger = Cast<AKraterDigger>(CharacterOwner);
+	if (!Digger || !UpdatedComponent || !Digger->IsLocallyControlled())
+	{
+		return;
+	}
+	const FVector Place = UpdatedComponent->GetComponentLocation();
+	const bool bStands = IsMovingOnGround();
+	const double Step = FVector::DotProduct(Place - Last, -GetGravityDirection());
+	if (bStood && bStands && FMath::Abs(Step) > FMath::Max(8.0, 500.0 * DeltaSeconds) && FVector::Dist(Place, Last) < MaxStepHeight * 1.5) // no slope is that steep, and further is no step but another place
+	{
+		Behind = FMath::Clamp(Behind - Step, -MaxStepHeight, MaxStepHeight);
+	}
+	Behind = FMath::FInterpTo(Behind, 0.0, DeltaSeconds, Hurry);
+	Digger->LiftEye(Behind);
+	Last = Place;
+	bStood = bStands;
 }
 
 void UKraterMovement::PerformMovement(float DeltaSeconds)

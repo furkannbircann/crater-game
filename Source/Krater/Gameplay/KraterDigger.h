@@ -257,6 +257,9 @@ public:
 	/** Metres under the crater floor or the untouched ground of the moon, and the layer the feet stand in. */
 	float GetDepth() const;
 	int32 GetLayer() const;
+	/** Holds the eye this many centimetres over its place in the body. */
+	void LiftEye(double Lift);
+	FVector GetEye() const;
 	const FKraterLoad& GetBag() const { return Bag; }
 	/** Gives back what was in it. Only for the host's game. */
 	void SetBag(const FKraterLoad& Load) { Bag = Load; }

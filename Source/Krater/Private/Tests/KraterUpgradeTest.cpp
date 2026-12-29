@@ -87,6 +87,21 @@ bool FKraterUpgradeToolsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCrewShareTest, "Krater.Upgrade.ABiggerCrewIsPaidLessForEachLoadButMoreInAll", KraterTest::Kind)
+bool FKraterCrewShareTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	TestEqual(TEXT("alone it is all of it"), FKraterUpgrades::CrewShare(1, Tune), 1.0);
+	TestEqual(TEXT("before anybody is in, too"), FKraterUpgrades::CrewShare(0, Tune), 1.0);
+	for (int32 Players = 2; Players <= 4; Players++)
+	{
+		const double Share = FKraterUpgrades::CrewShare(Players, Tune), Before = FKraterUpgrades::CrewShare(Players - 1, Tune);
+		TestTrue(TEXT("less for each load"), Share < Before);
+		TestTrue(TEXT("but a friend who digs is never a loss"), Share * Players > Before * (Players - 1));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterTextTest, "Krater.Text.AmountsNeverPromiseMore", KraterTest::Kind)
 bool FKraterTextTest::RunTest(const FString& Parameters)
 {

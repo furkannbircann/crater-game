@@ -54,4 +54,12 @@ protected:
 private:
 	/** Lets the ground that the player is near pull: down in the crater, and to the middle of the moon there. Every game finds it from the place alone, so none has to be told. */
 	void FindDown();
+
+	/** Lets the player's eye follow the legs over a stair. The engine takes one within a frame, and a small shovel digs one with each bite. */
+	void EaseEye(float DeltaSeconds);
+	/** Where the body was then, and whether it stood. */
+	FVector Last = FVector::ZeroVector;
+	bool bStood = false;
+	/** Centimetres that the eye is still over its place. */
+	double Behind = 0;
 };

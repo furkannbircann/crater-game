@@ -60,6 +60,8 @@ namespace
 	/** How many steps of a mole's tunnels go into one message, about 10 KB, and the seconds until a friend's game asks for more. */
 	constexpr int32 TunnelPiece = 256;
 	constexpr float TunnelsAgain = 0.5f;
+	/** Centimetres from the middle of the body up to the eye. */
+	constexpr double EyeHeight = 72;
 }
 
 AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Initializer.SetDefaultSubobjectClass<UKraterMovement>(ACharacter::CharacterMovementComponentName))
@@ -70,7 +72,7 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(GetCapsuleComponent());
-	Camera->SetRelativeLocation(FVector(0, 0, 72));
+	Camera->SetRelativeLocation(FVector(0, 0, EyeHeight));
 	Camera->bUsePawnControlRotation = true;
 	Camera->FieldOfView = Tune.ViewAngle;
 	Camera->bEnableFirstPersonScale = true; // the tool is drawn nearer than it is, so it does not sink into the wall
@@ -731,6 +733,16 @@ void AKraterDigger::Embody()
 	Lamp->SetCastShadows(true);
 	Tool->AttachToComponent(Robot->Holder, FAttachmentTransformRules::KeepRelativeTransform);
 	Ears->SetReach(2, 30);
+}
+
+void AKraterDigger::LiftEye(double Lift)
+{
+	Camera->SetRelativeLocation(FVector(0, 0, EyeHeight + Lift));
+}
+
+FVector AKraterDigger::GetEye() const
+{
+	return Camera->GetComponentLocation();
 }
 
 void AKraterDigger::Tick(float DeltaSeconds)
