@@ -14,8 +14,10 @@
 #include "KraterNest.h"
 #include "KraterScene.h"
 #include "KraterShaker.h"
+#include "KraterOpening.h"
 #include "KraterStage.h"
 #include "KraterTuning.h"
+#include "KraterWarmUp.h"
 #include "Krater.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/GameInstance.h"
@@ -102,7 +104,14 @@ void AKraterKeeper::BeginPlay()
 		Eyes->SetManualCameraFade(1, FLinearColor::Black, false);
 		Eyes->StartCameraFade(1, 0, 1, FLinearColor::Black);
 	}
-	GetWorldTimerManager().SetTimerForNextTick([this, bWelcome] { Greet(bWelcome); }); // the player begins after this
+	if (const TSharedPtr<SWidget> Opening = FKraterOpening::GetScreen()) // the game has just been started: it comes when all is ready
+	{
+		GetWorld()->SpawnActor<AKraterWarmUp>()->Begin(Opening, [this, bWelcome] { Greet(bWelcome); });
+	}
+	else
+	{
+		GetWorldTimerManager().SetTimerForNextTick([this, bWelcome] { Greet(bWelcome); }); // the player begins after this
+	}
 	if (!File.IsEmpty())
 	{
 		GetWorldTimerManager().SetTimer(Timer, this, &AKraterKeeper::Keep, GetDefault<UKraterTuning>()->SaveSeconds, true);

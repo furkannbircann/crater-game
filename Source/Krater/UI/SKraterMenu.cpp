@@ -2,7 +2,9 @@
 #include "KraterGameState.h"
 #include "KraterKeeper.h"
 #include "KraterLook.h"
+#include "KraterStage.h"
 #include "KraterText.h"
+#include "KraterTrio.h"
 #include "KraterTuning.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -17,11 +19,24 @@ namespace
 	constexpr float TrackLeft = 446, TrackRight = 836, WordsLeft = 438;
 	/** The top of the first setting, and from there to the next one. */
 	constexpr float RowTop = 232, RowStep = 104;
-	/** Where the page of settings ends. */
-	constexpr float BoardWide = 993;
+	/** How far the pictures of the buttons go beyond them, for their shadows and marks. */
+	constexpr float Around = 32;
+	/** How wide the start menu's picture is. */
+	constexpr float SceneWide = 2520;
+	constexpr int32 SceneTall = 1080;
+	/** The middle of the front robot's face. */
+	const FVector2f FaceAt(1535, 330);
+	/** The buttons of the list from the top down: as a plate, which the chosen one is, and drawn in chalk, as those that wait for it are. */
+	constexpr const TCHAR* Plates[] = { TEXT("PlateBig"), TEXT("PlateMiddle"), TEXT("PlateSmall") }, * Chalks[] = { TEXT("ChalkBig"), TEXT("ChalkMiddle"), TEXT("ChalkSmall") };
 
 	FSlateFontInfo WordLetters() { return FKraterLook::Letters(EKraterLetters::Bold, 27); }
 	bool IsAny(const FKey& Key, std::initializer_list<FKey> Keys) { return Algo::Find(Keys, Key) != nullptr; }
+}
+
+FVector2D SKraterMenu::HeadFor(const FVector2f& At)
+{
+	const FVector2D Way(At - FaceAt);
+	return FVector2D(FMath::Clamp(Way.X * 42 / FaceAt.X, -42.0, 14.0), FMath::Clamp(Way.Y * 26 / 750, -10.0, 26.0));
 }
 
 void SKraterMenu::Construct(const FArguments& Args, AKraterDigger* InDigger, EKraterShop InPlace)
@@ -60,12 +75,12 @@ TArray<SKraterMenu::ELine> SKraterMenu::GetLines() const
 
 FBox2f SKraterMenu::GetRoom(ELine Line)
 {
-	const auto Room = [](float Top, float Bottom, float Right) { return FBox2f(FVector2f(84, Top), FVector2f(Right, Bottom)); };
+	const auto Room = [](float Top, float Bottom, float Right, float Left = 84) { return FBox2f(FVector2f(Left, Top), FVector2f(Right, Bottom)); };
 	switch (Line)
 	{
-	case ELine::Go: return Room(596, 748, 760);
-	case ELine::Settings: return Room(764, 852, 760);
-	case ELine::Quit: return Room(860, 948, 760);
+	case ELine::Go: return Room(418, 748, 1140, 93);
+	case ELine::Settings: return Room(778, 1022, 880, 130);
+	case ELine::Quit: return Room(778, 1022, 1435, 945);
 	case ELine::Anew: return Room(880, 956, 960);
 	case ELine::Back: return Room(974, 1040, 480);
 	default:
@@ -205,12 +220,12 @@ void SKraterMenu::Turn(bool bToSettings)
 void SKraterMenu::Press()
 {
 	bPressing = false;
+	Digger->Tap();
 	if (Chosen == ELine::Go)
 	{
 		Digger->LeaveShop();
 		return;
 	}
-	Digger->Tap();
 	switch (Chosen)
 	{
 	case ELine::Settings: Turn(true); break;
@@ -259,11 +274,12 @@ FReply SKraterMenu::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 	}
 	const int32 Down = IsAny(Key, { EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down }) - IsAny(Key, { EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up });
 	const int32 Right = IsAny(Key, { EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftStick_Right }) - IsAny(Key, { EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left });
-	if (Down != 0)
+	if (const int32 Step = Down != 0 || bSettings ? Down : Right; Step != 0) // two of the list's buttons are side by side
 	{
 		const TArray<ELine> Lines = GetLines();
-		Choose(Lines[(Lines.IndexOfByKey(Chosen) + Down + Lines.Num()) % Lines.Num()]);
-		Digger->Tap();
+		Choose(Lines[(Lines.IndexOfByKey(Chosen) + Step + Lines.Num()) % Lines.Num()]);
+		Watched = GetRoom(Chosen).GetCenter();
+		Digger->Pass();
 	}
 	else if (Right != 0)
 	{
@@ -287,13 +303,21 @@ FReply SKraterMenu::OnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event)
 
 FReply SKraterMenu::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event)
 {
-	const FVector2f At(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()));
+	const FVector2f At(Stage(Geometry).AbsoluteToLocal(Event.GetScreenSpacePosition()));
+	if (!Event.GetCursorDelta().IsZero())
+	{
+		Watched = At;
+	}
 	if (bDragging && Digger.IsValid())
 	{
 		Drag(At.X);
 	}
 	else if (const TOptional<ELine> Line = FindLine(At); Line && !Event.GetCursorDelta().IsZero()) // the keys choose too, while the mouse rests
 	{
+		if (*Line != Chosen && Digger.IsValid())
+		{
+			Digger->Pass();
+		}
 		Choose(*Line);
 	}
 	return FReply::Handled();
@@ -301,7 +325,7 @@ FReply SKraterMenu::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& 
 
 FReply SKraterMenu::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
 {
-	const FVector2f At(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()));
+	const FVector2f At(Stage(Geometry).AbsoluteToLocal(Event.GetScreenSpacePosition()));
 	const TOptional<ELine> Line = FindLine(At);
 	if (Event.GetEffectingButton() != EKeys::LeftMouseButton || !Line || !Digger.IsValid())
 	{
@@ -338,7 +362,7 @@ FReply SKraterMenu::OnMouseButtonUp(const FGeometry& Geometry, const FPointerEve
 		bDragging = false;
 		return FReply::Handled().ReleaseMouseCapture();
 	}
-	const TOptional<ELine> Line = FindLine(FVector2f(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition())));
+	const TOptional<ELine> Line = FindLine(FVector2f(Stage(Geometry).AbsoluteToLocal(Event.GetScreenSpacePosition())));
 	if (bPressing && Digger.IsValid() && Line && *Line == Chosen)
 	{
 		Press();
@@ -362,35 +386,87 @@ FString SKraterMenu::Describe() const
 	return bNew ? FString(TEXT("Yeni bir kazı başlar")) : FString::Printf(TEXT("%.0f m derine indin, %s paran var"), Now->Deepest, *KraterText::Amount(Now->Money));
 }
 
-void SKraterMenu::PaintList(FKraterPen& Pen) const
+FGeometry SKraterMenu::Stage(const FGeometry& Geometry) const
 {
-	const FLinearColor Cream = FKraterLook::Ink(FKraterLook::Cream), Edge = FKraterLook::Ink(FKraterLook::Dark);
-	FSlateFontInfo Title = FKraterLook::Letters(EKraterLetters::Heavy, 172, 10);
-	Title.LetterSpacing = -23;
-	Pen.Write(TEXT("Crater"), 84, 67, Title, Edge);
-	Pen.Write(TEXT("Crater"), 84, 60, Title, Cream);
-
-	Pen.Write(Place == EKraterShop::Front ? TEXT("Başla") : TEXT("Devam"), 150, 610, FKraterLook::Letters(EKraterLetters::Heavy, 76, 4), Cream);
-	Pen.Write(Describe(), 153, 704, FKraterLook::Letters(EKraterLetters::Regular, 27, FKraterLook::Rim), Cream);
-	const FSlateFontInfo Smaller = FKraterLook::Letters(EKraterLetters::Heavy, 58, 4);
-	Pen.Write(TEXT("Ayarlar"), 150, 776, Smaller, Cream);
-	Pen.Write(TEXT("Çık"), 150, 872, Smaller, Cream);
-	Pen.Write(Digger->GetNotice(), 150, 990, FKraterLook::Letters(EKraterLetters::Bold, 27, FKraterLook::Rim), FKraterLook::Ink(Digger->IsNoticeBad() ? FKraterLook::Warn : FKraterLook::Cream));
-
-	const float Slide = 14 * FMath::Max(0.f, 1 - float(FSlateApplication::Get().GetCurrentTime() - ChosenAt) / 0.12f);
-	Pen.Tip(130 - Slide, Chosen == ELine::Go ? 650 : Chosen == ELine::Settings ? 807 : 903, 46, 48, FKraterLook::Ink(FKraterLook::Orange), true, 5);
+	const FVector2f Size(Geometry.GetLocalSize());
+	const float Small = Size.X / 1920;
+	if (Place != EKraterShop::Front || Small <= 0 || Small >= 1)
+	{
+		return Geometry;
+	}
+	return Geometry.MakeChild(FVector2f(1920, Size.Y), FSlateLayoutTransform(Small, FVector2f(0, Size.Y * (1 - Small))));
 }
 
-void SKraterMenu::PaintSettings(FKraterPen& Pen, float Tall) const
+void SKraterMenu::PaintBack(FKraterPen& Pen, const FVector2f& Size) const
+{
+	if (Place == EKraterShop::Front)
+	{
+		Pen.Plate(FKraterLook::Drawing(TEXT("Scene")), 0, 0, FMath::Max(Size.X, SceneWide), Size.Y, SceneWide, 1920, 1); // beyond the picture its empty ground on the right gives way
+		Pen.Top(FKraterLook::Drawing(TEXT("Scene")), FBox2f(FVector2f(0, -SceneTall), FVector2f(SceneWide, 1))); // goes on as the sky, where the screen is less wide than the picture
+		PaintRobots(Pen);
+	}
+	else
+	{
+		Pen.Box(0, 0, Size.X, Size.Y, FKraterLook::Ink(FKraterLook::Dark).CopyWithNewOpacity(0.6f));
+	}
+}
+
+void SKraterMenu::PaintRobots(FKraterPen& Pen) const
+{
+	const AKraterStage* Stands = Digger->GetStage();
+	AKraterTrio* Trio = Stands ? Stands->GetTrio() : nullptr;
+	if (!Trio)
+	{
+		return;
+	}
+	Trio->Look(HeadFor(Watched));
+	const FBox2f& Room = AKraterTrio::CrewRoom;
+	Pen.Live(Trio->GetCrew(), Room);
+	Pen.Draw(FKraterLook::Drawing(TEXT("Front")), Room.Min.X, Room.Min.Y, Room.GetSize().X, Room.GetSize().Y); // the table and the one that leans on it are before them
+	Pen.Live(Trio->GetHead(), AKraterTrio::HeadRoom);
+}
+
+void SKraterMenu::PaintList(FKraterPen& Pen) const
+{
+	const FLinearColor Cream = FKraterLook::Ink(FKraterLook::Cream), Engraved = FKraterLook::Ink(FKraterLook::Dark);
+	if (Place == EKraterShop::Menu) // the start menu's picture has both
+	{
+		Pen.Plate(FKraterLook::Drawing(TEXT("Board")), 24, 372, 1484, 1040, 980, 120, 120); // its lower edge is under the screen's
+		Pen.Draw(FKraterLook::Drawing(TEXT("Name")), 60, 104, 900, 290);
+	}
+	const float Drop = -12 * FMath::Max(0.f, 1 - float(FSlateApplication::Get().GetCurrentTime() - ChosenAt) / 0.12f);
+	const auto Button = [&](ELine Line, const TCHAR* Word, float Size, float Top, const FString& More = FString())
+	{
+		const bool bOn = Line == Chosen;
+		FBox2f Room = GetRoom(Line).ShiftBy(FVector2f(0, !bOn ? 0 : bPressing ? 5 : Drop));
+		const FLinearColor& Ink = bOn ? Engraved : Cream;
+		const FSlateFontInfo Letters = FKraterLook::Letters(EKraterLetters::Heavy, Size);
+		const float Mark = bOn ? Size * 0.75f : 0, Left = Room.GetCenter().X - (Mark + FKraterPen::Measure(Word, Letters)) / 2, Y = Room.Min.Y + Top;
+		const FBox2f Picture = Room.ExpandBy(Around);
+		Pen.Draw(FKraterLook::Drawing((bOn ? Plates : Chalks)[int32(Line)]), Picture.Min.X, Picture.Min.Y, Picture.GetSize().X, Picture.GetSize().Y);
+		if (bOn)
+		{
+			const float Middle = Y + Size * 0.54f, Half = Size * 0.29f;
+			Pen.Fill({ { Left, Middle - Half }, { Left + Size * 0.55f, Middle } }, { { Left, Middle + Half }, { Left + Size * 0.55f, Middle } }, Ink);
+		}
+		Pen.Write(Word, Left + Mark, Y, Letters, Ink);
+		if (!More.IsEmpty())
+		{
+			constexpr float Usual = 42, Widest = 880;
+			const float Fits = FMath::Min(Usual, Usual * Widest / FKraterPen::Measure(More, FKraterLook::Letters(EKraterLetters::Bold, Usual)));
+			Pen.Write(More, Room.GetCenter().X, Room.Min.Y + 243 - Fits / 2, FKraterLook::Letters(EKraterLetters::Bold, Fits), Ink, 0.5f);
+		}
+	};
+	Button(ELine::Go, Place == EKraterShop::Front ? TEXT("Başla") : TEXT("Devam"), 152, 46, Describe());
+	Button(ELine::Settings, TEXT("Ayarlar"), 116, 62);
+	Button(ELine::Quit, TEXT("Çık"), 116, 62);
+	Pen.Write(Digger->GetNotice(), 540, 1036, FKraterLook::Letters(EKraterLetters::Bold, 27, FKraterLook::Rim), FKraterLook::Ink(Digger->IsNoticeBad() ? FKraterLook::Warn : FKraterLook::Cream));
+}
+
+void SKraterMenu::PaintSettings(FKraterPen& Pen) const
 {
 	const FLinearColor Cream = FKraterLook::Ink(FKraterLook::Cream), Mark = FKraterLook::Ink(FKraterLook::Orange), Dimmed = FKraterLook::Ink(FKraterLook::Faint);
-	Pen.Box(0, 0, BoardWide, Tall, FKraterLook::Ink(FKraterLook::Board));
-	Pen.Box(BoardWide, 0, 7, Tall, FKraterLook::Ink(TEXT("150a06")));
-	Pen.Box(0, 0, BoardWide, 22, FKraterLook::Ink(TEXT("e08a24")));
-	for (float X = -10; X < BoardWide; X += 54)
-	{
-		Pen.Fill({ FVector2f(X, 0), FVector2f(X + 26, 0) }, { FVector2f(X - 22, 22), FVector2f(X + 4, 22) }, FKraterLook::Ink(TEXT("1b100b")));
-	}
+	Pen.Draw(FKraterLook::Drawing(TEXT("Board")), -64, -14, 1100, 1108); // so far out that its bolts and edges leave the lines alone
 	Pen.Write(TEXT("Ayarlar"), 150, 84, FKraterLook::Letters(EKraterLetters::Heavy, 74), Cream);
 
 	const FSlateFontInfo Name = FKraterLook::Letters(EKraterLetters::Bold, 31);
@@ -438,8 +514,8 @@ void SKraterMenu::PaintSettings(FKraterPen& Pen, float Tall) const
 		}
 		if (Line == ELine::Anew)
 		{
-			const bool bTold = !Digger->GetNotice().IsEmpty();
-			Pen.Write(bTold ? *Digger->GetNotice() : bAsking ? TEXT("Emin misin? Bir daha bas.") : TEXT("Bu kazı kapanır, yenisi açılır. Önce sorar."), TrackLeft, Y + 5,
+			const bool bTold = Digger->IsNoticeBad() && !Digger->GetNotice().IsEmpty();
+			Pen.Write(bAsking ? TEXT("Emin misin? Bir daha bas.") : bTold ? *Digger->GetNotice() : TEXT("Bu kazı kapanır, yenisi açılır. Önce sorar."), TrackLeft, Y + 5,
 				FKraterLook::Letters(bAsking ? EKraterLetters::Bold : EKraterLetters::Regular, 24), bAsking || bTold ? FKraterLook::Ink(FKraterLook::Warn) : Dimmed);
 		}
 	}
@@ -451,15 +527,16 @@ int32 SKraterMenu::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, co
 	{
 		return Layer;
 	}
-	const FVector2f Size(Geometry.GetLocalSize());
-	FKraterPen Pen{ Out, Geometry, Layer };
+	const FGeometry On = Stage(Geometry);
+	const FVector2f Size(On.GetLocalSize());
+	FKraterPen Pen{ Out, On, Layer };
+	PaintBack(Pen, Size);
 	if (bSettings)
 	{
-		PaintSettings(Pen, Size.Y);
+		PaintSettings(Pen);
 	}
 	else
 	{
-		Pen.Fade(0, 0, Size.X * 0.45f, Size.Y, FLinearColor(0.013f, 0.0024f, 0.0006f, Place == EKraterShop::Front ? 0.42f : 0.75f));
 		PaintList(Pen);
 	}
 	return Pen.Layer;

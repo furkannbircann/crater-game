@@ -14,6 +14,25 @@ class UMaterialInstanceDynamic;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+/** The parts of one mirror. One that is not needed is hidden, and used again. */
+USTRUCT()
+struct FKraterMirrorModel
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Foot;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Dish;
+	/** In a preview the dish wears another paint, and only this keeps the glass. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Glass;
+	UPROPERTY(Transient)
+	TObjectPtr<UKraterSpeaker> Speaker;
+	/** How much light is in its glass, from 0 to 1. */
+	float Glow = 0;
+};
+
 /**
  * Draws the mirrors that stand and the star's light on its way over them, in everybody's game and out of the crew's list. In the host's game it also gives back
  * the ones whose ground is dug. The one in the hand is shown by another of these. Implements docs/superpowers/specs/2026-12-28-mirrors-design.md, "Aynanın kuralları".
@@ -38,16 +57,6 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	/** The parts of one mirror. One that is not needed is hidden, and used again. */
-	struct FModel
-	{
-		UStaticMeshComponent* Foot = nullptr;
-		UStaticMeshComponent* Dish = nullptr;
-		UMaterialInstanceDynamic* Glass = nullptr;
-		UKraterSpeaker* Speaker = nullptr;
-		/** How much light is in its glass, from 0 to 1. */
-		float Glow = 0;
-	};
 	void Draw(int32 Number, float DeltaSeconds);
 	void ShowBeams(float DeltaSeconds);
 
@@ -55,8 +64,8 @@ private:
 	TObjectPtr<UStaticMesh> FootMesh;
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> DishMesh;
-	/** They belong to this actor, which keeps them. */
-	TArray<FModel> Models;
+	UPROPERTY(Transient)
+	TArray<FKraterMirrorModel> Models;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UKraterBeam>> Beams;
 	/** Which look each of them has now. */

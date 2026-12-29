@@ -28,7 +28,7 @@ public class Krater : ModuleRules
 			"StaticMeshDescription"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "CoreOnline", "OnlineSubsystem", "OnlineSubsystemUtils", "RenderCore", "RHI" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "CoreOnline", "KraterOpening", "AssetRegistry", "OnlineSubsystem", "OnlineSubsystemUtils", "RenderCore", "RHI" });
 		if (Target.bBuildEditor)
 		{
 			PrivateDependencyModuleNames.AddRange(new string[] { "CQTest", "NetCore", "UnrealEd" }); // tests with a host and friends in one editor

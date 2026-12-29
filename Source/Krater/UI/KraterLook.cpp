@@ -23,6 +23,10 @@ namespace
 	constexpr FPart Parts[] = {
 		{ TEXT("PackPlate"), 470, 177 }, { TEXT("BeltPlate"), 468, 133 }, { TEXT("DepthTag"), 160, 92 }, { TEXT("FriendTag"), 100, 78 }, { TEXT("FullSign"), 132, 42 }, { TEXT("Ruler"), 48, 500 },
 		{ TEXT("PackLines"), 161, 164 }, { TEXT("Rocks"), 136, 63 }, { TEXT("Coins"), 46, 41 }, { TEXT("Pump"), 27, 38 }, { TEXT("HeadLamp"), 26, 30 }, { TEXT("House"), 19, 22 }, { TEXT("Flag"), 34, 40 }, { TEXT("Warning"), 46, 44 }, { TEXT("Clock"), 42, 42 } };
+	/** The painted parts of the menu in Interface/Menu, likewise. */
+	constexpr FPart MenuParts[] = {
+		{ TEXT("Scene"), 2520, 1080 }, { TEXT("Front"), 905, 720 }, { TEXT("Board"), 980, 1040 }, { TEXT("Name"), 900, 290 }, { TEXT("PlateBig"), 1111, 394 }, { TEXT("PlateMiddle"), 814, 308 }, { TEXT("PlateSmall"), 554, 308 },
+		{ TEXT("ChalkBig"), 1111, 394 }, { TEXT("ChalkMiddle"), 814, 308 }, { TEXT("ChalkSmall"), 554, 308 } };
 	/** The things in the hand, each in the middle of as much room. */
 	constexpr const TCHAR* Held[] = {
 		TEXT("Tool1"), TEXT("Tool2"), TEXT("Tool3"), TEXT("Tool4"), TEXT("Tool5"), TEXT("Tool6"), TEXT("Tool7"), TEXT("Tool8"), TEXT("Tool9"), TEXT("Tool10"), TEXT("Lamp"), TEXT("Mirror"),
@@ -49,6 +53,11 @@ TSharedRef<FSlateStyleSet> FKraterLook::Make()
 	for (const FPart& Part : Parts)
 	{
 		Style->Set(Part.Name, new FSlateImageBrush(Folder / TEXT("Hud") / FString(Part.Name) + TEXT(".png"), FVector2f(Part.Wide, Part.Tall)));
+	}
+	for (const FPart& Part : MenuParts)
+	{
+		const TCHAR* Kind = &Part == MenuParts ? TEXT(".jpg") : TEXT(".png"); // the scene has nothing to look through
+		Style->Set(Part.Name, new FSlateImageBrush(Folder / TEXT("Menu") / FString(Part.Name) + Kind, FVector2f(Part.Wide, Part.Tall)));
 	}
 	for (const TCHAR* Thing : Held)
 	{
@@ -146,6 +155,18 @@ void FKraterPen::Plate(const FSlateBrush* Brush, float X, float Y, float Wide, f
 		const float From = X + Places[N], To = X + Places[N + 1], Scale = (To - From) / (Cuts[N + 1] - Cuts[N]), Zero = From - Cuts[N] * Scale;
 		Fill({ { From, Y }, { To, Y } }, { { From, Y + Tall }, { To, Y + Tall } }, FLinearColor::White, Brush, FBox2f(FVector2f(Zero, Y), FVector2f(Zero + Nature * Scale, Y + Tall)));
 	}
+}
+
+void FKraterPen::Top(const FSlateBrush* Brush, const FBox2f& Room)
+{
+	FSlateBrush Line = *Brush;
+	Line.SetUVRegion(FBox2f(FVector2f(0, 0), FVector2f(1, 1 / Brush->ImageSize.Y)));
+	Draw(&Line, Room.Min.X, Room.Min.Y, Room.GetSize().X, Room.GetSize().Y);
+}
+
+void FKraterPen::Live(const FSlateBrush* Brush, const FBox2f& Room)
+{
+	FSlateDrawElement::MakeBox(Out, Layer++, Area.ToPaintGeometry(Room.GetSize(), FSlateLayoutTransform(Room.Min)), Brush, ESlateDrawEffect::PreMultipliedAlpha | ESlateDrawEffect::InvertAlpha);
 }
 
 void FKraterPen::Fade(float X, float Y, float Wide, float Tall, const FLinearColor& Ink)

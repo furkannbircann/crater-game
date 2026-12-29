@@ -68,7 +68,7 @@ void AKraterMirrors::Draw(int32 Number, float DeltaSeconds)
 {
 	if (!Models.IsValidIndex(Number))
 	{
-		FModel& New = Models.AddDefaulted_GetRef();
+		FKraterMirrorModel& New = Models.AddDefaulted_GetRef();
 		const auto Add = [this](UStaticMesh* Mesh)
 		{
 			UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
@@ -91,7 +91,7 @@ void AKraterMirrors::Draw(int32 Number, float DeltaSeconds)
 			New.Speaker->SetReach(3, 40);
 		}
 	}
-	FModel& Model = Models[Number];
+	FKraterMirrorModel& Model = Models[Number];
 	const bool bThere = Shown.IsValidIndex(Number), bLit = Light.IsLit(Number);
 	Model.Foot->SetVisibility(bThere);
 	Model.Dish->SetVisibility(bThere);

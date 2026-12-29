@@ -23,6 +23,9 @@ public:
 	/** Shows how fast the game runs, or stops showing it. */
 	void SwitchPace() { bPace = !bPace; }
 
+	/** Draws all the screens that lie over the view at once, behind the loading screen, or puts them away again. */
+	void Rehearse(bool bOn);
+
 private:
 	TSharedPtr<class SKraterGauges> Gauges;
 	/** Tells that the story is over. */

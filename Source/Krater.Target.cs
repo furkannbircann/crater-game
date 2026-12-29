@@ -10,6 +10,6 @@ public class KraterTarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
-		ExtraModuleNames.Add("Krater");
+		ExtraModuleNames.AddRange(new string[] { "Krater", "KraterOpening" });
 	}
 }

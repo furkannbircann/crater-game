@@ -69,6 +69,9 @@ public:
 	/** A piece of a ring round the middle, in metres: from one radius to another, through a turn in radians from X on, and from one height to another. Its sheet is in metres too: along the ring and across it, or up its sides. */
 	static UStaticMesh* MakeArc(UObject* Owner, double Inner, double Outer, double Turn, double Low, double High, int32 Steps = 8);
 
+	/** A mesh whose light is painted on: its points in centimetres, where each is on the picture, and three points for each side. */
+	static UStaticMesh* MakePainted(UObject* Owner, TConstArrayView<FVector> Places, TConstArrayView<FVector2f> Sheet, TConstArrayView<int32> Corners);
+
 	/** A bunch of pointed crystals, about a metre across. */
 	static UStaticMesh* MakeCrystal(UObject* Owner);
 

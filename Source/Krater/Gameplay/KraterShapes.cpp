@@ -182,6 +182,32 @@ UStaticMesh* UKraterShapes::MakeArc(UObject* Owner, double Inner, double Outer, 
 	return MakeMesh(Owner, Description);
 }
 
+UStaticMesh* UKraterShapes::MakePainted(UObject* Owner, TConstArrayView<FVector> Places, TConstArrayView<FVector2f> Sheet, TConstArrayView<int32> Corners)
+{
+	FMeshDescription Description;
+	FStaticMeshAttributes Attributes(Description);
+	Attributes.Register();
+	const FPolygonGroupID Group = Description.CreatePolygonGroup();
+	Description.ReserveNewVertices(Places.Num());
+	Description.ReserveNewVertexInstances(Places.Num());
+	Description.ReserveNewTriangles(Corners.Num() / 3);
+	for (int32 N = 0; N < Places.Num(); N++)
+	{
+		const FVertexID Vertex = Description.CreateVertex();
+		Attributes.GetVertexPositions()[Vertex] = FVector3f(Places[N]);
+		const FVertexInstanceID Made = Description.CreateVertexInstance(Vertex);
+		Attributes.GetVertexInstanceNormals()[Made] = FVector3f::UpVector; // no light falls on it
+		Attributes.GetVertexInstanceTangents()[Made] = FVector3f::ForwardVector;
+		Attributes.GetVertexInstanceBinormalSigns()[Made] = 1;
+		Attributes.GetVertexInstanceUVs().Set(Made, 0, Sheet[N]);
+	}
+	for (int32 N = 0; N + 2 < Corners.Num(); N += 3)
+	{
+		Description.CreateTriangle(Group, { FVertexInstanceID(Corners[N]), FVertexInstanceID(Corners[N + 1]), FVertexInstanceID(Corners[N + 2]) });
+	}
+	return MakeMesh(Owner, Description);
+}
+
 UStaticMesh* UKraterShapes::MakeCrystal(UObject* Owner)
 {
 	struct FSpike { FRotator Lean; double Length, Width; };

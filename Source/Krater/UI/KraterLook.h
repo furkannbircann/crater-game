@@ -57,6 +57,10 @@ struct FKraterPen
 	void Fill(TConstArrayView<FVector2f> Upper, TConstArrayView<FVector2f> Lower, const FLinearColor& Ink, const FSlateBrush* Picture = nullptr, const FBox2f& Over = FBox2f(FVector2f(0), FVector2f(1)));
 	/** A plate that is this wide by nature. When it has to be wider or narrower only its middle gives way, between its ends of these widths. */
 	void Plate(const FSlateBrush* Brush, float X, float Y, float Wide, float Tall, float Nature, float Left, float Right);
+	/** The uppermost line of a picture, over all of this room. */
+	void Top(const FSlateBrush* Brush, const FBox2f& Room);
+	/** A picture that the game takes of itself all the time. */
+	void Live(const FSlateBrush* Brush, const FBox2f& Room);
 	/** Lets an ink fade out from the left side of a place to its right side. */
 	void Fade(float X, float Y, float Wide, float Tall, const FLinearColor& Ink);
 	/** The mark that points at a place: with its tip there, to the left or to the right. */

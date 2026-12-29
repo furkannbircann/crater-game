@@ -1672,6 +1672,7 @@ void AKraterDigger::StepUp(EKraterShop To)
 
 void AKraterDigger::ShowStage(APlayerController& Player, bool bOn)
 {
+	Ears->Sing(EKraterSound::MenuSong, bOn);
 	if (bOn && Ground)
 	{
 		Stage = GetWorld()->SpawnActor<AKraterStage>();
@@ -2210,7 +2211,12 @@ void AKraterDigger::ServerBuyGear_Implementation(int32 Gear, int32 Owned)
 
 void AKraterDigger::Tap()
 {
-	Ears->PlayFlat(EKraterSound::Click, 0.6f, 1.25f);
+	Ears->PlayFlat(EKraterSound::Press);
+}
+
+void AKraterDigger::Pass()
+{
+	Ears->PlayFlat(EKraterSound::Pass);
 }
 
 AKraterGround* AKraterDigger::GetGroundHere() const

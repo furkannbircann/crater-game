@@ -252,6 +252,7 @@ public:
 	/** Changes the look of the robot for everybody, to one of the designs in the tuning. Only for the host's game. */
 	void SetDesign(int32 NewDesign) { Design = NewDesign; }
 	int32 GetDesign() const { return Design; }
+	const AKraterStage* GetStage() const { return Stage; }
 
 	/** Metres under the crater floor or the untouched ground of the moon, and the layer the feet stand in. */
 	float GetDepth() const;
@@ -373,8 +374,10 @@ public:
 	bool BuyMachine(int32 Machine);
 	/** Asks for one more of an EKraterGear. False when it is plain that it cannot be had. */
 	bool BuyGear(int32 Gear);
-	/** Lets the click of a finger on the tablet be heard. */
+	/** Lets a button that is pressed be heard. */
 	void Tap();
+	/** Lets it be heard that another button is chosen. */
+	void Pass();
 	const UKraterBuilder& GetBuilder() const { return *Builder; }
 	/** Tells the player something, for this many seconds. */
 	void Say(const FString& Line, bool bBad, float Seconds = 2);

@@ -11,6 +11,7 @@
 #include "KraterUpgrades.h"
 #include "SKraterFigure.h"
 #include "SKraterGauges.h"
+#include "SKraterMenu.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/GameInstance.h"
 #include "EngineUtils.h"
@@ -198,6 +199,28 @@ bool FKraterMenuPackTest::RunTest(const FString& Parameters)
 		Whole += Part.Value;
 	}
 	TestTrue(TEXT("never more than full"), FMath::IsNearlyEqual(Whole, 1.f, 1e-4f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMenuWatchTest, "Krater.Menu.TheRobotLooksWhereTheMouseIs", KraterTest::Kind)
+bool FKraterMenuWatchTest::RunTest(const FString& Parameters)
+{
+	const FVector2D Itself = SKraterMenu::HeadFor(FVector2f(1535, 330)), Start = SKraterMenu::HeadFor(FVector2f(616, 583)), Quit = SKraterMenu::HeadFor(FVector2f(1190, 900));
+	TestTrue(TEXT("to the left for what is on its left"), Start.X < Quit.X && Quit.X < Itself.X);
+	TestTrue(TEXT("and down for what is below"), Itself.Y < Start.Y && Start.Y < Quit.Y);
+	for (const FVector2f& Far : { FVector2f(-9000, -9000), FVector2f(9000, 9000) })
+	{
+		const FVector2D Head = SKraterMenu::HeadFor(Far);
+		TestTrue(TEXT("never further than its neck goes"), Head.X >= -42 && Head.X <= 14 && Head.Y >= -10 && Head.Y <= 26);
+	}
+	for (const TCHAR* Name : { TEXT("Scene"), TEXT("Front"), TEXT("Board"), TEXT("Name"), TEXT("PlateBig"), TEXT("PlateMiddle"), TEXT("PlateSmall"), TEXT("ChalkBig"), TEXT("ChalkMiddle"), TEXT("ChalkSmall") })
+	{
+		TestTrue(*FString::Printf(TEXT("%s has its file"), Name), FPaths::FileExists(FKraterLook::Drawing(Name)->GetResourceName().ToString()));
+	}
+	for (const TCHAR* Name : { TEXT("Head.bin"), TEXT("Head.png"), TEXT("Think.bin"), TEXT("Think.png"), TEXT("Work.bin"), TEXT("Work.png") })
+	{
+		TestTrue(*FString::Printf(TEXT("%s is there for the robots"), Name), FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Krater/Interface/Menu/Robots") / Name));
+	}
 	return true;
 }
 

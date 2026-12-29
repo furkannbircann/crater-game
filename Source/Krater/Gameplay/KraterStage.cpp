@@ -2,11 +2,14 @@
 #include "KraterDigger.h"
 #include "KraterField.h"
 #include "KraterGround.h"
+#include "KraterTrio.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/AssetManager.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -36,6 +39,8 @@ void AKraterStage::Set(const AKraterGround& Ground, int32 Design)
 	Robot->GetCharacterMovement()->DisableMovement();
 	Robot->SetDesign(Design);
 
+	Trio = GetWorld()->SpawnActor<AKraterTrio>();
+
 	// From over the pit. The robot stands on the right, so the menu has the left
 	const FVector Eye = Feet + FVector(549.5, 842.2, 370);
 	FRotator Way = (Feet + FVector(0, 0, 95) - Eye).Rotation();
@@ -49,9 +54,12 @@ void AKraterStage::Set(const AKraterGround& Ground, int32 Design)
 
 void AKraterStage::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (Robot && Reason == EEndPlayReason::Destroyed) // or it goes with the level
+	for (AActor* Shown : { static_cast<AActor*>(Robot), static_cast<AActor*>(Trio) })
 	{
-		Robot->Destroy();
+		if (Shown && Reason == EEndPlayReason::Destroyed) // or they go with the level
+		{
+			Shown->Destroy();
+		}
 	}
 	Super::EndPlay(Reason);
 }
@@ -62,4 +70,10 @@ bool UKraterWelcome::TakeTurn(bool bNobodyThere)
 	const bool bFirst = !bOver;
 	bOver = true;
 	return bFirst && !bNobodyThere && World && World->IsNetMode(NM_Standalone) && !GEngine->PendingNetGameFromWorld(World);
+}
+
+TSharedPtr<FStreamableHandle> UKraterWelcome::Keep(const TArray<FSoftObjectPath>& Paths)
+{
+	Kept = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate(), FStreamableManager::DefaultAsyncLoadPriority, true);
+	return Kept;
 }

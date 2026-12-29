@@ -28,6 +28,9 @@ public:
 	virtual FReply OnMouseButtonDoubleClick(const FGeometry& Geometry, const FPointerEvent& Event) override { return OnMouseButtonDown(Geometry, Event); }
 	virtual FReply OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event) override;
 
+	/** How the robot in front turns its head to look at a place on the screen: degrees to the right, and down. */
+	static FVector2D HeadFor(const FVector2f& At);
+
 private:
 	/** All that can be chosen, from the top of each page down. */
 	enum class ELine : uint8 { Go, Settings, Quit, Volume, Look, View, Screen, Quality, Sync, Anew, Back };
@@ -59,11 +62,19 @@ private:
 	FString Describe() const;
 	bool IsGuest() const;
 
+	/** What is behind both pages: the painted camp, or the game that waits. */
+	/** Where the menu lies on the screen: on one less wide than 16:9 the start menu is smaller and stands on its lower edge, so that all three robots are seen. */
+	FGeometry Stage(const FGeometry& Geometry) const;
+	void PaintBack(FKraterPen& Pen, const FVector2f& Size) const;
+	/** One digs, one thinks, and the one in front turns its head to what the player points at. */
+	void PaintRobots(FKraterPen& Pen) const;
 	void PaintList(FKraterPen& Pen) const;
-	void PaintSettings(FKraterPen& Pen, float Tall) const;
+	void PaintSettings(FKraterPen& Pen) const;
 
 	EKraterShop Place = EKraterShop::Menu;
 	ELine Chosen = ELine::Go;
+	/** What the robot in front looks at: the mouse, or the line that the keys chose. */
+	FVector2f Watched = FVector2f(616, 583);
 	/** When it was chosen, in Slate's seconds. */
 	double ChosenAt = 0;
 	bool bSettings = false;

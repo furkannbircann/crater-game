@@ -7,6 +7,7 @@
 #include "KraterGearShop.h"
 #include "KraterLight.h"
 #include "KraterMirrors.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "KraterStar.h"
 
 /** Checks docs/superpowers/specs/2026-12-28-mirrors-design.md, "Aynanın kuralları". */
@@ -177,6 +178,31 @@ bool FKraterMirrorPitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("dug out it is back"), Crew.Gear.Mirrors.IsEmpty() && Crew.Gear.Held[EKraterGear::Mirror] == 1);
 	TestEqual(TEXT("the player is told"), Digger.GetNotice(), FString(TEXT("Bir aynanın zemini kazıldı: stoğa döndü")));
 	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMirrorPreviewTest, "Krater.Mirror.OneInTheHandKeepsItsGlassWhenMemoryIsCleaned", KraterTest::Kind)
+bool FKraterMirrorPreviewTest::RunTest(const FString& Parameters)
+{
+	KraterTest::FPit Pit;
+	AKraterMirrors* Mirrors = Pit.GetTestWorld()->SpawnActor<AKraterMirrors>();
+	FKraterLamp Place;
+	Place.Out = FVector::UpVector;
+	Mirrors->Preview(Place, true, Pit.Ground().GetField());
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Paints;
+	ForEachObjectWithOuter(Mirrors, [&Paints](UObject* Each)
+	{
+		if (UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Each))
+		{
+			Paints.Add(Paint);
+		}
+	}, EGetObjectsFlags::IncludeNestedObjects);
+	TestEqual(TEXT("its glass, and the two paints of a preview"), Paints.Num(), 3);
+	CollectGarbage(RF_NoFlags);
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Paint : Paints)
+	{
+		TestTrue(TEXT("all are still there"), Paint.IsValid());
+	}
 	return true;
 }
 

@@ -160,6 +160,17 @@ void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 	Player->SetShowMouseCursor(Open != EKraterShop::None && Player->PlayerCameraManager->BlendTimeToGo <= 0);
 }
 
+void AKraterHUD::Rehearse(bool bOn)
+{
+	for (const EKraterShop Place : Covers)
+	{
+		if (const TSharedPtr<SKraterScreen> Screen = Screens.FindRef(Place))
+		{
+			Screen->SetVisibility(bOn ? EVisibility::HitTestInvisible : Open == Place ? EVisibility::Visible : EVisibility::Collapsed);
+		}
+	}
+}
+
 void AKraterHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
 	// When friends come along to another dig, the player has another controller by now

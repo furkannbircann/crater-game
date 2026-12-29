@@ -22,6 +22,7 @@ public:
 	/** Puts the robot up and the camera before it. */
 	void Set(const AKraterGround& Ground, int32 Design);
 	AKraterDigger* GetRobot() const { return Robot; }
+	class AKraterTrio* GetTrio() const { return Trio; }
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -29,6 +30,9 @@ protected:
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterDigger> Robot;
+	/** The robots on the painted picture that the start menu puts before all this. */
+	UPROPERTY(Transient)
+	TObjectPtr<class AKraterTrio> Trio;
 	/** Shows the robot's face at every hour: the sun is behind it for half the day. */
 	UPROPERTY()
 	TObjectPtr<class USpotLightComponent> Lamp;
@@ -43,7 +47,10 @@ class UKraterWelcome : public UGameInstanceSubsystem
 public:
 	/** Whether the start menu comes now. Not when nobody is there to use it, nor for a player who opens the dig to friends or is on the way to one: and then it does not come later either. */
 	bool TakeTurn(bool bNobodyThere);
+	/** Loads these behind the game's back, and keeps them for as long as it runs. */
+	TSharedPtr<struct FStreamableHandle> Keep(const TArray<FSoftObjectPath>& Paths);
 
 private:
 	bool bOver = false;
+	TSharedPtr<struct FStreamableHandle> Kept;
 };

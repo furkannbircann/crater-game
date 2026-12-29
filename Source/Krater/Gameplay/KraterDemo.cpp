@@ -1,4 +1,5 @@
 #include "KraterDemo.h"
+#include "KraterWarmUp.h"
 #include "Krater.h"
 #include "KraterBuilder.h"
 #include "KraterCatcher.h"
@@ -226,6 +227,10 @@ void AKraterDemo::Quit() const
 void AKraterDemo::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (AKraterWarmUp::IsOn(*this))
+	{
+		return; // the player waits before the loading screen too
+	}
 	const bool bCoop = FParse::Param(FCommandLine::Get(), TEXT("KraterCoop"));
 	if (bCoop && GetNetMode() == NM_Standalone && !FParse::Param(FCommandLine::Get(), TEXT("KraterReturn")))
 	{
