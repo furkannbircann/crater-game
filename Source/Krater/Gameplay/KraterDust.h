@@ -66,6 +66,8 @@ public:
 	TFunction<bool(const FVector&)> IsSolid;
 	/** Its puffs shine by themselves, and before all smoke. Has to be set before the game begins. */
 	bool bShines = false;
+	/** Its puffs are sparks: thin lines of light that point where they fly. Has to be set before the game begins. */
+	bool bSparks = false;
 	/** Its puffs are for the small world: they do not wear away near the eye, or near the ground. Has to be set before the game begins. */
 	bool bSmall = false;
 
@@ -82,6 +84,8 @@ private:
 	TObjectPtr<UMaterialInterface> Smoke;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> Shine;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Spark;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> SmallSmoke;
 	UPROPERTY(Transient)

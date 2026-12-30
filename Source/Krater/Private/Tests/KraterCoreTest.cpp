@@ -98,6 +98,15 @@ bool FKraterCoreCarryTest::RunTest(const FString& Parameters)
 	Digger.SetActorLocation(FVector(180, 0, -6600));
 	Pit.Run(0.2);
 	TestEqual(TEXT("near it is there"), int32(Work.State), int32(EState::Waits));
+	Pit.Run(0.1);
+	TestTrue(TEXT("and who stands before it has found it"), Work.bFound);
+	{
+		FPit Above;
+		AKraterDigger& Other = Above.Join();
+		Other.SetActorLocation(FVector(180, 0, 1000 - 100 * Tune.CoreDepth));
+		Above.Run(0.2);
+		TestTrue(TEXT("with rock between them it is there, but nobody has found it"), Above.Crew().Core.State == EState::Waits && !Above.Crew().Core.bFound);
+	}
 
 	Digger.ServerCore(true);
 	TestEqual(TEXT("sealed"), int32(Work.State), int32(EState::Waits));

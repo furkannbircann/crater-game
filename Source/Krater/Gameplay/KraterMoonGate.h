@@ -8,6 +8,7 @@ class AKraterDigger;
 class AKraterGameState;
 class UInstancedStaticMeshComponent;
 class UKraterDust;
+class UKraterPortal;
 class UKraterSpeaker;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
@@ -30,6 +31,8 @@ struct FKraterMoonRing
 	TObjectPtr<UInstancedStaticMeshComponent> Crumbs;
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Disc;
+	UPROPERTY()
+	TObjectPtr<UKraterPortal> Portal;
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Lamp;
 	UPROPERTY()

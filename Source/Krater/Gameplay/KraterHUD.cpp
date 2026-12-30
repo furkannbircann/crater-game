@@ -265,6 +265,11 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FKraterCoreWork& Work = Crew.Core;
 	const auto Line = [](const FString& Text) { return FKraterKeyLine{ FString(), Text }; };
+	const auto Hums = [&]() -> TOptional<FKraterKeyLine>
+	{
+		return FKraterUpgrades::Breaks(Crew.Upgrades.Level[EKraterUpgrade::Tool], Tune) >= EKraterLayer::VoidGlass && Digger.GetLayer() == EKraterLayer::VoidGlass
+			? Line(FString::Printf(TEXT("Çukurun ortasında, %.0f m derinde bir şey uğulduyor"), Tune.CoreDepth)) : TOptional<FKraterKeyLine>();
+	};
 	switch (Work.State)
 	{
 	case FKraterCoreWork::Carried:
@@ -272,6 +277,10 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 	case FKraterCoreWork::Lies:
 		return Line(Work.Place.Z < -1 ? FString::Printf(TEXT("Çekirdek %.0f m derinde yatıyor: kampa taşı"), -Work.Place.Z) : FString(TEXT("Çekirdek yerde yatıyor: fırının solundaki ayağa koy")));
 	case FKraterCoreWork::Waits:
+		if (!Work.bFound && !Crew.Maze.IsSealBroken())
+		{
+			return Hums();
+		}
 		return Line(Crew.Maze.IsSealBroken() ? TEXT("Mühür kırıldı: çekirdeği al") : Digger.GetMazeRing() < FKraterMaze::Rings ? TEXT("Çekirdek mühürlü: yanına git ve labirente gir") : *WaitsAtHeart(Digger));
 	case FKraterCoreWork::Stands:
 		if (Crew.Ring.State == FKraterMoonGateWork::Away && Digger.GetMoonGate() && Digger.GetMoonGate()->IsBlocked())
@@ -329,10 +338,7 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 		return Crew.Ring.State != FKraterMoonGateWork::Risen ? TOptional<FKraterKeyLine>()
 			: Crew.Ring.IsDull(Crew.GetServerWorldTimeSeconds(), Tune) ? Line(TEXT("Sunağın yanında sönük bir halka var: ona ışık ver")) : Line(TEXT("Ay alçalıyor: sunağın yanına bak"));
 	case FKraterCoreWork::Hidden:
-		if (FKraterUpgrades::Breaks(Crew.Upgrades.Level[EKraterUpgrade::Tool], Tune) >= EKraterLayer::VoidGlass && Digger.GetLayer() == EKraterLayer::VoidGlass)
-		{
-			return Line(FString::Printf(TEXT("Çukurun ortasında, %.0f m derinde bir şey uğulduyor"), Tune.CoreDepth));
-		}
+		return Hums();
 	default: return {};
 	}
 }
@@ -347,7 +353,7 @@ FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) c
 		{ EKraterMachine::Bore, TEXT("Otomatik matkabı eline al, gevşek zemine kur"), TEXT("Makine satıcısından otomatik matkap al"), TEXT("Kendi kazan otomatik matkap için {0} para topla") },
 		{ EKraterMachine::Mole, TEXT("Köstebeği eline al, istasyonunu çukurun kenarına kur"), TEXT("Makine satıcısından köstebek al"), TEXT("Tünel kazan köstebek için {0} para topla") },
 		{ EKraterMachine::Bridge, TEXT("Köprü vincini eline al, çukurun kenarına kur"), TEXT("Makine satıcısından raylı köprü vinci al"), TEXT("Çukurun ortasına uzanan köprü vinci için {0} para topla") },
-		{ EKraterMachine::Gate, TEXT("Geçidi eline al: önce kamptaki, sonra çukurdaki ucunu kur"), TEXT("Makine satıcısından geçit al"), TEXT("Kampa açılan geçit için {0} para topla") },
+		{ EKraterMachine::Gate, TEXT("Geçidi eline al: önce yüzeydeki, sonra çukurdaki ucunu kur"), TEXT("Makine satıcısından geçit al"), TEXT("Yüzeye açılan geçit için {0} para topla") },
 		{ EKraterMachine::Nest, TEXT("Dron yuvasını eline al, bandın arkasına kur"), TEXT("Makine satıcısından dron yuvası al"), TEXT("Yükü fırına uçuran dronlar için {0} para topla") },
 		{ EKraterMachine::Catcher, TEXT("Yakalayıcıyı eline al, bandın arkasına kur"), TEXT("Makine satıcısından asteroit yakalayıcı al"), TEXT("Gökten taş çeken yakalayıcı için {0} para topla") },
 		{ EKraterMachine::Laser, TEXT("Yörünge lazerini eline al, çukurda kazacağı yere kur"), TEXT("Makine satıcısından yörünge lazeri al"), TEXT("Gökten kuyu açan yörünge lazeri için {0} para topla") } };
@@ -696,7 +702,7 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	Now.bNoticeBad = Digger.IsNoticeBad();
 	FillBelt(Now, Digger, Crew);
 
-	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç"), TEXT("Geçit için çukurun dibinde yer seç"), TEXT("Dron yuvası için bandın arkasında yer seç"), TEXT("Yakalayıcı için bandın arkasındaki düzlüğe bak"), TEXT("Lazerin kuyu açacağı yere bak") };
+	constexpr const TCHAR* Places[EKraterMachine::Count] = { TEXT("Vinç için çukurun kenarında yer seç"), TEXT("Bağlanacak hazneye bak"), TEXT("Sarsıcı için kazmak istediğin yere bak"), TEXT("Matkap için gevşek zemine, sarsıcıya ya da vinç kovasının altına bak"), TEXT("Köstebeğin istasyonu için çukurun kenarında yer seç"), TEXT("Geçidin öbür ucu için çukurda yer seç"), TEXT("Dron yuvası için bandın arkasında yer seç"), TEXT("Yakalayıcı için bandın arkasındaki düzlüğe bak"), TEXT("Lazerin kuyu açacağı yere bak") };
 	const UKraterBuilder& Builder = Digger.GetBuilder();
 	bool bReady = false;
 	FKraterKeyLine Next;
@@ -804,10 +810,6 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 		{
 			return { { Left, TEXT("Buraya Taşıt") }, Drop };
 		}
-		if (Builder.WantsCamp())
-		{
-			return { { Left, TEXT("Seç") }, Drop };
-		}
 		return Builder.GetInHand() == EKraterMachine::Hoist ? TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, { TEXT("R"), TEXT("Kolu çevir") }, Drop } : TArray<FKraterKeyLine>{ { Left, TEXT("Kur") }, Drop };
 	}
 	if (const int32 Seen = Digger.GetMirrorInSight(); Seen != INDEX_NONE)
@@ -833,7 +835,11 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	if (const AKraterGate* Gate = Digger.GetGateInSight())
 	{
 		const bool bUpHere = Gate->FindEnd(Digger.GetActorLocation()) == AKraterGate::InCamp;
-		const FString Leads = bUpHere ? FString::Printf(TEXT("%.0f m derine"), Gate->GetDepth()) : FString(TEXT("kampa"));
+		const FString Leads = bUpHere ? FString::Printf(TEXT("%.0f m derine"), Gate->GetDepth()) : FString(TEXT("yüzeye"));
+		if (Gate->IsHalf())
+		{
+			return { { None, TEXT("Öbür ucunu çukura kur") }, bLamp ? LampOff : Off };
+		}
 		return { Gate->IsOpen() ? FKraterKeyLine{ None, TEXT("Geçit açık: içinden yürü") }
 			: Gate->GetWait() > 0 ? FKraterKeyLine{ None, FString::Printf(TEXT("Geçit doluyor: %d sn"), FMath::CeilToInt32(Gate->GetWait())) } : FKraterKeyLine{ TEXT("E"), FString::Printf(TEXT("Geçidi aç: %s"), *Leads) },
 			bLamp ? LampOff : Off };

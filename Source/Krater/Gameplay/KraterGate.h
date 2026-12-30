@@ -7,6 +7,7 @@
 
 class AKraterDigger;
 class AKraterGameState;
+class UKraterPortal;
 class UPointLightComponent;
 class UWidgetComponent;
 
@@ -25,13 +26,15 @@ struct FKraterGateEnd
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Disc;
 	UPROPERTY(Transient)
+	TObjectPtr<UKraterPortal> Portal;
+	UPROPERTY(Transient)
 	TObjectPtr<UPointLightComponent> Lamp;
 	UPROPERTY(Transient)
 	TObjectPtr<UKraterSpeaker> Speaker;
 };
 
 /**
- * The teleport gate: one ring stands in the pit and comes down with its ground, the other appears in the camp. While it is open, whoever walks through one of them
+ * The teleport gate: one ring stands in the pit and comes down with its ground, the other on the surface. While it is open, whoever walks through one of them
  * comes out of the other. What it has stored is the crew's: AKraterGameState::Gate.
  * Implements docs/superpowers/specs/2026-12-26-gate-design.md.
  */
@@ -52,8 +55,10 @@ public:
 	/** Whether somebody is near one of its rings. */
 	virtual bool IsInReach(const FVector& Place) const override { return FindEnd(Place) != INDEX_NONE; }
 
-	/** Says where its end in the camp stands, before it is started: X and Y in metres, Z the degrees that its front looks. */
-	void SetCamp(const FVector& NewCamp) { Camp = NewCamp; }
+	/** Says where its end on the surface stands, before it is started: X and Y in metres, Z the degrees that its front looks. With bNewHalf it is the only one yet. */
+	void SetCamp(const FVector& NewCamp, bool bNewHalf = false) { Camp = NewCamp; bHalf = bNewHalf; }
+	/** Whether only the ring on the surface stands. It leads nowhere, and makes way for a whole gate as soon as the other ring is built. */
+	bool IsHalf() const { return bHalf; }
 	const FVector& GetCamp() const { return Camp; }
 	/** Shows where it would stand, in green or red. */
 	void Preview(const FKraterStand& NewStand, bool bCanStand);
@@ -93,9 +98,12 @@ private:
 	/** Shows and sounds what the gate does. */
 	void Glow(float DeltaSeconds);
 
-	/** The place of the end in the camp. In a save from before one could choose it, it is where it always was: beside the fuel pump, behind the edge of the pit. */
+	/** The place of the end on the surface. In a save from before one could choose it, it is where it always was: beside the fuel pump, behind the edge of the pit. */
 	UPROPERTY(SaveGame, Replicated)
 	FVector Camp = FVector(-6.1, -29.05, -8);
+	/** Both of its ends are in the one place then, and only one ring is shown. */
+	UPROPERTY(SaveGame, Replicated)
+	bool bHalf = false;
 	UPROPERTY(Transient)
 	FKraterGateEnd Rings[Ends];
 	UPROPERTY(Transient)

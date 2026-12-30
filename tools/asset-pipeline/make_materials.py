@@ -222,6 +222,12 @@ material("M_SmallPuff", unreal.BlendMode.BLEND_TRANSLUCENT, PUFF.replace(" * Fre
          translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
 # The same as light: the dust that flies up into the moon has to be seen at night, too.
 material("M_ShiningDust", unreal.BlendMode.BLEND_TRANSLUCENT, PUFF, {}, {"Long": 0.0}, each=("R", "G", "B", "Cover", "Seed", "Age"), use_translucency_vertex_fog=False)
+# A spark: a line of light with a hot middle, on a flat piece that points where it flies.
+material("M_Spark", unreal.BlendMode.BLEND_ADDITIVE, """
+float2 at = U * 2 - 1;
+float thin = exp(-at.y * at.y * 14), body = smoothstep(1, 0.1, abs(at.x)) * thin;
+return float4((float3(R, G, B) * body + body * body * body * 2) * Cover * Free * smoothstep(1, 0.7, abs(at.y)), 1 + 0 * Seed * Age * Far);
+""", {}, {"Long": 0.0}, each=("R", "G", "B", "Cover", "Seed", "Age"), use_translucency_vertex_fog=False)
 # A dug bit in the colour of its layer, with the grain of the modelled clod. Tint colours one that is not an instance.
 material("M_Grit", unreal.BlendMode.BLEND_OPAQUE, """
 return float4((Tint.rgb + float3(R, G, B)) * clamp(dot(Skin.rgb, float3(0.3, 0.6, 0.1)) / 0.156, 0.4, 1.9), 1);
@@ -401,6 +407,76 @@ float3 light = lerp(Deep.rgb, Colour.rgb, saturate(arms * 0.75 + (n - 0.35) * 0.
 light += Colour.rgb * (rim * 1.7 + arms * smoothstep(0.55, 0.8, m) * 1.4) + float3(0.75, 1, 0.95) * core * (0.7 + 0.6 * n);
 return float4(light * Bright * inside, saturate(inside * (0.82 + 0.18 * arms)));
 """, {"Colour": (0.055, 0.745, 0.62, 1), "Deep": (0.004, 0.055, 0.12, 1)}, {"Long": 0.0, "Open": 1.0, "Bright": 1.6}, True)
+
+# Light in threads: Round runs smoothly between numbers on a band that closes after n cells, Thread draws bright lines where two sizes of it meet their middle.
+THREADS = NOISE.replace("} Noise;", """	float Round(float2 p, float n)
+	{
+		float2 i = floor(p), t = frac(p);
+		t = t * t * (3 - 2 * t);
+		float a = i.x - n * floor(i.x / n), b = a + 1 >= n ? 0 : a + 1;
+		return lerp(lerp(Any(float2(a, i.y)), Any(float2(b, i.y)), t.x), lerp(Any(float2(a, i.y + 1)), Any(float2(b, i.y + 1)), t.x), t.y);
+	}
+	float Thread(float2 p, float n, float thin)
+	{
+		float k = Round(p, n) * 0.64 + Round(p * float2(2, 2.1) + float2(0, 7), n * 2) * 0.36;
+		return pow(saturate(1 - abs(k * 2 - 1)), thin);
+	}
+} Noise;""")
+# The light in a machine's gate: a round tunnel that leads away behind the ring, drawn with the way the eye looks, so that it moves as one walks past.
+material("M_GateVortex", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, THREADS + """
+float2 q = P.xy * 0.02;
+float r = length(q), round_ = atan2(q.y, q.x) / 6.2831853 + 0.5;
+// Where the look through this point meets the wall of the tunnel
+float3 d = -V, side = normalize(cross(A, float3(0, 0, 1)));
+float turn = sign(dot(d, A)), into = max(abs(dot(d, A)), 0.12);
+float2 at = float2(-q.x * turn, -q.y), go = float2(-dot(d, side) * turn, d.z);
+float g = max(dot(go, go), 0.0004), h = dot(at, go);
+float deep = min((-h + sqrt(max(h * h + g * (1.02 - r * r), 0))) / g * into, 14);
+float2 wall = at + go * deep / into;
+float u = atan2(wall.y, wall.x) / 6.2831853 + 0.5 + deep * 0.055 + T * 0.035;
+float haze = exp(-deep * 0.20);
+// Threads of light that run along it towards the eye, clouds behind them and rings that come by
+float cloud = Noise.Round(float2(u * 7, deep * 0.55 + T * 1.3), 7) * 0.6 + Noise.Round(float2(u * 17, deep * 1.3 + T * 2.1), 17) * 0.4;
+float far = Noise.Thread(float2(u * 9, deep * 0.42 + T * 1.9), 9, 9), near = Noise.Thread(float2(u * 21, deep * 0.8 + T * 3.4), 21, 14);
+float pulse = pow(0.5 + 0.5 * sin(deep * 2.1 + T * 3.2), 24) * (0.4 + cloud);
+float3 light = Deep.rgb * (0.5 + 1.6 * cloud * cloud) + Colour.rgb * (0.75 * smoothstep(0.42, 0.85, cloud) + 1.9 * far + 0.7 * pulse) + Cool.rgb * (1.7 * near + 1.4 * far * far);
+light *= haze;
+light += lerp(Colour.rgb, float3(1, 0.92, 1), 0.45) * (0.14 * (1 - haze) + 1.7 * pow(1 - haze, 9) * (0.8 + 0.5 * cloud)); // the other end
+// The torn rim, which the opening pushes outwards
+float n = Noise.Round(float2(round_ * 11, r * 2.5 - T * 1.1), 11), m = Noise.Thread(float2(round_ * 13 + n * 0.8, r * 4 - T * 2.3), 13, 7), fine = Noise.Thread(float2(round_ * 34, r * 9 - T * 4), 34, 6);
+float edge = Open * 1.03 - (n - 0.5) * 0.30 * (1.02 - Open);
+float inside = smoothstep(edge, edge - 0.03, r), off = max(edge - r, 0);
+float rim = exp(-off * 26), band = exp(-off * 9);
+light += Colour.rgb * (1.7 * rim + 2.6 * m * band) + Cool.rgb * 2.2 * fine * band * band + float3(1, 0.93, 1) * (1.3 * rim * rim * (0.5 + n) + 3 * m * m * band * band);
+light *= 1 + 1.5 * (1 - Open);
+return float4(light * Bright * inside, inside);
+""", {"Colour": (0.36, 0.10, 1.0, 1), "Cool": (0.10, 0.62, 1.0, 1), "Deep": (0.012, 0.006, 0.045, 1)}, {"Long": 0.0, "Open": 1.0, "Bright": 1.0}, True, use_translucency_vertex_fog=False)
+
+# Round an open gate, on a flat disc that is wider than the ring. Rim is the ring's share of it, Floor how far under its middle the ground lies, Wave how much of the opening's wave is over.
+material("M_GateHalo", unreal.BlendMode.BLEND_ADDITIVE, THREADS + """
+float2 q = P.xy * 0.02;
+float r = length(q), s = r / Rim, off = s - 1, u = atan2(q.y, q.x) / 6.2831853 + 0.5;
+float n = Noise.Round(float2(u * 9 + T * 0.35, 3), 9) * 0.6 + Noise.Round(float2(u * 23 - T * 0.5, 8), 23) * 0.4;
+float tall = lerp(0.10, 0.55, n * n) * (1 + Flash);
+float flame = Noise.Thread(float2(u * 19 + off * 1.6, off * 3.2 - T * 1.9), 19, 5) * smoothstep(tall, 0, off) * step(0, off);
+float glow = exp(-abs(off) * 5.5) * 0.30 + exp(-abs(off) * 26) * 0.9;
+float3 light = Colour.rgb * (glow * (0.75 + 0.5 * n) + 1.8 * flame) + float3(1, 0.94, 0.9) * flame * flame * 0.9;
+light *= Open * (1 + 1.6 * Flash);
+float gone = 1 - Wave, at = 1 + 1.02 * (1 - pow(gone, 2.6)), x = (s - at) / (0.030 + 0.07 * Wave);
+light += (Colour.rgb * 2.6 + 0.9) * exp(-x * x) * gone * gone * (0.5 + n);
+light += Colour.rgb * pow(Noise.Round(float2(u * 41, 5), 41), 5) * exp(-max(off, 0) * 2.2) * gone * gone * gone * 5;
+float ground = smoothstep(0, 0.22, Floor - q.y); // it fades before it comes to the ground
+return float4(light * ground * smoothstep(1, 0.80, r) * smoothstep(0.80, 0.98, s), 1);
+""", {"Colour": (0.36, 0.10, 1.0, 1)}, {"Long": 0.0, "Open": 1.0, "Flash": 0.0, "Wave": 1.0, "Rim": 0.476, "Floor": 0.55}, True, use_translucency_vertex_fog=False)
+
+# What shoots out of a gate as it opens, on a ball that is drawn out to both sides of the ring. Age runs from 0 to 1.
+material("M_GateSurge", unreal.BlendMode.BLEND_ADDITIVE, THREADS + """
+float up = abs(P.z) * 0.02, u = atan2(P.y, P.x) / 6.2831853 + 0.5, gone = 1 - Age;
+float a = Noise.Thread(float2(u * 11 + up * 0.7, up * 2.2 - Age * 7), 11, 6), b = Noise.Thread(float2(u * 27 - up, up * 5 - Age * 13), 27, 8);
+float skin = pow(1 - f, 1.6);
+float3 light = Colour.rgb * (0.10 + 0.9 * skin + 2.4 * a + 1.2 * b) + float3(1, 0.95, 0.95) * (1.6 * a * a + b * b + 0.7 * skin * skin);
+return float4(light * gone * gone * smoothstep(0, 0.10, Age) * smoothstep(1.0, 0.72, up * (0.6 + 0.4 * Age)) * 1.5, 1);
+""", {"Colour": (0.36, 0.10, 1.0, 1)}, {"Long": 0.0, "Age": 0.0}, True, use_translucency_vertex_fog=False)
 
 # A line that is seen through the ground: the tunnels of a mole, and the one it would dig.
 material("M_Through", unreal.BlendMode.BLEND_TRANSLUCENT, "return float4(Colour.rgb * (0.55 + 0.45 * f), Cover);", {"Colour": (0.1, 1.0, 0.6, 1)}, {"Long": 0.0, "Cover": 0.6}, disable_depth_test=True)
@@ -707,7 +783,7 @@ material("M_MoonBoulder", unreal.BlendMode.BLEND_OPAQUE, "float k = saturate(dot
     skin=("/Game/Krater/Machines/T_MoonBoulder_Color", "/Game/Krater/Machines/T_MoonBoulder_Normal"))
 # What is in that ring, on a flat round disc. Fill lets golden light in from the rim to the middle, Show draws it away again from what lies behind: the ground of the moon under stars, or with Home the crater at night.
 # It is drawn as if it lay far behind the disc, so it moves as one walks past.
-material("M_MoonGate", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, NOISE.replace("} Noise;", """	// How high the ground of the moon lies: dents with a rim, in two sizes
+material("M_MoonPortal", unreal.BlendMode.BLEND_ALPHA_COMPOSITE, THREADS.replace("} Noise;", """	// How high the ground of the moon lies: dents with a rim, in two sizes
 	float Land(float2 p)
 	{
 		float land = Cloud(p * 3) * 0.05 + Cloud(p * 11 + 4) * 0.02;
@@ -729,14 +805,15 @@ float2 q = P.xy * 0.02;
 float r = length(q), a = atan2(q.y, q.x);
 // The light: strands that run round the ring and wind inwards
 float n = Noise.Cloud(float2(cos(a), sin(a)) * 1.6 + float2(T * 0.25, r * 2)), m = Noise.Cloud(float2(cos(a + r * 3 - T * 1.7), sin(a + r * 3 - T * 1.7)) * (2 + r * 9));
-float strands = pow(0.5 + 0.5 * sin(a * 2 + r * 26 - T * 5.5 + n * 7), 3) * 0.6 + pow(m, 2.2) * 2.2;
+float u = a / 6.2831853 + 0.5 + r * 0.42 - T * 0.10, big = Noise.Thread(float2(u * 8 + n * 0.5, r * 3.1 + T * 0.7), 8, 6), thin = Noise.Thread(float2(u * 23, r * 7 + T * 1.6), 23, 9);
+float strands = 0.10 + 0.95 * big + 0.60 * thin + 0.35 * m * m;
 float front = 1.02 - Fill * 1.10 + (n - 0.5) * 0.22 * (1 - Fill) + 0.10 * (1 - Fill) * sin(a - T * 2.4); // how far in it has come
 float gold = smoothstep(front - 0.02, front + 0.10, r);
 float edge = exp(-pow((r - front) / 0.05, 2)) * step(0.001, Fill) * (1 - Show);
 float gone = Show * 1.35 - 0.12 * (n - 0.5); // the picture opens from the middle outwards, and leaves a rim of light
 float seen = 1 - smoothstep(min(gone, 0.90) - 0.16, min(gone, 0.90) + 0.02, r + 0.05 * (m - 0.5));
 seen *= saturate(Show * 8);
-float3 light = Colour.rgb * (0.25 + 1.6 * strands) + float3(1, 0.86, 0.55) * (pow(strands, 3) * 0.5 + edge * 1.5);
+float3 light = Colour.rgb * (0.10 + 1.7 * strands) + float3(1, 0.86, 0.55) * (big * big * 1.3 + thin * thin * 0.7 + edge * 1.5);
 // What lies behind it
 float3 d = -V, side = normalize(cross(A, float3(0, 0, 1)));
 float into = max(abs(dot(d, A)), 0.2);
@@ -767,7 +844,7 @@ else
 	float3 rock = Home > 0.5 ? lerp(float3(0.30, 0.075, 0.03), float3(0.50, 0.17, 0.06), Noise.Cloud(w * 2)) : lerp(float3(0.36, 0.35, 0.38), float3(0.60, 0.58, 0.60), Noise.Cloud(w * 2));
 	view = rock * saturate(0.55 + slope * 1.5) * (Home > 0.5 ? 0.35 : 0.75);
 }
-float3 all = lerp(light * gold * Bright, view + Colour.rgb * (pow(strands, 2) * 0.10 * smoothstep(0.35, 0.9, r) + 0.02), seen);
+float3 all = lerp(light * gold * Bright, view + Colour.rgb * (big * 0.55 + thin * 0.35) * smoothstep(0.45, 0.95, r), seen);
 float torn = smoothstep(1.0, 0.95, r + 0.05 * m); // ends inside the stones, not in a cut line
 return float4(all * torn, saturate(max(gold * 0.75, seen)) * torn);
 """, {"Colour": (1.0, 0.42, 0.07, 1)}, {"Long": 0.0, "Fill": 0.0, "Show": 0.0, "Bright": 2.0, "Home": 0.0}, True, use_translucency_vertex_fog=False)

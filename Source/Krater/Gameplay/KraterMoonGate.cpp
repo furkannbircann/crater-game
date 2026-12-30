@@ -10,6 +10,7 @@
 #include "KraterMoonGround.h"
 #include "KraterMoonPlace.h"
 #include "KraterNest.h"
+#include "KraterPortal.h"
 #include "KraterShapes.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
@@ -48,7 +49,7 @@ AKraterMoonGate::AKraterMoonGate()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Stone(TEXT("/Game/Krater/Machines/SM_MoonBoulder.SM_MoonBoulder"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Rock(TEXT("/Game/Krater/Effects/M_MoonBoulder.M_MoonBoulder"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Inside(TEXT("/Game/Krater/Effects/M_MoonGate.M_MoonGate"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Inside(TEXT("/Game/Krater/Effects/M_MoonPortal.M_MoonPortal"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Pillar(TEXT("/Game/Krater/Effects/M_SkyLight.M_SkyLight"));
 	StonePaint = Rock.Object;
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lit(TEXT("/Game/Krater/Effects/M_MoonStoneLight.M_MoonStoneLight"));
@@ -79,6 +80,10 @@ AKraterMoonGate::AKraterMoonGate()
 		constexpr double Wide = 2 * (FKraterMoonGateWork::Radius - 0.12); // its rim is behind the stones
 		Ring.Disc->SetRelativeTransform(FTransform(FRotator(0, 0, 90), FVector(0, 0, FKraterMoonGateWork::Middle * 100), FVector(Wide, Wide, 0.01)));
 		Ring.Disc->SetCastShadow(false);
+		Ring.Portal = CreateDefaultSubobject<UKraterPortal>(Name(TEXT("Portal")));
+		Ring.Portal->SetupAttachment(Ring.Foot);
+		Ring.Portal->SetRelativeLocation(FVector(0, 0, FKraterMoonGateWork::Middle * 100));
+		Ring.Portal->Fit((FKraterMoonGateWork::Radius - 0.18) * 100, FKraterMoonGateWork::Middle * 100, FLinearColor(1.f, 0.36f, 0.06f), FLinearColor(7.f, 3.2f, 0.8f));
 		Ring.Lamp = CreateDefaultSubobject<UPointLightComponent>(Name(TEXT("Lamp")));
 		Ring.Lamp->SetupAttachment(Ring.Foot);
 		Ring.Lamp->SetRelativeLocation(FVector(0, 60, FKraterMoonGateWork::Middle * 100));
@@ -447,6 +452,7 @@ void AKraterMoonGate::ShowLight(float DeltaSeconds, double Now)
 		Ring.Disc->SetVisibility(Fill > 0);
 		Ring.Light->SetScalarParameterValue(TEXT("Fill"), Slowly(StreamFlows / Tune.RingFills * 0.6f, 1.f, Fill)); // the light has to get there first
 		Ring.Light->SetScalarParameterValue(TEXT("Show"), Shown);
+		Ring.Portal->Show(DeltaSeconds, Shown, 0, Fill == 1);
 		Ring.Lamp->SetIntensity(End == InCamp && Dull > 0 ? 1.6f * Dull : (22 * Fill * (1 - 0.55f * Shown)) * Beats);
 		Ring.Speaker->Run(EKraterSound::GateHum, 0.35f * Shown, 0.7f);
 	}

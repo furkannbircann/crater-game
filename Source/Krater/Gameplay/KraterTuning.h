@@ -196,15 +196,15 @@ public:
 
 	/** Prices of the tool, the bag, the jetpack, the furnace, the levels of the hoist, the belt, the shaker, the automatic drill and the mole, of the fuel tank, of the ore scanner, of the fuel pump and the charging station, and of the levels of the gate, the drones' nest, the asteroid catcher, the orbital laser and the bridge crane. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
-	TArray<FKraterPrice> UpgradePrice = { { 300.f, 3.9f, 10 }, { 250.f, 2.7f, 10 }, { 400.f, 3.2f, 7 }, { 1500.f, 2.5f, 12 }, { 900.f, 2.8f, 8 }, { 1000.f, 2.8f, 8 }, { 1200.f, 3.3f, 8 }, { 2500.f, 3.f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 }, { 150.f, 3.f, 8 }, { 200.f, 3.2f, 6 }, { 8000.f, 3.f, 6 }, { 20000.f, 2.5f, 6 }, { 150000.f, 2.5f, 6 }, { 400000.f, 2.f, 6 }, { 6000.f, 3.f, 8 } };
+	TArray<FKraterPrice> UpgradePrice = { { 300.f, 3.9f, 10 }, { 250.f, 2.7f, 10 }, { 600.f, 4.f, 7 }, { 1500.f, 2.5f, 12 }, { 900.f, 2.8f, 8 }, { 1000.f, 2.8f, 8 }, { 1200.f, 3.3f, 8 }, { 2500.f, 3.f, 8 }, { 4000.f, 3.2f, 8 }, { 180.f, 3.f, 8 }, { 320.f, 3.5f, 6 }, { 150.f, 3.f, 8 }, { 200.f, 3.2f, 6 }, { 8000.f, 3.f, 6 }, { 20000.f, 2.5f, 6 }, { 150000.f, 2.5f, 6 }, { 400000.f, 2.f, 6 }, { 6000.f, 3.f, 8 } };
 
 	/** How near the workbench has to be. */
 	UPROPERTY(Config, EditAnywhere, Category = "Upgrades")
 	float BenchReach = 3.f;
 
-	/** Prices of the machines: the bucket hoist, the belt, the shaker, the automatic drill, the mole's station, the gate, the drones' nest, the asteroid catcher, the orbital laser and the bridge crane. There can only be one gate: its other end has one place in the camp. */
+	/** Prices of the machines: the bucket hoist, the belt, the shaker, the automatic drill, the mole's station, the gate, the drones' nest, the asteroid catcher, the orbital laser and the bridge crane. There can only be one gate. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
-	TArray<FKraterMachinePrice> MachinePrice = { { 100.f, 200.f, 3.5f, 6 }, { 400.f, 500.f, 2.2f, 0 }, { 700.f, 900.f, 3.f, 4 }, { 1500.f, 2200.f, 2.8f, 8 }, { 2500.f, 3500.f, 3.f, 4 }, { 15000.f, 25000.f, 1.f, 1 }, { 30000.f, 35000.f, 5.f, 3 }, { 200000.f, 250000.f, 2.4f, 3 }, { 1000000.f, 1300000.f, 1.9f, 2 }, { 8000.f, 12000.f, 4.f, 2 } };
+	TArray<FKraterMachinePrice> MachinePrice = { { 100.f, 200.f, 3.5f, 6 }, { 400.f, 500.f, 2.2f, 0 }, { 700.f, 900.f, 5.f, 4 }, { 1500.f, 2200.f, 2.8f, 8 }, { 2500.f, 3500.f, 3.f, 4 }, { 15000.f, 25000.f, 1.f, 1 }, { 30000.f, 35000.f, 5.f, 3 }, { 200000.f, 250000.f, 2.4f, 3 }, { 1000000.f, 1300000.f, 1.9f, 2 }, { 8000.f, 12000.f, 4.f, 2 } };
 
 	/** Kilos a hoist lifts at level 1, and how many times more with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")

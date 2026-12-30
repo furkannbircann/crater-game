@@ -311,15 +311,8 @@ void AKraterDigger::Build()
 		ServerHang(uint8(Builder->GetGear()), Camera->GetComponentLocation(), Sight.Vector()); // the next one stays in the hand
 		return;
 	}
-	if (Builder->WantsCamp())
-	{
-		Builder->KeepCamp();
-		Ears->Play(EKraterSound::Click);
-		Say(TEXT("Kamptaki yer seçildi: şimdi çukura in, öbür ucun derinliğini seç"), false);
-		return;
-	}
 	const int32 Machine = Builder->GetInHand();
-	const FVector Camp = Builder->GetCamp();
+	const bool bFirst = Builder->WantsCamp();
 	AKraterMole* Mole = Builder->GetGuided();
 	AKraterBore* Moved = Builder->GetMoved();
 	Builder->PutAway();
@@ -334,7 +327,11 @@ void AKraterDigger::Build()
 	}
 	else if (Machine != INDEX_NONE)
 	{
-		ServerBuild(Machine, Builder->GetSide(), Camera->GetComponentLocation(), Sight.Vector(), Camp);
+		ServerBuild(Machine, Builder->GetSide(), Camera->GetComponentLocation(), Sight.Vector());
+		if (bFirst)
+		{
+			Builder->Take(Machine); // its other ring
+		}
 	}
 }
 
@@ -353,6 +350,10 @@ void AKraterDigger::ServerMoveBore_Implementation(AKraterBore* Bore, FVector_Net
 
 const TCHAR* AKraterDigger::GetCampProblem(const FVector& Place) const
 {
+	if (const TCHAR* Reason = Crew().GetSite().CampProblem(Place))
+	{
+		return Reason;
+	}
 	const FTransform Foot(FRotator(0, Place.Z - 90, 0), FVector(Place.X, Place.Y, 0) * 100); // its front looks along Y
 	for (const double Out : { 0.0, FKraterGateWork::Before * 100 })
 	{
@@ -372,7 +373,7 @@ const TCHAR* AKraterDigger::GetCampProblem(const FVector& Place) const
 	return bFree ? nullptr : TEXT("Burada bir şey var: geçit sığmıyor");
 }
 
-void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way, FVector_NetQuantize100 Camp)
+void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
 {
 	if (Machine < 0 || Machine >= EKraterMachine::Count)
 	{
@@ -380,7 +381,7 @@ void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVecto
 	}
 	const FString Problem = FVector::Dist(Eye, Camera->GetComponentLocation()) >= GetDefault<UKraterTuning>()->FriendLeash * 100 ? TEXT("Buradan kurulamadı: bir daha dene")
 		: Crew().Stock.Held[Machine] <= 0 ? TEXT("Bu makine az önce kuruldu")
-		: *Builder->BuildAt(Machine, Side, Camp, Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector), GetFeet(), *Ground);
+		: *Builder->BuildAt(Machine, Side, Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector), GetFeet(), *Ground);
 	if (!Problem.IsEmpty())
 	{
 		ClientTell(Problem, true);
@@ -393,7 +394,7 @@ void AKraterDigger::ServerBuild_Implementation(int32 Machine, int32 Side, FVecto
 	case EKraterMachine::Belt: ClientTell(TEXT("Bant kuruldu: üstündeki her makinenin yükünü fırına taşır"), false); break;
 	case EKraterMachine::Shaker: ClientTell(TEXT("Sarsıcı kuruldu: çatlattığı zemini hızlı kaz"), false); break;
 	case EKraterMachine::Bore: ClientTell(TEXT("Otomatik matkap kuruldu: kendi kazar, yükünü vinç ya da sen alırsın"), false); break;
-	case EKraterMachine::Gate: ClientTell(TEXT("Geçit kuruldu: öbür ucu kampta seçtiğin yerde. E: aç"), false); break;
+	case EKraterMachine::Gate: ClientTell(Crew().GetHalfGate() ? TEXT("Geçidin ilk ucu kuruldu: şimdi çukura in, öbür ucunu kur") : TEXT("Geçit kuruldu: iki ucu da hazır. E: aç"), false); break;
 	case EKraterMachine::Bridge: ClientTell(OnBelt(Crew().Hoists.Last()->GetSpot().Along) ? TEXT("Köprü vinci bandın üstüne kuruldu. Kovası kumanda direğinden ilerler") : TEXT("Köprü vinci kuruldu. Kovası kumanda direğinden ilerler"), false); break;
 	case EKraterMachine::Nest: ClientTell(TEXT("Dron yuvası kuruldu: vincin uzanmadığı matkapların ve bantsız haznelerin yükünü fırına uçurur"), false); break;
 	case EKraterMachine::Catcher: ClientTell(TEXT("Asteroit yakalayıcı kuruldu: gökten taş çeker, haznesini dronlar ya da sen boşaltırsın"), false); break;
@@ -1890,6 +1891,8 @@ void AKraterDigger::ServerTakeDown_Implementation(AKraterMachine* Machine)
 		return;
 	}
 	const int32 Kind = Machine->GetKind();
+	const AKraterGate* Gate = Cast<AKraterGate>(Machine);
+	const bool bInHand = Gate && Gate->IsHalf(); // it has never left the stock
 	FKraterLoad Left = Machine->TakeAll();
 	Crew().Enlist(*Machine, false);
 	Machine->Destroy();
@@ -1900,7 +1903,7 @@ void AKraterDigger::ServerTakeDown_Implementation(AKraterMachine* Machine)
 	}
 	const int32 Belts = Crew().Belt.Lines[0].TakeUp(Ways[0], Left) + Crew().Belt.Lines[1].TakeUp(Ways[1], Left); // the lengths that no hopper needs any more
 	Crew().Belt.Damage = Crew().Belt.IsLaid() ? Crew().Belt.Damage : FKraterDamage();
-	Crew().Stock.Held[Kind]++;
+	Crew().Stock.Held[Kind] += bInHand ? 0 : 1;
 	Crew().Stock.Held[EKraterMachine::Belt] += Belts;
 	if (Left.Kg > 0 && Furnace)
 	{
@@ -2096,7 +2099,7 @@ void AKraterDigger::Dazzle(const FLinearColor& Colour)
 
 void AKraterDigger::ServerOpen_Implementation(AKraterGate* Gate)
 {
-	if (!CanReach(Gate) || Gate->IsBroken() || Gate->IsOpen() || Gate->Open())
+	if (!CanReach(Gate) || Gate->IsBroken() || Gate->IsHalf() || Gate->IsOpen() || Gate->Open())
 	{
 		return;
 	}

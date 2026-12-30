@@ -1171,12 +1171,23 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 					Until = 0;
 				})
 				.UntilClient(0, [this](FGame& Friend) { return Wait(Friend, 0.2); })
-				.ThenClient(TEXT("They choose its end in the camp first"), 0, [this](FGame& Friend)
+				.ThenClient(TEXT("They build its ring on the surface first"), 0, [this](FGame& Friend)
 				{
 					ASSERT_THAT(AreEqual(FString(), Friend.Hands().GetProblem()));
+					ASSERT_THAT(IsTrue(Friend.Hands().WantsCamp()));
 					Friend.Digger()->Build();
-					ASSERT_THAT(IsTrue(Friend.Hands().IsBuilding() && !Friend.Hands().WantsCamp()));
-					Camp = Friend.Hands().GetCamp();
+				})
+				.UntilServer(TEXT("Its first ring stands at once"), [this](FGame& Game)
+				{
+					Camp = Game.Crew().GetHalfGate() ? Game.Crew().GetHalfGate()->GetCamp() : FVector::ZeroVector;
+					return !Camp.IsZero();
+				})
+				.UntilClients(TEXT("Everybody sees it"), [](FGame& Friend) { return Friend.Crew().GetHalfGate() && Friend.Crew().Stock.Held[EKraterMachine::Gate] == 1; })
+				.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->GetNotice().Contains(TEXT("ilk ucu kuruldu")); })
+				.ThenClient(TEXT("And the other ring is in the hand"), 0, [this](FGame& Friend)
+				{
+					ASSERT_THAT(IsTrue(Friend.Hands().GetInHand() == EKraterMachine::Gate && !Friend.Hands().WantsCamp() && FVector::Dist(Friend.Crew().GetHalfGate()->GetCamp(), Camp) < 0.02));
+					Friend.Digger()->Say(FString(), false); // or what they were told of this ring would count for the other
 				});
 			}
 			PutFriend(Job.Stand, Toward(Job.Stand, Job.Aim));
@@ -1990,8 +2001,8 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		Network.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Hoists.Num() == 1 && Friend.Crew().Money == 1e6; })
 		.ThenServer([this](FGame& Game) { Host = Game.Count(); })
 		.ThenClient(TEXT("They ask for what is far away"), 0, [](FGame& Friend) { Friend.Digger()->ServerTakeFrom(Friend.Crew().Hoists[0]); });
-		UntilTheyRead(TEXT("Daha yakına gel")).ThenClient(TEXT("For what there is none of"), 0, [](FGame& Friend) { Friend.Digger()->ServerBuild(EKraterMachine::Bore, 0, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FRotator(-30, 90, 0).Vector(), FVector::ZeroVector); });
-		UntilTheyRead(TEXT("Bu makine az önce kuruldu")).ThenClient(TEXT("For what has no ground under it"), 0, [](FGame& Friend) { Friend.Digger()->ServerBuild(EKraterMachine::Shaker, 0, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FVector::UpVector, FVector::ZeroVector); });
+		UntilTheyRead(TEXT("Daha yakına gel")).ThenClient(TEXT("For what there is none of"), 0, [](FGame& Friend) { Friend.Digger()->ServerBuild(EKraterMachine::Bore, 0, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FRotator(-30, 90, 0).Vector()); });
+		UntilTheyRead(TEXT("Bu makine az önce kuruldu")).ThenClient(TEXT("For what has no ground under it"), 0, [](FGame& Friend) { Friend.Digger()->ServerBuild(EKraterMachine::Shaker, 0, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FVector::UpVector); });
 		UntilTheyRead(TEXT("Kurmak için zemine bak")).ThenClient(TEXT("For a lamp on the sky"), 0, [](FGame& Friend) { Friend.Digger()->ServerHang(EKraterGear::Lamp, Friend.Digger()->GetActorLocation() + FVector(0, 0, 72), FVector::UpVector); });
 		UntilTheyRead(TEXT("Duvara ya da zemine yaklaş")).ThenClient(TEXT("For a lamp that hangs far away"), 0, [this](FGame& Friend) { Friend.Digger()->ServerTakeLamp(Place); });
 		UntilTheyRead(TEXT("Daha yakına gel")).ThenClient(TEXT("And for all that no honest game asks"), 0, [this](FGame& Friend)
@@ -2000,7 +2011,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Digger.ServerTakeDown(Friend.Crew().Hoists[0]);
 			Digger.ServerBuy(EKraterUpgrade::Bag, 1);
 			Digger.ServerBuyMachine(EKraterMachine::Hoist, 1);
-			Digger.ServerBuild(EKraterMachine::Shaker, 0, FVector(1500, 0, 172), FVector(0, 0.7, -0.7), FVector::ZeroVector);
+			Digger.ServerBuild(EKraterMachine::Shaker, 0, FVector(1500, 0, 172), FVector(0, 0.7, -0.7));
 			Digger.ServerBuyGear(EKraterGear::Lamp, 2);
 			Digger.ServerHang(EKraterGear::Lamp, FVector(1500, 0, 172), FVector(0, 0.7, -0.7));
 			Digger.ServerHang(99, Digger.GetActorLocation() + FVector(0, 0, 72), FVector(0, 0.7, -0.7));
@@ -2015,7 +2026,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 				Digger.ServerBuyGear(Wrong, 0);
 				Digger.ServerBuy(Wrong, 1);
 				Digger.ServerBuyMachine(Wrong, 1);
-				Digger.ServerBuild(Wrong, 0, Digger.GetActorLocation() + FVector(0, 0, 72), FVector(0, 0.7, -0.7), FVector::ZeroVector);
+				Digger.ServerBuild(Wrong, 0, Digger.GetActorLocation() + FVector(0, 0, 72), FVector(0, 0.7, -0.7));
 			}
 			Digger.ServerTakeFrom(nullptr);
 			Digger.ServerTakeDown(nullptr);

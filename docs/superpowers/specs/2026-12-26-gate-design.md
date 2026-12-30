@@ -39,7 +39,7 @@ Sayılar `KraterTuning.h` içinde, "Gate" bölümünde. Oynandıktan sonra deği
 
 - **Satın alma:** makine satıcısında, kilidi 15 bin, kendisi 25 bin para. Ekibin tek geçidi olur.
 - **Yer:** çukurun içine, zeminin en az `GateDepth` (2 m) altına kurulur; önü kurana bakar. Halka duvara değiyorsa ya da arkasından geçilemiyorsa kurulmaz ve nedeni yazar. Sarsıcıdan, matkabın kolundan ve vinç kovasından uzak durur; onlar da ondan.
-- **Öbür ucu:** geçit kurulunca kampta, pompanın yanında kendisi belirir ve pompaya bakar. Geçit sökülünce o da gider.
+- **Öbür ucu (30 Aralık 2026'dan beri):** önce o kurulur. Yüzeyde çukurun her yanına kurulabilir: vinçlerin ve bantların halkasından dışarıya, düzlüğün sonuna kadar. Dükkânların, sunağın ve başka makinelerin üstüne kurulmaz. İlk tıkla halka hemen yerinde durur, çukurdaki ucu elde kalır. Tek başına açılmaz; elden bırakılırsa 4 ile kaldığı yerden sürer, kayıt da onu hatırlar. Yarım geçit sökülünce geçit yine elde bir tanedir.
 - **Zemin:** altı kazılınca zeminle birlikte iner. **X** söker, 4 ile başka yere kurulur.
 - **E:** iki ucun da yanında, geçide bakarken açar. Kampta pompa da yakındadır: hangisine bakılıyorsa tuş onundur. Geçit `GateOpen` (6) saniye açık kalır, sonra kapanır.
 - **Geçiş:** açık halkanın içinden yürüyen, öbür ucun önünde, ona arkası dönük belirir. Çantası, yakıtı ve pili olduğu gibi gelir. Takılı hortum ve kablo çıkar. Çukurdaki ucun önü kapanmışsa arkasına, o da kapalıysa halkanın içine çıkılır.
@@ -63,6 +63,7 @@ Neden değer: 45 m'den düz yukarı çıkmak jetpack 3 ve tank 3 ile 8 saniye ve
 | `FKraterSite::PlaceGate` | Nereye kurulabileceği |
 | `AKraterGate` | Zeminde duran bir makine (`AKraterRig`), iki ucuyla. Kimin geçtiğine kuranın oyununda bakar |
 | `AKraterDigger::PutAt` | Oyuncuyu öbür uca koyar; yakıtı bitenin eve dönüşüyle aynı yol. Orada biri duruyorsa yanına |
-| `M_GateLight` | Halkanın içinde ortadan açılan, dönen ışık |
+| `M_GateVortex` | Halkanın içindeki ışık: arkaya uzanan, gözle birlikte kayan bir tünel ve yırtık parlak kenarı (`M_GateLight` artık yalnız labirentin zemininde) |
+| `UKraterPortal` | Halkadan taşan her şey: açılışta iki yana fışkıran ışık (`M_GateSurge`) ve dalga, kenardaki alevler (`M_GateHalo`), çevresinden savrulan kıvılcımlar (`M_Spark`). Ay geçidi de bunu kullanır, altın renginde |
 
 Açık kalma süresi herkesin paylaştığı saate göre tutulur (`OpenUntil`): arkadaşların oyununa açılışta bir kez söylenir, hızlandırılan makineler onu kısaltmaz. Kayıt biçimi 6. sürüm; eski kazılar geçit kilitli ve şarjı dolu açılır, eski oyun yeni kaydı açamaz.

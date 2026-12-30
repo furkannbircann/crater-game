@@ -2581,9 +2581,10 @@ void AKraterDemo::PlayGate()
 		ShootAt(2, TEXT("camp-refused"));
 		if (StepTime > 2.6f) { ShootAt(4.2f, TEXT("camp-preview")); }
 		Hold(EKeys::LeftMouseButton, StepTime > 4.8f && StepTime < 5);
-		if (StepTime > 5.6f)
+		ShootAt(5.6f, TEXT("camp-built"));
+		if (StepTime > 6)
 		{
-			Check(TEXT("the first end is chosen, the second comes next"), !Gate && Digger->GetBuilder().GetInHand() == EKraterMachine::Gate && !Digger->GetBuilder().WantsCamp());
+			Check(TEXT("the first ring stands, the second comes next"), Gate && Gate->IsHalf() && Digger->GetBuilder().GetInHand() == EKraterMachine::Gate && !Digger->GetBuilder().WantsCamp());
 			Next(TEXT("camp chosen"));
 			for (double Z = -17; Z > -21; Z -= 1.5)
 			{
@@ -2604,7 +2605,7 @@ void AKraterDemo::PlayGate()
 		Hold(EKeys::LeftMouseButton, StepTime > 2.6f && StepTime < 2.8f);
 		if (StepTime > 3.4f)
 		{
-			Check(TEXT("it stands"), Gate && Crew.Stock.Held[EKraterMachine::Gate] == 0);
+			Check(TEXT("it stands"), Gate && !Gate->IsHalf() && Crew.Stock.Held[EKraterMachine::Gate] == 0);
 			Next(TEXT("built"));
 			if (!Gate) { Step = Over; return; }
 			Put(Before(AKraterGate::InPit, 60, 380, 110));

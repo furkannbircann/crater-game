@@ -2,6 +2,7 @@
 #include "KraterDigger.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterPortal.h"
 #include "KraterSign.h"
 #include "KraterSpeaker.h"
 #include "KraterTuning.h"
@@ -27,7 +28,7 @@ namespace
 	constexpr float Unfold = 0.45f, LastCall = 1.8f;
 	/** The farthest that somebody goes between two moments, in centimetres. */
 	constexpr double Stride = 500;
-	const FColor GateGlow = FColor::FromHex("43e0cf");
+	const FColor GateGlow = FColor::FromHex("9a7bff");
 }
 
 AKraterGate::AKraterGate()
@@ -45,7 +46,7 @@ AKraterGate::AKraterGate()
 void AKraterGate::AddEnd(int32 End, USceneComponent* Foot)
 {
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Model(TEXT("/Game/Krater/Machines/SM_Gate.SM_Gate"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(TEXT("/Game/Krater/Effects/M_GateLight.M_GateLight"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(TEXT("/Game/Krater/Effects/M_GateVortex.M_GateVortex"));
 	DiscPaint = Paint.Object;
 	const auto Name = [End](const TCHAR* Part) { return FName(FString::Printf(TEXT("%s%d"), Part, End)); };
 	FKraterGateEnd& New = Rings[End];
@@ -56,6 +57,10 @@ void AKraterGate::AddEnd(int32 End, USceneComponent* Foot)
 	New.Disc->SetRelativeScale3D(FVector(FKraterGateWork::Radius * 2.06, FKraterGateWork::Radius * 2.06, 0.01));
 	New.Disc->SetCastShadow(false);
 	New.Disc->SetVisibility(false);
+	New.Portal = CreateDefaultSubobject<UKraterPortal>(Name(TEXT("Portal")));
+	New.Portal->SetupAttachment(Foot);
+	New.Portal->SetRelativeLocation(FVector(0, 0, FKraterGateWork::Middle * 100));
+	New.Portal->Fit(FKraterGateWork::Radius * 100, FKraterGateWork::Middle * 100, FLinearColor(0.38f, 0.17f, 1.f), FLinearColor(6.f, 2.3f, 0.6f));
 	New.Lamp = CreateDefaultSubobject<UPointLightComponent>(Name(TEXT("Lamp")));
 	New.Lamp->SetupAttachment(Foot);
 	New.Lamp->SetRelativeLocation(FVector(0, 0, FKraterGateWork::Middle * 100));
@@ -86,7 +91,7 @@ void AKraterGate::BeginPlay()
 	Light = UMaterialInstanceDynamic::Create(DiscPaint, this);
 	Light->SetScalarParameterValue(TEXT("Open"), 0);
 	Band = CastChecked<UMaterialInstanceDynamic>(UKraterShapes::Paint(this, GateGlow, 0, 0.4f));
-	Band->SetVectorParameterValue(TEXT("BaseColorFactor"), FLinearColor(0.01f, 0.05f, 0.045f)); // dark glass, or the sun lights it
+	Band->SetVectorParameterValue(TEXT("BaseColorFactor"), FLinearColor(0.02f, 0.015f, 0.05f)); // dark glass, or the sun lights it
 	Wire(Rings[InPit].Ring, GateLamps);
 	for (int32 End = 0; End < Ends; End++)
 	{
@@ -108,7 +113,7 @@ void AKraterGate::BeginPlay()
 
 FText AKraterGate::GetSign(int32 End) const
 {
-	return End == InPit ? INVTEXT("Kamp") : FText::FromString(FString::Printf(TEXT("%d m"), FMath::RoundToInt32(GetDepth())));
+	return End == InPit ? INVTEXT("Yüzey") : FText::FromString(FString::Printf(TEXT("%d m"), FMath::RoundToInt32(GetDepth())));
 }
 
 void AKraterGate::Place(const FKraterStand& NewStand)
@@ -131,7 +136,7 @@ int32 AKraterGate::FindEnd(const FVector& Place) const
 		const FVector Foot = GetEnd(End).GetLocation();
 		if (FVector::Dist2D(Place, Foot) < GateReach && FMath::Abs(Place.Z - Foot.Z - 90) < 200)
 		{
-			return End;
+			return bHalf ? int32(InCamp) : End;
 		}
 	}
 	return INDEX_NONE;
@@ -154,7 +159,7 @@ double AKraterGate::GetWait() const
 
 bool AKraterGate::Open()
 {
-	return Crew().Gate.Open(Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
+	return !bHalf && Crew().Gate.Open(Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
 }
 
 void AKraterGate::Watch()
@@ -218,6 +223,10 @@ void AKraterGate::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const float Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
+	if (bHalf)
+	{
+		return;
+	}
 	Settle(Seconds, 8);
 	if (!IsTold())
 	{
@@ -234,6 +243,7 @@ void AKraterGate::Halt(bool bOn)
 	for (const FKraterGateEnd& End : Rings)
 	{
 		End.Disc->SetHiddenInGame(bOn);
+		End.Portal->SetHiddenInGame(bOn, true);
 	}
 }
 
@@ -264,12 +274,13 @@ void AKraterGate::Glow(float DeltaSeconds)
 	const float Waver = bOpen && Left < LastCall ? 0.65f + 0.35f * FMath::Cos((LastCall - Left) * 14) : 1; // it shuts soon
 	const float Strength = Opened * Waver;
 	Light->SetScalarParameterValue(TEXT("Open"), Opened);
-	Light->SetScalarParameterValue(TEXT("Bright"), 1.6f * Waver + 5 * Flash);
+	Light->SetScalarParameterValue(TEXT("Bright"), Waver + 2.5f * Flash);
 	Band->SetScalarParameterValue(TEXT("EmissiveStrength"), 0.2f + 6 * Strength + 8 * Flash);
 	Shine(Crew().Gate.Stored / GetDefault<UKraterTuning>()->GateStore, false);
 	for (const FKraterGateEnd& End : Rings)
 	{
 		End.Disc->SetVisibility(Opened > 0);
+		End.Portal->Show(DeltaSeconds, Strength, Flash, bOpen);
 		End.Lamp->SetIntensity(9 * Strength + 40 * Flash);
 		End.Speaker->Run(EKraterSound::GateHum, 0.8f * Opened);
 	}

@@ -37,6 +37,8 @@ struct FKraterSite
 	TArray<FVector2D> Buckets;
 	/** The feet of the gates, of the drones' nests, of the asteroid catchers, and the posts of the orbital lasers. */
 	TArray<FVector> Gates, Nests, Catchers, Lasers;
+	/** The feet of the gates' rings on the surface. */
+	TArray<FVector> Yard;
 	/** Where the giant's crystal comes down or lies, while there is one. */
 	TOptional<FVector> Crystal;
 	/** The booms of the hoists, and the bridges of the bridge cranes. */
@@ -50,10 +52,10 @@ struct FKraterSite
 	FKraterPlan PlaceHauled(const FKraterField& Field, const FVector& Aim, const FVector& Player, bool bRider) const;
 	/** A gate looks at the player who builds it. */
 	FKraterPlan PlaceGate(const FKraterField& Field, const FVector& Aim, const FVector& Player, const UKraterTuning& Tuning) const;
-	/** The gate's other end stands in the camp and looks at the player who builds it, or along the edge of the pit when it is there. */
-	static FKraterPlan PlaceCamp(const FVector& Aim, const FVector& Player);
-	/** Why that end cannot be here, or null when nothing of the pit's is in its way. X and Y are its place, Z the degrees its front looks. */
-	static const TCHAR* CampProblem(const FVector& Camp);
+	/** The gate's ring on the surface stands anywhere round the pit and looks at the player who builds it, or along the edge of the pit when it is before the furnace. */
+	FKraterPlan PlaceCamp(const FVector& Aim, const FVector& Player) const;
+	/** Why that ring cannot be here, or null when nothing of the pit's is in its way. X and Y are its place, Z the degrees its front looks. */
+	const TCHAR* CampProblem(const FVector& Camp) const;
 	/** A nest stands on the crater floor, behind the belts, and looks at the pit. */
 	FKraterPlan PlaceNest(const FVector& Aim, const FVector& Player) const;
 	/** An asteroid catcher stands where a nest can too. */
@@ -69,12 +71,13 @@ struct FKraterSite
 
 	/**
 	 * Where a machine goes on that is stuck: the nearest of the highest places that Plan finds nothing wrong with and that have ground under them which it
-	 * gets through, up to the layer Hardest. Nothing when the pit has none.
+	 * gets through, up to the layer Hardest. It keeps away from the walls and the corners of the pit. Nothing when the pit has none.
 	 */
 	static TOptional<FKraterStand> FindHighest(const FKraterField& Field, const FVector& From, int32 Hardest, TFunctionRef<FKraterPlan(const FVector& Aim)> Plan);
 
-	/** How many metres round their middle a nest and an asteroid catcher take, to their corners. */
+	/** How many metres round their middle a nest, an asteroid catcher and a gate take, to their corners. */
 	static const double NestRound, CatcherRound;
+	static constexpr double GateRound = 1.4;
 	/** Whether something that stands or hangs here is right over a drill's deck. */
 	static bool IsOver(const FVector& Bore, const FVector2D& Place) { return FVector2D::Distance(FVector2D(Bore), Place) < 0.4; }
 

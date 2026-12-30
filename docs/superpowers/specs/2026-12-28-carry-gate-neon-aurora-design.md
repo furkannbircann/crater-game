@@ -19,6 +19,7 @@
   - Matkabın yerini oyuncu yine seçebilir: dron onu kaldırana kadar `E`, "Yerini Kendin Seç".
 
 ## 2. İki adımlı geçit
+- **30 Aralık 2026'da değişti:** ilk tık yüzeydeki ucu hemen kurar, yeri de kampla sınırlı değildir; kuralı `2026-12-26-gate-design.md` içinde.
 - Önce kamptaki uç ("1/2"), sonra çukurdaki uç ("2/2", derinliği metre olarak yazar). Vazgeçilirse para ve geçit elde kalır.
 - Kamptaki ucun yeri `FKraterSite::PlaceCamp`: dükkânların yanı ve arkası, fırının iki yanında bandın ardı ve çukurun kenarı. Kayıt sürümü 12.
 - Dükkânların önünü kapatan yer kırmızıdır. Eski kayıtta kamptaki uç eski yerinde durur.

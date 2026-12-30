@@ -78,7 +78,9 @@ UKraterDust::UKraterDust()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SmokePaint(TEXT("/Game/Krater/Effects/M_Puff.M_Puff"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShinePaint(TEXT("/Game/Krater/Effects/M_ShiningDust.M_ShiningDust"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SmallPaint(TEXT("/Game/Krater/Effects/M_SmallPuff.M_SmallPuff"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SparkPaint(TEXT("/Game/Krater/Effects/M_Spark.M_Spark"));
 	Shine = ShinePaint.Object;
+	Spark = SparkPaint.Object;
 	SmallSmoke = SmallPaint.Object;
 	Clod = ClodModel.Object;
 	Sheet = Plane.Object;
@@ -90,11 +92,11 @@ void UKraterDust::BeginPlay()
 {
 	Super::BeginPlay();
 	Grit->EnsureIsComplete(); // or the editor would draw the first ones grey, while it still readies the shaders
-	UMaterialInterface* Puffs = bShines ? Shine : bSmall ? SmallSmoke : Smoke;
+	UMaterialInterface* Puffs = bSparks ? Spark : bShines ? Shine : bSmall ? SmallSmoke : Smoke;
 	Puffs->EnsureIsComplete();
 	BitPool = AddPool(Clod, Grit, FKraterSpray::MostBits, 3);
 	PuffPool = AddPool(Sheet, Puffs, FKraterSpray::MostPuffs, 6);
-	PuffPool->SetTranslucentSortPriority(bShines ? 1 : 0);
+	PuffPool->SetTranslucentSortPriority(bSparks ? 3 : bShines ? 1 : 0);
 }
 
 UInstancedStaticMeshComponent* UKraterDust::AddPool(UStaticMesh* Mesh, UMaterialInterface* Material, int32 Count, int32 Numbers)
@@ -155,8 +157,10 @@ void UKraterDust::TickComponent(float DeltaSeconds, ELevelTick Type, FActorCompo
 	for (const FKraterSpray::FPuff& Puff : Spray.Puffs)
 	{
 		const float Age = Puff.Age / Puff.Life;
-		const FQuat Facing = FRotationMatrix::MakeFromZX(Eye - Puff.Place, FVector::UpVector).ToQuat() * FQuat(FVector::UpVector, (Puff.Seed * 6 + (Puff.Seed - 0.5f) * Puff.Age));
-		Places.Emplace(Facing, Puff.Place, FVector(FMath::Lerp(Puff.Size, Puff.Grown, FMath::Pow(Age, 0.7f)) / 100));
+		const FQuat Facing = bSparks ? FRotationMatrix::MakeFromXZ(Puff.Speed, Eye - Puff.Place).ToQuat()
+			: FRotationMatrix::MakeFromZX(Eye - Puff.Place, FVector::UpVector).ToQuat() * FQuat(FVector::UpVector, (Puff.Seed * 6 + (Puff.Seed - 0.5f) * Puff.Age));
+		const double Size = FMath::Lerp(Puff.Size, Puff.Grown, FMath::Pow(Age, 0.7f)) / 100;
+		Places.Emplace(Facing, Puff.Place, FVector(bSparks ? Size + Puff.Speed.Size() * 0.0006 : Size, Size, Size));
 		Numbers.Append({ Puff.Colour.R, Puff.Colour.G, Puff.Colour.B, Puff.Cover * FMath::Min(1.f, Puff.Age / 0.1f) * FMath::Pow(1 - Age, Puff.Wear), Puff.Seed, Age });
 	}
 	Show(PuffPool, FKraterSpray::MostPuffs);

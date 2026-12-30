@@ -167,12 +167,18 @@ TOptional<FKraterStand> FKraterSite::FindHighest(const FKraterField& Field, cons
 {
 	/** Metres from one place that is looked at to the next, metres of height that count as the same, and metres of ground that make a place worth the way. */
 	constexpr double Step = 1.1, Same = 2, Worth = 2;
+	/** Metres that a machine keeps to the walls of the pit, and how much farther than that a corner is cut off. The players dig there themselves. */
+	constexpr double Aside = 5, Corner = 8, Last = FKraterField::Edge - Aside;
 	struct FSpot { FVector Top; int32 Low; double Far; };
 	TArray<FSpot> Spots;
-	for (double X = -FKraterField::Edge + 1; X < FKraterField::Edge; X += Step)
+	for (double X = -Last; X <= Last; X += Step)
 	{
-		for (double Y = -FKraterField::Edge + 1; Y < FKraterField::Edge; Y += Step)
+		for (double Y = -Last; Y <= Last; Y += Step)
 		{
+			if (FMath::Abs(X) + FMath::Abs(Y) > 2 * Last - Corner)
+			{
+				continue;
+			}
 			const FVector Top(X, Y, Field.TopAt(X, Y)), Under = Top - FVector(0, 0, Worth);
 			if (Field.LayerAt(Under) <= Hardest && Field.Sample(Under) > 0 && Field.Sample(Top - FVector(0, 0, Worth / 2)) > 0)
 			{
@@ -199,7 +205,7 @@ FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim
 	Plan.Stand = FKraterStand::On(Field, Aim, Bulk);
 	Plan.Stand.Face = FMath::RadiansToDegrees(FMath::Atan2(Player.Y - Aim.Y, Player.X - Aim.X));
 	const FVector& Foot = Plan.Stand.Foot;
-	Plan.Problem = Foot.Z > -Tuning.GateDepth ? TEXT("Geçit çukurun içine kurulur: daha derine in") : Plan.Stand.Problem(Field, Player, Bulk);
+	Plan.Problem = Foot.Z > -Tuning.GateDepth ? TEXT("Öbür ucu çukura kurulur: daha derine in") : Plan.Stand.Problem(Field, Player, Bulk);
 	if (Plan.Problem)
 	{
 		return Plan;
@@ -231,27 +237,28 @@ FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim
 	return Plan;
 }
 
-const TCHAR* FKraterSite::CampProblem(const FVector& Camp)
+const TCHAR* FKraterSite::CampProblem(const FVector& Camp) const
 {
-	/** Beside the furnace no machine stands on the ring: this far to both sides there is room up to the belts, and between them and the pit. Farther along, the hoists that may come need theirs. In metres. */
-	constexpr double Clear = 7, Rises = 44;
-	const auto IsIn = [](const FVector2D& Place, double Belts)
+	/** Beside the furnace no machine stands on the ring: this far to both sides there is room up to the belts, and between them and the pit. Everywhere else the hoists that may come need theirs. In metres. */
+	constexpr double Clear = 7, Belts = KraterRing::Half + 1.4, Hoists = KraterRing::Half + 3.2, Flat = FKraterField::FlatTo - 1;
+	const auto IsIn = [](const FVector2D& Place, double From)
 	{
-		const bool bBeside = FMath::Abs(Place.X) < Clear;
-		const bool bEdge = bBeside && Place.Y > -30 && Place.Y < -28.8;
-		return bEdge || (FBox2D(FVector2D(-18, -Rises), FVector2D(20, Belts)).IsInside(Place) && Place.Size() < Rises);
+		const bool bEdge = FMath::Abs(Place.X) < Clear && Place.Y > -30 && Place.Y < -28.8;
+		return bEdge || Place.GetAbsMax() > From;
 	};
-	const FVector2D Foot(Camp);
-	return !IsIn(Foot, FMath::Abs(Foot.X) < Clear ? -32.4 : -34.2) ? TEXT("Geçidin bu ucu kampa kurulur: dükkânların yanına bak")
-		: !IsIn(Foot + FVector2D(FKraterGateWork::Before, 0).GetRotated(Camp.Z), -32.4) ? TEXT("Çıkacağın yer dar: başka yandan bak") : nullptr;
+	const FVector2D Foot(Camp), Out = Foot + FVector2D(FKraterGateWork::Before, 0).GetRotated(Camp.Z);
+	return !IsIn(Foot, FMath::Abs(Foot.X) < Clear && Foot.Y < 0 ? Belts : Hoists) ? TEXT("Çukurun dışına, bandın arkasına kurulur")
+		: Foot.Size() > Flat ? TEXT("Zemin burada çok eğik: çukura yaklaş")
+		: !IsIn(Out, Belts) || Out.Size() > Flat ? TEXT("Çıkacağın yer dar: başka yandan bak")
+		: Crystal && FVector2D::Distance(FVector2D(*Crystal), Foot) < GateRound + FKraterGiantWork::Wide ? TEXT("Burası devin kristalinin yeri: biraz öteye kur") : nullptr;
 }
 
-FKraterPlan FKraterSite::PlaceCamp(const FVector& Aim, const FVector& Player)
+FKraterPlan FKraterSite::PlaceCamp(const FVector& Aim, const FVector& Player) const
 {
 	FKraterPlan Plan;
 	Plan.Stand.Foot = FVector(Aim.X, Aim.Y, 0);
-	Plan.Stand.Face = Aim.Y > -KraterRing::Half ? (Player.X > Aim.X ? 0 : 180) : FMath::RadiansToDegrees(FMath::Atan2(Player.Y - Aim.Y, Player.X - Aim.X));
-	Plan.Problem = Player.Z < -1.2 ? TEXT("Önce kamptaki ucun yerini seç: kampa dön")
+	Plan.Stand.Face = FVector2D(Aim).GetAbsMax() < KraterRing::Half ? (Player.X > Aim.X ? 0 : 180) : FMath::RadiansToDegrees(FMath::Atan2(Player.Y - Aim.Y, Player.X - Aim.X));
+	Plan.Problem = Player.Z < -1.2 ? TEXT("Önce yüzeydeki ucu kur: yukarı çık")
 		: CampProblem(FVector(Aim.X, Aim.Y, Plan.Stand.Face));
 	if (!Plan.Problem && Plan.Stand.IsNear(FVector2D(Player), FKraterGateWork::Bulk().Half + 0.6))
 	{
@@ -294,6 +301,7 @@ FKraterPlan FKraterSite::PlaceBehind(const FVector& Aim, const FVector& Player, 
 		: Crystal && FVector2D::Distance(FVector2D(*Crystal), At) < Half * UE_DOUBLE_SQRT_2 + FKraterGiantWork::Wide ? TEXT("Burası devin kristalinin yeri: biraz öteye kur")
 		: AnyNear(Nests, Plan.Stand.Foot, Half + NestHalf + 0.4) ? TEXT("Dron yuvasına çok yakın")
 		: AnyNear(Catchers, Plan.Stand.Foot, Half + CatcherHalf + 0.4) ? TEXT("Asteroit yakalayıcıya çok yakın")
+		: AnyNear(Yard, Plan.Stand.Foot, Half * UE_DOUBLE_SQRT_2 + GateRound + 0.4) ? TEXT("Geçide çok yakın")
 		: Plan.Stand.IsNear(FVector2D(Player), Half + 0.6) ? TEXT("Biraz geri çekil") : nullptr;
 	return Plan;
 }

@@ -50,14 +50,10 @@ public:
 	int32 GetSide() const { return Side; }
 	/** Moves the preview to where the player looks. The eye is in the world, the feet are in metres. */
 	void Look(const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
-	/** Whether the gate is in the hand and the place of its end in the camp is still to be chosen. */
+	/** Whether the gate is in the hand and its ring on the surface does not stand yet. That one is built first. */
 	bool WantsCamp() const;
-	/** Keeps the place that is shown for that end. The other one comes next. */
-	void KeepCamp();
-	/** The place of that end: X and Y in metres, Z the degrees that its front looks. */
-	const FVector& GetCamp() const { return Camp; }
-	/** In the host's game: builds one of the machines that wait where somebody looks, with the boom swung to a side, and a gate's other end at Camp. Gives the reason why it cannot be there, or an empty line. */
-	FString BuildAt(int32 Machine, int32 NewSide, const FVector& NewCamp, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
+	/** In the host's game: builds one of the machines that wait where somebody looks, with the boom swung to a side, or the next ring of a gate. Gives the reason why it cannot be there, or an empty line. */
+	FString BuildAt(int32 Machine, int32 NewSide, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
 	/** In the host's game: sends a drone to bring a drill where somebody looks. Gives the reason why it cannot stand there, or an empty line. */
 	FString MoveTo(AKraterBore& Bore, const FVector& Eye, const FVector& Way, const FVector& Feet, const AKraterGround& Ground);
 	/** Finds the place for one of an EKraterGear where an eye in the world looks. Gives the reason why it cannot be there, or an empty line. */
@@ -71,7 +67,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	/** Why the gate's end cannot be at this place in the camp, or null. */
+	/** Why the gate's ring cannot be at this place on the surface, or null. */
 	const TCHAR* GetCampProblem(const FVector& Place) const;
 	/** Builds the one in the hand where it is shown. */
 	void Build();
@@ -105,8 +101,6 @@ private:
 	int32 Side = 0;
 	/** Where on the ring the hopper is that the belt in the hand would go to. */
 	double BeltTo = 0;
-	FVector Camp = FVector::ZeroVector;
-	bool bHasCamp = false;
 	FString Problem;
 	FString Note;
 };

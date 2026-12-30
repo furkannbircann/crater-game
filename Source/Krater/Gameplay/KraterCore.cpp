@@ -282,6 +282,20 @@ void AKraterCore::Watch()
 			}
 		}
 	}
+	else if (Work.State == FKraterCoreWork::Waits && !Work.bFound)
+	{
+		for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)
+		{
+			FVector Hit;
+			const FVector Eye = It->GetPawnViewLocation(), Way = GetMiddle() - Eye;
+			if (It->IsInMaze() || (Way.Size() < Tune.CoreNear * 100 && !Ground->Aim(Eye, Way.GetSafeNormal(), Way.Size() / 100 - 0.8, Hit)))
+			{
+				Work.bFound = true;
+				All.ForceNetUpdate();
+				break;
+			}
+		}
+	}
 	else if (Work.State == FKraterCoreWork::Carried)
 	{
 		AKraterDigger* Who = Work.Carrier;

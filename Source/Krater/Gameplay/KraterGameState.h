@@ -161,6 +161,8 @@ public:
 	/** The gates that stand: one at the most. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterGate>> Gates;
+	/** The gate of which only the ring on the surface stands, or null. */
+	AKraterGate* GetHalfGate() const;
 	/** The drones' nests that stand. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AKraterNest>> Nests;

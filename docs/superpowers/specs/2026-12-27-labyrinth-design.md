@@ -28,7 +28,7 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 - Tahmin: yol yaklaşık 530 m, düşünmeyle 8-15 dakika.
 
 ## Çekirdek: kurallar
-1. Yaklaşık 66 m derinde, ortaya yakın, mühürlü bir odadadır. Boşluk camını kıran alet gerekir.
+1. Yaklaşık 66 m derinde, ortaya yakın, mühürlü bir odadadır. Boşluk camını kıran alet gerekir. Mühür, biri çekirdeği gözüyle görünce anılır (30 Aralık 2026): odası 16 m öteden oluşur, ama arada kaya varken oyuncu ondan habersizdir.
 2. **E** ile labirente girilir. Oyundaki herkes kalbe varınca mühür kırılır, çekirdek madalyon gibi açılır.
 3. Taşırken iki el doludur, kazılmaz; biraz yavaşlanır, yakıt 1,4 kat hızlı biter. Işınlanma geçidinden geçmez. Yakıt biterse çekirdek düştüğü yerde kalır.
 4. Kampta fırının yanındaki ayağa konur. İçindeki çukur, kazılan şeklin üstten görünüşüdür ve her sabah güncellenir.

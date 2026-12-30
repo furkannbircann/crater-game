@@ -163,7 +163,7 @@ public:
 	void ServerPoint(FVector_NetQuantizeNormal Way);
 	/** One of an EKraterMachine to be built where they look, with its boom swung to this side. Camp is where a gate has its other end: UKraterBuilder::GetCamp. */
 	UFUNCTION(Server, Reliable)
-	void ServerBuild(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way, FVector_NetQuantize100 Camp);
+	void ServerBuild(int32 Machine, int32 Side, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);
 	/** That a drone brings a drill that has stopped to where they look. */
 	UFUNCTION(Server, Reliable)
 	void ServerMoveBore(AKraterBore* Bore, FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way);

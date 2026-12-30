@@ -32,6 +32,9 @@ struct FKraterCoreWork
 	/** The ground under it. While it is carried, about where its carrier's feet are. */
 	UPROPERTY(SaveGame)
 	FVector Place = FVector::ZeroVector;
+	/** Whether somebody has seen it hanging in its room. Until then nobody is told of the seal. */
+	UPROPERTY(SaveGame)
+	bool bFound = false;
 	/** Who carries it. A save has nobody: there it lies where they were. */
 	UPROPERTY()
 	TObjectPtr<AKraterDigger> Carrier;

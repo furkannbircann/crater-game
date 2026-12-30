@@ -133,6 +133,7 @@ FKraterSite AKraterGameState::GetSite(const AKraterHoist* Without) const
 	for (const AKraterGate* Each : Gates)
 	{
 		Site.Gates.Add(Each->GetStand().Foot);
+		Site.Yard.Emplace(Each->GetCamp().X, Each->GetCamp().Y, 0);
 	}
 	for (const AKraterNest* Nest : Nests)
 	{
@@ -155,6 +156,12 @@ FKraterSite AKraterGameState::GetSite(const AKraterHoist* Without) const
 		Site.Crystal = Giant.GetLanding(*GetDefault<UKraterTuning>());
 	}
 	return Site;
+}
+
+AKraterGate* AKraterGameState::GetHalfGate() const
+{
+	const TObjectPtr<AKraterGate>* Found = Gates.FindByPredicate([](const AKraterGate* Each) { return Each->IsHalf(); });
+	return Found ? Found->Get() : nullptr;
 }
 
 TArray<AKraterRig*> AKraterGameState::GetMovable() const
@@ -184,6 +191,10 @@ TArray<FVector> AKraterGameState::GetFloorFeet() const
 	for (const AKraterCatcher* Catcher : Catchers)
 	{
 		Add(Catcher->GetStand().Foot, FKraterSite::CatcherRound);
+	}
+	for (const AKraterGate* Each : Gates)
+	{
+		Add(FVector(Each->GetCamp().X, Each->GetCamp().Y, 0), FKraterSite::GateRound);
 	}
 	for (const FKraterLamp& Lamp : Gear.Lamps)
 	{

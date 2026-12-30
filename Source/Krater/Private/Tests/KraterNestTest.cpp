@@ -561,6 +561,11 @@ bool FKraterNestRescueTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(FString::Printf(TEXT("the %s stands high: %s"), *Rig->GetClass()->GetName(), *Rig->GetStand().Foot.ToString()), Rig->GetStand().Foot.Z > -4 && !Rig->IsHeld() && !Rig->IsStuck() && Rig->GetActorLocation().Equals(Rig->GetStand().Foot * 100, 60));
 	}
+	TestTrue(TEXT("away from the walls and the corners of the pit"), All([](const AKraterRig& Rig)
+	{
+		const FVector2D Foot = FVector2D(Rig.GetStand().Foot).GetAbs();
+		return Foot.GetMax() < FKraterField::Edge - 4 && Foot.X + Foot.Y < 2 * FKraterField::Edge - 16;
+	}));
 	const int32 Firm = Field.CountFirm(Shaker.GetStand().Foot, 3, EKraterLayer::Clay);
 	const double Laid = Laser.GetStand().Foot.Z, Kilos = Bore.GetLoad().Kg;
 	Pit.Run(25);
