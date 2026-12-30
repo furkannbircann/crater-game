@@ -189,6 +189,9 @@ public:
 	/** That the button on its control post is pushed, or the switch turned. */
 	UFUNCTION(Server, Reliable)
 	void ServerMoveBridge(AKraterBridge* Bridge, bool bTurn);
+	/** That a standing hoist swings its boom to the next side. */
+	UFUNCTION(Server, Reliable)
+	void ServerSwing(AKraterHoist* Hoist);
 	/** That it digs to a place in the field's metres. */
 	UFUNCTION(Server, Reliable)
 	void ServerSend(AKraterMole* Mole, FVector_NetQuantize100 Target);
@@ -360,6 +363,8 @@ public:
 	void Jolt(float Strength) { Shaken = FMath::Max(Shaken, FMath::Min(1.7f, Strength)); }
 	/** Takes off the lamp that is looked at, or takes down the machine in reach. What is in that is sold. */
 	void TakeDown();
+	/** Swings the boom of the machine in the hand, or else of the hoist that is in reach. */
+	void Swing();
 	/** Takes one of an EKraterGear into the hand, or says that there is none. */
 	void TakeGear(int32 Gear);
 	/** Looks through the ground for ore, if the scanner is ready. */

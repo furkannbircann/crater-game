@@ -160,7 +160,29 @@ void AKraterHoist::Place(const FKraterHoistSpot& NewSpot)
 		Spot = NewSpot;
 	}
 	SetActorLocationAndRotation(FVector(Spot.Stand, 0) * 100, FRotator(0, Spot.Face, 0));
-	Model.Head->SetRelativeRotation(FRotator(0, Spot.BoomTurn, 0));
+	Swung = Spot.BoomTurn;
+	Model.Head->SetRelativeRotation(FRotator(0, Swung, 0));
+}
+
+const TCHAR* AKraterHoist::Swing()
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	const FKraterSite Site = GetWorld()->GetGameStateChecked<AKraterGameState>()->GetSite(this);
+	const int32 Side = Spot.BoomTurn > 1 ? 1 : Spot.BoomTurn < -1 ? -1 : 0;
+	const TCHAR* Problem = nullptr;
+	for (int32 Step = 1; Step <= 2; Step++)
+	{
+		const FKraterHoistSpot Next = FKraterHoistSpot::Plan(Spot.Hopper, (Side + 1 + Step) % 3 - 1, Tune); // in the order of UKraterBuilder::Turn
+		Problem = Next.Bucket.GetAbsMax() + 1 > FKraterField::Edge ? TEXT("Kova kazı alanının dışına iner") : Site.BucketProblem(Next.Bucket);
+		Problem = Problem ? Problem : Site.BoomProblem({ Next.Stand, Next.Bucket });
+		if (!Problem)
+		{
+			Spot = Next;
+			Work.Retarget(GetBoom(), GetBoom()); // the bucket comes up first
+			return nullptr;
+		}
+	}
+	return Problem;
 }
 
 void AKraterHoist::Start(const FKraterHoistSpot& NewSpot)
@@ -257,7 +279,7 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	}
 	const bool bLow = Work.State == FKraterHoistWork::Down || Work.State == FKraterHoistWork::Fill;
 	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
-	FVector Was(Work.Height, Work.RunIn, Work.GetOut(GetBoom())), Now;
+	FVector Was(Work.Height, Work.RunIn, Work.GetOut(GetBoom())), Now = Was;
 	FKraterHoistWork::FStep Step;
 	if (IsTold())
 	{
@@ -274,12 +296,18 @@ void AKraterHoist::Tick(float DeltaSeconds)
 		Step.bEmptied = Known.State == FKraterHoistWork::In && Work.State == FKraterHoistWork::Out;
 		Known = Work;
 	}
-	else
+	else if (Work.Height < FKraterHoistWork::Top || FMath::IsNearlyEqual(Swung, Spot.BoomTurn)) // it waits up there while the boom swings
 	{
 		Step = Work.Run(Seconds, bLow ? GetFloor() : 0, Power, Bags, Tune, GetBoom());
-		Now = FVector(Work.Height, Work.RunIn, Work.GetOut(GetBoom()));
 	}
-	const double Turned = FMath::Abs(Now.X - Was.X) / (Power.Speed * Seconds) + Roll(FMath::Min(1.0, FMath::Abs(Now.Y - Was.Y) * GetBoom() / (Power.Speed * Seconds)), DeltaSeconds);
+	Now = IsTold() ? Now : FVector(Work.Height, Work.RunIn, Work.GetOut(GetBoom()));
+	const double Aside = Now.X > FKraterHoistWork::Top - 0.05 ? FMath::Abs(Spot.BoomTurn - Swung) : 0;
+	if (Aside > 0)
+	{
+		Swung = FMath::FInterpConstantTo(Swung, Spot.BoomTurn, Seconds, FMath::Min(double(Tune.HoistSwing), 2 + Aside * 3)); // slower at the end
+		Model.Head->SetRelativeRotation(FRotator(0, Swung, 0));
+	}
+	const double Turned = (Aside > 0 ? 0.5 : 0) + FMath::Abs(Now.X - Was.X) / (Power.Speed * Seconds) + Roll(FMath::Min(1.0, FMath::Abs(Now.Y - Was.Y) * GetBoom() / (Power.Speed * Seconds)), DeltaSeconds);
 	Winding = FMath::FInterpTo(Winding, float(FMath::Min(1.0, Turned)), DeltaSeconds, 6.f);
 	Speaker->Run(EKraterSound::Winch, Winding, (0.7f + 0.3f * Winding) * FMath::Pow(Power.Speed / Tune.HoistSpeed, 0.3) * (1 - 0.12f * Work.Load.Kg / Power.Cap)); // a full bucket slows it
 

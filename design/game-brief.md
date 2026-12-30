@@ -65,7 +65,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 - [x] Kaz, çantayı doldur, fırında sat, yükselt
 - [x] 48 x 48 m alan, 62 m derinlik, 6 katman (sonuncular Meteor demiri ve Boşluk camı) ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*
 - [x] Yakıt ve çanta göstergesi; yakıt bitince yük kaybı *(provisional)*
-- [x] Kademeli otomasyon: kovalı vinç, döner kepçe (toz ve kilde geniş çukur, matkaptan önceki ucuz adım), otomatik matkap, fırına giden bant; her biri seviye atlar, cevher üzerlerinde görünür
+- [x] Kademeli otomasyon: kovalı vinç, döner kepçe (toz ve kilde geniş çukur, matkaptan önceki ucuz adım), otomatik matkap, fırına giden bant (sayısı sınırsız); kurulu kovalı vincin kolu sökmeden R ile çevrilir; her biri seviye atlar, cevher üzerlerinde görünür
 - [x] Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler
 - [x] 10 seviye alet; son dördü ışınlı (Lazer kesici, İyon kesici, Yerçekimi kazıcısı, Tekillik delici)
 - [x] Cevher tarayıcı: yakındaki cevherler zeminin içinden parlar

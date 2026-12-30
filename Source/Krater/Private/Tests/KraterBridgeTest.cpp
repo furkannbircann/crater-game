@@ -146,6 +146,64 @@ bool FKraterBridgeSiteTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterHoistSwingTest, "Krater.Hoist.ItsBoomSwingsWhileItStandsAndLosesNothing", KraterTest::Kind)
+bool FKraterHoistSwingTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	FPit Pit;
+	AKraterGameState& Crew = Pit.Crew();
+	Pit.BuildOne(EKraterMachine::Hoist);
+	AKraterHoist& Hoist = *Crew.Hoists[0];
+	AKraterDigger& Digger = Pit.Join();
+	const FKraterHoistSpot Was = Hoist.GetSpot();
+	Digger.SetActorLocation(FVector(Was.Bucket * 100, 110));
+	const_cast<FKraterLoad&>(Digger.GetBag()) = { 60, 60 };
+	Pit.Run(4);
+	const double Taken = 60 - Digger.GetBag().Kg;
+	TestTrue(TEXT("the bucket has something in it"), Taken > 5);
+	Hoist.GetHopper() = { 100, 100 };
+	Digger.SetActorLocation(FVector(Was.Hopper * 100, 110) + FVector(0, -190, 0));
+	TestTrue(TEXT("one stands at its hopper"), Digger.GetHopperInReach() == &Hoist);
+
+	Digger.Swing();
+	TestEqual(TEXT("the boom is to go to the next side"), Hoist.GetSpot().BoomTurn, double(Tune.HoistTurn), 0.01);
+	FVector Before = Hoist.GetBucketPlace();
+	for (int32 N = 0; N < 200; N++)
+	{
+		Pit.Run(0.1);
+		const FVector Now = Hoist.GetBucketPlace();
+		TestTrue(TEXT("the bucket never jumps"), FVector::Dist(Now, Before) < 90);
+		TestTrue(TEXT("and does not go aside before it is up"), FVector::Dist2D(Now, Before) < 1 || Now.Z > 300);
+		Before = Now;
+	}
+	TestEqual(TEXT("it stands where it stood"), Hoist.GetSpot().Along, Was.Along);
+	TestEqual(TEXT("nothing is lost"), Hoist.GetHopper().Kg, 100 + Taken, 0.5);
+	TestTrue(TEXT("nothing came back into the stock"), Crew.Stock.Held[EKraterMachine::Hoist] == 0 && Crew.Hoists.Num() == 1);
+
+	const_cast<FKraterLoad&>(Digger.GetBag()) = { 30, 30 };
+	Digger.SetActorLocation(FVector(Hoist.GetSpot().Bucket * 100, 110));
+	Pit.Run(15);
+	TestEqual(TEXT("it works at its new place"), Digger.GetBag().Kg, 0.0, 0.5);
+
+	// The next side is the other one, and there a shaker stands under the bucket: it goes on to the middle
+	const FKraterHoistSpot Left = FKraterHoistSpot::Plan(Was.Hopper, -1, Tune);
+	Pit.Build(Crew.Shakers, FKraterStand::On(Pit.Ground().GetField(), FVector(Left.Bucket, 1), {}));
+	Digger.SetActorLocation(FVector(Was.Hopper * 100, 110) + FVector(0, -190, 0));
+	Digger.Swing();
+	TestEqual(TEXT("past the side that is taken"), Hoist.GetSpot().BoomTurn, 0.0, 0.01);
+	Pit.Build(Crew.Shakers, FKraterStand::On(Pit.Ground().GetField(), FVector(FKraterHoistSpot::Plan(Was.Hopper, 1, Tune).Bucket, 1), {}));
+	Digger.Swing();
+	TestEqual(TEXT("with both sides taken it stays"), Hoist.GetSpot().BoomTurn, 0.0, 0.01);
+	TestTrue(TEXT("and says why"), Digger.GetNotice().Contains(TEXT("sarsıcı")));
+
+	Digger.SetActorLocation(FVector(0, 0, 110));
+	Digger.ServerSwing(&Hoist);
+	TestEqual(TEXT("from far away it does not listen"), Hoist.GetSpot().BoomTurn, 0.0, 0.01);
+	TestFalse(TEXT("a bridge crane has no boom"), KraterTest::BuildBridge(*Pit.GetTestWorld())->CanSwing());
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterBridgeRimTest, "Krater.Bridge.BringsTheGroundToTheRimAndTheBeltTakesIt", KraterTest::Kind)
 bool FKraterBridgeRimTest::RunTest(const FString& Parameters)
 {

@@ -20,6 +20,7 @@ public:
 	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }
 
+	virtual bool CanSwing() const override { return false; }
 	virtual int32 GetKind() const override { return EKraterMachine::Bridge; }
 	virtual bool IsInReach(const FVector& Place) const override { return Super::IsInReach(Place) || IsAtPost(Place); }
 	virtual FVector2D GetBoomEnd() const override { return FKraterBridgeWork::GetFarFoot(Spot); }

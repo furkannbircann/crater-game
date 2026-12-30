@@ -3,7 +3,7 @@
 
 TOptional<double> FKraterStock::BuildPrice(int32 Machine, int32 Already, const UKraterTuning& Tuning)
 {
-	if (!Tuning.MachinePrice.IsValidIndex(Machine) || Already >= Tuning.MachinePrice[Machine].Top || (Machine == EKraterMachine::Mole && !Tuning.bMole))
+	if (!Tuning.MachinePrice.IsValidIndex(Machine) || !Tuning.MachinePrice[Machine].Allows(Already) || (Machine == EKraterMachine::Mole && !Tuning.bMole))
 	{
 		return {};
 	}

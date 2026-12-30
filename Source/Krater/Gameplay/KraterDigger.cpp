@@ -254,7 +254,7 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 			Use();
 		}
 	});
-	OnPress({ EKeys::R }, [this] { Builder->Turn(); });
+	OnPress({ EKeys::R }, [this] { Swing(); });
 	OnPress({ EKeys::X }, [this] { TakeDown(); });
 	OnPress({ EKeys::T }, [this] { SwitchLamp(); });
 	OnPress({ EKeys::F }, [this]
@@ -1848,6 +1848,34 @@ void AKraterDigger::TakeDown()
 	{
 		ServerTakeDown(Machine);
 	}
+}
+
+void AKraterDigger::Swing()
+{
+	if (Builder->IsBuilding())
+	{
+		Builder->Turn();
+	}
+	else if (AKraterHoist* Hoist = GetHopperInReach(); Hoist && Hoist->CanSwing() && !IsInMaze() && !IsCarrying())
+	{
+		ServerSwing(Hoist);
+	}
+}
+
+void AKraterDigger::ServerSwing_Implementation(AKraterHoist* Hoist)
+{
+	if (!CanReach(Hoist) || !Hoist->CanSwing())
+	{
+		return;
+	}
+	const TCHAR* Problem = Hoist->IsBroken() ? TEXT("Bozuk vincin kolu dönmez: önce tamir et") : Hoist->Swing();
+	if (Problem)
+	{
+		ClientTell(Problem, true);
+		return;
+	}
+	MulticastPlay(uint8(EKraterSound::BridgeStep), 0.8f, 0.9f);
+	ClientTell(TEXT("Vincin kolu dönüyor"), false);
 }
 
 void AKraterDigger::ServerTakeDown_Implementation(AKraterMachine* Machine)

@@ -215,7 +215,7 @@ bool FKraterCheatGiftsTest::RunTest(const FString& Parameters)
 	{
 		const int32 Given = Machine == EKraterMachine::Hoist ? 0 : 1; // there may be no more of those
 		TestEqual(TEXT("one of each in the hand"), Crew.Stock.Held[Machine], Given);
-		TestEqual(TEXT("which is the crew's own"), Crew.Stock.Owned[Machine], Given ? 1 : Tune.MachinePrice[Machine].Top);
+		TestEqual(TEXT("which is the crew's own"), Crew.Stock.Owned[Machine], Given ? 1 : Tune.MachinePrice[EKraterMachine::Hoist].Top);
 		TestEqual(TEXT("and its lock is open"), int32(Crew.Stock.bOpen[Machine]), Given);
 	}
 	Cheats.Use(EKraterCheat::OpenLocks);

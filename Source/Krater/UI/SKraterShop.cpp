@@ -69,7 +69,7 @@ void SKraterShop::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 		Things.Add(Machine(EKraterMachine::Belt, EKraterUpgrade::Belt, LOCTEXT("Belt", "Bant"), LOCTEXT("BeltDoes", "Haznelerin yükünü fırına taşır. Bandın üstüne kurulan makineye yeni bant gerekmez."), EKraterFigure::Belt));
 		FOffer& More = Things.Last().Offers[0];
 		More.Price = [this, Price = More.Price] { return Crew() && Crew()->HasUseForBelt() ? Price() : TOptional<double>(); };
-		More.NoPrice = [this, Full = More.NoPrice, Have = More.Have, Top = More.Top] { return Have() >= Top ? Full() : Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] + Crew()->Stock.Owned[EKraterMachine::Mole] + Crew()->Stock.Owned[EKraterMachine::Bridge] > 0 ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("HoistFirst", "önce vinç al"); };
+		More.NoPrice = [this, Full = More.NoPrice, Have = More.Have, Top = More.Top] { return Top > 0 && Have() >= Top ? Full() : Crew() && Crew()->Stock.Owned[EKraterMachine::Hoist] + Crew()->Stock.Owned[EKraterMachine::Mole] + Crew()->Stock.Owned[EKraterMachine::Bridge] > 0 ? LOCTEXT("NoNeed", "gerekmez") : LOCTEXT("HoistFirst", "önce vinç al"); };
 		Things.Add(Machine(EKraterMachine::Shaker, EKraterUpgrade::Shaker, LOCTEXT("Shaker", "Sarsıcı"), LOCTEXT("ShakerDoes", "Ağırlığını düşürüp çevresindeki kayayı çatlatır. Gevşek zemin çok daha hızlı, bir kat daha sert kazılır."), EKraterFigure::Shaker));
 		Things.Add(Machine(EKraterMachine::Bore, EKraterUpgrade::Bore, LOCTEXT("Bore", "Otomatik matkap"), LOCTEXT("BoreDoes", "Kendi başına kuyu açar. Vincin kovası tepesine iner, sarsıcı tepesinde durur: ikisinin de altına kurulur."), EKraterFigure::Bore));
 		if (GetDefault<UKraterTuning>()->bMole)
@@ -197,7 +197,7 @@ SKraterShop::FThing SKraterShop::Machine(int32 Machine, int32 Kind, const FText&
 	const auto Count = [this, IsOpen](TFunction<int32(const FKraterStock&)> Of) { return [this, IsOpen, Of] { return IsOpen() ? FText::AsNumber(Of(Crew()->Stock)) : FText::GetEmpty(); }; };
 	More.Facts.Add({ LOCTEXT("Standing", "Kurulu"), Count([Machine](const FKraterStock& Stock) { return Stock.Owned[Machine] - Stock.Held[Machine]; }) });
 	More.Facts.Add({ LOCTEXT("InHand", "Elinde"), Count([Machine](const FKraterStock& Stock) { return Stock.Held[Machine]; }) });
-	More.Facts.Add({ LOCTEXT("Most", "En çok"), Count([Top = More.Top](const FKraterStock&) { return Top; }) });
+	More.Facts.Add({ LOCTEXT("Most", "En çok"), [IsOpen, Top = More.Top] { return !IsOpen() ? FText::GetEmpty() : Top > 0 ? FText::AsNumber(Top) : LOCTEXT("NoLimit", "sınırsız"); } });
 	More.Facts.Add({ LOCTEXT("Each", "Tanesi"), [IsOpen, Machine] { return IsOpen() ? FText::GetEmpty() : FText::Format(LOCTEXT("From", "{0} paradan başlar"), Amount(FKraterStock::BuildPrice(Machine, 0, *GetDefault<UKraterTuning>()).Get(0))); } });
 	More.Price = [this, Machine] { return Crew() ? Crew()->Stock.Price(Machine, *GetDefault<UKraterTuning>()) : TOptional<double>(); };
 	More.NoPrice = [] { return LOCTEXT("AllBought", "hepsi alındı"); };

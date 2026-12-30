@@ -606,6 +606,20 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		});
 	}
 
+	TEST_METHOD(AFriendSwingsTheBoomOfAHoist)
+	{
+		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>()); // where BuildOne puts it
+		ThenAllAreIn().ThenServer(TEXT("There is a hoist"), [this](FGame& Game) { ASSERT_THAT(IsTrue(KraterTest::BuildOne(*Game.World, EKraterMachine::Hoist))); })
+		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Hoists.Num() == 1; });
+		PutFriend(FVector(Spot.Hopper, 1.1) * 100 + FVector(0, -190, 0), FRotator(0, 90, 0));
+		Network.ThenClient(TEXT("They swing its boom"), 0, [](FGame& Friend) { Friend.Digger()->Swing(); })
+		.UntilClient(TEXT("It goes to the side there too"), 0, [Spot](FGame& Friend)
+		{
+			const FKraterHoistSpot Next = FKraterHoistSpot::Plan(Spot.Hopper, 1, *GetDefault<UKraterTuning>());
+			return FVector::Dist2D(Friend.Crew().Hoists[0]->GetBucketPlace(), FVector(Next.Bucket * 100, 0)) < 10;
+		}, FTimespan::FromSeconds(20));
+	}
+
 	TEST_METHOD(AFriendWhoComesLaterFindsTheLoadOnTheBelt)
 	{
 		Network.ThenServer([this](FGame& Game)

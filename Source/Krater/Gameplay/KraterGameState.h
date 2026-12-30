@@ -110,7 +110,7 @@ public:
 	/** What stands on the crater floor behind the belts, with the metres that each takes as Z. */
 	TArray<FVector> GetFloorFeet() const;
 	/** All that the next machine has to fit in with. */
-	FKraterSite GetSite() const;
+	FKraterSite GetSite(const AKraterHoist* Without = nullptr) const;
 	/** The machines that a drone can bring to another place. */
 	TArray<AKraterRig*> GetMovable() const;
 	/** How many of them are not over a belt. */

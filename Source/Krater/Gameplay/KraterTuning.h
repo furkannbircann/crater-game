@@ -38,9 +38,12 @@ struct FKraterMachinePrice
 	/** How many times dearer each is than the one before. */
 	UPROPERTY(EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
 	float Growth = 2;
-	/** How many the crew may own. */
-	UPROPERTY(EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	/** How many the crew may own, or 0 for as many as it likes. */
+	UPROPERTY(EditAnywhere, Category = "Machines", meta = (ClampMin = 0))
 	int32 Top = 6;
+
+	/** Whether one more may be bought when this many are owned. */
+	bool Allows(int32 Already) const { return Top <= 0 || Already < Top; }
 };
 
 /** What a piece of gear costs. */
@@ -201,7 +204,7 @@ public:
 
 	/** Prices of the machines: the bucket hoist, the belt, the shaker, the automatic drill, the mole's station, the gate, the drones' nest, the asteroid catcher, the orbital laser and the bridge crane. There can only be one gate: its other end has one place in the camp. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
-	TArray<FKraterMachinePrice> MachinePrice = { { 100.f, 200.f, 3.5f, 6 }, { 400.f, 500.f, 2.2f, 6 }, { 700.f, 900.f, 3.f, 4 }, { 1500.f, 2200.f, 2.8f, 8 }, { 2500.f, 3500.f, 3.f, 4 }, { 15000.f, 25000.f, 1.f, 1 }, { 30000.f, 35000.f, 5.f, 3 }, { 200000.f, 250000.f, 2.4f, 3 }, { 1000000.f, 1300000.f, 1.9f, 2 }, { 8000.f, 12000.f, 4.f, 2 } };
+	TArray<FKraterMachinePrice> MachinePrice = { { 100.f, 200.f, 3.5f, 6 }, { 400.f, 500.f, 2.2f, 0 }, { 700.f, 900.f, 3.f, 4 }, { 1500.f, 2200.f, 2.8f, 8 }, { 2500.f, 3500.f, 3.f, 4 }, { 15000.f, 25000.f, 1.f, 1 }, { 30000.f, 35000.f, 5.f, 3 }, { 200000.f, 250000.f, 2.4f, 3 }, { 1000000.f, 1300000.f, 1.9f, 2 }, { 8000.f, 12000.f, 4.f, 2 } };
 
 	/** Kilos a hoist lifts at level 1, and how many times more with each level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines")
@@ -230,6 +233,10 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0, ClampMax = 45))
 	float HoistTurn = 34.f;
+
+	/** Degrees a second the boom of a standing hoist swings to its next side. */
+	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 1))
+	float HoistSwing = 20.f;
 
 	/** Share of its bucket a hoist takes out of a bag each second. */
 	UPROPERTY(Config, EditAnywhere, Category = "Machines", meta = (ClampMin = 0.1))

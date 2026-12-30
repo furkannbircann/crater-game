@@ -102,7 +102,7 @@ TArray<double> AKraterGameState::GetRimPlaces() const
 	return Places;
 }
 
-FKraterSite AKraterGameState::GetSite() const
+FKraterSite AKraterGameState::GetSite(const AKraterHoist* Without) const
 {
 	FKraterSite Site;
 	for (const AKraterShaker* Shaker : Shakers)
@@ -123,6 +123,10 @@ FKraterSite AKraterGameState::GetSite() const
 	}
 	for (const AKraterHoist* Hoist : Hoists)
 	{
+		if (Hoist == Without)
+		{
+			continue;
+		}
 		Site.Buckets.Add(Hoist->GetSpot().Bucket);
 		(Hoist->IsA<AKraterBridge>() ? Site.Bridges : Site.Booms).Add({ Hoist->GetSpot().Stand, Hoist->GetBoomEnd() });
 	}

@@ -2948,11 +2948,20 @@ void AKraterDemo::PlayHoist()
 		Hold(EKeys::E, StepTime > 1.2f && StepTime < 1.4f);
 		if (StepTime > 1.8f) { Next(TEXT("take from the hopper")); }
 		break;
-	case 7: // the rest is sold as it comes down
+	case 7: // its boom swings while it stands
+		Hold(EKeys::R, StepTime > 0.3f && StepTime < 0.5f);
+		ShootAt(0.2f, TEXT("before-the-swing"));
+		if (StepTime > 0.8f && StepTime < 0.9f) { Put(FVector(1720, -2060, 110)); }
+		if (StepTime > 0.8f) { Look(-125, 10); }
+		ShootAt(2.6f, TEXT("swings"));
+		ShootAt(6, TEXT("swung"));
+		if (StepTime > 6.5f) { Next(Crew->Hoists[0]->GetSpot().BoomTurn > 1 ? TEXT("the boom swung") : TEXT("THE BOOM DID NOT SWING")); Put(FVector(1200, -2890, 110)); }
+		break;
+	case 8: // the rest is sold as it comes down
 		Hold(EKeys::X, StepTime < 0.2f);
 		if (StepTime > 0.6f) { Next(TEXT("take it down")); Put(FVector(0, -2390, 110)); }
 		break;
-	case 8: // back in the hand, first where it cannot stand, then turned where it can
+	case 9: // back in the hand, first where it cannot stand, then turned where it can
 		Hold(EKeys::Four, StepTime < 0.2f);
 		ShootAt(1, TEXT("refused"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.2f && StepTime < 1.4f);
@@ -2961,12 +2970,12 @@ void AKraterDemo::PlayHoist()
 		Hold(EKeys::R, StepTime > 1.9f && StepTime < 2.1f);
 		if (StepTime > 2.8f) { Next(Crew->Hoists.IsEmpty() && Digger->GetBuilder().IsBuilding() ? TEXT("refused beside the furnace") : TEXT("BUILT WHERE IT CANNOT STAND")); }
 		break;
-	case 9:
+	case 10:
 		ShootAt(0.1f, TEXT("turned"));
 		Hold(EKeys::RightMouseButton, StepTime > 0.4f && StepTime < 0.6f);
 		if (StepTime > 0.8f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT PUT AWAY") : TEXT("put away")); Put(FVector(0, -2390, 110)); }
 		break;
-	case 10:
+	case 11:
 		Look(-90, 6);
 		Hold(EKeys::E, StepTime > 0.5f && StepTime < 0.7f);
 		ShootAt(0.9f, TEXT("selling"));
@@ -4641,7 +4650,7 @@ void AKraterDemo::PlayCrowd()
 		UE_LOG(LogKrater, Display, TEXT("KraterDemo: %d hoists, %d of %d drills cut and are down at%s, %d of %d shakers have struck, %d of %d moles dig, %d piles on the belts, %d hoppers without one, %d drones away, %d drills for them, %d bites by the player"),
 			Crew->Hoists.Num(), Cut, Crew->Bores.Num(), *Feet, Struck, Crew->Shakers.Num(), Dig, Crew->Moles.Num(), Crew->Belt.Lines[0].Piles.Num() + Crew->Belt.Lines[1].Piles.Num(), Crew->GetHoppersWithoutBelt(), Away, Alone, Pressed);
 		const auto IsAll = [&Tune](int32 Machine, int32 Count) { return Count == Tune.MachinePrice[Machine].Top; };
-		const bool bCarried = HasDrones() ? Away >= 6 : IsAll(EKraterMachine::Belt, Crew->Belt.Lines[0].Ends.Num() + Crew->Belt.Lines[1].Ends.Num()) && Crew->GetHoppersWithoutBelt() == 0;
+		const bool bCarried = HasDrones() ? Away >= 6 : Crew->GetHoppersWithoutBelt() == 0;
 		const bool bAll = IsAll(EKraterMachine::Hoist, Crew->Hoists.Num()) && bCarried
 			&& IsAll(EKraterMachine::Shaker, Struck) && IsAll(EKraterMachine::Bore, Cut) && IsAll(EKraterMachine::Mole, Dig) && IsAll(EKraterMachine::Gate, Crew->Gates.Num()) && IsAll(EKraterMachine::Nest, Crew->Nests.Num()) && IsAll(EKraterMachine::Catcher, Crew->Catchers.Num()) && IsAll(EKraterMachine::Laser, Burn) && (Step % 3 != 2 || Pressed >= 20); // half of what the best tool can do in that time
 		Next(bAll ? Names[Step] : TEXT("NOT ALL OF THEM WORK"));
@@ -5369,7 +5378,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 	{
 	case 0:
 		for (int32 Kind = 0; Kind < EKraterUpgrade::Count; Kind++) { Crew->Upgrades.Level[Kind] = FKraterUpgrades::Top(Kind, Tune); }
-		for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++) { Crew->Stock.bOpen[Machine] = true; Crew->Stock.Owned[Machine] = Tune.MachinePrice[Machine].Top; }
+		for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++) { Crew->Stock.bOpen[Machine] = true; Crew->Stock.Owned[Machine] = Machine == EKraterMachine::Belt ? 6 : Tune.MachinePrice[Machine].Top; }
 		DigBigPit();
 		break;
 	case 1: case 2: case 3: case 4: case 5: case 6: // a hoist, and a drill right under its bucket

@@ -57,6 +57,25 @@ bool FKraterStockStepsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterStockBeltTest, "Krater.Stock.TheCrewMayOwnAsManyBeltsAsItLikes", KraterTest::Kind)
+bool FKraterStockBeltTest::RunTest(const FString& Parameters)
+{
+	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
+	constexpr int32 Belt = EKraterMachine::Belt, Many = 20;
+	FKraterStock Stock;
+	double Money = 1e12, Last = 0;
+	TestTrue(TEXT("the lock opens"), Stock.Buy(Belt, Money, Tune));
+	for (int32 N = 0; N < Many; N++)
+	{
+		const double Price = Stock.Price(Belt, Tune).Get(0);
+		TestTrue(TEXT("each still costs more than the one before"), Price > Last);
+		TestTrue(TEXT("one more"), Stock.Buy(Belt, Money, Tune));
+		Last = Price;
+	}
+	TestEqual(TEXT("far more than there once were"), Stock.Owned[Belt], Many);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterHoistSpotTest, "Krater.Hoist.StandsOnTheRimAndReachesThePit", KraterTest::Kind)
 bool FKraterHoistSpotTest::RunTest(const FString& Parameters)
 {

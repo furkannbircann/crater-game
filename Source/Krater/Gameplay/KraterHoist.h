@@ -64,6 +64,10 @@ public:
 	void Preview(const FKraterHoistSpot& NewSpot, bool bCanStand);
 
 	const FKraterHoistSpot& GetSpot() const { return Spot; }
+	/** Whether its boom can be swung to another side while it stands. */
+	virtual bool CanSwing() const { return true; }
+	/** In the host's game: swings the boom to the next side where nothing is in the way of it and its bucket. Gives the reason why there is none, or null. */
+	const TCHAR* Swing();
 	FVector GetBucketPlace() const;
 	/** Whether the bucket collects from somebody here. */
 	bool Reaches(const FVector& Place) const;
@@ -118,6 +122,8 @@ private:
 	/** In a friend's game: what was told until the last frame, and the height of the bucket, how far it has run in and how far out it is, as they are shown. */
 	FKraterHoistWork Known;
 	TKraterEase<FVector> Shown;
+	/** Degrees the boom is turned as it is shown. It follows the spot's while the bucket is up. */
+	double Swung = 0;
 	float LumpTime = 0;
 	/** How fast the winch turns, as a share of its full speed. */
 	float Winding = 0;

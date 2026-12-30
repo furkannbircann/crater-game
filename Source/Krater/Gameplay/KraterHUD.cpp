@@ -381,7 +381,7 @@ FKraterKeyLine AKraterHUD::Goal(const AKraterGameState& Crew, bool& bOutReady) c
 	const int32 Tool = Crew.Upgrades.Level[EKraterUpgrade::Tool];
 	const TOptional<double> Price = FKraterUpgrades::Price(EKraterUpgrade::Tool, Tool, Tune);
 	const auto Cost = [&](int32 Machine) { return FKraterStock::BuildPrice(Machine, Crew.Stock.Owned[Machine], Tune).Get(0) + (Crew.Stock.bOpen[Machine] ? 0 : Crew.Stock.Price(Machine, Tune).Get(0)); };
-	if (bNoBelt && Crew.Stock.Owned[Belt] < Tune.MachinePrice[Belt].Top && (!Price || Cost(Belt) <= *Price)) // whichever comes first
+	if (bNoBelt && Tune.MachinePrice[Belt].Allows(Crew.Stock.Owned[Belt]) && (!Price || Cost(Belt) <= *Price)) // whichever comes first
 	{
 		bOutReady = Crew.Purse() >= Cost(Belt);
 		return { FString(), bOutReady ? FString(TEXT("Makine satıcısından bant al")) : FString::Printf(TEXT("Fırına giden bant için %s para topla"), *KraterText::Amount(Cost(Belt))) };
@@ -856,7 +856,12 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	if (AKraterHoist* Hoist = Digger.GetHopperInReach())
 	{
 		const double Kg = Hoist->GetHopper().Kg;
-		return { Kg > 1 ? FKraterKeyLine{ TEXT("E"), FString::Printf(TEXT("Hazneden al: %s kg"), *KraterText::Amount(Kg)) } : FKraterKeyLine{ None, TEXT("Hazne boş") }, Off, OnBelt(Hoist->GetSpot().Along) };
+		TArray<FKraterKeyLine> Lines = { Kg > 1 ? FKraterKeyLine{ TEXT("E"), FString::Printf(TEXT("Hazneden al: %s kg"), *KraterText::Amount(Kg)) } : FKraterKeyLine{ None, TEXT("Hazne boş") }, Off, OnBelt(Hoist->GetSpot().Along) };
+		if (Hoist->CanSwing())
+		{
+			Lines.Insert({ TEXT("R"), TEXT("Kolu çevir") }, 1);
+		}
+		return Lines;
 	}
 	if (AKraterMole* Mole = Digger.GetMoleInReach())
 	{
