@@ -77,6 +77,7 @@ private:
 	void PlayBridge();
 	void PlayView();
 	void PlayGallery();
+	void PlaySwarm();
 	void PlayShaker();
 	void PlayBore();
 	void PlayMole();

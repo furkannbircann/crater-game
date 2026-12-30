@@ -18,6 +18,7 @@
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
 #include "KraterRelics.h"
+#include "KraterSwarmWork.h"
 #include "KraterGameState.generated.h"
 
 class AKraterBore;
@@ -202,6 +203,11 @@ public:
 	FKraterGiantWork Giant;
 	UPROPERTY(SaveGame, Replicated)
 	FKraterRelics Relics;
+	UPROPERTY(SaveGame, Replicated)
+	FKraterSwarmWork Swarm;
+	/** Stored only by the host until the matching ball lands. */
+	UPROPERTY(SaveGame)
+	TArray<FKraterLoad> SandBalls;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

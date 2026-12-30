@@ -97,6 +97,8 @@ private:
 	/** Seconds since the first dawn. */
 	UPROPERTY(SaveGame)
 	TOptional<double> Day;
+	UPROPERTY(SaveGame)
+	double SwarmAge = 0;
 	/** Where the player was, and looked. */
 	UPROPERTY(SaveGame)
 	TOptional<FVector> Place;

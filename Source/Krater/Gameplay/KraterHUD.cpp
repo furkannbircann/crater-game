@@ -858,7 +858,12 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 		const int32 Bay = FMath::Clamp(FMath::FloorToInt(AimX / 88) + 3, 0, Finds.Count - 1);
 		const FString Label = Finds.Has(Bay) ? FString::Printf(TEXT("%s   %s"), Finds.Name(Bay), Finds.Bonus(Bay))
 			: FString::Printf(TEXT("Kazıda ara   •   %d m derinde"), Finds.Places.IsValidIndex(Bay) ? FMath::RoundToInt(-Finds.Places[Bay].Z) : 0);
-		return { { None, FString::Printf(TEXT("Eserler   %d / 6"), Finds.Total()) }, { None, Label } };
+		TArray<FKraterKeyLine> Lines = { { None, FString::Printf(TEXT("Eserler   %d / 6"), Finds.Total()) }, { None, Label } };
+		if (Finds.Total() == Finds.Count)
+		{
+			Lines.Add({ TEXT("G"), TEXT("Kazı alanına bakıp sürüyü çağır") });
+		}
+		return Lines;
 	}
 	if (bLamp)
 	{

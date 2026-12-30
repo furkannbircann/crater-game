@@ -312,6 +312,29 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		ThenAllAreIn().ThenClients(TEXT("The one who was there and the one who came have it too"), [this](FGame& Friend) { ASSERT_THAT(AreEqual(Number, Friend.Number())); });
 	}
 
+	TEST_METHOD(AFriendCallsOneSharedSwarm)
+	{
+		ThenAllAreIn().ThenServer(TEXT("The collection is complete"), [](FGame& Game)
+		{
+			Game.Crew().Relics.Found = 63;
+		});
+		PutFriend(FVector(0,-1950,110), FRotator(-35,90,0));
+		Network.ThenClient(TEXT("The friend summons the diggers"), 0, [](FGame& Friend)
+		{
+			Friend.Digger()->ServerSwarm(FRotator(-35,90,0).Vector());
+		})
+		.UntilClient(TEXT("The friend sees all the landings"), 0, [](FGame& Friend)
+		{
+			const FKraterSwarmWork& Team = Friend.Crew().Swarm;
+			return Team.Feet.Num() == 12 && Team.Scored == 4095;
+		})
+		.ThenServer([this](FGame& Game)
+		{
+			ASSERT_THAT(AreEqual(4095, Game.Crew().Swarm.Scored));
+			ASSERT_THAT(IsTrue(Game.Crew().Money > 0));
+		});
+	}
+
 	TEST_METHOD(TheGalleryIsSharedWithLateArrivals)
 	{
 		Network.ThenServer(TEXT("The host digs up one relic"), [this](FGame& Host)

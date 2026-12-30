@@ -239,6 +239,13 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		}
 		Input->BindActionValueLambda(New, ETriggerEvent::Started, [Then](const FInputActionValue&) { Then(); });
 	};
+	OnPress({ EKeys::G }, [this]
+	{
+		if (!Builder->IsBuilding() && Shop == EKraterShop::None && !IsCarrying() && GetTurned() == INDEX_NONE)
+		{
+			ServerSwarm(Camera->GetForwardVector());
+		}
+	});
 	OnPress({ EKeys::Two, EKeys::Q }, [this] { Scan(); });
 	OnPress({ EKeys::Three }, [this] // from one kind to the other, if there are both
 	{
@@ -2031,6 +2038,35 @@ void AKraterDigger::ServerLight_Implementation()
 bool AKraterDigger::IsAtGift() const
 {
 	return !IsInMaze() && !IsOnMoon() && Crew().Giant.IsInReach(GetActorLocation() / 100, Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
+}
+
+void AKraterDigger::ServerSwarm_Implementation(FVector_NetQuantizeNormal Direction)
+{
+	if (!Ground || Fuel.IsOut() || IsCarrying() || IsInMaze() || IsOnMoon())
+	{
+		return;
+	}
+	AKraterGameState& State = Crew();
+	const double Now = State.GetServerWorldTimeSeconds();
+	FVector Hit;
+	if (State.Relics.Total() < FKraterRelics::Count)
+	{
+		ClientTell(TEXT("Kazıcı sürü için vitrindeki 6 eseri tamamla"), true);
+	}
+	else if (State.Swarm.Wait(Now) > 0)
+	{
+		ClientTell(FString::Printf(TEXT("Sürü %d sn sonra hazır"), FMath::CeilToInt(State.Swarm.Wait(Now))), true);
+	}
+	else if (!Ground->Aim(GetPawnViewLocation(), Direction.GetSafeNormal(), 18, Hit)
+		|| !State.Swarm.Place(Ground->GetField(),Hit,FMath::Rand(),Now))
+	{
+		ClientTell(TEXT("Kazı alanında geniş, açık bir yüzeye bak"), true);
+	}
+	else
+	{
+		State.ForceNetUpdate();
+		ClientTell(TEXT("Kazıcı sürü iş başında!"), false);
+	}
 }
 
 void AKraterDigger::ServerTakeGift_Implementation()

@@ -357,6 +357,7 @@ void AKraterKeeper::Resume()
 	{
 		Crew.Upgrades.Level[Kind] = FMath::Clamp(Crew.Upgrades.Level[Kind], 1, FKraterUpgrades::Top(Kind, *GetDefault<UKraterTuning>()));
 	}
+	Crew.Swarm.Started = Crew.GetServerWorldTimeSeconds() - SwarmAge;
 	if (Day)
 	{
 		Crew.DayStart = *Day - Crew.GetServerWorldTimeSeconds();
@@ -386,6 +387,7 @@ TUniqueFunction<bool()> AKraterKeeper::Take(const FString& To)
 {
 	const AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	Day = Crew.DayStart + Crew.GetServerWorldTimeSeconds();
+	SwarmAge = Crew.GetServerWorldTimeSeconds() - Crew.Swarm.Started;
 	TArray<const UObject*> All = { &Crew, this };
 	if (const AKraterDigger* Digger = GetDigger())
 	{

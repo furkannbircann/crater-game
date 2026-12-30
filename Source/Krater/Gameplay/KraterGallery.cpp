@@ -128,7 +128,7 @@ void AKraterGallery::Tick(float DeltaSeconds)
 				Rising[I] = 1.8f;
 				if (AKraterDigger* Player = Cast<AKraterDigger>(UGameplayStatics::GetPlayerPawn(this, 0)))
 				{
-					Player->Say(FString::Printf(TEXT("%s vitrinde (%d/6) • %s"), Finds.Name(I), Finds.Total(), Finds.Bonus(I)), false, 4);
+					Player->Say(FString::Printf(TEXT("%s vitrinde (%d/6) • %s%s"), Finds.Name(I), Finds.Total(), Finds.Bonus(I), Finds.Total() == Finds.Count ? TEXT(" • G ile sürüyü çağır") : TEXT("")), false, 4);
 					Chime->Play(EKraterSound::CrystalTake, .6f, 1.12f);
 				}
 			}

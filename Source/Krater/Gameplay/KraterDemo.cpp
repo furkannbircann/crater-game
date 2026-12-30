@@ -285,6 +285,88 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	CSV_CUSTOM_STAT_GLOBAL(KraterStep, IsMeasured() ? Step : 0, ECsvCustomStatOp::Set); // after playing, which may have dug a whole pit and gone on to the next step
 }
 
+void AKraterDemo::PlaySwarm()
+{
+	AKraterGameState& State = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	if (Step == 0)
+	{
+		State.Relics.Found = 63;
+		if (FParse::Param(FCommandLine::Get(), TEXT("KraterSound")))
+		{
+			Digger->SetVolume(.24f,false);
+		}
+		Put(FVector(0,-2380,105));
+		Look(90,-14);
+		Hold(EKeys::G, StepTime > 3 && StepTime < 3.3);
+		if (State.Swarm.Feet.Num() >= 10)
+		{
+			Hold(EKeys::G,false);
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
+			Next(TEXT("call"));
+		}
+		else if (StepTime > 6)
+		{
+			Check(TEXT("called by G"), false);
+			Step = Over;
+		}
+		return;
+	}
+	const FKraterSwarmWork& Team = State.Swarm;
+	const double Age = State.GetServerWorldTimeSeconds() - Team.Started;
+	const FVector P = Team.Feet[0] * 100;
+	const FVector Front = (Team.Goal-P).GetSafeNormal2D(), Side(-Front.Y,Front.X,0);
+	const auto Film = [this](FVector At, FVector Target, float Fov)
+	{
+		Lens->GetCameraComponent()->SetFieldOfView(Fov);
+		Lens->SetActorLocationAndRotation(At,(Target-At).Rotation());
+	};
+	if (Age < 1.6)
+	{
+		Film(FVector(340,-2260,510), FVector(0,-1740,0), 59);
+	}
+	else if (Age < 5.48)
+	{
+		Film(P + Front*101 + Side*(28 + Age*6) + FVector(0,0,38), P - Front*10 + FVector(0,0,14), 43);
+	}
+	else if (Age < 7.05)
+	{
+		Film(FVector(1580,-2100,465),FVector(0,-2380,363),68);
+	}
+	else if (Age < 9)
+	{
+		Film(Team.Goal + FVector(640,235,259),Team.Goal + FVector(0,85,85),54);
+	}
+	else
+	{
+		const FVector Last = Team.Feet.Last()*100;
+		Film(Last + Front*78 - Side*46 + FVector(0,0,31),Last - Front*11 + FVector(0,0,22),44);
+	}
+	FString Folder;
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterFrames")) && FParse::Value(FCommandLine::Get(), TEXT("KraterShots="), Folder))
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder,FString::Printf(TEXT("bug%04d.png"),Pressed++)),false,false);
+	}
+	else
+	{
+		ShootAt(1, TEXT("swarm-field"),false);
+		ShootAt(2, TEXT("swarm-dig"),false);
+		ShootAt(4.75, TEXT("swarm-ball"),false);
+		ShootAt(5.75, TEXT("swarm-arc"),false);
+		ShootAt(7.5, TEXT("swarm-basket"),false);
+		ShootAt(10.3f, TEXT("swarm-cheer"),false);
+	}
+	if (Age > 11.6)
+	{
+		Check(TEXT("each scored"), FMath::CountBits(uint32(Team.Scored)) == Team.Feet.Num());
+		Check(TEXT("paid for the sand"), State.Money > 0);
+		Next(TEXT("swarm"));
+		Step = Over;
+	}
+}
+
 void AKraterDemo::PlayGallery()
 {
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
@@ -363,6 +445,11 @@ void AKraterDemo::PlayGallery()
 
 void AKraterDemo::Play()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSwarm")))
+	{
+		PlaySwarm();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterGallery")))
 	{
 		PlayGallery();

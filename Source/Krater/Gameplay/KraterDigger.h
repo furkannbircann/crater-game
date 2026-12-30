@@ -203,6 +203,8 @@ public:
 	/** Lets the light of the small world into the ring to the moon. */
 	UFUNCTION(Server, Reliable)
 	void ServerTakeGift();
+	UFUNCTION(Server, Reliable)
+	void ServerSwarm(FVector_NetQuantizeNormal Direction);
 	/** Gives the giant's crystal on to the small world. */
 	UFUNCTION(Server, Reliable)
 	void ServerPassOn();
