@@ -593,7 +593,8 @@ void AKraterDigger::Scan()
 		return;
 	}
 	Ears->Play(EKraterSound::Scan);
-	Say(Scanner->GetLook().Tell(Ground->GetField().GetCrystals()), false, 3);
+	Say(Scanner->RelicsSeen > 0 ? FString::Printf(TEXT("Tarayıcı  •  %d eser altın renkte parlıyor"), Scanner->RelicsSeen)
+		: Scanner->GetLook().Tell(Ground->GetField().GetCrystals()), false, 3);
 }
 
 void AKraterDigger::ServerSend_Implementation(AKraterMole* Mole, FVector_NetQuantize100 Target)
@@ -1391,7 +1392,7 @@ void AKraterDigger::PutAt(const FVector& Place, const FRotator& Way)
 
 double AKraterDigger::GetBagCap() const
 {
-	return Crew().bCheat[EKraterCheat::Bag] ? UE_BIG_NUMBER : Crew().Give(EKraterUpgrade::Bag);
+	return Crew().bCheat[EKraterCheat::Bag] ? UE_BIG_NUMBER : Crew().Relics.BagCapacity(Crew().Give(EKraterUpgrade::Bag));
 }
 
 bool AKraterDigger::IsInMaze() const

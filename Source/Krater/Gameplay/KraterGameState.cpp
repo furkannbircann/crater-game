@@ -1,4 +1,5 @@
 #include "KraterGameState.h"
+#include "KraterGallery.h"
 #include "KraterBore.h"
 #include "KraterBridge.h"
 #include "KraterCatcher.h"
@@ -22,6 +23,7 @@ void AKraterGameState::PostInitializeComponents()
 	}
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	Money = Tune.StartMoney;
+	Relics.Scatter(FMath::Rand());
 	Gate.Stored = Tune.GateStore;
 	DayStart = FKraterDay::Until(Tune.StartHour, Tune);
 	Upgrades.Level[EKraterUpgrade::Tool] = FMath::Clamp(Tune.ToolLevel, 1, FKraterUpgrades::Top(EKraterUpgrade::Tool, Tune));
@@ -184,6 +186,7 @@ TArray<FVector> AKraterGameState::GetFloorFeet() const
 {
 	TArray<FVector> Feet;
 	const auto Add = [&Feet](const FVector& Foot, double Metres) { Feet.Emplace(Foot.X, Foot.Y, Metres); };
+	Add(AKraterGallery::Place / 100, 3.2); // gallery
 	for (const AKraterNest* Nest : Nests)
 	{
 		Add(Nest->GetStand().Foot, FKraterSite::NestRound);

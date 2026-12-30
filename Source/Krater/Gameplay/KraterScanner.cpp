@@ -1,5 +1,7 @@
 #include "KraterScanner.h"
 #include "KraterGameState.h"
+#include "KraterGallery.h"
+#include "EngineUtils.h"
 #include "KraterGround.h"
 #include "KraterTuning.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -36,6 +38,11 @@ bool UKraterScanner::Scan(const AKraterGround& InGround, const FVector& Place)
 		return false;
 	}
 	Ground = &InGround;
+	RelicsSeen = 0;
+	for (TActorIterator<AKraterGallery> Gallery(GetWorld()); Gallery; ++Gallery)
+	{
+		RelicsSeen += Gallery->Scan(Place, GetPower().Range, Through);
+	}
 	Look.Look(Ground->GetField().GetCrystals(), Place, GetPower().Range, *GetDefault<UKraterTuning>());
 	for (int32 Kind = Shapes.Num(); Kind < EKraterCrystal::Count; Kind++)
 	{

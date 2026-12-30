@@ -312,6 +312,23 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		ThenAllAreIn().ThenClients(TEXT("The one who was there and the one who came have it too"), [this](FGame& Friend) { ASSERT_THAT(AreEqual(Number, Friend.Number())); });
 	}
 
+	TEST_METHOD(TheGalleryIsSharedWithLateArrivals)
+	{
+		Network.ThenServer(TEXT("The host digs up one relic"), [this](FGame& Host)
+		{
+			Place = Host.Crew().Relics.Places[0];
+			Host.Ground().Dig({ Place, 1.1f, EKraterLayer::VoidGlass });
+			ASSERT_THAT(AreEqual(1, Host.Crew().Relics.Found));
+		})
+		.ThenClientJoins();
+		ThenAllAreIn().ThenClients(TEXT("Both see the same piece and place"), [this](FGame& Friend)
+		{
+			const FKraterRelics& Finds = Friend.Crew().Relics;
+			ASSERT_THAT(AreEqual(1, Finds.Found));
+			ASSERT_THAT(IsTrue(Finds.Places.Num() == Finds.Count && Finds.Places[0].Equals(Place, .01)));
+		});
+	}
+
 	TEST_METHOD(WhatIsDoneWhileTheGroundIsOnItsWayIsInIt)
 	{
 		DigWhileSomebodyJoins();

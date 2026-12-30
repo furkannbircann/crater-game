@@ -17,6 +17,7 @@
 #include "KraterStock.h"
 #include "KraterTuning.h"
 #include "KraterUpgrades.h"
+#include "KraterRelics.h"
 #include "KraterGameState.generated.h"
 
 class AKraterBore;
@@ -91,7 +92,7 @@ public:
 	double Give(int32 Kind) const { return FKraterUpgrades::Give(Kind, Upgrades.Level[Kind], *GetDefault<UKraterTuning>()); }
 
 	/** How many times its worth a load is sold for now: by the furnace's level and by how many are in. */
-	double GetSale() const { return Give(EKraterUpgrade::Furnace) * FKraterUpgrades::CrewShare(PlayerArray.Num(), *GetDefault<UKraterTuning>()); }
+	double GetSale() const { return Relics.SaleFactor() * Give(EKraterUpgrade::Furnace) * FKraterUpgrades::CrewShare(PlayerArray.Num(), *GetDefault<UKraterTuning>()); }
 
 	/** The money there is to spend. While that cheat is on it has no end, and paying from it leaves the crew's own alone. */
 	double& Purse() { return bCheat[EKraterCheat::Money] ? Endless : Money; }
@@ -199,6 +200,8 @@ public:
 	/** What the giant behind the sky does, and whether the crew has its crystal. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterGiantWork Giant;
+	UPROPERTY(SaveGame, Replicated)
+	FKraterRelics Relics;
 	/** The belts that are laid, and all that is on them. */
 	UPROPERTY(SaveGame, Replicated)
 	FKraterBelts Belt;

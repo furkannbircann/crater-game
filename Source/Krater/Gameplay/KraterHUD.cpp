@@ -8,6 +8,7 @@
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "KraterGallery.h"
 #include "KraterGate.h"
 #include "KraterMirrors.h"
 #include "KraterGround.h"
@@ -847,6 +848,17 @@ TArray<FKraterKeyLine> AKraterHUD::Ask(const AKraterDigger& Digger, const AKrate
 	if (TArray<FKraterKeyLine> Here = AskHere(Digger); !Here.IsEmpty())
 	{
 		return Here;
+	}
+	const FVector NearGallery = Digger.GetPawnViewLocation() - AKraterGallery::Place;
+	const FVector SightLine = Digger.GetControlRotation().Vector();
+	if (FMath::Abs(NearGallery.X) < 300 && NearGallery.Y > 0 && NearGallery.Y < 350 && NearGallery.Z < 300 && NearGallery.Z > 0 && SightLine.Y < -.25)
+	{
+		const FKraterRelics& Finds = Crew.Relics;
+		const double AimX = NearGallery.X + SightLine.X * (5 - NearGallery.Y) / SightLine.Y;
+		const int32 Bay = FMath::Clamp(FMath::FloorToInt(AimX / 88) + 3, 0, Finds.Count - 1);
+		const FString Label = Finds.Has(Bay) ? FString::Printf(TEXT("%s   %s"), Finds.Name(Bay), Finds.Bonus(Bay))
+			: FString::Printf(TEXT("Kazıda ara   •   %d m derinde"), Finds.Places.IsValidIndex(Bay) ? FMath::RoundToInt(-Finds.Places[Bay].Z) : 0);
+		return { { None, FString::Printf(TEXT("Eserler   %d / 6"), Finds.Total()) }, { None, Label } };
 	}
 	if (bLamp)
 	{

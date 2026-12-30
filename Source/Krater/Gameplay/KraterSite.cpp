@@ -1,4 +1,5 @@
 #include "KraterSite.h"
+#include "KraterGallery.h"
 #include "KraterBoreWork.h"
 #include "KraterGateWork.h"
 #include "KraterGiantWork.h"
@@ -248,6 +249,7 @@ const TCHAR* FKraterSite::CampProblem(const FVector& Camp) const
 	};
 	const FVector2D Foot(Camp), Out = Foot + FVector2D(FKraterGateWork::Before, 0).GetRotated(Camp.Z);
 	return !IsIn(Foot, FMath::Abs(Foot.X) < Clear && Foot.Y < 0 ? Belts : Hoists) ? TEXT("Çukurun dışına, bandın arkasına kurulur")
+		: FVector2D::Distance(Foot, FVector2D(AKraterGallery::Place / 100)) < 3.2 + GateRound || FVector2D::Distance(Out, FVector2D(AKraterGallery::Place / 100)) < 3.8 ? TEXT("Vitrine çok yakın")
 		: Foot.Size() > Flat ? TEXT("Zemin burada çok eğik: çukura yaklaş")
 		: !IsIn(Out, Belts) || Out.Size() > Flat ? TEXT("Çıkacağın yer dar: başka yandan bak")
 		: Crystal && FVector2D::Distance(FVector2D(*Crystal), Foot) < GateRound + FKraterGiantWork::Wide ? TEXT("Burası devin kristalinin yeri: biraz öteye kur") : nullptr;
@@ -296,7 +298,7 @@ FKraterPlan FKraterSite::PlaceBehind(const FVector& Aim, const FVector& Player, 
 	const FVector2D Out = FMath::Abs(At.X) > FMath::Abs(At.Y) ? FVector2D(At.X, 0) : FVector2D(0, At.Y);
 	Plan.Stand.Face = FMath::RadiansToDegrees(FMath::Atan2(-Out.Y, -Out.X));
 	Plan.Problem = At.GetAbsMax() < Behind ? TEXT("Çukurun dışına, bandın arkasına kurulur")
-		: Camp.IsInside(At) || FVector2D::Distance(At, FKraterMoonGateWork::Foot) < Half + 2.8 ? TEXT("Kampa çok yakın: çukurun başka yanına kur")
+		: Camp.IsInside(At) || FVector2D::Distance(At, FVector2D(AKraterGallery::Place / 100)) < Half + 3.2 || FVector2D::Distance(At, FKraterMoonGateWork::Foot) < Half + 2.8 ? TEXT("Kampa çok yakın: çukurun başka yanına kur")
 		: At.Size() + Half > Flat ? TEXT("Zemin burada çok eğik: çukura yaklaş")
 		: Crystal && FVector2D::Distance(FVector2D(*Crystal), At) < Half * UE_DOUBLE_SQRT_2 + FKraterGiantWork::Wide ? TEXT("Burası devin kristalinin yeri: biraz öteye kur")
 		: AnyNear(Nests, Plan.Stand.Foot, Half + NestHalf + 0.4) ? TEXT("Dron yuvasına çok yakın")

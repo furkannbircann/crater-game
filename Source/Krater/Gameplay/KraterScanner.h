@@ -27,6 +27,7 @@ public:
 	/** For a look at something else than ore: it finds none, and has to wait after it as well. False while the last look is too fresh. */
 	bool Spend();
 	/** What the last look found. */
+	int32 RelicsSeen = 0;
 	const FKraterScan& GetLook() const { return Look; }
 	/** Seconds until it can look again, and that as a share of the whole wait. */
 	float GetWait() const;

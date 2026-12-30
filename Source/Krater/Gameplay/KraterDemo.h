@@ -67,7 +67,7 @@ private:
 	void Look(float Yaw, float Pitch) const;
 	void Walk(const FVector& To) const;
 	/** Takes the step's picture once its time has come. */
-	void ShootAt(float Seconds, const TCHAR* Name);
+	void ShootAt(float Seconds, const TCHAR* Name, bool bUI = true);
 	/** Writes the step's measurements and goes to the next one. */
 	void Next(const TCHAR* Measured);
 	/** Writes what was heard in the step that ends, and listens on. */
@@ -76,6 +76,7 @@ private:
 	void PlayBelt();
 	void PlayBridge();
 	void PlayView();
+	void PlayGallery();
 	void PlayShaker();
 	void PlayBore();
 	void PlayMole();

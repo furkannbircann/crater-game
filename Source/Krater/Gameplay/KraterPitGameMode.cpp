@@ -20,6 +20,7 @@
 #include "KraterSeal.h"
 #include "KraterLid.h"
 #include "KraterGift.h"
+#include "KraterGallery.h"
 #include "KraterMaze.h"
 #include "KraterMoon.h"
 #include "KraterMoonGate.h"
@@ -78,6 +79,7 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterSeal>();
 	World.SpawnActor<AKraterLid>();
 	World.SpawnActor<AKraterGift>();
+	World.SpawnActor<AKraterGallery>(AKraterGallery::Place, FRotator::ZeroRotator);
 	World.SpawnActor<AKraterMaze>();
 	World.SpawnActor<AKraterCore>();
 	World.SpawnActor<AKraterMoonGate>();

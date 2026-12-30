@@ -8,6 +8,7 @@
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "KraterGallery.h"
 #include "KraterGate.h"
 #include "KraterGround.h"
 #include "KraterBore.h"
@@ -68,13 +69,13 @@ AKraterDemo::AKraterDemo()
 	PrimaryActorTick.bTickEvenWhenPaused = true;
 }
 
-void AKraterDemo::ShootAt(float Seconds, const TCHAR* Name)
+void AKraterDemo::ShootAt(float Seconds, const TCHAR* Name, bool bUI)
 {
 	FString Folder;
 	if (ShotTime < Seconds && StepTime > Seconds && FParse::Value(FCommandLine::Get(), TEXT("KraterShots="), Folder))
 	{
 		ShotTime = StepTime;
-		FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder, FString(Name) + TEXT(".png")), true, false);
+		FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder, FString(Name) + TEXT(".png")), bUI, false);
 	}
 }
 
@@ -284,8 +285,89 @@ void AKraterDemo::Tick(float DeltaSeconds)
 	CSV_CUSTOM_STAT_GLOBAL(KraterStep, IsMeasured() ? Step : 0, ECsvCustomStatOp::Set); // after playing, which may have dug a whole pit and gone on to the next step
 }
 
+void AKraterDemo::PlayGallery()
+{
+	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
+	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+	const FVector Stand = AKraterGallery::Place;
+	const FKraterRelics& Finds = Crew.Relics;
+	if (Step == 0)
+	{
+		if (!Pressed)
+		{
+			Put(Stand + FVector(0, 545, 105));
+			Look(-90, 5);
+		}
+		ShootAt(4, TEXT("gallery-empty"));
+		if (StepTime > 5)
+		{
+			if (!Pressed) { Check(TEXT("all relics buried"), Finds.Total() == 0); }
+			const FVector* First = Finds.Places.FindByPredicate([](const FVector& P) { return P.Z >= -3; });
+			if (!First) { Step = Over; return; }
+			if (!Pressed)
+			{
+				Put(*First * 100 + FVector(0, 230, 100 - First->Z * 100));
+				Look(-90, -57);
+				Digger->Scan();
+				Pressed++;
+			}
+			ShootAt(6.5f, TEXT("gallery-scan"));
+			if (StepTime < 8.5f) { return; }
+			for (double Z = 0; Z >= First->Z; Z -= .65)
+			{
+				Digger->GetGround()->Dig({ FVector(First->X, First->Y, Z), 1.65f, EKraterLayer::VoidGlass });
+			}
+			Look(-90, -57);
+			Next(TEXT("gallery"));
+		}
+	}
+	else if (Step == 1)
+	{
+		ShootAt(.85f, TEXT("gallery-found"));
+		if (StepTime > 2.5f)
+		{
+			Check(TEXT("one discovery"), Finds.Total() == 1);
+			for (const FVector& P : Finds.Places)
+			{
+				Digger->GetGround()->Dig({ P, 1.1f, EKraterLayer::VoidGlass });
+			}
+			Put(FVector(0, -2550, 110));
+			Lens = GetWorld()->SpawnActor<ACameraActor>();
+			Lens->GetCameraComponent()->SetFieldOfView(63);
+			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
+			Lens->SetActorLocationAndRotation(Stand + FVector(92, 756, 203), FRotator(1, -97, 0));
+			APlayerController* Player = GetWorld()->GetFirstPlayerController();
+			Player->SetViewTarget(Lens);
+			Next(TEXT("discoveries"));
+		}
+	}
+	else if (Step == 2)
+	{
+		ShootAt(5, TEXT("gallery-full"), false);
+		if (StepTime > 6)
+		{
+			Check(TEXT("six relics in the gallery"), Finds.Total() == Finds.Count);
+			APlayerController* Player = GetWorld()->GetFirstPlayerController();
+			Player->SetViewTarget(Digger);
+			Put(Stand + FVector(110, 272, 105));
+			Look(-103, -3);
+			Next(TEXT("collection"));
+		}
+	}
+	else
+	{
+		ShootAt(2, TEXT("gallery-close"));
+		if (StepTime > 3) { Step = Over; }
+	}
+}
+
 void AKraterDemo::Play()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterGallery")))
+	{
+		PlayGallery();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterHoist")))
 	{
 		PlayHoist();
