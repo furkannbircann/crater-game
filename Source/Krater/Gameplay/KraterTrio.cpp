@@ -53,9 +53,10 @@ AKraterTrio::AKraterTrio()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Plain(TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Opaque.Widget3DPassThrough_Opaque"));
 	Unlit = Plain.Object;
+	LobbyEye = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("LobbyEye"));
 	CrewEye = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("CrewEye"));
 	HeadEye = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("HeadEye"));
-	for (USceneCaptureComponent2D* Eye : { CrewEye.Get(), HeadEye.Get() })
+	for (USceneCaptureComponent2D* Eye : { CrewEye.Get(), HeadEye.Get(), LobbyEye.Get() })
 	{
 		Eye->SetupAttachment(RootComponent);
 		Eye->CaptureSource = SCS_SceneColorHDR;
@@ -80,7 +81,7 @@ void AKraterTrio::BeginPlay()
 	Tick(0);
 }
 
-FKraterCast AKraterTrio::Load(const TCHAR* Name)
+FKraterCast AKraterTrio::Load(const TCHAR* Name, const TCHAR* Texture)
 {
 	FKraterCast Cast;
 	const FString File = FPaths::ProjectContentDir() / TEXT("Krater/Interface/Menu/Robots") / Name;
@@ -90,7 +91,7 @@ FKraterCast AKraterTrio::Load(const TCHAR* Name)
 		return Cast;
 	}
 	UMaterialInstanceDynamic* Coat = UMaterialInstanceDynamic::Create(Unlit, this);
-	Coat->SetTextureParameterValue(TEXT("SlateUI"), FImageUtils::ImportFileAsTexture2D(File + TEXT(".png")));
+	Coat->SetTextureParameterValue(TEXT("SlateUI"), FImageUtils::ImportFileAsTexture2D(File + (Texture ? Texture : TEXT("")) + TEXT(".png")));
 	FMemoryReader In(Bytes);
 	const auto Take = [&In](auto& Into, int32 Count)
 	{
@@ -165,9 +166,105 @@ void AKraterTrio::Open(USceneCaptureComponent2D& Eye, const FBox2f& Room, TConst
 	Picture.ImageSize = FVector2f(Room.GetSize());
 }
 
+const FBox2f AKraterTrio::LobbyRoom(FVector2f(330,160),FVector2f(1700,732));
+
+void AKraterTrio::ShowLobby(bool bShow)
+{
+	bLobby = bShow;
+	if (!bShow || LobbyEye->TextureTarget) { return; }
+	Seats[0].Model = Load(TEXT("Lobby"), TEXT("0"));
+	if (Seats[0].Model.Pieces.Num() != 6) { return; }
+	Paints.Add(Cast<UMaterialInstanceDynamic>(Seats[0].Model.Pieces[0].Part->GetMaterial(0)));
+	for (int32 I = 1; I < 4; ++I)
+	{
+		auto* Paint = UMaterialInstanceDynamic::Create(Unlit, this);
+		const FString Path = FPaths::ProjectContentDir() / FString::Printf(TEXT("Krater/Interface/Menu/Robots/Lobby%d.png"),I);
+		Paint->SetTextureParameterValue(TEXT("SlateUI"), FImageUtils::ImportFileAsTexture2D(Path));
+		Paints.Add(Paint);
+		Seats[I].Model = Seats[0].Model;
+		for (auto& Piece : Seats[I].Model.Pieces)
+		{
+			auto* Part = NewObject<UStaticMeshComponent>(this);
+			Part->SetupAttachment(RootComponent);
+			Part->SetStaticMesh(Piece.Part->GetStaticMesh());
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->SetCastShadow(false);
+			Part->bVisibleInSceneCaptureOnly = true;
+			Part->RegisterComponent();
+			Piece.Part = Part;
+		}
+	}
+	Open(*LobbyEye,LobbyRoom,{&Seats[0].Model,&Seats[1].Model,&Seats[2].Model,&Seats[3].Model},Lineup);
+	for (auto& Slot : Seats)
+	{
+		for (auto& Piece : Slot.Model.Pieces) { Piece.Part->SetVisibility(false); }
+	}
+}
+
+void AKraterTrio::Seat(int32 Index, int32 Paint, FVector2D Aim)
+{
+	FSeat& Slot = Seats[Index];
+	Slot.Aim = Aim;
+	if (Slot.Paint == Paint || !LobbyEye->TextureTarget) { return; }
+	Slot.Paint = Paint;
+	for (auto& Piece : Slot.Model.Pieces)
+	{
+		Piece.Part->SetVisibility(Paints.IsValidIndex(Paint));
+		if (Paints.IsValidIndex(Paint)) { Piece.Part->SetMaterial(0, Paints[Paint]); }
+	}
+}
+
+#if !UE_BUILD_SHIPPING
+double AKraterTrio::TourPitch() const
+{
+	if (Seats[0].Model.Pieces.Num() < 2) { return 0; }
+	return (-Seats[0].Model.Pieces[1].Part->GetRelativeRotation().Vector()).Rotation().Pitch;
+}
+#endif
+
 void AKraterTrio::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
+	if (bLobby && LobbyEye->TextureTarget)
+	{
+		// All four robots share one camera and the same pixels per metre at the platforms.
+		constexpr double Scale = 245;
+		for (int32 I = 0; I < 4; ++I)
+		{
+			FSeat& Slot = Seats[I];
+			if (Slot.Paint < 0) { continue; }
+			FMath::CriticallyDampedSmoothing(Slot.Angle,Slot.Velocity,Slot.Aim,FVector2D::ZeroVector,FMath::Min(Seconds,.05f),.22f);
+			const FVector Base = ToWorld(FVector((Centers[I]-EyeMiddle)/Scale,EyeLens/Scale,(EyeHorizon-700)/Scale));
+			const FQuat Facing(FVector::ZAxisVector,FMath::Atan2(Base.Y,Base.X));
+			const double Time = GetWorld()->GetRealTimeSeconds()*(1.42+.09*I)+I*2.3;
+			const auto Pivot = [&](int32 Part)
+			{
+				return Slot.Model.Pieces[Part].Keys[0].GetLocation()+FVector(0,0,EyeHeight*100);
+			};
+			const auto Pose = [&](int32 Part, FVector Location, FQuat Rotation)
+			{
+				Slot.Model.Pieces[Part].Part->SetRelativeLocationAndRotation(Base+Facing.RotateVector(Location),Facing*Rotation);
+			};
+			Pose(0,Pivot(0),FQuat::Identity);
+			// The face points along local -X. Positive pitch lowers that axis.
+			Pose(1,Pivot(1),FRotator(Slot.Angle.Y,-Slot.Angle.X,1.4*FMath::Sin(Time*.7)).Quaternion());
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const int32 ArmIndex = 2+Side*2;
+				const double Sign = Side ? -1. : 1.;
+				const double Sway = FMath::Sin(Time+Side*2);
+				const bool Bent = I%2 == Side;
+				const FQuat Shoulder = FQuat(FVector::YAxisVector,FMath::DegreesToRadians((Bent ? 6. : -4.)+Sway*2))
+					* FQuat(FVector::XAxisVector,FMath::DegreesToRadians(Sign*((Bent ? 18. : 16.)+Sway)));
+				const FQuat Elbow = Shoulder * FQuat(FVector::YAxisVector,FMath::DegreesToRadians((Bent ? 5.+I*5 : -27.)+Sway*2))
+					* FQuat(FVector::ZAxisVector,FMath::DegreesToRadians(Sign*(Bent ? -34. : -12.)));
+				Pose(ArmIndex,Pivot(ArmIndex),Shoulder);
+				Pose(ArmIndex+1,Pivot(ArmIndex)+Shoulder.RotateVector(Pivot(ArmIndex+1)-Pivot(ArmIndex)),Elbow);
+			}
+		}
+		LobbyEye->CaptureScene();
+		return;
+	}
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	Digs.Move(Now / DigTime);
 	Thinks.Move(Now / ThinkTime);

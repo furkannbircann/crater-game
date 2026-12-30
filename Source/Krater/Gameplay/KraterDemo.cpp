@@ -62,6 +62,8 @@
 #include "RHIStats.h"
 #include "RenderTimer.h"
 #include "Widgets/SViewport.h"
+#include "KraterStage.h"
+#include "KraterTrio.h"
 
 AKraterDemo::AKraterDemo()
 {
@@ -1017,8 +1019,36 @@ void AKraterDemo::PlayMenu()
 		break;
 	case 4: // back, and into the game
 		Press({ EKeys::Escape, EKeys::Up, EKeys::Enter }, 0.5f);
-		ShootAt(1.4f, TEXT("begins"));
-		if (StepTime > 3) { Check(TEXT("the game has begun"), Shop == EKraterShop::None && Player->GetViewTarget() == Digger); Next(TEXT("into the game")); Put(FVector(-250, -2550, 110)); }
+		ShootAt(1.5f, TEXT("modes"));
+		if (StepTime > 2)
+		{
+			Press({ EKeys::Escape, EKeys::Up, EKeys::Enter, EKeys::Down, EKeys::Enter }, 1.25f);
+		}
+#if !UE_BUILD_SHIPPING
+		if (StepTime > 2.35f && StepTime < 4.25f && Digger->GetStage() && Digger->GetStage()->GetTrio())
+		{
+			auto* Trio = Digger->GetStage()->GetTrio();
+			Trio->TourCursor = FVector2f(498, StepTime < 3.1f ? 16 : 842);
+			if (ShotTime < 3 && StepTime > 3) { Check(TEXT("face points up for a high cursor"),Trio->TourPitch() > 5); }
+			if (ShotTime < 3.8f && StepTime > 3.8f) { Check(TEXT("face points down for a low cursor"),Trio->TourPitch() < -15); }
+		}
+#endif
+		ShootAt(3.f, TEXT("lobby"));
+		if (StepTime > 3.3f)
+		{
+			Press({ EKeys::Escape, EKeys::Up, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Enter }, 2.05f);
+		}
+		ShootAt(3.8f, TEXT("ready"));
+		if (StepTime > 4.3f && Pressed == 6)
+		{
+			Check(TEXT("waiting in the lobby"), Shop == EKraterShop::Front);
+		}
+		if (StepTime > 4.3f)
+		{
+			Press({ EKeys::Escape, EKeys::Up, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Escape, EKeys::Escape, EKeys::Enter, EKeys::Enter }, 2.8f);
+		}
+		ShootAt(5.6f, TEXT("begins"));
+		if (StepTime > 6) { Check(TEXT("the game has begun"), Shop == EKraterShop::None && Player->GetViewTarget() == Digger); Next(TEXT("into the game")); Put(FVector(-250, -2550, 110)); }
 		break;
 	case 5: // something in the bag, then the look from the edge
 		Look(-90, StepTime < 3 ? -50 : 0);

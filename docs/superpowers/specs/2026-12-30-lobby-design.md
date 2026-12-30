@@ -1,0 +1,58 @@
+# Kazı Ekibi • Lobi geliştirme planı
+
+[Onaylanan görsel](../../../production/qa/evidence/lobby-concept.png) · [Co-op altyapısı](2026-12-25-coop-design.md)
+
+Görsel yön ve yalnızca davetle katılım kesinleşti. Aşağıdaki adımlar uygulama önerisidir. Her adımın sonunda çalışan sürüm, ekran görüntüsü veya test sonucu incelenir.
+
+## 1. Başla ve dört platform
+
+Ana menüde **Başla** seçilince aynı kamp sahnesinde iki seçenek açılır.
+
+- **Tek oyunculu** mevcut Başla davranışını kullanır. Kayıt varsa kazıyı sürdürür, yoksa yeni kazı başlatır. Lobi, hazır onayı ve ağ bağlantısı gerekmez.
+- **Oyun kur** dört platformlu Kazı Ekibi lobisini açar. Ev sahibi ilk platformda görünür. Üst tabelada ekip sayısı ve “Yalnızca davetle”, altta Geri, Robot seç, Hazırım ve Oyunu başlat bulunur. İsim, ev sahibi rozeti ve hazır durumu ayrı okunur. Boş platformlar davet alanıdır. İlk sürümde henüz bağlanmamış kontroller pasif görünür.
+
+Geri veya Escape lobiden mod seçimine, mod seçiminden ana menüye döner. Davet kabul eden misafir doğrudan ev sahibinin lobisine gelir.
+
+**Kontrol** — Steam kapalıyken Başla → Tek oyunculu doğrudan kazıyı açmalı. Başla → Oyun kur → Geri → Geri ana menüye dönmeli. Fare, klavye ve oyun kolu ile 16:9, 16:10 ve 21:9 görüntüleri. Lobide yakıt ve pil harcanmamalı.
+
+## 2. Robot seçimi
+
+31 Aralık 2026 — [Dört koltuklu Unreal önizlemesi](../../../production/qa/evidence/unreal-lobby-four-robots.png). Geliştirme sürümünde `-KraterLobbyPreview` boş koltukları örneklerle doldurur. Normal oyunda yalnızca bağlı oyuncular görünür.
+
+Lobi, Blender madenci modelini gerçek ölçekte kullanır. `tools/asset-pipeline/make_lobby.py` aynı gövde ve baş geometrisi için turuncu, kırmızı, mor ve mavi kaplamalar üretir. Robot seç bir sonraki renge geçer. Her oyuncunun bakış açısı kendi platformuna göre hesaplanır. Ağda yalnızca yatay ve dikey açı paylaşılır. `Krater.Coop.Joining.LobbyLooksAreIndependent` iki oyuncunun bağımsız bakışını ve renk seçiminin hazır durumuna etkisini sınar.
+
+Proje kökünden yeniden üretim komutu
+
+```sh
+blender -b --factory-startup -P tools/asset-pipeline/make_lobby.py -- Saved look
+```
+
+Kalan işler arasında rengin kazıdaki karaktere aktarılması, seçimi onaylama veya iptal etme ve Steam davetlerinin lobiye bağlanması var.
+
+Robot seç ile kendi platformunda sağa ve sola geçerek görünümü değiştir. Onayla veya iptal et. RobotDesigns varsayılanında tek model var. Önce mevcut malzemeleri incele, turuncu, mor, kırmızı ve mavi boyaları aynı madenci gövdesinde hazırla. Aynı görünümü birden fazla oyuncu seçebilir. Seçim yalnızca görünümü etkiler.
+
+**Kontrol** — İptal eski görünümü korur. Değişikliği onaylamak hazır işaretini kaldırır. Kazıya girince seçilen robot görünür.
+
+## 3. Davetli oda
+
+Ev sahibi boş platformdan Steam arkadaş listesini açar. İlk davette UKraterParty oturumu açar. Genel listeleme ve arkadaş profilinden serbest katılım kapatılır. Sunucu bağlantının doğrulanmış hesap kimliğini bu odanın davet listesiyle karşılaştırır. Oturum kapanınca izinler temizlenir. Daveti kabul eden arkadaş aynı lobiye gelir.
+
+**Kontrol** — Davetli hesap girer, davetsiz hesap ve beşinci kişi reddedilir. Eski odanın daveti yeni odada geçmez. Steam kapalıysa açıklama görünür ve tek kişilik başlangıç çalışır.
+
+## 4. Ortak ekip ve hazır durumu
+
+Sunucu her koltuk için oyuncu kimliğini, adı, görünümü ve hazır bilgisini paylaşır. Herkes yalnızca kendi seçimini değiştirir. Yeni gelen hazır değildir. Ayrılanın yeri boşalır. Ev sahibi çıkınca oda kapanır. Misafirlerde başlatma düğmesinin yerinde bekleme bilgisi görünür.
+
+**Kontrol** — İki oyun penceresinde isimler, platformlar ve seçimler eşleşir. Bir kişi robot değiştirince başlatma kapanır. Hazır olmayan kişi ayrılırsa kalan ekip devam edebilir.
+
+## 5. Kazıya geçiş ve kayıt
+
+Ev sahibi kayıt varsa devam etmeyi veya yeni kazıyı seçer. Yeni kazı için mevcut kayıt üzerindeki etki açıkça gösterilir ve ayrıca onay alınır. Lobiye girip geri dönmek kaydı sıfırlamaz. Sunucu başlatma anında ev sahibi yetkisini ve bağlı herkesin hazır olduğunu tekrar kontrol eder. Boş koltuklar beklenmez. Mevcut bağlantılar ve robot seçimleri korunur.
+
+**Kontrol** — Tek kişi, iki kişi ve dört kişi başlatma. Misafirin başlatma isteği reddedilir. Son anda katılım ve çift tıklama denenir. Kayıt denemeleri ayrı test kaydında yapılır.
+
+## 6. Devam eden oyuna davet ve son deneme
+
+Sonradan davet edilen oyuncu robotunu seçip mevcut kazıya girer. Ekip yeniden hazır beklemez. Bağlantı kopması, yeniden katılım, dolu oda ve kapanmış davet denenir. Açılış filmi daha sonra yalnızca yeni kazının ilk geçişine bağlanır.
+
+**Kontrol** — Otomasyon, yerel çok oyunculu tur ve paketli sürüm ayrı raporlanır. Gerçek Steam daveti iki farklı hesapla doğrulanır.

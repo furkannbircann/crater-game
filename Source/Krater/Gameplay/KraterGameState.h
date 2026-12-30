@@ -80,6 +80,8 @@ class AKraterGameState : public AGameStateBase
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(Replicated)
+	bool bInLobby = false;
 	virtual void PostInitializeComponents() override;
 	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }

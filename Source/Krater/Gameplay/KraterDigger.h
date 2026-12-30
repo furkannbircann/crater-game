@@ -205,6 +205,19 @@ public:
 	void ServerTakeGift();
 	UFUNCTION(Server, Reliable)
 	void ServerSwarm(FVector_NetQuantizeNormal Direction);
+	void SetLobby(bool bOpen);
+	void LookInLobby(FVector2D Aim);
+	UFUNCTION(Server, Unreliable)
+	void ServerLookInLobby(int8 Horizontal, int8 Vertical);
+	UFUNCTION(Server, Reliable)
+	void ServerLobbyChoice(uint8 Paint, bool bReady);
+	UPROPERTY(Replicated)
+	FIntPoint LobbyAim = FIntPoint::ZeroValue;
+	UPROPERTY(Replicated)
+	uint8 LobbyPaint = 0;
+	UPROPERTY(Replicated)
+	bool bLobbyReady = false;
+	bool CanLaunch() const;
 	/** Gives the giant's crystal on to the small world. */
 	UFUNCTION(Server, Reliable)
 	void ServerPassOn();
@@ -415,6 +428,8 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 private:
+	double NextLobbyLook = 0;
+	bool bShowingLobby = false;
 	/** When the crystal was given whose end this player has shut. */
 	double ReadTheEnd = -2e6;
 	/** Lets everybody hear an EKraterSound where these hands are. */

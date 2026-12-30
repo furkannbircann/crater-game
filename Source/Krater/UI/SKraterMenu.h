@@ -33,7 +33,12 @@ public:
 
 private:
 	/** All that can be chosen, from the top of each page down. */
-	enum class ELine : uint8 { Go, Settings, Quit, Volume, Look, View, Gauges, Screen, Quality, Sync, Anew, Back };
+	enum class ELine : uint8 { Go, Settings, Quit, Volume, Look, View, Gauges, Screen, Quality, Sync, Anew, Back, Solo, Host, Return, Leave, Paint, Ready, Launch };
+	enum class EPage : uint8 { Main, Modes, Lobby };
+	EPage Page = EPage::Main;
+	FVector2f LobbyCursor = FVector2f(960,540);
+	void PaintLobby(FKraterPen& Pen) const;
+	void GoBack();
 	/** Where a slider goes from and to, and how far one press of a key moves it. */
 	struct FRange { float Low, High, Step; };
 

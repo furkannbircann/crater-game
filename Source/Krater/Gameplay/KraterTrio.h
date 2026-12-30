@@ -38,6 +38,15 @@ public:
 
 	/** What the one in front turns its head to: degrees to the right of straight ahead, and down. It needs a moment to get there. */
 	void Look(const FVector2D& Way) { Goal = Way; }
+	void ShowLobby(bool bShow);
+	void Seat(int32 Index, int32 Paint, FVector2D Aim);
+#if !UE_BUILD_SHIPPING
+	TOptional<FVector2f> TourCursor;
+	double TourPitch() const;
+#endif
+	const FSlateBrush* GetLineup() const { return &Lineup; }
+	static const FBox2f LobbyRoom;
+	static constexpr float Centers[] = {498,840,1176,1532};
 
 	/** The room on the picture of the two behind, and of the head in front. */
 	static const FBox2f CrewRoom, HeadRoom;
@@ -50,7 +59,21 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	FKraterCast Load(const TCHAR* Name);
+	FKraterCast Load(const TCHAR* Name, const TCHAR* Texture = nullptr);
+	UPROPERTY()
+	TObjectPtr<USceneCaptureComponent2D> LobbyEye;
+	UPROPERTY(Transient)
+	FSlateBrush Lineup;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
+	struct FSeat
+	{
+		FKraterCast Model;
+		int32 Paint = -1;
+		FVector2D Aim = FVector2D::ZeroVector, Angle = Aim, Velocity = Aim;
+	};
+	FSeat Seats[4];
+	bool bLobby = false;
 	/** The menu covers the whole screen, so the world behind it need not be drawn. */
 	void Cover(bool bCovered) const;
 	void Open(USceneCaptureComponent2D& Eye, const FBox2f& Room, TConstArrayView<const FKraterCast*> Seen, FSlateBrush& Picture);

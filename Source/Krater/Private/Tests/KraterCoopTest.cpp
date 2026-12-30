@@ -312,6 +312,34 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		ThenAllAreIn().ThenClients(TEXT("The one who was there and the one who came have it too"), [this](FGame& Friend) { ASSERT_THAT(AreEqual(Number, Friend.Number())); });
 	}
 
+	TEST_METHOD(LobbyLooksAreIndependent)
+	{
+		ThenAllAreIn().ThenServer(TEXT("Host looks left"), [](FGame& Game)
+		{
+			Game.Digger()->SetLobby(true);
+			Game.Digger()->ServerLookInLobby(-31,12);
+			Game.Digger()->ServerLobbyChoice(0,true);
+		})
+		.UntilClient(TEXT("The guest sees the room"),0,[](FGame& Game){ return Game.Crew().bInLobby; })
+		.ThenClient(TEXT("The guest picks blue and looks right"),0,[](FGame& Game)
+		{
+			Game.Digger()->ServerLobbyChoice(3,true);
+			Game.Digger()->ServerLookInLobby(38,-10);
+		})
+		.UntilServer(TEXT("The guest has a separate gaze"),[](FGame& Game)
+		{
+			return Game.Digger(false)->LobbyAim == FIntPoint(38,-10) && Game.Digger(false)->LobbyPaint == 3;
+		})
+		.ThenServer([this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(Game.Digger()->LobbyAim == FIntPoint(-31,12)));
+			ASSERT_THAT(IsFalse(Game.Digger()->CanLaunch()));
+		})
+		.ThenClient(TEXT("Ready after the change"),0,[](FGame& Game){ Game.Digger()->ServerLobbyChoice(3,true); })
+		.UntilServer(TEXT("Both ready"),[](FGame& Game){ return Game.Digger()->CanLaunch(); })
+		.ThenServer([](FGame& Game){ Game.Digger()->SetLobby(false); });
+	}
+
 	TEST_METHOD(AFriendCallsOneSharedSwarm)
 	{
 		ThenAllAreIn().ThenServer(TEXT("The collection is complete"), [](FGame& Game)

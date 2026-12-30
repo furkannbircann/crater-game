@@ -27,7 +27,8 @@ namespace
 	constexpr FPart MenuParts[] = {
 		{ TEXT("Scene"), 2520, 1080 }, { TEXT("Front"), 905, 720 }, { TEXT("Board"), 980, 1040 }, { TEXT("Name"), 900, 290 }, { TEXT("PlateBig"), 1111, 394 }, { TEXT("PlateMiddle"), 814, 308 }, { TEXT("PlateSmall"), 554, 308 },
 		{ TEXT("ChalkBig"), 1111, 394 }, { TEXT("ChalkMiddle"), 814, 308 }, { TEXT("ChalkSmall"), 554, 308 },
-		{ TEXT("Panel"), 900, 780 }, { TEXT("RowLong"), 890, 88 }, { TEXT("ChalkLong"), 780, 100 } };
+		{ TEXT("Panel"), 900, 780 }, { TEXT("RowLong"), 890, 88 }, { TEXT("ChalkLong"), 780, 100 },
+		{ TEXT("LobbyCamp"), 1920, 1080 }, { TEXT("LobbyLandscape"), 1920, 1080 } };
 	/** The painted parts of the shops' screens in Interface/Shop, which have 1.25 pixels for a unit. */
 	constexpr FPart ShopParts[] = {
 		{ TEXT("Back"), 1280, 800 }, { TEXT("Row"), 425.6f, 104 }, { TEXT("Plate"), 346.4f, 120 }, { TEXT("Chalk"), 348.8f, 115.2f }, { TEXT("Line"), 838.4f, 18.4f }, { TEXT("Post"), 16, 107.2f }, { TEXT("Lock"), 33.6f, 38.4f } };

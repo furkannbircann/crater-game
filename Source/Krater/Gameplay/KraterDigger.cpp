@@ -8,6 +8,7 @@
 #include "KraterCore.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
+#include "GameFramework/PlayerState.h"
 #include "KraterGate.h"
 #include "KraterGearShop.h"
 #include "KraterGround.h"
@@ -756,6 +757,62 @@ FVector AKraterDigger::GetEye() const
 	return Camera->GetComponentLocation();
 }
 
+void AKraterDigger::SetLobby(bool bOpen)
+{
+	if (!HasAuthority()) { return; }
+	Crew().bInLobby = bOpen;
+	Crew().ForceNetUpdate();
+	for (APlayerState* Member : Crew().PlayerArray)
+	{
+		if (auto* Pawn = Member->GetPawn<AKraterDigger>())
+		{
+			Pawn->bLobbyReady = false;
+			Pawn->LobbyAim = FIntPoint::ZeroValue;
+		}
+	}
+}
+
+bool AKraterDigger::CanLaunch() const
+{
+	if (!HasAuthority() || !Crew().bInLobby || !bLobbyReady) { return false; }
+	for (const APlayerState* Member : Crew().PlayerArray)
+	{
+		const auto* Pawn = Member->GetPawn<AKraterDigger>();
+		if (!Pawn || !Pawn->bLobbyReady) { return false; }
+	}
+	return true;
+}
+
+void AKraterDigger::LookInLobby(FVector2D Aim)
+{
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (Now < NextLobbyLook || !Crew().bInLobby) { return; }
+	const FIntPoint Angles(FMath::RoundToInt(Aim.X),FMath::RoundToInt(Aim.Y));
+	if (Angles != LobbyAim)
+	{
+		ServerLookInLobby(Angles.X,Angles.Y);
+		NextLobbyLook = Now + .066;
+	}
+}
+
+void AKraterDigger::ServerLookInLobby_Implementation(int8 Horizontal, int8 Vertical)
+{
+	if (Crew().bInLobby)
+	{
+		LobbyAim = FIntPoint(FMath::Clamp<int32>(Horizontal,-42,42),FMath::Clamp<int32>(Vertical,-20,26));
+	}
+}
+
+void AKraterDigger::ServerLobbyChoice_Implementation(uint8 Paint, bool bReady)
+{
+	if (Crew().bInLobby && Paint < 4)
+	{
+		bLobbyReady = Paint == LobbyPaint && bReady;
+		LobbyPaint = Paint;
+		ForceNetUpdate();
+	}
+}
+
 void AKraterDigger::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -776,6 +833,19 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Cooldown = FMath::Max(-1.f, Cooldown - DeltaSeconds);
 	if (bOwn)
 	{
+		if (!HasAuthority() && Crew().bInLobby != bShowingLobby)
+		{
+			if (Crew().bInLobby && Shop == EKraterShop::None)
+			{
+				StepUp(EKraterShop::Front);
+				bShowingLobby = Shop == EKraterShop::Front;
+			}
+			else if (!Crew().bInLobby)
+			{
+				if (Shop == EKraterShop::Front) { LeaveShop(); }
+				bShowingLobby = false;
+			}
+		}
 		Sight = GetControlRotation();
 		UseHands(DeltaSeconds);
 	}
