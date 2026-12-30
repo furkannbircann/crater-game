@@ -14,12 +14,12 @@ struct FKraterChunkMesh;
 struct FKraterTinyPit
 {
 	/** Places read along each side, and how many metres of the real ground there are from the middle to the edge. The corners of the claim still fit in. */
-	static constexpr int32 Side = 113;
-	static constexpr double Span = 33;
+	static constexpr int32 Side = 133;
+	static constexpr double Span = 39;
 	/** Centimetres: how wide the small world is from its middle, how high its ground lies in the shell, and how far inside the shell reaches. */
 	static constexpr double Wide = 30.5, Level = -4, Inside = 31;
 	/** Small centimetres for each real metre, sideways and down. It is flatter than the real one, or its deepest place would not fit into the shell. */
-	static constexpr double Across = Wide / Span, Down = 0.41;
+	static constexpr double Across = Wide / Span, Down = 0.363;
 
 	/** Begins to read the ground again. What was there before stays until all of it is read. */
 	void Begin() { Row = 0; }

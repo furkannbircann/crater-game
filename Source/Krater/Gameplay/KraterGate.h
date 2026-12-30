@@ -95,7 +95,7 @@ private:
 
 	/** The place of the end in the camp. In a save from before one could choose it, it is where it always was: beside the fuel pump, behind the edge of the pit. */
 	UPROPERTY(SaveGame, Replicated)
-	FVector Camp = FVector(-6.1, -25.05, -8);
+	FVector Camp = FVector(-6.1, -29.05, -8);
 	UPROPERTY(Transient)
 	FKraterGateEnd Rings[Ends];
 	UPROPERTY(Transient)

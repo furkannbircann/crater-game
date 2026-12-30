@@ -288,7 +288,7 @@ bool FKraterGateMoveTest::RunTest(const FString& Parameters)
 	const auto IsBlocked = [](const FPit& Pit) // the ring's foot in the camp, from its side
 	{
 		FHitResult Hit;
-		return Pit.GetTestWorld()->LineTraceSingleByChannel(Hit, FVector(-610, -2505, 160), FVector(-610, -2505, 8), ECC_Visibility) && Cast<AKraterGate>(Hit.GetActor());
+		return Pit.GetTestWorld()->LineTraceSingleByChannel(Hit, FVector(-610, -2905, 160), FVector(-610, -2905, 8), ECC_Visibility) && Cast<AKraterGate>(Hit.GetActor());
 	};
 	FPit Pit;
 	AKraterDigger& Digger = Pit.Join();
@@ -368,20 +368,20 @@ bool FKraterGateChosenTest::RunTest(const FString& Parameters)
 	FPit Pit;
 	AKraterDigger& Digger = Pit.Join();
 	const auto Problem = [](const FVector& Aim, const FVector& Player) { return FString(FKraterSite::PlaceCamp(Aim, Player).Problem); };
-	const FVector Player(-1, -36, 1);
-	TestTrue(TEXT("among the shops"), Problem(FVector(1, -33.5, 0), Player).IsEmpty());
-	TestTrue(TEXT("not in the pit, nor on the other side of it"), !Problem(FVector(3, 0, 0), Player).IsEmpty() && !Problem(FVector(3, 34, 0), Player).IsEmpty());
-	TestTrue(TEXT("nor over the belts"), !Problem(FVector(12, -27, 0), Player).IsEmpty());
-	TestTrue(TEXT("nor where the crater rises"), !Problem(FVector(0, -41, 0), Player).IsEmpty());
-	TestTrue(TEXT("nor on oneself"), Problem(FVector(-1, -35.5, 0), Player).Contains(TEXT("geri çekil")));
-	TestTrue(TEXT("nor from down in the pit"), Problem(FVector(1, -33.5, 0), FVector(0, -20, -5)).Contains(TEXT("kampa dön")));
-	const FKraterPlan Edge = FKraterSite::PlaceCamp(FVector(-5, -25.4, 0), FVector(0, -23, 1));
+	const FVector Player(-1, -40, 1);
+	TestTrue(TEXT("among the shops"), Problem(FVector(1, -37.5, 0), Player).IsEmpty());
+	TestTrue(TEXT("not in the pit, nor on the other side of it"), !Problem(FVector(3, 0, 0), Player).IsEmpty() && !Problem(FVector(3, 38, 0), Player).IsEmpty());
+	TestTrue(TEXT("nor over the belts"), !Problem(FVector(12, -31, 0), Player).IsEmpty());
+	TestTrue(TEXT("nor where the crater rises"), !Problem(FVector(0, -45, 0), Player).IsEmpty());
+	TestTrue(TEXT("nor on oneself"), Problem(FVector(-1, -39.5, 0), Player).Contains(TEXT("geri çekil")));
+	TestTrue(TEXT("nor from down in the pit"), Problem(FVector(1, -37.5, 0), FVector(0, -20, -5)).Contains(TEXT("kampa dön")));
+	const FKraterPlan Edge = FKraterSite::PlaceCamp(FVector(-5, -29.4, 0), FVector(0, -23, 1));
 	TestTrue(TEXT("between the pit and the belts it looks along the edge"), !Edge.Problem && Edge.Stand.Face == 0);
-	TestTrue(TEXT("where it always was there is room"), !Digger.GetCampProblem(FVector(-6.1, -25.05, -8)) && !FKraterSite::CampProblem(FVector(-6.1, -25.05, -8)));
-	TestTrue(TEXT("not before the bench, the shops and the altar"), Digger.GetCampProblem(FVector(6, -29, 90)) && Digger.GetCampProblem(FVector(-6.4, -29, 90)) && Digger.GetCampProblem(FVector(12.6, -32.5, 90)) && Digger.GetCampProblem(FVector(-12.6, -33, 90)));
-	TestTrue(TEXT("nor in the furnace"), Digger.GetCampProblem(FVector(0, -28.4, 90)) != nullptr);
+	TestTrue(TEXT("where it always was there is room"), !Digger.GetCampProblem(FVector(-6.1, -29.05, -8)) && !FKraterSite::CampProblem(FVector(-6.1, -29.05, -8)));
+	TestTrue(TEXT("not before the bench, the shops and the altar"), Digger.GetCampProblem(FVector(6, -33, 90)) && Digger.GetCampProblem(FVector(-6.4, -33, 90)) && Digger.GetCampProblem(FVector(12.6, -36.5, 90)) && Digger.GetCampProblem(FVector(-12.6, -37, 90)));
+	TestTrue(TEXT("nor in the furnace"), Digger.GetCampProblem(FVector(0, -32.4, 90)) != nullptr);
 
-	const FVector Camp(-7, -36.5, 180);
+	const FVector Camp(-7, -40.5, 180);
 	TestNull(TEXT("this place is free"), Digger.GetCampProblem(Camp));
 	Pit.Crew().Stock.Held[EKraterMachine::Gate] = 1;
 	Pit.Ground().Dig({ FVector(0, 4, 0), 4, EKraterLayer::VoidGlass });
@@ -398,12 +398,12 @@ bool FKraterGateChosenTest::RunTest(const FString& Parameters)
 	}
 	AKraterGate& Gate = *Pit.Crew().Gates[0];
 	Pit.Run(0.3);
-	TestTrue(TEXT("its end is there"), Gate.GetEnd(AKraterGate::InCamp).GetLocation().Equals(FVector(-700, -3650, 0), 1));
+	TestTrue(TEXT("its end is there"), Gate.GetEnd(AKraterGate::InCamp).GetLocation().Equals(FVector(-700, -4050, 0), 1));
 	Digger.ServerOpen(&Gate);
 	Pit.Crew().Gate.Open(Pit.Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
 	PutBefore(Pit, Digger, Gate, AKraterGate::InPit, 1);
 	WalkThrough(Pit, Digger, Gate, AKraterGate::InPit);
-	TestTrue(FString::Printf(TEXT("and one comes out before it: %s"), *Digger.GetActorLocation().ToString()), FVector::Dist2D(Digger.GetActorLocation(), FVector(-850, -3650, 0)) < 5);
+	TestTrue(FString::Printf(TEXT("and one comes out before it: %s"), *Digger.GetActorLocation().ToString()), FVector::Dist2D(Digger.GetActorLocation(), FVector(-850, -4050, 0)) < 5);
 
 	FPit Later;
 	FKraterRecord Kept = FKraterCopy(Gate).Write();
@@ -420,7 +420,7 @@ bool FKraterGateChosenTest::RunTest(const FString& Parameters)
 	AKraterGate& Old = *Later.GetTestWorld()->SpawnActor<AKraterGate>();
 	FKraterSave().Give(Kept, Old);
 	Old.Start(Old.GetStand());
-	TestTrue(TEXT("one from before has it beside the pump"), Old.GetEnd(AKraterGate::InCamp).GetLocation().Equals(FVector(-610, -2505, 0), 1));
+	TestTrue(TEXT("one from before has it beside the pump"), Old.GetEnd(AKraterGate::InCamp).GetLocation().Equals(FVector(-610, -2905, 0), 1));
 	Pit.ForwardErrorMessages(this);
 	return true;
 }

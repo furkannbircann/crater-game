@@ -247,12 +247,12 @@ bool FKraterFuelShopTest::RunTest(const FString& Parameters)
 	FPit Pit;
 	AKraterDigger& Digger = Pit.Join();
 	Pit.Crew().Money = 1000;
-	Digger.SetActorLocation(FVector(1260, -3240, 110));
+	Digger.SetActorLocation(FVector(1260, -3640, 110));
 	Digger.Use();
 	TestTrue(TEXT("at the seller"), Digger.GetShop() == EKraterShop::Machines);
 	TestFalse(TEXT("who has none"), Digger.Buy(EKraterUpgrade::Tank));
 	Digger.LeaveShop();
-	Digger.SetActorLocation(FVector(600, -2900, 90));
+	Digger.SetActorLocation(FVector(600, -3300, 90));
 	Digger.Use();
 	TestTrue(TEXT("at the bench"), Digger.GetShop() == EKraterShop::Bench);
 	TestTrue(TEXT("there is one"), Digger.Buy(EKraterUpgrade::Tank));

@@ -1363,7 +1363,7 @@ double AKraterDigger::GetTank() const
 
 void AKraterDigger::GoHome()
 {
-	const FVector Home = Ground->GetActorTransform().TransformPosition(FVector(-190, -2400, 110));
+	const FVector Home = Ground->GetActorTransform().TransformPosition(FVector(-190, -2800, 110));
 	const AKraterStation* Pump = Stations[EKraterStation::Fuel];
 	const FRotator Way = Pump ? FRotator(0, (Pump->GetActorLocation() - Home).Rotation().Yaw, 0) : GetActorRotation();
 	PutAt(Home, Way);

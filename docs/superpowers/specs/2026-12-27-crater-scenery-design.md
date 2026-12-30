@@ -18,7 +18,7 @@
 Sayılar `KraterTuning.h` içindedir.
 
 - Kazılabilen karenin çevresinde 40 bayrak durur; köşedekiler daha büyüktür. İçlerinden geçilir.
-- Merkezden 44 m uzakta görünmez bir duvar vardır (`BorderRadius`). Yalnızca oyuncuyu durdurur, dronları durdurmaz. Dağlara çıkılamaz, haritanın dışı görülemez.
+- Merkezden 56 m uzakta görünmez bir duvar vardır (`BorderRadius`). Yalnızca oyuncuyu durdurur, dronları durdurmaz. Dağlara çıkılamaz, haritanın dışı görülemez.
 - Roket sırt çantası yeryüzünden en çok 11 m yükseğe çıkar (`JetCeiling`). Kraterin en alçak sırtı 14,5 m'dir. Tavana yaklaşınca yavaşlar, çarpmaz. Çukurun içinde hız eskisi gibidir.
 - Sınırın dışında kaydedilmiş eski bir oyuncu, oyuna kampta başlar.
 

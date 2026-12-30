@@ -47,10 +47,10 @@ Sayılar `KraterTuning.h` içinde, "Fuel" bölümünde.
 - **Hile:** "Bitmeyen yakıt" herkesin tankını ve kafa fenerini dolu tutar.
 - **Sesler:** uyarı (`Reserve`), kapanma (`PowerDown`), dolum (`Refuel`). Üçü de üretildi; dolum gerçek bir benzin pompası kaydı örnek verilerek. Dolum sesi hortum takılınca çalar.
 
-| | 6 m | 14 m | 24 m | 36 m | 62 m |
+| | 7 m | 16 m | 27 m | 41 m | 70 m |
 |---|---|---|---|---|---|
-| İlk tank ne kadar dayanır | 2,3 dk | 1,6 dk | 1,1 dk | 0,9 dk | 0,6 dk |
-| İlk tank ve jetpackle dönüş payı | %14 | %30 | %50 | %77 | yetmez |
+| İlk tank ne kadar dayanır | 2,2 dk | 1,6 dk | 1,1 dk | 0,9 dk | 0,6 dk |
+| İlk tank ve jetpackle dönüş payı | %16 | %33 | %56 | %87 | yetmez |
 | Son tank ne kadar dayanır | 18 dk | 13 dk | 9,3 dk | 7 dk | 4,6 dk |
 
 ## Yapı

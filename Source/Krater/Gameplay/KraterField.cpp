@@ -71,6 +71,34 @@ namespace
 			return Ar;
 		}
 	};
+
+	/** The field before 2026-12-30: 6 x 6 x 9 chunks. */
+	struct FSmall
+	{
+		static constexpr int32 NXY = 97, NZ = 145;
+
+		/** The same values in the middle of a field of today, with zeros round them and under them. One layer of them, or all. */
+		template <typename T>
+		static TArray<T> Widen(const TArray<T>& From)
+		{
+			constexpr int32 Aside = (FKraterField::NXY - NXY) / 2;
+			const int32 Tall = From.Num() / (NXY * NXY);
+			const bool bAll = Tall == NZ;
+			TArray<T> To;
+			To.SetNumZeroed(FKraterField::NXY * FKraterField::NXY * (bAll ? FKraterField::NZ : 1));
+			for (int32 K = 0; K < Tall; K++)
+			{
+				for (int32 J = 0; J < NXY; J++)
+				{
+					FMemory::Memcpy(&To[FKraterField::Index(Aside, J + Aside, bAll ? K + FKraterField::NZ - NZ : K)], &From[NXY * (J + NXY * K)], NXY * sizeof(T));
+				}
+			}
+			return To;
+		}
+
+		/** Whether it had crystals here: 44.4 m wide, and from 0.7 m down 59 m deep. */
+		static bool HadCrystals(const FVector& P) { return FVector2D(P).GetAbsMax() < 22.2 && P.Z > -59.7; }
+	};
 }
 
 void FKraterField::Learn(const UKraterTuning& Tuning)
@@ -154,10 +182,10 @@ void FKraterField::ResetBall(const UKraterTuning& Tuning, TConstArrayView<FKrate
 		const double Wide = 0.06 + 0.20 * FMath::Pow(Random.FRand(), 2.f);
 		Dents.Add({ FVector(Random.VRand()), Wide, 3.6 * Wide * Random.FRandRange(0.6f, 1.f) });
 	}
-	Heights.SetNumUninitialized(NXY * NXY);
+	Heights.SetNumUninitialized(BallSheet * BallSheet);
 	for (int32 At = 0; At < Heights.Num(); At++)
 	{
-		const FVector Way = WayOf(FVector2D(At % NXY, At / NXY) / (NXY - 1));
+		const FVector Way = WayOf(FVector2D(At % BallSheet, At / BallSheet) / (BallSheet - 1));
 		double High = 0.07 * FMath::Sin(Way.X * 9 + 1) * FMath::Cos(Way.Y * 11) + 0.05 * FMath::Sin(Way.Z * 17 + Way.X * 6);
 		for (const FDent& Dent : Dents)
 		{
@@ -173,10 +201,10 @@ void FKraterField::ResetBall(const UKraterTuning& Tuning, TConstArrayView<FKrate
 double FKraterField::BallAt(const FVector& P) const
 {
 	const FVector From = P - FVector(0, 0, BallMiddle);
-	const FVector2D Side = SideOf(From) * (NXY - 1);
-	const int32 I = FMath::Clamp(FMath::FloorToInt32(Side.X), 0, NXY - 2), J = FMath::Clamp(FMath::FloorToInt32(Side.Y), 0, NXY - 2);
-	const float* Knot = &Heights[I + NXY * J];
-	return Ball - From.Size() + FMath::Lerp(FMath::Lerp<double>(Knot[0], Knot[1], Side.X - I), FMath::Lerp<double>(Knot[NXY], Knot[NXY + 1], Side.X - I), Side.Y - J);
+	const FVector2D Side = SideOf(From) * (BallSheet - 1);
+	const int32 I = FMath::Clamp(FMath::FloorToInt32(Side.X), 0, BallSheet - 2), J = FMath::Clamp(FMath::FloorToInt32(Side.Y), 0, BallSheet - 2);
+	const float* Knot = &Heights[I + BallSheet * J];
+	return Ball - From.Size() + FMath::Lerp(FMath::Lerp<double>(Knot[0], Knot[1], Side.X - I), FMath::Lerp<double>(Knot[BallSheet], Knot[BallSheet + 1], Side.X - I), Side.Y - J);
 }
 
 int32 FKraterField::ShellAt(double Far) const
@@ -243,7 +271,24 @@ bool FKraterField::Unpack(const TArray<uint8>& Packed)
 	FPackedField Field;
 	FMemoryReader In(Bytes);
 	In << Field;
-	if (In.IsError() || Field.Heights.Num() != Heights.Num() || Field.Changes.Num() != Density.Num() || Field.Loose.Num() != Loose.Num()
+	const bool bSmall = Field.Changes.Num() == FSmall::NXY * FSmall::NXY * FSmall::NZ;
+	if (bSmall && !In.IsError() && Field.Loose.Num() == Field.Changes.Num())
+	{
+		Field.Changes = FSmall::Widen(Field.Changes);
+		Field.Loose = FSmall::Widen(Field.Loose);
+		if (Field.Shells.IsEmpty() && Field.Heights.Num() == FSmall::NXY * FSmall::NXY)
+		{
+			Field.Heights = FSmall::Widen(Field.Heights); // level all round, as the crater floor was there: whatever stands on it stays where it is
+			for (const FKraterCrystal& Crystal : Crystals) // of the last Reset
+			{
+				if (!FSmall::HadCrystals(Crystal.Place))
+				{
+					Field.Crystals.Add(Crystal);
+				}
+			}
+		}
+	}
+	if (In.IsError() || Field.Heights.Num() != (Field.Shells.IsEmpty() ? NXY * NXY : BallSheet * BallSheet) || Field.Changes.Num() != Density.Num() || Field.Loose.Num() != Loose.Num()
 		|| Field.Crystals.ContainsByPredicate([](const FKraterCrystal& Crystal) { return Crystal.Kind >= EKraterCrystal::Count; })
 		|| Field.Shells.ContainsByPredicate([](const FKraterShell& Shell) { return Shell.Layer >= EKraterLayer::Bedrock; }))
 	{
@@ -268,8 +313,8 @@ bool FKraterField::Unpack(const TArray<uint8>& Packed)
 void FKraterField::PlaceCrystals(const UKraterTuning& Tuning)
 {
 	// Three by the start steer the first strokes
-	Crystals = { { FVector(0.5, -18.6, -0.12) }, { FVector(-0.9, -18.1, -0.95) }, { FVector(1.5, -17.7, -1.3) } };
-	constexpr double Wide = 44.4, Deep = 59;
+	Crystals = { { FVector(0.5, -22.6, -0.12) }, { FVector(-0.9, -22.1, -0.95) }, { FVector(1.5, -21.7, -1.3) } };
+	constexpr double Wide = 2 * FKraterField::Edge - 1.4, Deep = BedDepth - 3;
 	FRandomStream Random(Tuning.Seed);
 	const int32 Count = FMath::RoundToInt32(Wide * Wide * Deep * Tuning.CrystalDensity);
 	for (int32 N = 0; N < Count; N++)
@@ -413,11 +458,11 @@ bool FKraterField::IsLoose(const FVector& P) const
 double FKraterField::CraterHeight(double X, double Y)
 {
 	const double R = FMath::Sqrt(X * X + Y * Y);
-	if (R < 42)
+	if (R < FlatTo)
 	{
 		return 0;
 	}
-	const double T = FMath::Clamp((R - 42) / 46, 0.0, 1.0);
+	const double T = FMath::Clamp((R - FlatTo) / 46, 0.0, 1.0);
 	const double A = FMath::Atan2(Y, X);
 	return T * T * (3 - 2 * T) * (21 + 5 * FMath::Sin(A * 3 + 1) + 3 * FMath::Sin(A * 7))
 		+ T * (1.6 * FMath::Sin(X * 0.21) * FMath::Cos(Y * 0.17) + 0.8 * FMath::Sin(X * 0.53 + Y * 0.4));

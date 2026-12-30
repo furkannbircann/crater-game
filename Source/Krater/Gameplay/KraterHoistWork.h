@@ -9,7 +9,7 @@ class UKraterTuning;
 /** The square ring round the claim that the hoists stand on, measured along its edge in metres. */
 namespace KraterRing
 {
-	inline constexpr double Half = 27, Side = Half * 2, Length = Side * 4;
+	inline constexpr double Half = 31, Side = Half * 2, Length = Side * 4;
 	/** Where the furnace stands on it. */
 	inline constexpr double Furnace = Half;
 

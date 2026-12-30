@@ -75,7 +75,7 @@ namespace KraterTest
 	inline AKraterBridge* BuildBridge(UWorld& World)
 	{
 		AKraterBridge* Bridge = World.SpawnActor<AKraterBridge>();
-		Bridge->Start(FKraterBridgeWork::Plan(FVector2D(27, -5), *GetDefault<UKraterTuning>(), [](const FVector2D&) { return false; }));
+		Bridge->Start(FKraterBridgeWork::Plan(FVector2D(31, -5), *GetDefault<UKraterTuning>(), [](const FVector2D&) { return false; }));
 		CrewOf(World).Hoists.Add(Bridge);
 		return Bridge;
 	}
@@ -92,7 +92,7 @@ namespace KraterTest
 	{
 		AKraterGameState& Crew = CrewOf(World);
 		const FKraterField& Field = GroundOf(World).GetField();
-		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>());
+		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -31), 0, *GetDefault<UKraterTuning>());
 		switch (Machine)
 		{
 		case EKraterMachine::Hoist: Build(Crew.Hoists, World, Spot); return true;
@@ -101,13 +101,13 @@ namespace KraterTest
 		case EKraterMachine::Bore: Build(Crew.Bores, World, FKraterStand::On(Field, FVector(Spot.Bucket, 1), {})); return true;
 		case EKraterMachine::Mole:
 		{
-			AKraterMole* Mole = Build(Crew.Moles, World, FKraterMoleSpot::Plan(FVector2D(27, 5)));
+			AKraterMole* Mole = Build(Crew.Moles, World, FKraterMoleSpot::Plan(FVector2D(31, 5)));
 			Mole->Send(Mole->Plan(FVector(12, 5, -7)));
 			return true;
 		}
 		case EKraterMachine::Gate: Build(Crew.Gates, World, FKraterStand::On(Field, FVector(0, 14, 1), FKraterGateWork::Bulk())); return true;
-		case EKraterMachine::Nest: Build(Crew.Nests, World, FKraterSite().PlaceNest(FVector(-34, 8, 0), FVector(-34, 0, 0)).Stand); return true;
-		case EKraterMachine::Catcher: Build(Crew.Catchers, World, FKraterSite().PlaceCatcher(FVector(-34, -7, 0), FVector(-34, 0, 0)).Stand); return true;
+		case EKraterMachine::Nest: Build(Crew.Nests, World, FKraterSite().PlaceNest(FVector(-38, 8, 0), FVector(-38, 0, 0)).Stand); return true;
+		case EKraterMachine::Catcher: Build(Crew.Catchers, World, FKraterSite().PlaceCatcher(FVector(-38, -7, 0), FVector(-38, 0, 0)).Stand); return true;
 		case EKraterMachine::Laser: Build(Crew.Lasers, World, FKraterStand::On(Field, FVector(-12, -12, 1), FKraterLaserWork::Bulk())); return true;
 		case EKraterMachine::Bridge: BuildBridge(World); return true;
 		default: return false;

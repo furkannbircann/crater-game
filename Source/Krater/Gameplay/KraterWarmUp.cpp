@@ -34,7 +34,7 @@
 namespace
 {
 	/** The things stand in rows before the camera, high over the camp, where there is nothing else. In centimetres. */
-	const FVector Stand(0, -2400, 30000);
+	const FVector Stand(0, -2800, 30000);
 	constexpr float Ahead = 1200, Apart = 64, Big = 52;
 	constexpr int32 Across = 34, Rows = 19;
 	/** How many things come up in one picture, and how many pictures each view gets: some of the light is only worked out some pictures later. */

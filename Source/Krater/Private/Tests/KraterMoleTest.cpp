@@ -20,7 +20,7 @@ namespace
 
 		explicit FMole(int32 Level) : Power(FKraterMolePower::At(Level, *GetDefault<UKraterTuning>()))
 		{
-			Work.Start(FKraterMoleSpot::Plan(FVector2D(2, 30)));
+			Work.Start(FKraterMoleSpot::Plan(FVector2D(2, 34)));
 		}
 
 		FKraterMoleWay Plan(const FVector& Target) const { return Work.Plan(Field, Target, Power, {}); }
@@ -116,7 +116,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoleLearnTest, "Krater.Mole.WhoIsToldOfI
 bool FKraterMoleLearnTest::RunTest(const FString& Parameters)
 {
 	// Arrange: one that has dug, and one in a friend's game that hears of the tunnels in pieces, the last of them twice
-	const FKraterMoleSpot Spot = FKraterMoleSpot::Plan(FVector2D(2, 30));
+	const FKraterMoleSpot Spot = FKraterMoleSpot::Plan(FVector2D(2, 34));
 	FMole Mole(1);
 	FKraterMoleWork Told;
 	const auto Tell = [&](int32 From, int32 Count) { Told.Learn(Spot, From, TArray<FKraterMoleNode>(&Mole.Work.Nodes[From], FMath::Min(Count, Mole.Work.Nodes.Num() - From))); };
@@ -292,13 +292,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterMoleSpotTest, "Krater.Mole.StandsOnTheRi
 bool FKraterMoleSpotTest::RunTest(const FString& Parameters)
 {
 	const FVector Away(0, 0, 0);
-	const FKraterMoleSpot Spot = FKraterMoleSpot::Plan(FVector2D(10, 30));
-	const FKraterHoistSpot Hoist = FKraterHoistSpot::Plan(FVector2D(10, 30), 0, *GetDefault<UKraterTuning>());
+	const FKraterMoleSpot Spot = FKraterMoleSpot::Plan(FVector2D(10, 34));
+	const FKraterHoistSpot Hoist = FKraterHoistSpot::Plan(FVector2D(10, 34), 0, *GetDefault<UKraterTuning>());
 	TestTrue(TEXT("its hopper is over the belt where a hoist's would be"), Spot.Hopper.Equals(Hoist.Hopper, 0.001) && Spot.Along == Hoist.Along);
 	TestTrue(TEXT("the mole rests at the edge of the claim"), FMath::Abs(FVector2D(Spot.Home).GetAbsMax() - FKraterField::Edge) < 0.3);
 	TestNull(TEXT("it can stand"), Spot.Problem(Away, {}));
 	TestNotNull(TEXT("not beside a hoist"), Spot.Problem(Away, { Spot.Along + 3 }));
-	TestNotNull(TEXT("not beside the furnace"), FKraterMoleSpot::Plan(FVector2D(3, -30)).Problem(Away, {}));
+	TestNotNull(TEXT("not beside the furnace"), FKraterMoleSpot::Plan(FVector2D(3, -34)).Problem(Away, {}));
 	TestNotNull(TEXT("not from down in the pit"), Spot.Problem(FVector(0, 0, -5), {}));
 	return true;
 }

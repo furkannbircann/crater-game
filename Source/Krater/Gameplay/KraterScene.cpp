@@ -11,7 +11,7 @@
 namespace
 {
 	/** Where the yard is, in metres: between the furnace's back and the foot of the wall. */
-	const FVector YardPlace(0, -33.2, 0);
+	const FVector YardPlace(0, -37.2, 0);
 	/** The way all flags blow, in degrees. */
 	constexpr double WindYaw = 25;
 
@@ -55,7 +55,7 @@ AKraterScene::AKraterScene()
 		return Part;
 	};
 	Put(TEXT("Yard"), Yard.Object, YardPlace * 100, FRotator::ZeroRotator);
-	Put(TEXT("Wreck"), Wreck.Object, OnWall(55, FMath::DegreesToRadians(104.0), 5), FRotator(-6, 18, 9)); // across the pit, before the eyes of whoever comes out of the camp
+	Put(TEXT("Wreck"), Wreck.Object, OnWall(FKraterField::FlatTo + 13, FMath::DegreesToRadians(104.0), 5), FRotator(-6, 18, 9)); // across the pit, before the eyes of whoever comes out of the camp
 
 	const auto At = [](double X0, double Y0, double X1, double Y1, double High) { return FBox(YardPlace + FVector(X0, -Y1, 0), YardPlace + FVector(X1, -Y0, High)); }; // the model's Y points the other way
 	UKraterShapes::AddWalls(this, {

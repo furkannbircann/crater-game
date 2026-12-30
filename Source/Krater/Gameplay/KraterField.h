@@ -118,7 +118,7 @@ struct FKraterChunkMesh
 };
 
 /**
- * The ground as a field of voxels in chunks: 48 x 48 m wide and 70 m deep.
+ * The ground as a field of voxels in chunks: 56 x 56 m wide and 78 m deep.
  * Each voxel holds its distance to the surface in metres, above zero inside the ground.
  * Plain data and rules without an actor, so it can be tested and later run on a server.
  * It can also be a ball that hangs free in the same space, with its layers one round the other: the moon.
@@ -129,22 +129,24 @@ class FKraterField
 public:
 	static constexpr double Cell = 0.5;
 	static constexpr int32 ChunkCells = 16;
-	static constexpr int32 ChunksXY = 6;
-	static constexpr int32 ChunksZ = 9;
+	static constexpr int32 ChunksXY = 7;
+	static constexpr int32 ChunksZ = 10;
 	static constexpr int32 NumChunks = ChunksXY * ChunksXY * ChunksZ;
 	static constexpr int32 NXY = ChunksXY * ChunkCells + 1;
 	static constexpr int32 NZ = ChunksZ * ChunkCells + 1;
 	/** The field runs from -Half to Half on X and Y, and up from Bottom on Z. */
-	static constexpr double Half = 24.0;
-	static constexpr double Bottom = -70.0;
+	static constexpr double Half = 28.0;
+	static constexpr double Bottom = -78.0;
 	/** Digging stops here: the ground past it holds up the crater floor. */
-	static constexpr double Edge = 22.9;
-	static constexpr double BedDepth = 62.0;
+	static constexpr double Edge = 26.9;
+	static constexpr double BedDepth = 70.0;
 	/** Where the drawn claim ends and the crater floor around it begins. */
 	static constexpr double Rim = Half - Cell / 2;
+	/** So far from the middle the crater floor is flat, before it rises to its walls. */
+	static constexpr double FlatTo = 54;
 	/** Heights the ground's texture covers. */
 	static constexpr double PaintTop = 32.0;
-	static constexpr double PaintBottom = -72.0;
+	static constexpr double PaintBottom = -80.0;
 
 	/** The ball: how far its ground is from its middle, where that is, and the heart in there that no tool opens. */
 	static constexpr double Ball = 20;
@@ -154,6 +156,8 @@ public:
 	static constexpr double BallFoot = 3.5;
 	/** How far from its middle the ball's texture reaches. */
 	static constexpr double BallPaint = 22;
+	/** Knots on each side of the sheet that says how far the ball stands out. */
+	static constexpr int32 BallSheet = 97;
 
 	/** Fills the field with untouched ground and marks every chunk to be drawn. */
 	void Reset(const UKraterTuning& Tuning);
@@ -170,7 +174,7 @@ public:
 	 * It takes some milliseconds: copy the field, which is much faster, and pack the copy in the background.
 	 */
 	TArray<uint8> Pack() const;
-	/** Puts back what Pack gave, to the last bit, and marks every chunk to be drawn. The tuning stays the one of the last Reset. False, and nothing has changed, when these bytes are no field of this size. */
+	/** Puts back what Pack gave, to the last bit, and marks every chunk to be drawn. The tuning stays the one of the last Reset. A field from before 2026-12-30, which was 48 x 48 m wide and 62 m deep, comes to lie in the middle of untouched ground. False, and nothing has changed, when these bytes are neither. */
 	bool Unpack(const TArray<uint8>& Packed);
 
 	/** Cuts one bite, clears the bumps and loose pieces it leaves, and marks the chunks it changed. */

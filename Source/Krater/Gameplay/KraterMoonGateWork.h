@@ -29,7 +29,7 @@ struct FKraterMoonGateWork
 	static constexpr double Radius = 1.95, Middle = 2.0, Way = 1.5;
 	static constexpr int32 Stones = 6;
 	/** Where the one in the camp stands, in metres: beside the altar, on the side where no shop is. */
-	static inline const FVector2D Foot = FVector2D(-20.1, -34.4);
+	static inline const FVector2D Foot = FVector2D(-20.1, -38.4);
 
 	UPROPERTY(SaveGame)
 	uint8 State = Away;

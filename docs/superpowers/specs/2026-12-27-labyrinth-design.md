@@ -28,7 +28,7 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 - Tahmin: yol yaklaşık 530 m, düşünmeyle 8-15 dakika.
 
 ## Çekirdek: kurallar
-1. Yaklaşık 58 m derinde, ortaya yakın, mühürlü bir odadadır. Boşluk camını kıran alet gerekir.
+1. Yaklaşık 66 m derinde, ortaya yakın, mühürlü bir odadadır. Boşluk camını kıran alet gerekir.
 2. **E** ile labirente girilir. Oyundaki herkes kalbe varınca mühür kırılır, çekirdek madalyon gibi açılır.
 3. Taşırken iki el doludur, kazılmaz; biraz yavaşlanır, yakıt 1,4 kat hızlı biter. Işınlanma geçidinden geçmez. Yakıt biterse çekirdek düştüğü yerde kalır.
 4. Kampta fırının yanındaki ayağa konur. İçindeki çukur, kazılan şeklin üstten görünüşüdür ve her sabah güncellenir.
@@ -36,7 +36,7 @@ Kaynaklar birer geliştirici yazısıdır, kesin kanıt değildir: [geri dönmek
 
 ## Minik dünya
 - Çukurun üstten yüksekliği 113 x 113 noktada okunur (`FKraterTinyPit`), çekirdeğin kâsesine gerçek toprağın boyasıyla çizilir. Yan tüneller görünmez.
-- Derinlik enine göre yaklaşık 2,3 kat basıktır: yoksa 62 m kâseye sığmaz.
+- Derinlik enine göre yaklaşık 2,2 kat basıktır: yoksa 70 m kâseye sığmaz.
 - Çekirdek bulununca, mühür kırılınca ve her sabah yeniden okunur. İş karelere bölünür, oyun durmaz.
 - Oyuncu sayısı kadar minik robot, oyuncuların seçtiği tasarımla, daha çok kazılmış yerlerde kazar. Yaklaşık 6 cm boyundadır; ölçeğe göre büyüktür, yoksa seçilmez.
 - Kenarda minik ve sönük bir fırın durur.

@@ -103,12 +103,12 @@ bool FKraterHoistSpotTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("%d of %d places are free"), Good, int32(KraterRing::Length) * 3));
 	TestTrue(TEXT("most of the rim is free"), Good > 400);
 
-	const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -30), 0, Tune);
-	TestNull(TEXT("a free place"), Spot.Problem(FVector(12, -31, 0), {}));
-	TestNotNull(TEXT("beside the furnace"), FKraterHoistSpot::Plan(FVector2D(3, -30), 0, Tune).Problem(Away, {}));
-	TestNotNull(TEXT("in the corner"), FKraterHoistSpot::Plan(FVector2D(26, -27), 0, Tune).Problem(Away, {}));
-	TestNotNull(TEXT("bucket beside the claim"), FKraterHoistSpot::Plan(FVector2D(21, -27), -1, Tune).Problem(Away, {}));
-	TestNull(TEXT("the boom turned the other way"), FKraterHoistSpot::Plan(FVector2D(21, -27), 1, Tune).Problem(Away, {}));
+	const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -34), 0, Tune);
+	TestNull(TEXT("a free place"), Spot.Problem(FVector(12, -35, 0), {}));
+	TestNotNull(TEXT("beside the furnace"), FKraterHoistSpot::Plan(FVector2D(3, -34), 0, Tune).Problem(Away, {}));
+	TestNotNull(TEXT("in the corner"), FKraterHoistSpot::Plan(FVector2D(30, -31), 0, Tune).Problem(Away, {}));
+	TestNotNull(TEXT("bucket beside the claim"), FKraterHoistSpot::Plan(FVector2D(21, -31), -1, Tune).Problem(Away, {}));
+	TestNull(TEXT("the boom turned the other way"), FKraterHoistSpot::Plan(FVector2D(21, -31), 1, Tune).Problem(Away, {}));
 	TestNotNull(TEXT("beside another hoist"), Spot.Problem(Away, { Spot.Along + 3 }));
 	TestNotNull(TEXT("from inside the pit"), Spot.Problem(FVector(12, -10, -5), {}));
 	TestNotNull(TEXT("on top of the player"), Spot.Problem(FVector(Spot.Stand, 0), {}));

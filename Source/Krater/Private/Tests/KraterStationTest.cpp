@@ -19,7 +19,7 @@ using KraterTest::FPit;
 namespace
 {
 	/** In front of the furnace, where it and both stations are in reach. */
-	const FVector ByFurnace(0, -2420, 90);
+	const FVector ByFurnace(0, -2820, 90);
 	/** On the crater floor, away from the camp. */
 	const FVector OnCraterFloor(0, -1500, 90);
 
@@ -125,7 +125,7 @@ bool FKraterStationStopTest::RunTest(const FString& Parameters)
 	Digger.SetBag(Bag);
 	Pit.Run(3);
 	TestTrue(TEXT("nothing fills by itself"), Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
-	const FVector Furnace(0, -2740, 0), Pump = StationOf(Pit, EKraterStation::Fuel).GetActorLocation(), Charger = StationOf(Pit, EKraterStation::Charge).GetActorLocation();
+	const FVector Furnace(0, -3140, 0), Pump = StationOf(Pit, EKraterStation::Fuel).GetActorLocation(), Charger = StationOf(Pit, EKraterStation::Charge).GetActorLocation();
 	LookAt(Pit, Digger, Furnace);
 	Digger.Use();
 	Pit.Run(3);
@@ -152,8 +152,8 @@ bool FKraterStationStopTest::RunTest(const FString& Parameters)
 	Pit.Run(3);
 	TestTrue(TEXT("with the back to all three it is for the furnace"), Digger.GetBag().Kg == 0 && Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
 
-	Digger.SetActorLocation(FVector(480, -2800, 90)); // the charger and the workbench are both in reach
-	LookAt(Pit, Digger, FVector(600, -3060, 0));
+	Digger.SetActorLocation(FVector(480, -3200, 90)); // the charger and the workbench are both in reach
+	LookAt(Pit, Digger, FVector(600, -3460, 0));
 	Digger.Use();
 	TestTrue(TEXT("at the workbench its list opens"), Digger.GetShop() == EKraterShop::Bench && !Digger.IsFilling(EKraterStation::Charge));
 	Pit.ForwardErrorMessages(this);
@@ -291,7 +291,7 @@ bool FKraterStationShopTest::RunTest(const FString& Parameters)
 	FPit Pit;
 	AKraterDigger& Digger = Pit.Join();
 	Pit.Crew().Money = 1000;
-	Digger.SetActorLocation(FVector(600, -2900, 90));
+	Digger.SetActorLocation(FVector(600, -3300, 90));
 	Digger.Use();
 	TestTrue(TEXT("at the bench"), Digger.GetShop() == EKraterShop::Bench);
 	for (const int32 Kind : { EKraterUpgrade::Pump, EKraterUpgrade::Charger })

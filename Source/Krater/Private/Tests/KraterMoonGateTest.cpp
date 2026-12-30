@@ -79,7 +79,7 @@ bool FKraterRingNightTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("nor by day"), Pit.Crew().Ring.State == FKraterMoonGateWork::Away);
 		Kindle(Pit, 23);
 		FKraterStand Old;
-		Old.Foot = FVector(-19, -33, 0);
+		Old.Foot = FVector(-19, -37, 0);
 		AKraterNest* Nest = KraterTest::Build(Pit.Crew().Nests, *Pit.GetTestWorld(), Old);
 		Pit.Run(Tune.RingWaits + 1);
 		TestTrue(TEXT("nor while an old nest stands in its place"), GateOf(Pit).IsBlocked() && Pit.Crew().Ring.State == FKraterMoonGateWork::Away);
@@ -92,7 +92,7 @@ bool FKraterRingNightTest::RunTest(const FString& Parameters)
 		const FTransform Ring = AKraterMoonGate::GetFoot(AKraterMoonGate::InCamp);
 		const AKraterMoon& Moon = *CastChecked<AKraterMoon>(UGameplayStatics::GetActorOfClass(Pit.GetTestWorld(), AKraterMoon::StaticClass()));
 		TestTrue(TEXT("the moon came down"), Moon.GetActorLocation().Equals(AKraterMoon::GetMiddle(1), 1) && AKraterMoon::GetMiddle(1).Z < AKraterMoon::GetMiddle().Z);
-		TestFalse(TEXT("not from afar"), Gate.IsInReach(FVector(0, -2390, 90)));
+		TestFalse(TEXT("not from afar"), Gate.IsInReach(FVector(0, -2790, 90)));
 		TestTrue(TEXT("no gate of the shop fits in there"), Digger.GetCampProblem(FVector(Ring.GetLocation().X / 100 + 2, Ring.GetLocation().Y / 100, 0)) != nullptr);
 		Digger.PutAt(Ring.TransformPosition(FVector(0, 300, 92)), FRotator(0, -80, 0));
 		Pit.Run(0.3);

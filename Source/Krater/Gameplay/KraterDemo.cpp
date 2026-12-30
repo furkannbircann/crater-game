@@ -190,16 +190,16 @@ void AKraterDemo::DigBigPit() const
 {
 	const double Start = FPlatformTime::Seconds();
 	int32 Bites = 0;
-	for (double Z = -0.5; Z > -60; Z -= 2.6)
+	for (double Z = -0.5; Z > -68; Z -= 3.2) // a friend gives up on a host who digs for more than ten seconds in one frame
 	{
-		const double Wide = 19 + FMath::GridSnap(Z, 6.0) * 0.27;
-		for (double Y = -Wide; Y <= Wide; Y += 2.6)
+		const double Wide = 23 + FMath::GridSnap(Z, 6.0) * 0.27;
+		for (double Y = -Wide; Y <= Wide; Y += 3.2)
 		{
-			for (double X = -Wide; X <= Wide; X += 2.6)
+			for (double X = -Wide; X <= Wide; X += 3.2)
 			{
 				if (X * X + Y * Y < Wide * Wide)
 				{
-					Digger->GetGround()->Dig({ FVector(X, Y, Z), 3.6f, EKraterLayer::VoidGlass });
+					Digger->GetGround()->Dig({ FVector(X, Y, Z), 4.4f, EKraterLayer::VoidGlass });
 					Bites++;
 				}
 			}
@@ -508,19 +508,19 @@ void AKraterDemo::Play()
 	case 2: // out with the jetpack, the bag full
 		Hold(EKeys::LeftMouseButton, false);
 		Look(-90, 10);
-		Walk(FVector(0, -2300, 0));
+		Walk(FVector(0, -2700, 0));
 		Hold(EKeys::SpaceBar, FMath::Fmod(StepTime, 5.f) < 4.6f);
 		if (StepTime > 12 || (Digger->GetDepth() <= 0.3f && Digger->GetActorLocation().Y < Shaft.Y - 250))
 		{
 			Hold(EKeys::SpaceBar, false);
 			Next(TEXT("climb out"));
-			Put(FVector(520, -2230, 110));
+			Put(FVector(520, -2630, 110));
 		}
 		break;
 	case 3: // to the furnace
 		Look(StepTime < 2 ? -136 : -90, 6);
 		ShootAt(1.4f, TEXT("furnace"));
-		if (StepTime > 2) { Walk(FVector(0, -2390, 0)); }
+		if (StepTime > 2) { Walk(FVector(0, -2790, 0)); }
 		if (StepTime > 4.5f) { Next(TEXT("at the furnace")); }
 		break;
 	case 4: // emptying the bag
@@ -531,7 +531,7 @@ void AKraterDemo::Play()
 		break;
 	case 5: // round the furnace to the workbench
 		Look(-76, 2);
-		Walk(StepTime > 1.6f ? FVector(600, -2900, 0) : FVector(450, -2450, 0));
+		Walk(StepTime > 1.6f ? FVector(600, -3300, 0) : FVector(450, -2850, 0));
 		ShootAt(1.2f, TEXT("bench_far")); ShootAt(2.9f, TEXT("bench"));
 		if (StepTime > 4) { Next(TEXT("at the workbench")); }
 		break;
@@ -552,15 +552,15 @@ void AKraterDemo::Play()
 		break;
 	case 8: // walking over the hole must drop into it
 		Look(90 + 20 * FMath::Sin(StepTime * 3), -65);
-		Walk(StepTime < 1.4f ? FVector(450, -2350, 0) : Shaft);
+		Walk(StepTime < 1.4f ? FVector(450, -2750, 0) : Shaft);
 		if (StepTime > 4) { Next(TEXT("walk into the hole")); }
 		break;
 	case 9: // a tunnel, walking on, with the new tool
 		Look(90 + (StepTime < 2.5f ? 25 * FMath::Sin(StepTime * 5) : 8), StepTime < 2.5f ? -35 + 32 * FMath::Sin(StepTime * 3.1f) : -12);
-		Walk(Shaft + FVector(0, 3000, 0));
+		Walk(Shaft + FVector(0, 3400, 0));
 		Hold(EKeys::LeftMouseButton, StepTime < 3); // the bag must not fill: the last step needs room in it
 		ShootAt(2.7f, TEXT("tunnel"));
-		if (StepTime > 3.5f) { DigBigPit(); Next(TEXT("tunnel")); Put(FVector(0, -2320, 110)); }
+		if (StepTime > 3.5f) { DigBigPit(); Next(TEXT("tunnel")); Put(FVector(0, -2720, 110)); }
 		break;
 	case 10: // from the rim of a big pit
 		Look(90, -27);
@@ -576,7 +576,7 @@ void AKraterDemo::Play()
 		Look(90, -50);
 		Hold(EKeys::LeftMouseButton, StepTime < 1.4f);
 		ShootAt(1.2f, TEXT("refused"));
-		if (StepTime > 2) { Next(TEXT("refused")); Put(FVector(0, -2390, 110)); }
+		if (StepTime > 2) { Next(TEXT("refused")); Put(FVector(0, -2790, 110)); }
 		break;
 	case 13: // the better furnace pays more for the same load
 		Look(-90, 6);
@@ -637,8 +637,8 @@ void AKraterDemo::PlayWork()
 	}
 	else if (Step == 5) // from far enough to see the chimneys
 	{
-		if (StepTime < 0.2f) { Put(FVector(0, -2390, 110)); }
-		if (StepTime > 2.2f) { Put(FVector(-420, -1850, 130)); }
+		if (StepTime < 0.2f) { Put(FVector(0, -2790, 110)); }
+		if (StepTime > 2.2f) { Put(FVector(-420, -2250, 130)); }
 		Look(StepTime < 2.2f ? -90 : -66, StepTime < 2.2f ? 6 : 14);
 		ShootAt(0.4f, TEXT("coals"));
 		Hold(EKeys::E, StepTime > 0.5f && StepTime < 0.7f);
@@ -650,7 +650,7 @@ void AKraterDemo::PlayWork()
 		const auto& Now = Hours[(Step - 6) / 2];
 		const bool bCamp = Step % 2 == 1;
 		if (StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(Now.Hour, *GetDefault<UKraterTuning>()) - Crew->GetServerWorldTimeSeconds(); }
-		if (StepTime < 0.2f) { Put(bCamp ? FVector(650, -1700, 130) : FVector(0, -2300, 110)); }
+		if (StepTime < 0.2f) { Put(bCamp ? FVector(650, -2100, 130) : FVector(0, -2700, 110)); }
 		Look(bCamp ? -92 : 90, bCamp ? 6 : 4);
 		ShootAt(2.2f, *(FString(Now.Name) + (bCamp ? TEXT("_camp") : TEXT("_pit"))));
 		if (StepTime > 2.8f) { Next(Now.Name); }
@@ -756,7 +756,7 @@ void AKraterDemo::PlayTaps()
 	}
 	if (Step == 0 && StepTime < 4)
 	{
-		Put(FVector(600, -2900, 90));
+		Put(FVector(600, -3300, 90));
 		Look(-90, 0);
 	}
 	const bool bDown = StepTime < Taps[Step].Held;
@@ -781,7 +781,7 @@ void AKraterDemo::PlayMenu()
 	constexpr int32 Kinds = 6;
 	constexpr struct { int32 Quality; float Hour; } Looks[] = { { 0, 9 }, { 1, 9 }, { 2, 9 }, { 3, 9 }, { 3, 13 }, { 3, 18 }, { 3, 22 } };
 	constexpr float Each = 2.5f;
-	const FVector Stands[Kinds] = { FVector(600, -2900, 90), FVector(1260, -3240, 110), FVector(-640, -2880, 110), FVector(-200, -2450, 110), FVector(-200, -2450, 110), FVector(-200, -2450, 110) };
+	const FVector Stands[Kinds] = { FVector(600, -3300, 90), FVector(1260, -3640, 110), FVector(-640, -3280, 110), FVector(-200, -2850, 110), FVector(-200, -2850, 110), FVector(-200, -2850, 110) };
 	constexpr EKraterShop Screens[Kinds] = { EKraterShop::Bench, EKraterShop::Machines, EKraterShop::Gear, EKraterShop::Friends, EKraterShop::Cheats, EKraterShop::Menu };
 	constexpr const TCHAR* Names[Kinds] = { TEXT("bench"), TEXT("vendor"), TEXT("gear"), TEXT("friends"), TEXT("cheats"), TEXT("escape") };
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
@@ -849,12 +849,12 @@ void AKraterDemo::PlayMenu()
 	case 4: // back, and into the game
 		Press({ EKeys::Escape, EKeys::Up, EKeys::Enter }, 0.5f);
 		ShootAt(1.4f, TEXT("begins"));
-		if (StepTime > 3) { Check(TEXT("the game has begun"), Shop == EKraterShop::None && Player->GetViewTarget() == Digger); Next(TEXT("into the game")); Put(FVector(-250, -2150, 110)); }
+		if (StepTime > 3) { Check(TEXT("the game has begun"), Shop == EKraterShop::None && Player->GetViewTarget() == Digger); Next(TEXT("into the game")); Put(FVector(-250, -2550, 110)); }
 		break;
 	case 5: // something in the bag, then the look from the edge
 		Look(-90, StepTime < 3 ? -50 : 0);
 		Hold(EKeys::LeftMouseButton, StepTime > 0.5f && StepTime < 2.5f);
-		if (StepTime > 3.2f) { Next(TEXT("a bag")); Put(FVector(-250, -2390, 110)); }
+		if (StepTime > 3.2f) { Next(TEXT("a bag")); Put(FVector(-250, -2790, 110)); }
 		break;
 	case 6:
 		Look(90, -12);
@@ -889,7 +889,7 @@ void AKraterDemo::PlayMenu()
 		if (StepTime > 4)
 		{
 			Next(TEXT("far down"));
-			Put(FVector(-250, -2390, 110));
+			Put(FVector(-250, -2790, 110));
 			for (int32 Machine = 0; Machine < EKraterMachine::Count; Machine++) { Crew.Stock.bOpen[Machine] = true; Crew.Stock.Held[Machine] = Crew.Stock.Owned[Machine] = 1; }
 			Crew.Gear.Held[EKraterGear::Lamp] = 3;
 		}
@@ -903,7 +903,7 @@ void AKraterDemo::PlayMenu()
 	case 11: // a long name and a long line, and the numbers of the engine
 		Press({ EKeys::One }, 0.3f);
 		Look(-60, -5);
-		if (StepTime < 0.1f) { Put(FVector(-200, -2450, 110)); Digger->Say(TEXT("Çanta doldu: 240 kg, fırına götür"), true); }
+		if (StepTime < 0.1f) { Put(FVector(-200, -2850, 110)); Digger->Say(TEXT("Çanta doldu: 240 kg, fırına götür"), true); }
 		ShootAt(1, TEXT("notice"));
 		if (StepTime > 2) { Next(TEXT("a notice")); }
 		break;
@@ -921,7 +921,7 @@ void AKraterDemo::PlayMenu()
 	{
 		const float Angle = Step == 18 ? GetDefault<UKraterTuning>()->ViewAngles.X : GetDefault<UKraterTuning>()->ViewAngles.Y;
 		if (bFirst) { Pressed = 1; FKraterOptions Options = Digger->GetOptions(); Options.View = Angle; Digger->SetOptions(Options); }
-		if (StepTime < 0.1f) { Put(FVector(-250, -2390, 110)); }
+		if (StepTime < 0.1f) { Put(FVector(-250, -2790, 110)); }
 		if (Pressed == 1 && StepTime > 0.5f) { Pressed = 0; Press({ EKeys::One }, 0); Pressed = 2; }
 		Look(90, -12);
 		ShootAt(2, *FString::Printf(TEXT("view-%.0f"), Angle));
@@ -1043,7 +1043,7 @@ void AKraterDemo::PlayCheats()
 	case 1: // before the workbench, which E would open
 		if (StepTime < 4)
 		{
-			Put(FVector(600, -2900, 90));
+			Put(FVector(600, -3300, 90));
 			Look(-90, 0);
 			Crew.Money = Mark;
 		}
@@ -1237,7 +1237,7 @@ void AKraterDemo::PlayFuel()
 			Hold(EKeys::SpaceBar, false);
 			Check(TEXT("who turns back at the warning gets out"), !Fuel.IsOut() && Fuel.Full > 0);
 			Next(*FString::Printf(TEXT("out with %.0f %% left"), Fuel.Full * 100));
-			Put(FVector(-190, -2400, 110));
+			Put(FVector(-190, -2800, 110));
 		}
 		else if (StepTime > 25)
 		{
@@ -1294,7 +1294,7 @@ void AKraterDemo::PlayFuel()
 		{
 			Check(TEXT("the rest is sold, and the tank fills up"), Digger->GetBag().Kg == 0 && Fuel.Full > 0.1f);
 			Next(TEXT("sold"));
-			Put(FVector(600, -2900, 90));
+			Put(FVector(600, -3300, 90));
 			Crew.Money = 200;
 		}
 		break;
@@ -1327,13 +1327,13 @@ void AKraterDemo::PlayGear()
 	switch (Step)
 	{
 	case 0: // the camp, with time for the shaders
-		if (StepTime < 1) { Put(FVector(-420, -2420, 110)); }
+		if (StepTime < 1) { Put(FVector(-420, -2820, 110)); }
 		Look(-104, 2);
 		ShootAt(6, TEXT("camp"));
 		if (StepTime > 6.5f)
 		{
 			Next(TEXT("start"));
-			Put(FVector(-640, -2850, 90));
+			Put(FVector(-640, -3250, 90));
 		}
 		break;
 	case 1: // two lamps, and a click that the money is not enough for
@@ -1416,7 +1416,7 @@ void AKraterDemo::PlayGear()
 			Check(TEXT("it found ore"), Digger->GetScanner().GetLook().Found.Num() > 0);
 			Check(TEXT("and waits"), Digger->GetScanner().GetWait() > 10 && Digger->GetScanner().GetWait() < 25);
 			Next(TEXT("scan"));
-			Put(FVector(600, -2900, 90));
+			Put(FVector(600, -3300, 90));
 			Crew.Money = 330;
 		}
 		break;
@@ -1430,7 +1430,7 @@ void AKraterDemo::PlayGear()
 		{
 			Check(TEXT("a better scanner"), Crew.Upgrades.Level[EKraterUpgrade::Scanner] == 2 && Crew.Money == 10);
 			Next(TEXT("bench"));
-			Put(FVector(-420, -2420, 110));
+			Put(FVector(-420, -2820, 110));
 			Crew.DayStart = (GetDefault<UKraterTuning>()->DayMinutes + GetDefault<UKraterTuning>()->NightMinutes * 0.4f) * 60 - Crew.GetServerWorldTimeSeconds();
 			Crew.Gear.Held[EKraterGear::Lamp] = 4;
 		}
@@ -1487,7 +1487,7 @@ void AKraterDemo::PlayHaul()
 			Shaker->Start(Bore->GetDeck());
 			Crew.Shakers.Add(Shaker);
 			AKraterNest* Nest = GetWorld()->SpawnActor<AKraterNest>();
-			Nest->Start(FKraterSite().PlaceNest(FVector(-34, 8, 0), FVector(-34, 0, 0)).Stand);
+			Nest->Start(FKraterSite().PlaceNest(FVector(-38, 8, 0), FVector(-38, 0, 0)).Stand);
 			Crew.Nests.Add(Nest);
 			Put((Bore->GetStand().Foot + FVector(2, 1.2, 1.2)) * 100);
 		}
@@ -1559,9 +1559,9 @@ void AKraterDemo::PlayHaul()
 	case 5: // a shaker and an orbital laser in deep shafts, which the drones bring out by themselves
 		if (Crew.Lasers.IsEmpty())
 		{
-			for (double Z = 0; Z > -57; Z -= 1.5)
+			for (double Z = 0; Z > -65; Z -= 1.5)
 			{
-				if (Z > -24) { Ground.Dig({ FVector(8, 10, Z), 4, EKraterLayer::VoidGlass }); }
+				if (Z > -28) { Ground.Dig({ FVector(8, 10, Z), 4, EKraterLayer::VoidGlass }); }
 				Ground.Dig({ FVector(10, -8, Z), 4, EKraterLayer::VoidGlass });
 			}
 			AKraterShaker* Shaker = GetWorld()->SpawnActor<AKraterShaker>();
@@ -1634,17 +1634,17 @@ void AKraterDemo::PlayNest()
 	};
 	const auto Does = [Nest] { return Nest ? Nest->GetWork().Drones[0].State : FKraterDrone::Rests; };
 	const auto SetHour = [&Crew](float Hour) { Crew.DayStart = FKraterDay::Until(Hour, *GetDefault<UKraterTuning>()) - Crew.GetServerWorldTimeSeconds(); };
-	const FVector At(-3400, 800, 0); // the nest
+	const FVector At(-3800, 800, 0); // the nest
 	switch (Step)
 	{
 	case 0: // the seller, with time for the shaders
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
 	case 1: // the lock and the nest
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
-		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
+		Press({ EKeys::Invalid, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
 		ShootAt(3.4f, TEXT("listed"));
 		ShootAt(4.1f, TEXT("bought"));
 		if (StepTime > 4.8f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.25f); }
@@ -1665,7 +1665,7 @@ void AKraterDemo::PlayNest()
 			{
 				for (double Y = -4; Y <= 0; Y += 1.2) { Ground.Dig({ FVector(X, Y, -9), 2.4f, EKraterLayer::VoidGlass }); }
 			}
-			Put(FVector(-3400, 100, 110));
+			Put(FVector(-3800, 100, 110));
 		}
 		break;
 	case 2:
@@ -1680,7 +1680,7 @@ void AKraterDemo::PlayNest()
 			Lens = GetWorld()->SpawnActor<ACameraActor>();
 			Lens->GetCameraComponent()->SetFieldOfView(70);
 			Lens->GetCameraComponent()->bConstrainAspectRatio = false;
-			Put(FVector(-3050, 330, 110));
+			Put(FVector(-3450, 330, 110));
 		}
 		break;
 	case 3: // it rests, and sets off
@@ -1713,7 +1713,7 @@ void AKraterDemo::PlayNest()
 		break;
 	}
 	case 5: // to the furnace
-		Film(FVector(330, -1820, 230), FVector(-110, -2600, 330));
+		Film(FVector(330, -2220, 230), FVector(-110, -3000, 330));
 		if (Poured == 0 && Does() == FKraterDrone::Pours) { Poured = StepTime; }
 		if (Poured > 0) { ShootAt(Poured + 1, TEXT("pours")); }
 		if (Poured > 0 && StepTime > Poured + 3)
@@ -1735,7 +1735,7 @@ void AKraterDemo::PlayNest()
 		{
 			Check(TEXT("nobody comes under a roof"), AKraterNest::IsRoofed(Crew, *Crew.Bores[1], Ground.GetField()) && !Nest->GetWork().Drones[0].IsBusyAt(Crew.Bores[1]->GetUniqueID()));
 			Next(TEXT("roofed"));
-			Put(FVector(-3400, 510, 110));
+			Put(FVector(-3800, 510, 110));
 		}
 		break;
 	case 7: // what it says
@@ -1754,8 +1754,8 @@ void AKraterDemo::PlayNest()
 	case 8: // three of them, by day
 	case 9: // and by night
 		if (Step == 9 && StepTime < 0.1f) { SetHour(1); }
-		if (Step == 8 || StepTime < 6) { Film(FVector(-3950, 1250, 420), FVector(-1700, 500, 420)); }
-		else { Film(FVector(-2850, 1500, 380), FVector(-3400, 750, 230)); }
+		if (Step == 8 || StepTime < 6) { Film(FVector(-4350, 1250, 420), FVector(-1700, 500, 420)); }
+		else { Film(FVector(-3250, 1500, 380), FVector(-3800, 750, 230)); }
 		for (const int32 Nth : { 0, 2, 3 })
 		{
 			if (Crew.Bores[Nth]->GetLoad().Kg < 60) { Fill(Nth); }
@@ -1772,7 +1772,7 @@ void AKraterDemo::PlayNest()
 			{
 				SetHour(13);
 				GetWorld()->GetFirstPlayerController()->SetViewTarget(Digger);
-				Put(FVector(-3400, 510, 110));
+				Put(FVector(-3800, 510, 110));
 				BagWas = 0;
 			}
 		}
@@ -1833,25 +1833,25 @@ void AKraterDemo::PlaySky()
 			Press(Keys, 5.6f - 0.25f * (Keys.Num() - 1));
 		}
 	};
-	const FVector At(-3400, 800, 0), Hole(900, 300, 0);
+	const FVector At(-3800, 800, 0), Hole(900, 300, 0);
 	const FVector Bin = Catcher ? Catcher->GetBin() * 100 : At, Post = Laser ? Laser->GetActorLocation() : Hole;
 	const uint8 Does = Laser ? Laser->GetWork().State : 0;
 	switch (Step)
 	{
 	case 0: // the seller, with time for the shaders
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
 	case 1:
-		Buy(8);
+		Buy(7);
 		ShootAt(3.65f, TEXT("catcher-listed"));
 		ShootAt(4.7f, TEXT("catcher-bought"));
 		if (StepTime > 6.5f)
 		{
 			Check(TEXT("a catcher bought for 450 000, and in the hand"), Crew.Money == 2300000 && Digger->GetBuilder().GetInHand() == EKraterMachine::Catcher);
 			Next(TEXT("bought"));
-			Put(FVector(-3400, 50, 110));
+			Put(FVector(-3800, 50, 110));
 		}
 		break;
 	case 2:
@@ -1876,7 +1876,7 @@ void AKraterDemo::PlaySky()
 		{
 			Next(TEXT("waits"));
 			Hurry(1);
-			Put(FVector(-2950, 250, 110));
+			Put(FVector(-3350, 250, 110));
 		}
 		break;
 	case 4: // a stone, as the player sees it, and from beside
@@ -1885,7 +1885,7 @@ void AKraterDemo::PlaySky()
 		const double Wait = Catcher->GetWait();
 		const uint8 Now = Catcher->GetWork().State;
 		if (Step == 4) { LookAt(Now == FKraterCatcherWork::Falls ? Catcher->GetStonePlace() : Catcher->GetActorLocation() + FVector(0, 0, 330)); }
-		else { Film(FVector(-2750, 150, 260), Catcher->GetActorLocation() + FVector(0, 0, 700)); }
+		else { Film(FVector(-3150, 150, 260), Catcher->GetActorLocation() + FVector(0, 0, 700)); }
 		if (Now == FKraterCatcherWork::Falls && Wait < 4.2) { ShootAt(0.1f, Step == 4 ? TEXT("stone-far") : TEXT("night-far")); }
 		if (Now == FKraterCatcherWork::Falls && Wait < 1.6 && Poured == 0) { Poured = StepTime; }
 		if (Poured > 0 && BagWas == 0) { ShootAt(Poured + 0.01f, Step == 4 ? TEXT("stone-near") : TEXT("night-near")); }
@@ -1919,12 +1919,12 @@ void AKraterDemo::PlaySky()
 			Check(TEXT("it was full, and the bag has some of it"), BagWas > 0 && Digger->GetBag().Kg > 0 && Catcher->GetWork().State != FKraterCatcherWork::Full);
 			BagWas = 0;
 			Next(TEXT("emptied"));
-			Put(FVector(1260, -3240, 110));
+			Put(FVector(1260, -3640, 110));
 		}
 		break;
 	case 7:
 		if (StepTime < 0.4f) { Look(-90, 0); }
-		Buy(9);
+		Buy(8);
 		ShootAt(3.9f, TEXT("laser-listed"));
 		if (StepTime > 6.5f)
 		{
@@ -2122,7 +2122,7 @@ void AKraterDemo::PlayMaze()
 		break;
 	case Heart + 1: // all of it, from outside
 		GetWorld()->GetFirstPlayerController()->SetViewTarget(Lens);
-		if (StepTime < 2) { Film(FVector(-37, -14, 21), FVector(0, 0, -4)); }
+		if (StepTime < 2) { Film(FVector(-41, -14, 21), FVector(0, 0, -4)); }
 		else { Film(FVector(6, -7, 3), FVector(0, 0, -6)); }
 		ShootAt(1.8f, TEXT("whole"));
 		ShootAt(3.5f, TEXT("middle"));
@@ -2162,7 +2162,7 @@ void AKraterDemo::PlayMoon()
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FLook& Now = Looks[Step];
 	const bool bSale = Step > 12 && Step < 17, bSeed = Now.From == 5; // a bag goes into the fire there, or the core is put on its stand
-	const FVector Eye = bSeed ? FVector(-1520, -2020, 110) : Now.From == 4 ? FVector(-500, -1500, 110) : Now.From == 1 ? FVector(-900, 2500, 110) : FVector(0, -2300, 110);
+	const FVector Eye = bSeed ? FVector(-1520, -2020, 110) : Now.From == 4 ? FVector(-500, -1500, 110) : Now.From == 1 ? FVector(-900, 2900, 110) : FVector(0, -2700, 110);
 	if (StepTime < 0.1f)
 	{
 		Crew.DayStart = FKraterDay::Until(Now.Hour, Tune) - Crew.GetServerWorldTimeSeconds();
@@ -2370,8 +2370,8 @@ void AKraterDemo::PlayMoonGate()
 		ShootAt(1, TEXT("camp"));
 		if (StepTime > 1.2f)
 		{
-			LookAt(StepTime < 3 ? FVector(0, -2000, 150) : Heart);
-			if (StepTime < 3) { Walk(FVector(0, -2000, 0)); }
+			LookAt(StepTime < 3 ? FVector(0, -2400, 150) : Heart);
+			if (StepTime < 3) { Walk(FVector(0, -2400, 0)); }
 		}
 		if (bHost && Pressed == 0 && StepTime > 3) { Pressed = 1; Crew.DayStart = FKraterDay::Until(12, Tune) - Crew.GetServerWorldTimeSeconds(); Crew.ForceNetUpdate(); }
 		ShootAt(5.5f, TEXT("day"));
@@ -2411,7 +2411,7 @@ void AKraterDemo::PlayCore()
 			Crew.Upgrades.Level[EKraterUpgrade::Tank] = FKraterUpgrades::Top(EKraterUpgrade::Tank, *GetDefault<UKraterTuning>());
 			Crew.Upgrades.Level[EKraterUpgrade::Bag] = FKraterUpgrades::Top(EKraterUpgrade::Bag, *GetDefault<UKraterTuning>());
 			Next(TEXT("camp"));
-			Digger->GetGround()->Dig({ FVector(9, 0, -57), 4, EKraterLayer::VoidGlass }, true);
+			Digger->GetGround()->Dig({ FVector(9, 0, -65), 4, EKraterLayer::VoidGlass }, true);
 			for (int32 N = 0; N < 26; N++) // a pit as players leave one: a wide one with a shaft in it, and two beside it
 			{
 				const double Turn = N * 2.4, Far = 2.2 * FMath::Sqrt(double(N));
@@ -2423,7 +2423,7 @@ void AKraterDemo::PlayCore()
 					Digger->GetGround()->Dig({ FVector(13, -10 + 0.4 * N, -1.4 * N), 3.5f, EKraterLayer::VoidGlass });
 				}
 			}
-			Put(FVector(900, 0, -5700));
+			Put(FVector(900, 0, -6500));
 		}
 		break;
 	case 1: // through the last glass, with the tool
@@ -2555,13 +2555,13 @@ void AKraterDemo::PlayGate()
 	switch (Step)
 	{
 	case 0: // the seller, with time for the shaders
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
 	case 1: // the lock and the gate
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
-		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
+		Press({ EKeys::Invalid, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter }, 1.6f);
 		ShootAt(3.2f, TEXT("listed"));
 		ShootAt(3.9f, TEXT("bought"));
 		if (StepTime > 4.5f) { Press({ EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 2.15f); }
@@ -2569,7 +2569,7 @@ void AKraterDemo::PlayGate()
 		{
 			Check(TEXT("bought for 40 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Gate);
 			Next(TEXT("bought"));
-			Put(FVector(-1050, -2700, 110));
+			Put(FVector(-1050, -3100, 110));
 			FKraterLoad Bag;
 			Bag.Kg = 60;
 			Bag.Value = 90;
@@ -2577,7 +2577,7 @@ void AKraterDemo::PlayGate()
 		}
 		break;
 	case 2: // its end in the camp: refused before the bench, then beside the way between the shops
-		LookAt(StepTime < 2.6f ? FVector(-640, -2900, 0) : FVector(-1000, -3150, 0));
+		LookAt(StepTime < 2.6f ? FVector(-640, -3300, 0) : FVector(-1000, -3550, 0));
 		ShootAt(2, TEXT("camp-refused"));
 		if (StepTime > 2.6f) { ShootAt(4.2f, TEXT("camp-preview")); }
 		Hold(EKeys::LeftMouseButton, StepTime > 4.8f && StepTime < 5);
@@ -2724,12 +2724,12 @@ void AKraterDemo::PlayStation()
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const FKraterFuel& Fuel = Digger->GetFuel();
 	const FKraterBattery& Battery = Digger->GetBattery();
-	const FVector Middle(0, -2420, 110);
+	const FVector Middle(0, -2820, 110);
 	const auto Filling = [this](int32 Kind) { return Digger->IsFilling(Kind); };
 	switch (Step)
 	{
 	case 0: // the camp, with time for the shaders
-		if (StepTime < 1) { Put(FVector(0, -2050, 110)); }
+		if (StepTime < 1) { Put(FVector(0, -2450, 110)); }
 		Look(-90, 3);
 		ShootAt(6, TEXT("camp"));
 		if (StepTime > 6.5f)
@@ -2789,7 +2789,7 @@ void AKraterDemo::PlayStation()
 		}
 		if (StepTime > 1 && Pressed == 0) { Actor->Use(); Pressed++; }
 		{
-			const FVector From = StepTime < 3 ? FVector(260, -2060, 210) : StepTime < 4 ? FVector(-60, -2290, 175) : StepTime < 5 ? FVector(150, -2330, 60) : Actor->GetActorLocation() + FVector(75, -95, 110), To = StepTime < 3 ? FVector(-60, -2500, 95) : Actor->GetActorLocation() + FVector(0, 0, StepTime < 4 ? 15 : StepTime < 5 ? 0 : 85);
+			const FVector From = StepTime < 3 ? FVector(260, -2460, 210) : StepTime < 4 ? FVector(-60, -2690, 175) : StepTime < 5 ? FVector(150, -2730, 60) : Actor->GetActorLocation() + FVector(75, -95, 110), To = StepTime < 3 ? FVector(-60, -2900, 95) : Actor->GetActorLocation() + FVector(0, 0, StepTime < 4 ? 15 : StepTime < 5 ? 0 : 85);
 			Lens->SetActorLocationAndRotation(From, (To - From).Rotation());
 		}
 		ShootAt(1.25f, TEXT("plug-on-its-way"));
@@ -2829,7 +2829,7 @@ void AKraterDemo::PlayStation()
 		{
 			Check(TEXT("on again, and empty"), Battery.bOn && Battery.Full == 0 && Digger->GetNotice().Contains(TEXT("pili bitti")));
 			Next(TEXT("lamp"));
-			Put(FVector(600, -2900, 90));
+			Put(FVector(600, -3300, 90));
 			Crew.Money = 360;
 		}
 		break;
@@ -2845,7 +2845,7 @@ void AKraterDemo::PlayStation()
 		{
 			Check(TEXT("both improved"), Crew.Upgrades.Level[EKraterUpgrade::Pump] == 2 && Crew.Upgrades.Level[EKraterUpgrade::Charger] == 2 && Crew.Money == 10);
 			Next(TEXT("bench"));
-			Put(FVector(-60, -2230, 110));
+			Put(FVector(-60, -2630, 110));
 			Crew.DayStart = (GetDefault<UKraterTuning>()->DayMinutes + GetDefault<UKraterTuning>()->NightMinutes * 0.4f) * 60 - Crew.GetServerWorldTimeSeconds();
 		}
 		break;
@@ -2891,10 +2891,10 @@ void AKraterDemo::PlayHoist()
 	switch (Step)
 	{
 	case 0: // the seller, with time for the shaders
-		if (StepTime < 3) { Put(FVector(980, -2960, 90)); }
+		if (StepTime < 3) { Put(FVector(980, -3360, 90)); }
 		Look(-63, 3);
 		ShootAt(4.5f, TEXT("seller"));
-		if (StepTime > 5) { Next(TEXT("at the seller")); Put(FVector(1260, -3240, 110)); }
+		if (StepTime > 5) { Next(TEXT("at the seller")); Put(FVector(1260, -3640, 110)); }
 		break;
 	case 1:
 		Look(-90, 0);
@@ -2906,21 +2906,21 @@ void AKraterDemo::PlayHoist()
 	case 2:
 		ShootAt(0.3f, TEXT("unlocked"));
 		Press({ EKeys::E }, 0.8f);
-		if (StepTime > 1.4f && StepTime < 1.5f) { Put(FVector(1290, -3060, 90)); } // back a little, to see the grille go up
+		if (StepTime > 1.4f && StepTime < 1.5f) { Put(FVector(1290, -3460, 90)); } // back a little, to see the grille go up
 		ShootAt(2.3f, TEXT("winding"));
 		ShootAt(4.2f, TEXT("open"));
-		if (StepTime > 4.6f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("hoist in hand") : TEXT("NO HOIST IN HAND")); Put(FVector(1200, -3080, 110)); }
+		if (StepTime > 4.6f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("hoist in hand") : TEXT("NO HOIST IN HAND")); Put(FVector(1200, -3480, 110)); }
 		break;
 	case 3: // a place on the rim
 		Look(90, -13);
 		ShootAt(1, TEXT("preview"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.6f && StepTime < 1.8f);
-		if (StepTime > 2.2f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT BUILT") : TEXT("built")); Put(FVector(1360, -1650, 110)); }
+		if (StepTime > 2.2f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT BUILT") : TEXT("built")); Put(FVector(1360, -2050, 110)); }
 		break;
 	case 4: // digging beside the bucket
 		if (StepTime > 10.2f) // held up in the air beside the tower, to see the bucket tip into the chute
 		{
-			Put(FVector(1610, -2210, 430));
+			Put(FVector(1610, -2610, 430));
 			Look(-154, -14);
 			const double Kg = Crew->Hoists[0]->GetHopper().Kg;
 			if (Kg > HopperWas && StepTime > 10.4f && Poured == 0) { Poured = StepTime; }
@@ -2935,12 +2935,12 @@ void AKraterDemo::PlayHoist()
 		}
 		Hold(EKeys::LeftMouseButton, StepTime > 0.5f && StepTime < 9);
 		ShootAt(9.4f, TEXT("bucket"));
-		if (StepTime > 18) { Next(TEXT("dig beside the bucket")); Put(FVector(1720, -2060, 110)); }
+		if (StepTime > 18) { Next(TEXT("dig beside the bucket")); Put(FVector(1720, -2460, 110)); }
 		break;
 	case 5: // the hoist from the side
 		Look(-125, 10);
 		ShootAt(1, TEXT("hoist"));
-		if (StepTime > 1.5f) { Next(TEXT("look at the hoist")); Put(FVector(1200, -2890, 110)); }
+		if (StepTime > 1.5f) { Next(TEXT("look at the hoist")); Put(FVector(1200, -3290, 110)); }
 		break;
 	case 6: // out of the hopper into the bag
 		Look(90, 2);
@@ -2951,21 +2951,21 @@ void AKraterDemo::PlayHoist()
 	case 7: // its boom swings while it stands
 		Hold(EKeys::R, StepTime > 0.3f && StepTime < 0.5f);
 		ShootAt(0.2f, TEXT("before-the-swing"));
-		if (StepTime > 0.8f && StepTime < 0.9f) { Put(FVector(1720, -2060, 110)); }
+		if (StepTime > 0.8f && StepTime < 0.9f) { Put(FVector(1720, -2460, 110)); }
 		if (StepTime > 0.8f) { Look(-125, 10); }
 		ShootAt(2.6f, TEXT("swings"));
 		ShootAt(6, TEXT("swung"));
-		if (StepTime > 6.5f) { Next(Crew->Hoists[0]->GetSpot().BoomTurn > 1 ? TEXT("the boom swung") : TEXT("THE BOOM DID NOT SWING")); Put(FVector(1200, -2890, 110)); }
+		if (StepTime > 6.5f) { Next(Crew->Hoists[0]->GetSpot().BoomTurn > 1 ? TEXT("the boom swung") : TEXT("THE BOOM DID NOT SWING")); Put(FVector(1200, -3290, 110)); }
 		break;
 	case 8: // the rest is sold as it comes down
 		Hold(EKeys::X, StepTime < 0.2f);
-		if (StepTime > 0.6f) { Next(TEXT("take it down")); Put(FVector(0, -2390, 110)); }
+		if (StepTime > 0.6f) { Next(TEXT("take it down")); Put(FVector(0, -2790, 110)); }
 		break;
 	case 9: // back in the hand, first where it cannot stand, then turned where it can
 		Hold(EKeys::Four, StepTime < 0.2f);
 		ShootAt(1, TEXT("refused"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.2f && StepTime < 1.4f);
-		if (StepTime > 1.6f && StepTime < 1.7f) { Put(FVector(1500, -2160, 110)); }
+		if (StepTime > 1.6f && StepTime < 1.7f) { Put(FVector(1500, -2560, 110)); }
 		Look(StepTime < 1.6f ? -90 : -60, -12);
 		Hold(EKeys::R, StepTime > 1.9f && StepTime < 2.1f);
 		if (StepTime > 2.8f) { Next(Crew->Hoists.IsEmpty() && Digger->GetBuilder().IsBuilding() ? TEXT("refused beside the furnace") : TEXT("BUILT WHERE IT CANNOT STAND")); }
@@ -2973,7 +2973,7 @@ void AKraterDemo::PlayHoist()
 	case 10:
 		ShootAt(0.1f, TEXT("turned"));
 		Hold(EKeys::RightMouseButton, StepTime > 0.4f && StepTime < 0.6f);
-		if (StepTime > 0.8f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT PUT AWAY") : TEXT("put away")); Put(FVector(0, -2390, 110)); }
+		if (StepTime > 0.8f) { Next(Digger->GetBuilder().IsBuilding() ? TEXT("NOT PUT AWAY") : TEXT("put away")); Put(FVector(0, -2790, 110)); }
 		break;
 	case 11:
 		Look(-90, 6);
@@ -3012,28 +3012,28 @@ void AKraterDemo::PlayBridge()
 	switch (Step)
 	{
 	case 0: // the seller, with time for the shaders
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
 	case 1:
 		Hold(EKeys::E, StepTime > 0.4f && StepTime < 0.6f);
-		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 1.6f);
+		Press({ EKeys::Invalid, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::Invalid, EKeys::E }, 1.6f);
 		ShootAt(2.95f, TEXT("listed"));
 		ShootAt(4, TEXT("bought"));
 		if (StepTime > 5.6f)
 		{
-			Check(TEXT("bought for 8 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Bridge);
+			Check(TEXT("bought for 20 000, and in the hand"), Crew.Money == 0 && Digger->GetBuilder().GetInHand() == EKraterMachine::Bridge);
 			Next(TEXT("bought"));
-			Put(FVector(0, -2450, 110));
+			Put(FVector(0, -2850, 110));
 		}
 		break;
 	case 2: // where it cannot stand, and where it can
 		if (StepTime < 1.5f) { Look(-90, -12); }
 		else
 		{
-			if (StepTime < 1.7f) { Put(FVector(3300, -500, 110)); }
-			LookAt(FVector(2700, -500, 60));
+			if (StepTime < 1.7f) { Put(FVector(3700, -500, 110)); }
+			LookAt(FVector(3100, -500, 60));
 		}
 		ShootAt(1, TEXT("refused"));
 		ShootAt(2.8f, TEXT("preview"));
@@ -3049,7 +3049,7 @@ void AKraterDemo::PlayBridge()
 		}
 		break;
 	case 3: // all of it
-		Film(FVector(2600, -2700, 1500), FVector(0, -400, 100));
+		Film(FVector(3000, -3100, 1500), FVector(0, -400, 100));
 		ShootAt(2, TEXT("whole"));
 		if (StepTime > 2.5f)
 		{
@@ -3111,7 +3111,7 @@ void AKraterDemo::PlayBridge()
 		}
 		break;
 	case 8: // with a belt the furnace gets it
-		Film(FVector(3300, -1350, 420), FVector(2750, -450, 180));
+		Film(FVector(3700, -1350, 420), FVector(3150, -450, 180));
 		ShootAt(4, TEXT("belt"));
 		if (StepTime > 60 || Crew.Money > HopperWas)
 		{
@@ -3133,7 +3133,7 @@ void AKraterDemo::PlayBridge()
 		}
 		break;
 	case 10:
-		Film(FVector(2500, -2300, 900), FVector(400, -400, 250));
+		Film(FVector(2900, -2700, 900), FVector(400, -400, 250));
 		ShootAt(3, TEXT("night"));
 		if (StepTime > 3.6f)
 		{
@@ -3369,7 +3369,7 @@ void AKraterDemo::PlayMoonDig()
 		if (bHost && Burst > -3 && Pressed == 9) // to where most of the camp is seen as well
 		{
 			Pressed = 10;
-			Digger->PutAt(FVector(420, -2150, 110), FRotator(8, -55, 0));
+			Digger->PutAt(FVector(420, -2550, 110), FRotator(8, -55, 0));
 		}
 		if (Burst > 4) // the rest is in the star's own tour
 		{
@@ -3484,7 +3484,7 @@ void AKraterDemo::PlayMirrors()
 		if (StepTime > 7) { Next(TEXT("born")); }
 		break;
 	case 1:
-		if (Pressed == 0) { Pressed = 1; Put(FVector(-640, -2900, 90)); Look(-90, 0); }
+		if (Pressed == 0) { Pressed = 1; Put(FVector(-640, -3300, 90)); Look(-90, 0); }
 		if (Pressed == 1 && StepTime > 1.5f) { Pressed = 2; Digger->Use(); }
 		ShootAt(3, TEXT("shop"));
 		if (Pressed < 5 && StepTime > 3 + 0.5f * Pressed) { Pressed++; Check(TEXT("one is bought"), Digger->BuyGear(EKraterGear::Mirror)); }
@@ -3549,7 +3549,7 @@ void AKraterDemo::PlayLid()
 	const auto Check = [](const TCHAR* What, bool bRight) { UE_LOG(LogKrater, Display, TEXT("KraterDemo: %s: %s"), What, bRight ? TEXT("right") : TEXT("WRONG")); };
 	const double Now = Crew.GetServerWorldTimeSeconds(), Opens = Crew.Seal.GetOpening(Now, Tune);
 	const float Away = AKraterLid::GetHinge(Tune).Rotation().Yaw + 180; // where the giant is
-	const FVector Seen(3000, -1400, 110);
+	const FVector Seen(3400, -1400, 110);
 	const auto ShootWhen = [&](double Seconds, const TCHAR* Name) { if (Opens > Seconds) { ShootAt(StepTime - 0.01f, Name); } };
 	switch (Step)
 	{
@@ -3567,7 +3567,7 @@ void AKraterDemo::PlayLid()
 		break;
 	case 1: // over the land
 		if (Pressed == 0) { Pressed = 1; Digger->GetCharacterMovement()->SetMovementMode(MOVE_Flying); }
-		Put(FVector(3600, -2600, 1500));
+		Put(FVector(4000, -3000, 1500));
 		Look(130, -22);
 		if (Opens > -10) { ShootAt(0, TEXT("land-1")); }
 		if (Opens > -6.3) { Next(TEXT("land")); }
@@ -3590,7 +3590,7 @@ void AKraterDemo::PlayLid()
 		if (StepTime < 2) { Put(FVector(0, -900, 110)); Look(-90, 8); }
 		else if (StepTime < 4) { Look(Tune.MoonHeading, 20); }
 		else if (StepTime < 11) { Look(Away, 44); }
-		else { Put(FVector(3900, 100, 110)); Look(170, 2); }
+		else { Put(FVector(4300, 100, 110)); Look(170, 2); }
 		ShootAt(1.5f, TEXT("camp"));
 		ShootAt(3.5f, TEXT("star"));
 		ShootAt(5.5f, TEXT("up-1")); // four moments of one bite
@@ -3823,7 +3823,7 @@ void AKraterDemo::PlayGift()
 		break;
 	}
 	case 3: // it bends down over the mountains
-		if (Pressed == 0) { Pressed = 1; PutAll(FVector(3000, -1400, 110)); }
+		if (Pressed == 0) { Pressed = 1; PutAll(FVector(3400, -1400, 110)); }
 		Look(Away + 12, 28);
 		Once(2, Gone > 3.5, TEXT("comes-1"));
 		Once(4, Gone > 5.5, TEXT("comes-2"));
@@ -3868,7 +3868,7 @@ void AKraterDemo::PlayGift()
 		ShootAt(0.45f, TEXT("takes-1"));
 		ShootAt(0.95f, TEXT("takes-2"));
 		ShootAt(2, TEXT("has"));
-		if (StepTime > 2.5f) { Check(TEXT("the crew has the crystal"), Crew.Giant.State == FKraterGiantWork::Given); PutAll(FVector(3000, -1400, 110)); Next(TEXT("has")); }
+		if (StepTime > 2.5f) { Check(TEXT("the crew has the crystal"), Crew.Giant.State == FKraterGiantWork::Given); PutAll(FVector(3400, -1400, 110)); Next(TEXT("has")); }
 		break;
 	case 9: // it goes back to its work
 		Look(Away, 30);
@@ -3961,11 +3961,11 @@ void AKraterDemo::PlayView()
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const struct { const TCHAR* Name; FVector From; double Yaw, Pitch; float Hour; } Views[] = {
-		{ TEXT("shelves-locked"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-winding"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-some"), FVector(1330, -3190, 110), -78, 0, 11 }, { TEXT("shelves-all-winding"), FVector(1260, -2950, 110), -90, 6, 11 }, { TEXT("shelves-open"), FVector(1378, -3130, 110), -90, 2, 11 }, { TEXT("shelves-near"), FVector(1378, -3230, 110), -90, -8, 11 },
-		{ TEXT("camp"), FVector(0, -1100, 160), -90, 4, 11 }, { TEXT("camp-side"), FVector(-1700, -1700, 260), -40, 2, 11 }, { TEXT("behind-furnace"), FVector(700, -2300, 700), -115, -12, 11 },
-		{ TEXT("core-stand"), FVector(-1320, -2800, 110), -90, 6, 11 }, { TEXT("mountain"), FVector(-3300, 1500, 110), 155, 8, 11 }, { TEXT("mountain-near"), FVector(3000, 3100, 110), 45, 6, 13 }, { TEXT("start"), FVector(0, -2180, 110), 90, 2, 11 }, { TEXT("sky-east"), FVector(0, 0, 110), 0, 22, 9 }, { TEXT("sky-west"), FVector(0, 0, 110), 180, 22, 13 },
-		{ TEXT("sky-noon"), FVector(0, 0, 110), 60, 45, 13 }, { TEXT("edge"), FVector(1500, 1500, 110), 45, -6, 13 }, { TEXT("high"), FVector(-2600, 2600, 1500), -45, -18, 13 }, { TEXT("yard"), FVector(-560, -3820, 130), 40, -4, 11 }, { TEXT("evening"), FVector(1200, -1200, 110), 165, 10, 19 }, { TEXT("altar-night"), FVector(-1510, -2750, 110), -72, 8, 1 }, { TEXT("night"), FVector(1200, -1200, 160), 165, 6, 1 },
-		{ TEXT("signs-day"), FVector(300, -1700, 110), -90, 6, 13 }, { TEXT("signs-night"), FVector(300, -1700, 110), -90, 6, 0 }, { TEXT("signs-left"), FVector(-450, -2400, 110), -100, 14, 0 }, { TEXT("signs-right"), FVector(800, -2350, 110), -72, 14, 0 }, { TEXT("signs-seller"), FVector(1550, -2800, 110), -100, 22, 0 }, { TEXT("signs-seller-day"), FVector(1550, -2800, 110), -100, 22, 11 },
+		{ TEXT("shelves-locked"), FVector(1378, -3530, 110), -90, 2, 11 }, { TEXT("shelves-winding"), FVector(1378, -3530, 110), -90, 2, 11 }, { TEXT("shelves-some"), FVector(1330, -3590, 110), -78, 0, 11 }, { TEXT("shelves-all-winding"), FVector(1260, -3350, 110), -90, 6, 11 }, { TEXT("shelves-open"), FVector(1378, -3530, 110), -90, 2, 11 }, { TEXT("shelves-near"), FVector(1378, -3630, 110), -90, -8, 11 },
+		{ TEXT("camp"), FVector(0, -1100, 160), -90, 4, 11 }, { TEXT("camp-side"), FVector(-1700, -2100, 260), -40, 2, 11 }, { TEXT("behind-furnace"), FVector(700, -2700, 700), -115, -12, 11 },
+		{ TEXT("core-stand"), FVector(-1320, -3200, 110), -90, 6, 11 }, { TEXT("mountain"), FVector(-3700, 1500, 110), 155, 8, 11 }, { TEXT("mountain-near"), FVector(3400, 3500, 110), 45, 6, 13 }, { TEXT("start"), FVector(0, -2580, 110), 90, 2, 11 }, { TEXT("sky-east"), FVector(0, 0, 110), 0, 22, 9 }, { TEXT("sky-west"), FVector(0, 0, 110), 180, 22, 13 },
+		{ TEXT("sky-noon"), FVector(0, 0, 110), 60, 45, 13 }, { TEXT("edge"), FVector(1500, 1500, 110), 45, -6, 13 }, { TEXT("high"), FVector(-3000, 3000, 1500), -45, -18, 13 }, { TEXT("yard"), FVector(-560, -4220, 130), 40, -4, 11 }, { TEXT("evening"), FVector(1200, -1200, 110), 165, 10, 19 }, { TEXT("altar-night"), FVector(-1510, -3150, 110), -72, 8, 1 }, { TEXT("night"), FVector(1200, -1200, 160), 165, 6, 1 },
+		{ TEXT("signs-day"), FVector(300, -2100, 110), -90, 6, 13 }, { TEXT("signs-night"), FVector(300, -2100, 110), -90, 6, 0 }, { TEXT("signs-left"), FVector(-450, -2800, 110), -100, 14, 0 }, { TEXT("signs-right"), FVector(800, -2750, 110), -72, 14, 0 }, { TEXT("signs-seller"), FVector(1550, -3200, 110), -100, 22, 0 }, { TEXT("signs-seller-day"), FVector(1550, -3200, 110), -100, 22, 11 },
 		{ TEXT("aurora-camp"), FVector(0, -900, 110), -90, 16, 25 }, { TEXT("aurora-east"), FVector(0, 0, 110), 0, 24, 25 }, { TEXT("aurora-north"), FVector(0, 0, 110), 90, 24, 25 }, { TEXT("aurora-up"), FVector(0, 0, 110), 200, 60, 25 } }; // an hour over 24 is in the first night with northern lights
 	constexpr int32 Count = UE_ARRAY_COUNT(Views);
 	FString Only; // -KraterOnly=signs shows only the places with that in their names
@@ -3993,11 +3993,11 @@ void AKraterDemo::PlayView()
 	if (Deep >= UE_ARRAY_COUNT(Depths)) // up as far as the jetpack lifts, and out as far as anybody walks
 	{
 		const FVector Here = Digger->GetActorLocation();
-		if (Pressed == 0) { Pressed = 1; Put(FVector(3000, 1500, 110)); }
+		if (Pressed == 0) { Pressed = 1; Put(FVector(3400, 1500, 110)); }
 		const bool bFlies = StepTime < 9;
 		Hold(EKeys::SpaceBar, bFlies && FMath::Fmod(StepTime, 4.5f) > 0.3f);
 		Look(27, bFlies ? 4 : -4);
-		if (!bFlies || StepTime > 5) { Walk(FVector(9000, 4500, 0)); }
+		if (!bFlies || StepTime > 5) { Walk(FVector(9400, 4900, 0)); }
 		ShootAt(4.8f, TEXT("ceiling"));
 		if (StepTime > 6) { ShootAt(8.8f, TEXT("border-in-the-air")); }
 		if (StepTime > 10) { ShootAt(14, TEXT("border")); }
@@ -4062,7 +4062,7 @@ void AKraterDemo::PlayBelt()
 	switch (Step)
 	{
 	case 0:
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
@@ -4076,76 +4076,76 @@ void AKraterDemo::PlayBelt()
 		break;
 	case 2:
 		Press({ EKeys::Enter, EKeys::E }, 0.3f);
-		if (StepTime > 1.6f) { Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Hoist && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("one of each, the hoist in hand") : TEXT("WRONG THINGS IN HAND")); Put(FVector(3120, -900, 110)); }
+		if (StepTime > 1.6f) { Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Hoist && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("one of each, the hoist in hand") : TEXT("WRONG THINGS IN HAND")); Put(FVector(3520, -900, 110)); }
 		break;
 	case 3:
-		LookAt(FVector(2700, -900, 0));
+		LookAt(FVector(3100, -900, 0));
 		ShootAt(1, TEXT("far-hoist"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.6f && StepTime < 1.8f);
-		if (StepTime > 2.2f) { Next(Crew->GetHoppersWithoutBelt() == 1 ? TEXT("a hoist without a belt") : TEXT("NOT BUILT")); Put(FVector(1500, -3250, 110)); }
+		if (StepTime > 2.2f) { Next(Crew->GetHoppersWithoutBelt() == 1 ? TEXT("a hoist without a belt") : TEXT("NOT BUILT")); Put(FVector(1500, -3650, 110)); }
 		break;
 	case 4:
-		LookAt(StepTime < 3 ? FVector(2300, -2600, 60) : FVector(2700, -800, 40));
-		if (StepTime > 3) { Put(FVector(2960, -560, 110)); }
+		LookAt(StepTime < 3 ? FVector(2700, -3000, 60) : FVector(3100, -800, 40));
+		if (StepTime > 3) { Put(FVector(3360, -560, 110)); }
 		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
 		ShootAt(1.4f, TEXT("preview"));
 		Hold(EKeys::LeftMouseButton, StepTime > 2 && StepTime < 2.2f);
 		ShootAt(2.8f, TEXT("laid"));
 		ShootAt(4, TEXT("end"));
-		if (StepTime > 4.4f) { Next(Crew->GetHoppersWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("belt laid") : TEXT("NO BELT")); Fill(0, 500, 220, 14); Put(FVector(2380, -1230, 110)); }
+		if (StepTime > 4.4f) { Next(Crew->GetHoppersWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("belt laid") : TEXT("NO BELT")); Fill(0, 500, 220, 14); Put(FVector(2780, -1230, 110)); }
 		break;
 	case 5: // the piles from the hopper to the fire
-		if (StepTime < 5) { LookAt(FVector(2700, -930, 60)); }
-		else if (StepTime < 13) { Put(FVector(2440, -2250, 110)); LookAt(FVector(2680, -2660, 40)); }
-		else if (StepTime < 21) { Put(FVector(2060, -2510, 110)); LookAt(FVector(1700, -2700, 40)); }
-		else if (StepTime < 33) { Put(FVector(560, -2330, 110)); LookAt(FVector(330, -2700, 70)); }
-		else { Put(FVector(380, -3000, 110)); LookAt(FVector(250, -2700, 70)); }
+		if (StepTime < 5) { LookAt(FVector(3100, -930, 60)); }
+		else if (StepTime < 13) { Put(FVector(2840, -2650, 110)); LookAt(FVector(3080, -3060, 40)); }
+		else if (StepTime < 21) { Put(FVector(2060, -2910, 110)); LookAt(FVector(1700, -3100, 40)); }
+		else if (StepTime < 33) { Put(FVector(560, -2730, 110)); LookAt(FVector(330, -3100, 70)); }
+		else { Put(FVector(380, -3400, 110)); LookAt(FVector(250, -3100, 70)); }
 		ShootAt(4, TEXT("under-the-hopper"));
 		ShootAt(12.4f, TEXT("corner"));
 		ShootAt(20.5f, TEXT("close"));
 		ShootAt(32, TEXT("into-the-fire"));
 		ShootAt(34, TEXT("behind"));
-		if (StepTime > 34.5f) { Next(TEXT("the belt runs")); Put(FVector(1500, -3080, 110)); Crew->Stock.Held[EKraterMachine::Hoist] = 2; Crew->Stock.Owned[EKraterMachine::Hoist] = 3; }
+		if (StepTime > 34.5f) { Next(TEXT("the belt runs")); Put(FVector(1500, -3480, 110)); Crew->Stock.Held[EKraterMachine::Hoist] = 2; Crew->Stock.Owned[EKraterMachine::Hoist] = 3; }
 		break;
 	case 6: // over the belt
-		LookAt(FVector(1500, -2700, 0));
+		LookAt(FVector(1500, -3100, 0));
 		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
 		ShootAt(1.2f, TEXT("second-hoist"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.8f && StepTime < 2);
-		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 2 && Crew->GetHoppersWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("a second hoist on the same belt") : TEXT("THE SECOND HOIST HAS NO BELT")); Fill(0, 100, 260, 6); Fill(1, 300, 0, 0); Put(FVector(1250, -3010, 110)); }
+		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 2 && Crew->GetHoppersWithoutBelt() == 0 && Line.Ends.Num() == 1 ? TEXT("a second hoist on the same belt") : TEXT("THE SECOND HOIST HAS NO BELT")); Fill(0, 100, 260, 6); Fill(1, 300, 0, 0); Put(FVector(1250, -3410, 110)); }
 		break;
 	case 7:
-		LookAt(FVector(1560, -2700, 50));
-		if (StepTime > 9) { Put(FVector(1060, -2905, 110)); LookAt(FVector(1080, -2700, 40)); }
+		LookAt(FVector(1560, -3100, 50));
+		if (StepTime > 9) { Put(FVector(1060, -3305, 110)); LookAt(FVector(1080, -3100, 40)); }
 		ShootAt(8.5f, TEXT("two-hoists"));
 		ShootAt(12, TEXT("piles"));
-		if (StepTime > 12.4f) { Next(TEXT("both on one belt")); Put(FVector(-1200, -3080, 110)); }
+		if (StepTime > 12.4f) { Next(TEXT("both on one belt")); Put(FVector(-1200, -3480, 110)); }
 		break;
 	case 8: // where there is none
-		LookAt(FVector(-1200, -2700, 0));
+		LookAt(FVector(-1200, -3100, 0));
 		Hold(EKeys::Four, StepTime > 0.2f && StepTime < 0.4f);
 		ShootAt(1.2f, TEXT("third-hoist"));
 		Hold(EKeys::LeftMouseButton, StepTime > 1.8f && StepTime < 2);
-		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 3 && Crew->GetHoppersWithoutBelt() == 1 && Crew->HasUseForBelt() ? TEXT("the third one needs a belt") : TEXT("THE THIRD ONE NEEDS NONE")); Put(FVector(-1200, -2890, 110)); }
+		if (StepTime > 2.4f) { Next(Crew->Hoists.Num() == 3 && Crew->GetHoppersWithoutBelt() == 1 && Crew->HasUseForBelt() ? TEXT("the third one needs a belt") : TEXT("THE THIRD ONE NEEDS NONE")); Put(FVector(-1200, -3290, 110)); }
 		break;
 	case 9:
-		LookAt(FVector(-1200, -2700, 60));
+		LookAt(FVector(-1200, -3100, 60));
 		ShootAt(1, TEXT("no-belt"));
-		if (StepTime > 1.4f) { Next(TEXT("look at its hopper")); Put(FVector(800, -2950, 110)); }
+		if (StepTime > 1.4f) { Next(TEXT("look at its hopper")); Put(FVector(800, -3350, 110)); }
 		break;
 	case 10: // over the belt on foot
 		Look(90, -20);
-		Walk(FVector(800, -2380, 0));
+		Walk(FVector(800, -2780, 0));
 		ShootAt(0.45f, TEXT("across"));
-		if (StepTime > 2.5f) { Next(Digger->GetActorLocation().Y > -2560 ? TEXT("walked across the belt") : TEXT("CAUGHT ON THE BELT")); Put(FVector(-1200, -2890, 110)); }
+		if (StepTime > 2.5f) { Next(Digger->GetActorLocation().Y > -2560 ? TEXT("walked across the belt") : TEXT("CAUGHT ON THE BELT")); Put(FVector(-1200, -3290, 110)); }
 		break;
 	case 11: // down again: the one without a belt, the one that is served with the other, and the last
-		LookAt(StepTime < 1 ? FVector(-1200, -2700, 60) : StepTime < 2 ? FVector(1500, -2700, 60) : FVector(2700, -900, 60));
-		if (StepTime > 1 && StepTime < 2) { Put(FVector(1500, -2890, 110)); }
-		if (StepTime > 2) { Put(FVector(2890, -900, 110)); }
+		LookAt(StepTime < 1 ? FVector(-1200, -3100, 60) : StepTime < 2 ? FVector(1500, -3100, 60) : FVector(3100, -900, 60));
+		if (StepTime > 1 && StepTime < 2) { Put(FVector(1500, -3290, 110)); }
+		if (StepTime > 2) { Put(FVector(3290, -900, 110)); }
 		Hold(EKeys::X, FMath::Fmod(StepTime, 1.f) > 0.4f && FMath::Fmod(StepTime, 1.f) < 0.6f && StepTime < 3);
 		ShootAt(1.9f, TEXT("still-laid"));
-		if (StepTime > 3.4f) { Next(Crew->Hoists.IsEmpty() && Line.Ends.IsEmpty() && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("all down, the belt is back") : TEXT("NOT ALL DOWN")); Put(FVector(1260, -3240, 110)); }
+		if (StepTime > 3.4f) { Next(Crew->Hoists.IsEmpty() && Line.Ends.IsEmpty() && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("all down, the belt is back") : TEXT("NOT ALL DOWN")); Put(FVector(1260, -3640, 110)); }
 		break;
 	case 12:
 		Look(-90, 0);
@@ -4173,7 +4173,7 @@ void AKraterDemo::PlayShaker()
 	switch (Step)
 	{
 	case 0:
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
@@ -4276,7 +4276,7 @@ void AKraterDemo::PlayBore()
 	switch (Step)
 	{
 	case 0:
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
@@ -4403,7 +4403,7 @@ void AKraterDemo::PlayMole()
 	switch (Step)
 	{
 	case 0:
-		Put(FVector(1260, -3240, 110));
+		Put(FVector(1260, -3640, 110));
 		Look(-90, 0);
 		if (StepTime > 5) { Next(TEXT("at the seller")); }
 		break;
@@ -4412,20 +4412,20 @@ void AKraterDemo::PlayMole()
 		Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Enter, EKeys::E }, 1.6f);
 		ShootAt(2.55f, TEXT("listed"));
 		ShootAt(3.3f, TEXT("bought"));
-		if (StepTime > 4.4f) { Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Mole && Crew->Stock.Held[EKraterMachine::Mole] == 1 ? TEXT("a mole in hand") : TEXT("NO MOLE IN HAND")); Put(FVector(1250, -3120, 110)); }
+		if (StepTime > 4.4f) { Next(Digger->GetBuilder().GetInHand() == EKraterMachine::Mole && Crew->Stock.Held[EKraterMachine::Mole] == 1 ? TEXT("a mole in hand") : TEXT("NO MOLE IN HAND")); Put(FVector(1250, -3520, 110)); }
 		break;
 	case 2:
-		LookAt(FVector(1500, -2700, 0));
+		LookAt(FVector(1500, -3100, 0));
 		ShootAt(1.4f, TEXT("preview"));
 		Hold(EKeys::LeftMouseButton, StepTime > 2 && StepTime < 2.2f);
 		if (StepTime > 2.8f) { Next(Mole && Crew->Stock.Held[EKraterMachine::Mole] == 0 && Crew->GetHoppersWithoutBelt() == 1 ? TEXT("it stands") : TEXT("NOT BUILT")); }
 		break;
 	case 3: // from the pit, and at its hopper
-		if (StepTime < 1.8f) { Put(FVector(1130, -1780, 110)); LookAt(FVector(1500, -2480, 130)); }
-		else { Put(FVector(1500, -2900, 110)); LookAt(FVector(1500, -2700, 160)); }
+		if (StepTime < 1.8f) { Put(FVector(1130, -2180, 110)); LookAt(FVector(1500, -2880, 130)); }
+		else { Put(FVector(1500, -3300, 110)); LookAt(FVector(1500, -3100, 160)); }
 		ShootAt(1.4f, TEXT("station"));
 		ShootAt(3, TEXT("prompt"));
-		if (StepTime > 3.4f) { Next(Work->bIdle ? TEXT("it waits for a place") : TEXT("IT DOES NOT WAIT")); Put(FVector(600, -2280, 110)); }
+		if (StepTime > 3.4f) { Next(Work->bIdle ? TEXT("it waits for a place") : TEXT("IT DOES NOT WAIT")); Put(FVector(600, -2680, 110)); }
 		break;
 	case 4: // where to: deeper by two notches of the wheel
 		LookAt(Floor(8, -12));
@@ -4437,7 +4437,7 @@ void AKraterDemo::PlayMole()
 		if (StepTime > 3.8f)
 		{
 			Next(Work->Mark && !Digger->GetBuilder().IsBuilding() && FMath::Abs(Work->Mark->Z + GetDefault<UKraterTuning>()->MoleDepth + 2) < 0.6 ? TEXT("sent off") : TEXT("NOT SENT"));
-			Put(FVector(1010, -1830, 110));
+			Put(FVector(1010, -2230, 110));
 		}
 		break;
 	case 5: // out of the station and into the ground
@@ -4460,22 +4460,22 @@ void AKraterDemo::PlayMole()
 		if (Pressed == 0 && Work->State != FKraterMoleWork::Back && StepTime < 90) { break; }
 		if (Pressed == 0) { Pressed = 1; Poured = StepTime; Put(Inside(5)); UE_LOG(LogKrater, Display, TEXT("KraterDemo: full with %.0f kg after %.0f s, %.1f m of tunnel"), Work->Load.Kg, StepTime, Work->Nodes.Last().Way); }
 		ShootAt(Poured + 3, TEXT("in-its-way"));
-		if (StepTime > Poured + 4) { Next(Work->bBlocked ? TEXT("it waits behind its digger") : TEXT("IT DOES NOT WAIT")); Put(FVector(1190, -1900, 110)); }
+		if (StepTime > Poured + 4) { Next(Work->bBlocked ? TEXT("it waits behind its digger") : TEXT("IT DOES NOT WAIT")); Put(FVector(1190, -2300, 110)); }
 		break;
 	case 8:
 		if (StepTime < 0.5f || Work->State == FKraterMoleWork::Back) { LookAt(Work->At() * 100); if (Pressed == 0 && Work->At().Z > -1.2) { Pressed = 1; ShootAt(StepTime - 0.01f, TEXT("comes-home")); } HopperWas = StepTime; break; }
-		Put(FVector(1680, -2960, 330)); // over the rim of the hopper
-		LookAt(FVector(1500, -2660, 200));
+		Put(FVector(1680, -3360, 330)); // over the rim of the hopper
+		LookAt(FVector(1500, -3060, 200));
 		ShootAt(HopperWas + 1.5f, TEXT("pours"));
-		if (StepTime > HopperWas + 3.4f) { Next(Work->Hopper.Kg > 50 ? TEXT("its load is in the hopper") : TEXT("NOTHING IN THE HOPPER")); Put(FVector(1500, -2900, 110)); }
+		if (StepTime > HopperWas + 3.4f) { Next(Work->Hopper.Kg > 50 ? TEXT("its load is in the hopper") : TEXT("NOTHING IN THE HOPPER")); Put(FVector(1500, -3300, 110)); }
 		break;
 	case 9: // by hand
-		LookAt(FVector(1500, -2700, 160));
+		LookAt(FVector(1500, -3100, 160));
 		Hold(EKeys::E, StepTime > 0.6f && StepTime < 0.8f);
-		if (StepTime > 1.4f) { Next(Digger->GetBag().Kg > 10 ? TEXT("some of it is in the bag") : TEXT("NOTHING IN THE BAG")); Crew->Stock.bOpen[EKraterMachine::Belt] = true; Crew->Stock.Owned[EKraterMachine::Belt] = Crew->Stock.Held[EKraterMachine::Belt] = 1; Put(FVector(1000, -3000, 110)); }
+		if (StepTime > 1.4f) { Next(Digger->GetBag().Kg > 10 ? TEXT("some of it is in the bag") : TEXT("NOTHING IN THE BAG")); Crew->Stock.bOpen[EKraterMachine::Belt] = true; Crew->Stock.Owned[EKraterMachine::Belt] = Crew->Stock.Held[EKraterMachine::Belt] = 1; Put(FVector(1000, -3400, 110)); }
 		break;
 	case 10: // and on a belt
-		LookAt(FVector(1450, -2700, 60));
+		LookAt(FVector(1450, -3100, 60));
 		Hold(EKeys::Four, StepTime > 0.3f && StepTime < 0.5f);
 		Hold(EKeys::LeftMouseButton, StepTime > 1.4f && StepTime < 1.6f);
 		ShootAt(4.5f, TEXT("belt"));
@@ -4496,7 +4496,7 @@ void AKraterDemo::PlayMole()
 		break;
 	case 12: // and out of the tunnel again
 		Look(-90, 0);
-		Walk(FVector(1500, -2000, 0));
+		Walk(FVector(1500, -2400, 0));
 		Hold(EKeys::SpaceBar, FMath::Fmod(StepTime, 3.f) < 2.4f);
 		if (StepTime > 6 || Digger->GetActorLocation().Z > 150) { Hold(EKeys::SpaceBar, false); Next(Digger->GetActorLocation().Z > 150 ? TEXT("up in the air again") : TEXT("IT DOES NOT GET OUT")); }
 		break;
@@ -4524,7 +4524,7 @@ void AKraterDemo::PlayMole()
 		break;
 	}
 	case 14: // the map with the tunnels there are, and a place that is too hard
-		Put(FVector(600, -2280, 110));
+		Put(FVector(600, -2680, 110));
 		LookAt(Floor(8, -15));
 		Hold(EKeys::F, StepTime > 0.3f && StepTime < 0.5f);
 		ShootAt(1.4f, TEXT("tunnels"));
@@ -4535,7 +4535,7 @@ void AKraterDemo::PlayMole()
 		break;
 	case 15:
 		Hold(EKeys::One, StepTime < 0.2f);
-		Put(FVector(1500, -2900, 110));
+		Put(FVector(1500, -3300, 110));
 		Hold(EKeys::X, StepTime > 0.8f && StepTime < 1);
 		if (StepTime > 1.6f) { Next(Crew->Moles.IsEmpty() && Crew->Stock.Held[EKraterMachine::Mole] == 1 && Crew->Stock.Held[EKraterMachine::Belt] == 1 ? TEXT("taken down with its belt") : TEXT("NOT TAKEN DOWN")); }
 		break;
@@ -4551,7 +4551,7 @@ namespace
 	/** In the pit, in metres: a drill with a shaker on it, another shaker, and between them the place to dig from. The same is there a quarter of the way round. */
 	/** Half of the crowd's belts are left out, so that its drones have to fly. Not a constant: a packaged game would ask for its command line before there is one, and stop. */
 	bool HasDrones() { return FParse::Param(FCommandLine::Get(), TEXT("KraterDrones")); }
-	const FVector2D FreeDrill(-2, 15), NearDig(-12.3, 8.6), DigFrom(-9.2, 11.8);
+	const FVector2D FreeDrill(-2, 19), NearDig(-12.3, 12.6), DigFrom(-9.2, 15.8);
 }
 
 /** Everything the crew may own, at its last level and at work, seen from over the rim, while digging and in the camp, by day and then by night. */
@@ -4574,7 +4574,7 @@ void AKraterDemo::PlayCrowd()
 		for (const double Y : { -8, 14 })
 		{
 			AKraterBridge* Bridge = GetWorld()->SpawnActor<AKraterBridge>();
-			Bridge->Start(FKraterBridgeWork::Plan(FVector2D(27, Y), Tune, [](const FVector2D&) { return false; }));
+			Bridge->Start(FKraterBridgeWork::Plan(FVector2D(31, Y), Tune, [](const FVector2D&) { return false; }));
 			Crew->Hoists.Add(Bridge);
 		}
 	}
@@ -4593,7 +4593,7 @@ void AKraterDemo::PlayCrowd()
 	{
 		for (int32 N = 0; N < 3; N++)
 		{
-			Actor = GetWorld()->SpawnActor<AKraterDigger>(FVector(380 + 150 * N, -2300, 110), FRotator(0, -90, 0));
+			Actor = GetWorld()->SpawnActor<AKraterDigger>(FVector(380 + 150 * N, -2700, 110), FRotator(0, -90, 0));
 			Actor->GetLegs().bRunPhysicsWithNoController = true;
 			Actor->GetLegs().SetDefaultMovementMode();
 		}
@@ -4603,11 +4603,11 @@ void AKraterDemo::PlayCrowd()
 	case 1: // over a corner of the pit, as by the jetpack, with all of it in view
 		if (FParse::Param(FCommandLine::Get(), TEXT("KraterUp"))) // or from the other corner, with as much of the sky as of the pit
 		{
-			Put(FVector(2350, -2350, 500));
+			Put(FVector(2750, -2750, 500));
 			Look(130 + 18 * FMath::Sin(StepTime), 12);
 			break;
 		}
-		Put(FVector(-2350, -2350, 500));
+		Put(FVector(-2750, -2750, 500));
 		Look(45 + 18 * FMath::Sin(StepTime), -20);
 		break;
 	case 2: // beside a drill with a shaker on it. By night a quarter of the way round, where it is just the same and not dug yet
@@ -4622,7 +4622,7 @@ void AKraterDemo::PlayCrowd()
 		BagWas = Digger->GetBag().Kg;
 		break;
 	default: // the camp, from over the pit
-		Put(FVector(650, -1700, 200));
+		Put(FVector(650, -2100, 200));
 		Look(-92 + 20 * FMath::Sin(StepTime), 0);
 	}
 	if (Step == 0) // one after the other, as a player would, or they would all bite and strike in the same frame
@@ -4697,7 +4697,7 @@ void AKraterDemo::PlayBlast()
 			for (const double Y : { -8, 14 })
 			{
 				AKraterBridge* Bridge = GetWorld()->SpawnActor<AKraterBridge>();
-				Bridge->Start(FKraterBridgeWork::Plan(FVector2D(27, Y), Tune, [](const FVector2D&) { return false; }));
+				Bridge->Start(FKraterBridgeWork::Plan(FVector2D(31, Y), Tune, [](const FVector2D&) { return false; }));
 				Crew.Hoists.Add(Bridge);
 			}
 		}
@@ -4728,7 +4728,7 @@ void AKraterDemo::PlayBlast()
 	case 2: // what is broken
 	{
 		const struct { const TCHAR* Name; FVector From, At; } Views[] = {
-			{ TEXT("broken-rim"), FVector(-2350, -2350, 500), FVector(0, 0, -300) }, { TEXT("broken-camp"), FVector(650, -1700, 200), FVector(615, -2700, 200) }, { TEXT("broken-nest"), FVector(-3850, 1350, 480), FVector(-1700, 0, 420) },
+			{ TEXT("broken-rim"), FVector(-2750, -2750, 500), FVector(0, 0, -300) }, { TEXT("broken-camp"), FVector(650, -2100, 200), FVector(615, -3100, 200) }, { TEXT("broken-nest"), FVector(-4250, 1350, 480), FVector(-1700, 0, 420) },
 			{ TEXT("broken-hoist"), Hoist->GetActorTransform().TransformPosition(FVector(420, -640, 190)), Hoist->GetActorTransform().TransformPosition(FVector(0, -150, 230)) } };
 		const int32 View = FMath::FloorToInt32(StepTime / 2.5f);
 		if (View < UE_ARRAY_COUNT(Views))
@@ -4778,7 +4778,7 @@ void AKraterDemo::PlayBlast()
 			Crew.Belt.Damage.Mend(1);
 			Crew.ForceNetUpdate();
 		}
-		Watch(FVector(-2350, -2350, 500), FVector(0, 0, -300));
+		Watch(FVector(-2750, -2750, 500), FVector(0, 0, -300));
 		ShootAt(6, TEXT("works"));
 		if (StepTime > 8)
 		{
@@ -4810,8 +4810,8 @@ void AKraterDemo::PlayCoop()
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It) { Other = *It != Digger ? *It : Other; }
 	const FVector Friend = Other ? Other->GetActorLocation() : FVector::ZeroVector, Beside = Friend + (Digger->GetActorLocation() - Friend).GetSafeNormal2D() * 330 + FVector(0, 0, 40); // with the player's own tool behind it
 	const struct { const TCHAR* Name; FVector Place, At; } Views[] = {
-		{ TEXT("robot"), Beside, Friend }, { TEXT("flight"), Beside, Friend }, { TEXT("rim"), FVector(-2350, -2350, 500), FVector(0, 0, -700) }, { TEXT("camp"), FVector(650, -1700, 200), FVector(615, -2700, 200) },
-		{ TEXT("shaker"), ShakerAt + FVector(450, -250, 170), ShakerAt }, { TEXT("drill"), DrillAt + FVector(110, -170, 750), DrillAt }, { TEXT("nest"), FVector(-3850, 1350, 480), FVector(-1700, 0, 420) } };
+		{ TEXT("robot"), Beside, Friend }, { TEXT("flight"), Beside, Friend }, { TEXT("rim"), FVector(-2750, -2750, 500), FVector(0, 0, -700) }, { TEXT("camp"), FVector(650, -2100, 200), FVector(615, -3100, 200) },
+		{ TEXT("shaker"), ShakerAt + FVector(450, -250, 170), ShakerAt }, { TEXT("drill"), DrillAt + FVector(110, -170, 750), DrillAt }, { TEXT("nest"), FVector(-4250, 1350, 480), FVector(-1700, 0, 420) } };
 	if (Step == 0)
 	{
 		if (bHost && StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(13, *GetDefault<UKraterTuning>()) - Crew->GetServerWorldTimeSeconds(); }
@@ -4888,7 +4888,7 @@ void AKraterDemo::PlayReturn()
 			return;
 		}
 		if (StepTime < 8) { Look(90, -50); Hold(EKeys::LeftMouseButton, StepTime > 1 && StepTime < 7); }
-		else if (StepTime < 12) { Look(0, -12); Walk(FVector(700, -2300, 0)); }
+		else if (StepTime < 12) { Look(0, -12); Walk(FVector(700, -2700, 0)); }
 		else { Look(125, -12); }
 		ShootAt(13, *(Clock + TEXT(" friend before")));
 		if (StepTime > 15 && Pressed == 0)
@@ -4944,14 +4944,14 @@ void AKraterDemo::PlayCamp()
 	constexpr double AllAreIn = 24; // on the crew's clock, which is the same in both
 	constexpr float Lag = 0.6f, HostBuys = 2.3f;
 	const struct { const TCHAR* Name; float Long; FVector Friend, FriendSees, Host, HostSees; } Stops[] = {
-		{ TEXT("a bag"), 5, FVector(600, -2900, 90), FVector(600, -3060, 100), FVector(230, -2560, 230), FVector(820, -3000, 60) },
-		{ TEXT("a hoist and a belt"), 6, FVector(1260, -3240, 110), FVector(1260, -3500, 100), FVector(1660, -2860, 230), FVector(1080, -3400, 80) },
-		{ TEXT("both are built"), 9, FVector(1200, -3060, 110), FVector(1200, -2700, 0), FVector(720, -2880, 230), FVector(1200, -2850, 170) },
-		{ TEXT("a mole is built"), 5, FVector(3050, 500, 110), FVector(2700, 500, 0), FVector(2150, 0, 230), FVector(2650, 500, 110) },
-		{ TEXT("it is sent off"), 7, FVector(0, 0, 100), FVector(1400, 500, 0), FVector(2050, 0, 230), FVector(2450, 500, 60) },
-		{ TEXT("money for one"), 6, FVector(720, -2900, 90), FVector(600, -3060, 100), FVector(480, -2900, 90), FVector(600, -3060, 100) },
-		{ TEXT("a hoist is taken down"), 5, FVector(1200, -2890, 110), FVector(1200, -2700, 150), FVector(720, -2880, 230), FVector(1200, -2850, 110) },
-		{ TEXT("through the gate"), 9, FVector(-382, -2537, 110), FVector(-610, -2505, 115), FVector(-330, -2190, 170), FVector(-560, -2510, 120) } };
+		{ TEXT("a bag"), 5, FVector(600, -3300, 90), FVector(600, -3460, 100), FVector(230, -2960, 230), FVector(820, -3400, 60) },
+		{ TEXT("a hoist and a belt"), 6, FVector(1260, -3640, 110), FVector(1260, -3900, 100), FVector(1660, -3260, 230), FVector(1080, -3800, 80) },
+		{ TEXT("both are built"), 9, FVector(1200, -3460, 110), FVector(1200, -3100, 0), FVector(720, -3280, 230), FVector(1200, -3250, 170) },
+		{ TEXT("a mole is built"), 5, FVector(3450, 500, 110), FVector(3100, 500, 0), FVector(2150, 0, 230), FVector(3050, 500, 110) },
+		{ TEXT("it is sent off"), 7, FVector(0, 0, 100), FVector(1400, 500, 0), FVector(2050, 0, 230), FVector(2850, 500, 60) },
+		{ TEXT("money for one"), 6, FVector(720, -3300, 90), FVector(600, -3460, 100), FVector(480, -3300, 90), FVector(600, -3460, 100) },
+		{ TEXT("a hoist is taken down"), 5, FVector(1200, -3290, 110), FVector(1200, -3100, 150), FVector(720, -3280, 230), FVector(1200, -3250, 110) },
+		{ TEXT("through the gate"), 9, FVector(-382, -2937, 110), FVector(-610, -2905, 115), FVector(-330, -2590, 170), FVector(-560, -2910, 120) } };
 	if (Step == 0)
 	{
 		if (bHost && StepTime < 0.1f) { Crew->DayStart = FKraterDay::Until(13, Tune) - Crew->GetServerWorldTimeSeconds(); }
@@ -5118,7 +5118,7 @@ void AKraterDemo::PlayCoreTogether()
 			FKraterLoad Sold;
 			for (int32 Layer = EKraterLayer::Dust; Layer <= EKraterLayer::VoidGlass; Layer++) { Sold.Ground[Layer] = 20000; }
 			Crew.Moon.Add(Sold, *GetDefault<UKraterTuning>());
-			Put(FVector(170, 0, -5800));
+			Put(FVector(170, 0, -6600));
 		}
 		if (Crew.GetServerWorldTimeSeconds() > AllAreIn) { Next(TEXT("all are in")); }
 		return;
@@ -5168,7 +5168,7 @@ void AKraterDemo::PlayCoreTogether()
 			Bag.Kg = 100;
 			Bag.Ground[EKraterLayer::Clay] = Bag.Ground[EKraterLayer::Basalt] = 50;
 			Other->SetBag(Bag);
-			Other->PutAt(FVector(0, -2390, 110), FRotator(16, -68, 0));
+			Other->PutAt(FVector(0, -2790, 110), FRotator(16, -68, 0));
 			Digger->PutAt(FVector(-500, -1500, 110), FRotator(16, -68, 0));
 			break;
 		}
@@ -5306,7 +5306,7 @@ void AKraterDemo::PlayKept()
 		if (StepTime > 6) { Next(TEXT("the crowd is up")); }
 		break;
 	case 1: // something into the bag, where no hoist takes it
-		if (StepTime < 0.1f) { Put(FVector(-250, -2150, 110)); }
+		if (StepTime < 0.1f) { Put(FVector(-250, -2550, 110)); }
 		Look(-90, -50);
 		Hold(EKeys::LeftMouseButton, StepTime > 1 && StepTime < 2);
 		if (StepTime > 3) { Next(TEXT("a bag")); }
@@ -5383,7 +5383,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		break;
 	case 1: case 2: case 3: case 4: case 5: case 6: // a hoist, and a drill right under its bucket
 	{
-		constexpr double Along[] = { 12, 38, 72, 88, 130, 184 };
+		constexpr double Along[] = { 16, 42, 84, 100, 150, 212 };
 		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(KraterRing::At(Along[Nth - 1], Inward), 0, Tune);
 		AKraterHoist* Hoist = GetWorld()->SpawnActor<AKraterHoist>();
 		Hoist->Start(Spot);
@@ -5401,7 +5401,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		break;
 	case 9: case 10: case 11: case 12: // each mole down along one edge of the claim, where the ground is still whole
 	{
-		const FVector2D Place = KraterRing::At(47 + (Nth - 9) * KraterRing::Side, Inward);
+		const FVector2D Place = KraterRing::At(51 + (Nth - 9) * KraterRing::Side, Inward);
 		const FKraterMoleSpot Spot = FKraterMoleSpot::Plan(Place);
 		AKraterMole* Mole = GetWorld()->SpawnActor<AKraterMole>();
 		Mole->Start(Spot);
@@ -5420,7 +5420,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		Gate->Start(Plan.Stand);
 		Crew->Gates.Add(Gate);
 		Problem = Plan.Problem;
-		for (const FVector& Place : { FVector(-34, 8, 0), FVector(-34, -4, 0), FVector(34, 10, 0) })
+		for (const FVector& Place : { FVector(-38, 8, 0), FVector(-38, -4, 0), FVector(38, 10, 0) })
 		{
 			const FKraterPlan Pad = Site.PlaceNest(Place, Feet);
 			AKraterNest* Nest = GetWorld()->SpawnActor<AKraterNest>();
@@ -5429,7 +5429,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 			Site.Nests.Add(Pad.Stand.Foot);
 			Problem = Problem ? Problem : Pad.Problem;
 		}
-		for (const FVector& Place : { FVector(-34, -14, 0), FVector(34, 1, 0), FVector(34, -8, 0) })
+		for (const FVector& Place : { FVector(-38, -14, 0), FVector(38, 1, 0), FVector(38, -8, 0) })
 		{
 			const FKraterPlan Pad = Site.PlaceCatcher(Place, Feet);
 			AKraterCatcher* Catcher = GetWorld()->SpawnActor<AKraterCatcher>();
@@ -5438,7 +5438,7 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 			Site.Catchers.Add(Pad.Stand.Foot);
 			Problem = Problem ? Problem : Pad.Problem;
 		}
-		for (const double Along : { 47, 88, 130, 209, 184, 155 })
+		for (const double Along : { 51, 100, 150, 237, 212, 175 })
 		{
 			if (HasDrones() && FKraterBelts::SideOf(Along) == 1) { continue; }
 			Crew->Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along));
@@ -5461,9 +5461,9 @@ void AKraterDemo::AddToCrowd(int32 Nth) const
 		for (const AKraterLaser* Laser : Crew->Lasers) { Site.Lasers.Add(Laser->GetStand().Foot); }
 		FKraterPlan Best;
 		Best.Problem = TEXT("no room for a laser");
-		for (double X = -19; X <= 19; X++)
+		for (double X = -23; X <= 23; X++)
 		{
-			for (double Y = -19; Y <= 19; Y++)
+			for (double Y = -23; Y <= 23; Y++)
 			{
 				const FVector2D Place(X, Y);
 				if (FVector2D::Distance(Place, DigFrom) < 7 || FVector2D::Distance(Place, DigFrom.GetRotated(90)) < 7) { continue; }

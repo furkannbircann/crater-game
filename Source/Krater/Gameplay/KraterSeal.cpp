@@ -138,9 +138,9 @@ void AKraterSeal::Watch(double Now)
 	const UKraterTuning& Tuning = *GetDefault<UKraterTuning>();
 	const FVector& Core = All.Core.Place;
 	const bool bHangs = All.Core.State == FKraterCoreWork::Waits;
-	if (bHangs ? Work.State != FKraterSealWork::Lit && (Work.State == FKraterSealWork::Away || FVector::Dist2D(Work.Room, Core) > 0.1) : Work.State == FKraterSealWork::Away && All.Core.State != FKraterCoreWork::Hidden) // an old dig may have a core that has left its room
+	if (bHangs ? Work.State != FKraterSealWork::Lit && (Work.State == FKraterSealWork::Away || FVector::Dist2D(Work.Room, Core) > 0.1) : Work.State == FKraterSealWork::Away && All.Core.State != FKraterCoreWork::Hidden) // an old dig may have a core that has left its room, or one that hangs higher than it would now
 	{
-		Work.Room = bHangs ? FVector(Core.X, Core.Y, -Tuning.CoreDepth) : FKraterSealWork::ChooseRoom(Ground->GetField(), All.GetFeet(), Tuning);
+		Work.Room = bHangs ? FVector(Core.X, Core.Y, Core.Z > -Tuning.CoreDepth ? Core.Z + Tuning.CoreRoom : -Tuning.CoreDepth) : FKraterSealWork::ChooseRoom(Ground->GetField(), All.GetFeet(), Tuning);
 		for (const FKraterBite& Bite : Work.CutRoom(Ground->GetField(), Tuning))
 		{
 			Ground->Dig(Bite, true);

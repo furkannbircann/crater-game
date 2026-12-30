@@ -20,7 +20,7 @@ namespace
 	/** That hand is so many degrees further to the right than the crystal's place, and never so near its face or so far out that the arm would not reach. */
 	constexpr double HandBeside = 6, HandLeast = 31, HandMost = 45;
 	/** The crystal comes down so far from the middle of the pit: behind the belts, where the crater floor is still flat. */
-	constexpr double LandsFar = 37.5;
+	constexpr double LandsFar = 43;
 	/** The ways that it can come down there, in degrees to the right of the giant's: from its usual one on, and before its left. Between them are the corner of the belts, and next to them the camp. */
 	constexpr double LandsUsual = 25, LandsMost = 84, LandsLeftFrom = -5, LandsLeftTo = -40, LandsStep = 1;
 	/** It swings its hand to us as it lets go, for the crystal has to come as far as the crater: back and then ahead, in metres, and the seconds before and after it lets go. */

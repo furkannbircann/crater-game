@@ -608,7 +608,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	TEST_METHOD(AFriendSwingsTheBoomOfAHoist)
 	{
-		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>()); // where BuildOne puts it
+		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -31), 0, *GetDefault<UKraterTuning>()); // where BuildOne puts it
 		ThenAllAreIn().ThenServer(TEXT("There is a hoist"), [this](FGame& Game) { ASSERT_THAT(IsTrue(KraterTest::BuildOne(*Game.World, EKraterMachine::Hoist))); })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Hoists.Num() == 1; });
 		PutFriend(FVector(Spot.Hopper, 1.1) * 100 + FVector(0, -190, 0), FRotator(0, 90, 0));
@@ -892,7 +892,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	TEST_METHOD(AFriendFillsTheirOwnTankAndBothSeeTheHose)
 	{
-		const FVector Middle(0, -2420, 110);
+		const FVector Middle(0, -2820, 110);
 		ThenAllAreIn();
 		PutFriend(Middle, FRotator(0, -90, 0));
 		Network.ThenServer(TEXT("Both have used half of what they had, and the host is not at the stations"), [](FGame& Game)
@@ -906,7 +906,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 				Battery.Full = 0.5f;
 				Digger->SetBattery(Battery);
 			}
-			Game.Digger()->SetActorLocation(FVector(0, -1900, 110));
+			Game.Digger()->SetActorLocation(FVector(0, -2300, 110));
 		})
 		.UntilClient(TEXT("Their own game knows"), 0, [](FGame& Friend) { return FMath::IsNearlyEqual(Friend.Digger()->GetFuel().Full, 0.5f) && FMath::IsNearlyEqual(Friend.Digger()->GetBattery().Full, 0.5f); })
 		.ThenClient(TEXT("They turn to the pump"), 0, [](FGame& Friend) { Friend.Digger()->GetController()->SetControlRotation(FRotator(0, -155, 0)); })
@@ -1003,7 +1003,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Bag.Ground[EKraterLayer::Clay] = 20;
 			Place.X = Game.Crew().Money;
 		});
-		PutFriend(FVector(0, -2390, 110), FRotator(0, 90, 0));
+		PutFriend(FVector(0, -2790, 110), FRotator(0, 90, 0));
 		Network.UntilClient(0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg > 19 && Friend.Digger()->GetFurnaceInReach(); })
 		.ThenClient(TEXT("They empty it into the furnace"), 0, [this](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(TEXT("It is empty"), 0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg == 0; })
@@ -1021,11 +1021,11 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		const double Tool = *FKraterUpgrades::Price(EKraterUpgrade::Tool, 1, Tune), Bag = *FKraterUpgrades::Price(EKraterUpgrade::Bag, 1, Tune), Enough = FMath::Max(Tool, Bag);
 		ThenAllAreIn().ThenServer(TEXT("There is money for one thing"), [Enough](FGame& Game) { Game.Crew().Money = Enough; })
 		.UntilClient(0, [Enough](FGame& Friend) { return Friend.Crew().Money == Enough; });
-		PutFriend(FVector(720, -2900, 90), FRotator(0, -90, 0));
+		PutFriend(FVector(720, -3300, 90), FRotator(0, -90, 0));
 		Network.ThenServer(TEXT("The host buys a tool"), [this](FGame& Game)
 		{
 			BeSlow(Game, 200);
-			Game.Digger()->SetActorLocation(FVector(600, -2900, 90));
+			Game.Digger()->SetActorLocation(FVector(600, -3300, 90));
 			Game.Digger()->Use();
 			ASSERT_THAT(IsTrue(Game.Digger()->Buy(EKraterUpgrade::Tool)));
 		})
@@ -1050,11 +1050,11 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		const double Level = *FKraterUpgrades::Price(EKraterUpgrade::Hoist, 1, Tune), Lock = Tune.MachinePrice[EKraterMachine::Shaker].Open;
 		ThenAllAreIn().ThenServer([](FGame& Game) { Game.Crew().Money = Rich; })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Money == Rich; });
-		PutFriend(FVector(1380, -3240, 110), FRotator(0, -90, 0));
+		PutFriend(FVector(1380, -3640, 110), FRotator(0, -90, 0));
 		Network.ThenServer(TEXT("The host opens a lock, and makes the hoists better"), [this](FGame& Game)
 		{
 			BeSlow(Game, 200);
-			Game.Digger()->SetActorLocation(FVector(1180, -3240, 110));
+			Game.Digger()->SetActorLocation(FVector(1180, -3640, 110));
 			Game.Digger()->Use();
 			ASSERT_THAT(IsTrue(Game.Digger()->BuyMachine(EKraterMachine::Shaker) && Game.Digger()->Buy(EKraterUpgrade::Hoist)));
 		})
@@ -1081,7 +1081,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	{
 		ThenAllAreIn().ThenServer([](FGame& Game) { BeSlow(Game, 200); Game.Crew().Money = 1e6; })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Money == 1e6; });
-		PutFriend(FVector(600, -2900, 90), FRotator(0, -90, 0));
+		PutFriend(FVector(600, -3300, 90), FRotator(0, -90, 0));
 		Network.ThenClient(TEXT("They click twice"), 0, [this](FGame& Friend)
 		{
 			Friend.Digger()->Use();
@@ -1102,7 +1102,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	{
 		ThenAllAreIn().ThenServer([](FGame& Game) { BeSlow(Game, 200); Game.Crew().Money = 1e6; })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Money == 1e6; });
-		PutFriend(FVector(600, -2900, 90), FRotator(0, -90, 0));
+		PutFriend(FVector(600, -3300, 90), FRotator(0, -90, 0));
 		Network.ThenServer(TEXT("The money is gone"), [](FGame& Game) { Game.Crew().Money = 0; })
 		.ThenClient(TEXT("The friend does not know yet"), 0, [this](FGame& Friend)
 		{
@@ -1120,7 +1120,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		const FKraterMachinePrice Price = GetDefault<UKraterTuning>()->MachinePrice[EKraterMachine::Hoist];
 		ThenAllAreIn().ThenServer([](FGame& Game) { BeSlow(Game, 100); Game.Crew().Money = 1000; })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Money == 1000; });
-		PutFriend(FVector(1260, -3240, 110), FRotator(0, -90, 0));
+		PutFriend(FVector(1260, -3640, 110), FRotator(0, -90, 0));
 		Network.ThenClient(TEXT("They open the lock"), 0, [this](FGame& Friend)
 		{
 			Friend.Digger()->Use();
@@ -1143,12 +1143,12 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	TEST_METHOD(AFriendBuildsEveryMachineWhereTheySawIt)
 	{
-		const FVector Bucket(FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>()).Bucket * 100, 0);
+		const FVector Bucket(FKraterHoistSpot::Plan(FVector2D(12, -31), 0, *GetDefault<UKraterTuning>()).Bucket * 100, 0);
 		const struct { int32 Machine; FVector Stand, Aim; } Jobs[] = {
-			{ EKraterMachine::Hoist, FVector(1200, -3060, 110), FVector(1200, -2700, 0) }, { EKraterMachine::Belt, FVector(1200, -3060, 110), FVector(1200, -2700, 0) },
-			{ EKraterMachine::Shaker, FVector(-800, -400, 100), FVector(-800, 0, 0) }, { EKraterMachine::Bore, Bucket + FVector(400, 0, 100), Bucket }, { EKraterMachine::Mole, FVector(3050, 500, 110), FVector(2700, 500, 0) },
-			{ EKraterMachine::Gate, FVector(-1000, 1200, -250), FVector(-1300, 1200, -370) }, { EKraterMachine::Nest, FVector(-3400, 100, 110), FVector(-3400, 700, 0) },
-			{ EKraterMachine::Catcher, FVector(-3400, -100, 110), FVector(-3400, -700, 0) }, { EKraterMachine::Laser, FVector(-1200, -1900, 110), FVector(-1200, -1200, 0) }, { EKraterMachine::Bridge, FVector(3150, -500, 110), FVector(2700, -500, 0) } };
+			{ EKraterMachine::Hoist, FVector(1200, -3460, 110), FVector(1200, -3100, 0) }, { EKraterMachine::Belt, FVector(1200, -3460, 110), FVector(1200, -3100, 0) },
+			{ EKraterMachine::Shaker, FVector(-800, -400, 100), FVector(-800, 0, 0) }, { EKraterMachine::Bore, Bucket + FVector(400, 0, 100), Bucket }, { EKraterMachine::Mole, FVector(3450, 500, 110), FVector(3100, 500, 0) },
+			{ EKraterMachine::Gate, FVector(-1000, 1200, -250), FVector(-1300, 1200, -370) }, { EKraterMachine::Nest, FVector(-3800, 100, 110), FVector(-3800, 700, 0) },
+			{ EKraterMachine::Catcher, FVector(-3800, -100, 110), FVector(-3800, -700, 0) }, { EKraterMachine::Laser, FVector(-1200, -1900, 110), FVector(-1200, -1200, 0) }, { EKraterMachine::Bridge, FVector(3550, -500, 110), FVector(3100, -500, 0) } };
 		ThenAllAreIn().ThenServer(TEXT("There is a hole that is deep enough for a gate"), [](FGame& Game)
 		{
 			for (int32 N = 0; N < 98; N++)
@@ -1161,8 +1161,8 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			const int32 Machine = Job.Machine;
 			if (Machine == EKraterMachine::Gate)
 			{
-				const FVector Yard(-1050, -2700, 110);
-				PutFriend(Yard, Toward(Yard, FVector(-1000, -3150, 0)));
+				const FVector Yard(-1050, -3100, 110);
+				PutFriend(Yard, Toward(Yard, FVector(-1000, -3550, 0)));
 				Network.ThenServer(TEXT("A gate waits"), [](FGame& Game) { Game.Crew().Stock.Held[EKraterMachine::Gate] = 1; })
 				.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Stock.Held[EKraterMachine::Gate] == 1; })
 				.ThenClient(0, [this](FGame& Friend)
@@ -1245,7 +1245,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			}, FTimespan::FromSeconds(12));
 		}
 		Network.UntilClient(TEXT("With its load"), 0, [](FGame& Friend) { return Friend.Crew().Nests[0]->GetWork().Drones[0].Load.Kg > 90; });
-		PutFriend(FVector(-3400, 520, 110), FRotator(0, 90, 0));
+		PutFriend(FVector(-3800, 520, 110), FRotator(0, 90, 0));
 		Network.ThenClient(TEXT("It was never far from where the host has it"), 0, [this](FGame& Friend)
 		{
 			ASSERT_THAT(IsTrue(Farthest > 0 && Farthest < 250, FString::Printf(TEXT("%.0f cm"), Farthest)));
@@ -1291,7 +1291,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			ASSERT_THAT(IsTrue(Farthest > 0 && Farthest < 500, FString::Printf(TEXT("%.0f cm"), Farthest)));
 		});
-		PutFriend(FVector(-3400, -330, 110), FRotator(0, -90, 0));
+		PutFriend(FVector(-3800, -330, 110), FRotator(0, -90, 0));
 		Network.ThenClient(TEXT("They empty its bin"), 0, [this](FGame& Friend)
 		{
 			ASSERT_THAT(IsNotNull(Friend.Digger()->GetCatcherInReach()));
@@ -1302,7 +1302,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	TEST_METHOD(AFriendMendsWhatTheWaveOfAirBroke)
 	{
-		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, *GetDefault<UKraterTuning>()); // where BuildOne puts it
+		const FKraterHoistSpot Spot = FKraterHoistSpot::Plan(FVector2D(12, -31), 0, *GetDefault<UKraterTuning>()); // where BuildOne puts it
 		ThenAllAreIn().ThenServer(TEXT("The moon has burst, the wave is close, and the line is slow"), [this](FGame& Game)
 		{
 			const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
@@ -1327,7 +1327,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	{
 		ThenAllAreIn().ThenServer(TEXT("A drill with a shaker stands on ground that is too hard for both, and there is a nest"), [this](FGame& Game)
 		{
-			KraterTest::Sink(Game.Ground(), -10, 6, 27);
+			KraterTest::Sink(Game.Ground(), -10, 6, 30);
 			const FKraterField& Field = Game.Ground().GetField();
 			AKraterBore* Bore = KraterTest::Build(Game.Crew().Bores, *Game.World, FKraterStand::On(Field, FVector(-10, 6, Field.TopAt(-10, 6, -20)), FKraterBoreWork::Bulk()));
 			KraterTest::Build(Game.Crew().Shakers, *Game.World, Bore->GetDeck());
@@ -1458,7 +1458,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	/** The host has found the core, and both stand beside it, one on each side, and look at it. */
 	void GoToCore(bool bBroken)
 	{
-		static const FVector HostAt(130, 0, -5830), FriendAt(-130, 0, -5830), Middle(0, 0, -5850);
+		static const FVector HostAt(130, 0, -6630), FriendAt(-130, 0, -6630), Middle(0, 0, -6650);
 		ThenAllAreIn().ThenServer(TEXT("The host comes near the core"), [bBroken](FGame& Game)
 		{
 			if (bBroken) { Game.Crew().Maze.Break(); }
@@ -1466,7 +1466,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Game.Digger()->GetController()->SetControlRotation(Toward(HostAt, Middle));
 		})
 		.UntilServer(TEXT("Its room is there"), [](FGame& Game) { return Game.Crew().Core.State == FKraterCoreWork::Waits; })
-		.UntilClient(TEXT("In the friend's game too"), 0, [](FGame& Friend) { return Friend.Crew().Core.State == FKraterCoreWork::Waits && Friend.Ground().GetField().Sample(FVector(0, 0, -58)) < 0; });
+		.UntilClient(TEXT("In the friend's game too"), 0, [](FGame& Friend) { return Friend.Crew().Core.State == FKraterCoreWork::Waits && Friend.Ground().GetField().Sample(FVector(0, 0, -66)) < 0; });
 		PutFriend(FriendAt, Toward(FriendAt, Middle));
 		Network.ThenServer([](FGame& Game) { Game.Digger()->SetActorLocation(HostAt, false, nullptr, ETeleportType::TeleportPhysics); })
 		.UntilClient(TEXT("The friend sees the core"), 0, [](FGame& Friend) { return Friend.Digger()->GetCoreInSight() && FindShell(Friend); });
@@ -1645,12 +1645,12 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		GoToCore(true);
 		Network.ThenClient(TEXT("The friend takes it"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->IsCarrying(); });
-		PutFriend(FVector(300, -2300, 110), FRotator::ZeroRotator);
+		PutFriend(FVector(300, -2700, 110), FRotator::ZeroRotator);
 		Network.ThenClient(TEXT("And leaves"), 0, [](FGame& Friend) { GEngine->HandleDisconnect(Friend.World, Friend.World->GetNetDriver()); })
 		.UntilServer(TEXT("It lies where they were"), [](FGame& Game)
 		{
 			const FKraterCoreWork& Work = Game.Crew().Core;
-			return !Game.Digger(false) && Work.State == FKraterCoreWork::Lies && FVector::Dist2D(Work.Place * 100, FVector(300, -2300, 0)) < 200 && Work.Place.Z > -2;
+			return !Game.Digger(false) && Work.State == FKraterCoreWork::Lies && FVector::Dist2D(Work.Place * 100, FVector(300, -2700, 0)) < 200 && Work.Place.Z > -2;
 		});
 	}
 
@@ -1663,12 +1663,12 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Game.Crew().Hoists[0]->GetHopper() = { 100, 500 };
 			Game.Crew().Money = 0;
 		});
-		PutFriend(FVector(1200, -2890, 110), FRotator(0, 90, 0));
+		PutFriend(FVector(1200, -3290, 110), FRotator(0, 90, 0));
 		Network.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->GetHopperInReach() && Friend.Crew().GetHoppersWithoutBelt() == 0; })
 		.ThenServer(TEXT("The host takes it down"), [this](FGame& Game)
 		{
 			BeSlow(Game, 200);
-			Game.Digger()->SetActorLocation(FVector(1290, -2880, 110));
+			Game.Digger()->SetActorLocation(FVector(1290, -3280, 110));
 			Game.Digger()->TakeDown();
 			ASSERT_THAT(IsTrue(Game.Crew().Hoists.IsEmpty()));
 		})
@@ -1695,7 +1695,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Game.Crew().Hoists[0]->GetHopper() = { 250, 1000 };
 			Game.Crew().Money = 0;
 		});
-		PutFriend(FVector(1200, -2890, 110), FRotator(0, 90, 0));
+		PutFriend(FVector(1200, -3290, 110), FRotator(0, 90, 0));
 		Network.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->GetHopperInReach() && Friend.Crew().Hoists[0]->GetHopper().Kg == 250; })
 		.ThenClient(TEXT("They fill their bag"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(TEXT("It is full, and the rest is still there"), 0, [](FGame& Friend) { return Friend.Digger()->GetBag().Kg == 100 && Friend.Crew().Hoists[0]->GetHopper().Kg == 150; })
@@ -1714,7 +1714,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		constexpr int32 Steps = 600; // more than one message takes
 		ThenAllAreIn().ThenServer(TEXT("A mole has dug a long way"), [](FGame& Game)
 		{
-			AKraterMole* Mole = KraterTest::Build(Game.Crew().Moles, *Game.World, FKraterMoleSpot::Plan(FVector2D(27, 5)));
+			AKraterMole* Mole = KraterTest::Build(Game.Crew().Moles, *Game.World, FKraterMoleSpot::Plan(FVector2D(31, 5)));
 			TArray<FKraterMoleNode>& Nodes = FindFProperty<FStructProperty>(AKraterMole::StaticClass(), TEXT("Work"))->ContainerPtrToValuePtr<FKraterMoleWork>(Mole)->Nodes;
 			const FVector Step(-0.05, 0, -0.011);
 			while (Nodes.Num() < Steps)
@@ -1759,7 +1759,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		const double Each = GetDefault<UKraterTuning>()->GearPrice[EKraterGear::Lamp].Each;
 		ThenAllAreIn().ThenServer([](FGame& Game) { BeSlow(Game, 100); Game.Crew().Money = 1000; })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Money == 1000; });
-		PutFriend(FVector(-640, -2900, 90), FRotator(0, -90, 0));
+		PutFriend(FVector(-640, -3300, 90), FRotator(0, -90, 0));
 		Network.ThenClient(TEXT("They buy one at the gear shop, with a click too many"), 0, [this](FGame& Friend)
 		{
 			Friend.Digger()->Use();
@@ -1770,7 +1770,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		.UntilClient(0, [](FGame& Friend) { return Friend.Crew().Gear.Held[EKraterGear::Lamp] == 1; })
 		.ThenServer(TEXT("It has been paid for once"), [this, Each](FGame& Game) { ASSERT_THAT(IsNear(1000 - Each, Game.Crew().Money, 0.001)); })
 		.ThenClient(0, [](FGame& Friend) { Friend.Digger()->LeaveShop(); });
-		PutFriend(FVector(900, -2300, 110), FRotator(-40, 90, 0));
+		PutFriend(FVector(900, -2700, 110), FRotator(-40, 90, 0));
 		Network.ThenClient(TEXT("They take it in the hand"), 0, [this](FGame& Friend)
 		{
 			Friend.Digger()->TakeGear(EKraterGear::Lamp);
@@ -1801,13 +1801,13 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 
 	TEST_METHOD(TwoCannotTakeOffTheSameLamp)
 	{
-		ThenAllAreIn().ThenServer([this](FGame& Game) { Place = Game.HangAt(9, -21).Place; });
-		PutFriend(FVector(900, -2300, 110), Toward(FVector(900, -2300, 88), FVector(900, -2100, 0)));
+		ThenAllAreIn().ThenServer([this](FGame& Game) { Place = Game.HangAt(9, -25).Place; });
+		PutFriend(FVector(900, -2700, 110), Toward(FVector(900, -2700, 88), FVector(900, -2500, 0)));
 		Network.UntilClient(TEXT("The friend looks at it"), 0, [](FGame& Friend) { return Friend.Digger()->GetLampInSight() == 0; })
 		.ThenServer(TEXT("The host takes it off"), [this](FGame& Game)
 		{
 			BeSlow(Game, 200);
-			Game.Digger()->SetActorLocation(FVector(1100, -2300, 110));
+			Game.Digger()->SetActorLocation(FVector(1100, -2700, 110));
 			Game.Digger()->ServerTakeLamp(Place);
 			ASSERT_THAT(IsTrue(Game.Crew().Gear.Lamps.IsEmpty()));
 		})
@@ -1838,17 +1838,17 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			FKraterGear& Gear = Game.Crew().Gear;
 			Gear.Held[EKraterGear::Mirror] = 1;
-			Gear.PutUp({ FVector(9, -21, Game.Ground().GetField().TopAt(9, -21, 1)), FVector::UpVector });
+			Gear.PutUp({ FVector(9, -25, Game.Ground().GetField().TopAt(9, -25, 1)), FVector::UpVector });
 			Place = Gear.Mirrors[0].Place;
 			BeSlow(Game, 200);
 		});
-		PutFriend(FVector(900, -2350, 110), Toward(FVector(900, -2350, 88), FVector(900, -2100, 75)));
+		PutFriend(FVector(900, -2750, 110), Toward(FVector(900, -2750, 88), FVector(900, -2500, 75)));
 		Network.UntilClient(TEXT("The friend looks at it"), 0, [](FGame& Friend) { return Friend.Digger()->GetMirrorInSight() == 0; })
 		.ThenClient(TEXT("And takes hold of it"), 0, [](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(0, [](FGame& Friend) { return Friend.Digger()->GetTurned() == 0; })
 		.ThenServer(TEXT("The host cannot have it meanwhile"), [this](FGame& Game)
 		{
-			Game.Digger()->SetActorLocation(FVector(1100, -2300, 110));
+			Game.Digger()->SetActorLocation(FVector(1100, -2700, 110));
 			Game.Digger()->ServerTurn(Place, true, FVector::UpVector);
 			ASSERT_THAT(IsTrue(Game.Crew().Gear.Mirrors[0].Hand == Game.Digger(false)));
 			Game.Digger()->ServerTakeMirror(Place);
@@ -1979,7 +1979,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Game.Crew().Hoists[0]->GetHopper() = { 50, 200 };
 			Game.Crew().Money = 1e6;
 			Game.Crew().Stock.Held[EKraterMachine::Shaker] = 1;
-			Place = Game.HangAt(9, -21).Place;
+			Place = Game.HangAt(9, -25).Place;
 			Game.Crew().Gear.Held[EKraterGear::Lamp] = 1;
 			for (uint8& bOpen : Game.Crew().Stock.bOpen)
 			{
@@ -2080,7 +2080,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 	void GiveFriend()
 	{
 		ThenAllAreIn();
-		PutFriend(FVector(900, -2300, 110), FRotator(-30, 160, 0));
+		PutFriend(FVector(900, -2700, 110), FRotator(-30, 160, 0));
 		Network.ThenServer(TEXT("The friend has something"), [](FGame& Host)
 		{
 			FKraterLoad Load;

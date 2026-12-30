@@ -308,11 +308,11 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 					: TEXT("Mühür uyandı: altın çizgiler yukarı koşuyor"));
 			}
 			const AKraterMirrors* Mirrors = AKraterMirrors::Of(*this);
-			const double Down = Mirrors ? Mirrors->GetLight().GetDepth() : 0;
+			const double Down = Mirrors ? Mirrors->GetLight().GetDepth() : 0, Bed = Crew.Seal.State == FKraterSealWork::Away ? Tune.CoreDepth : -Crew.Seal.Room.Z;
 			return Line(Crew.Gear.GetOwned(EKraterGear::Mirror) == 0 ? TEXT("Işığı aşağı indir: gereç dükkânından ayna al")
 				: Down < 1 ? TEXT("Işığı aşağı indir: aynayı yıldızı gören bir yere tak")
-				: Down > Tune.CoreDepth - 1 ? TEXT("Işık dipte: onu altın mühre tut")
-				: *FString::Printf(TEXT("Işığı dipteki altın mühre indir: %.0f / %.0f m"), Down, Tune.CoreDepth));
+				: Down > Bed - 1 ? TEXT("Işık dipte: onu altın mühre tut")
+				: *FString::Printf(TEXT("Işığı dipteki altın mühre indir: %.0f / %.0f m"), Down, Bed));
 		}
 		if (Crew.Ring.State == FKraterMoonGateWork::Lit && !Crew.Veins.bHeart)
 		{

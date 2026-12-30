@@ -50,7 +50,7 @@ void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options
 	Super::InitGame(MapName, Options, ErrorMessage);
 	BuildCamp(*GetWorld());
 	// Inside the claim, so the first stroke already digs, looking over it. Friends come when that place may be gone: they start where nobody can dig
-	for (const FVector& Place : { FVector(0, -2180, 100), FVector(-150, -2390, 110), FVector(150, -2390, 110), FVector(300, -2390, 110) })
+	for (const FVector& Place : { FVector(0, -2580, 100), FVector(-150, -2790, 110), FVector(150, -2790, 110), FVector(300, -2790, 110) })
 	{
 		Starts.Add(GetWorld()->SpawnActor<APlayerStart>(Place, FRotator(0, 90, 0)));
 	}
@@ -66,12 +66,12 @@ void AKraterPitGameMode::BuildCamp(UWorld& World)
 	World.SpawnActor<AKraterBurst>();
 	World.SpawnActor<AKraterBlast>();
 	World.SpawnActor<AKraterStar>();
-	World.SpawnActor<AKraterFurnace>(FVector(0, -2740, 0), FRotator::ZeroRotator);
-	World.SpawnActor<AKraterBench>(FVector(600, -3060, 0), FRotator::ZeroRotator);
-	World.SpawnActor<AKraterVendor>(FVector(1260, -3500, 0), FRotator::ZeroRotator);
-	World.SpawnActor<AKraterGearShop>(FVector(-640, -3060, 0), FRotator::ZeroRotator);
-	World.SpawnActor<AKraterPump>(FVector(-310, -2550, 0), FRotator(0, -20, 0));
-	World.SpawnActor<AKraterCharger>(FVector(310, -2550, 0), FRotator(0, 20, 0));
+	World.SpawnActor<AKraterFurnace>(FVector(0, -3140, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterBench>(FVector(600, -3460, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterVendor>(FVector(1260, -3900, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterGearShop>(FVector(-640, -3460, 0), FRotator::ZeroRotator);
+	World.SpawnActor<AKraterPump>(FVector(-310, -2950, 0), FRotator(0, -20, 0));
+	World.SpawnActor<AKraterCharger>(FVector(310, -2950, 0), FRotator(0, 20, 0));
 	World.SpawnActor<AKraterBelt>();
 	World.SpawnActor<AKraterLamps>();
 	World.SpawnActor<AKraterMirrors>();

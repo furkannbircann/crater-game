@@ -23,7 +23,7 @@ namespace
 	AKraterDigger& JoinAtCore(FPit& Pit)
 	{
 		AKraterDigger& Digger = Pit.Join();
-		Digger.SetActorLocation(FVector(180, 0, -5800));
+		Digger.SetActorLocation(FVector(180, 0, -6600));
 		Pit.Run(0.2);
 		return Digger;
 	}
@@ -95,7 +95,7 @@ bool FKraterCoreCarryTest::RunTest(const FString& Parameters)
 	AKraterDigger& Digger = Pit.Join();
 	Pit.Run(0.3);
 	TestEqual(TEXT("from the camp there is nothing"), int32(Work.State), int32(EState::Hidden));
-	Digger.SetActorLocation(FVector(180, 0, -5800));
+	Digger.SetActorLocation(FVector(180, 0, -6600));
 	Pit.Run(0.2);
 	TestEqual(TEXT("near it is there"), int32(Work.State), int32(EState::Waits));
 
@@ -229,6 +229,7 @@ bool FKraterCoreSaveTest::RunTest(const FString& Parameters)
 		AKraterDigger& Digger = JoinAtCore(Pit);
 		Pit.Crew().Maze.Break();
 		Pit.Crew().Maze.Seen[2] = 5;
+		GoTo(Digger, Pit, 150);
 		Digger.ServerCore(true);
 		Pit.Run(0.2);
 		TestTrue(TEXT("in a hand when the game ends"), Digger.IsCarrying());
@@ -422,7 +423,7 @@ bool FKraterTinyCampTest::RunTest(const FString& Parameters)
 	Pit.Run(4);
 	TestTrue(TEXT("not at once"), Core.GetTiny().RealAt(Hole.X, Hole.Y) > -2);
 	Crew.DayStart += (Tune.DayMinutes + Tune.NightMinutes) * 60 - FKraterDay::Until(12, Tune) - 1; // just before the next dawn
-	Pit.Run(6);
+	Pit.Run(8);
 	TestTrue(TEXT("in the morning"), Core.GetTiny().RealAt(Hole.X, Hole.Y) < -4);
 	Pit.ForwardErrorMessages(this);
 	return true;

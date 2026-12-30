@@ -53,14 +53,14 @@ bool FKraterCheatMoneyTest::RunTest(const FString& Parameters)
 	AKraterGameState& Crew = Pit.Crew();
 	AKraterDigger& Digger = Pit.Join();
 	Crew.Money = 5;
-	Digger.SetActorLocation(FVector(600, -2900, 90));
+	Digger.SetActorLocation(FVector(600, -3300, 90));
 	Digger.Use();
 	TestTrue(TEXT("at the bench"), Digger.GetShop() == EKraterShop::Bench);
 	TestFalse(TEXT("too dear"), Digger.Buy(EKraterUpgrade::Bag));
 	TestTrue(TEXT("turned on"), CheatsOf(Digger).Use(EKraterCheat::Money));
 	TestTrue(TEXT("a better bag"), Digger.Buy(EKraterUpgrade::Bag));
 	Digger.LeaveShop();
-	Digger.SetActorLocation(FVector(1260, -3240, 110));
+	Digger.SetActorLocation(FVector(1260, -3640, 110));
 	Digger.Use();
 	TestTrue(TEXT("at the seller"), Digger.GetShop() == EKraterShop::Machines);
 	TestTrue(TEXT("a lock"), Digger.BuyMachine(EKraterMachine::Hoist));

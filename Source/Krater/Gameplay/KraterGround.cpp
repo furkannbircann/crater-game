@@ -551,12 +551,12 @@ void AKraterGround::Redraw(bool bSolidAtOnce, int32 Most)
 void AKraterGround::BuildCrater(UMaterialInterface* Paint)
 {
 	TArray<double> Lines;
-	for (double X = FKraterField::Rim; X < 140; X += X < 40 ? 4 : X < 96 ? 2 : 6)
+	for (double X = FKraterField::Rim; X < FKraterField::FlatTo + 98; X += X < FKraterField::FlatTo - 2 ? 4 : X < FKraterField::FlatTo + 54 ? 2 : 6)
 	{
 		Lines.Add(X);
 		Lines.Add(-X);
 	}
-	for (double X = -20; X <= 20; X += 4)
+	for (double X = -24; X <= 24; X += 4)
 	{
 		Lines.Add(X);
 	}

@@ -3,10 +3,14 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterTestPit.h"
+#include "KraterKeeper.h"
+#include "Compression/OodleDataCompressionUtil.h"
 #include "EngineUtils.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/ScopeExit.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
 
 using KraterTest::FPit;
 
@@ -17,9 +21,55 @@ namespace
 	{
 		for (int32 N = 0; N < 60; N++)
 		{
-			Field.Dig({ FVector(-1.5 + N % 4, -18.8 + N / 4 % 3, -0.2 - N * 0.1), 1.1f, EKraterLayer::VoidGlass });
+			Field.Dig({ FVector(-1.5 + N % 4, -22.8 + N / 4 % 3, -0.2 - N * 0.1), 1.1f, EKraterLayer::VoidGlass });
 		}
 		Field.Loosen(FVector(6, 4, 0), 3, EKraterLayer::BlueRock);
+	}
+
+	/** The field before 2026-12-30, 48 m wide and 70 m high: how many lattice points it had, and at which of today's it begins on each side and below. */
+	constexpr int32 SmallXY = 97, SmallZ = 145, SmallSide = 8, SmallLow = 16;
+
+	/** What the game packed then of the same ground: only the middle of it. */
+	TArray<uint8> PackSmall(const FKraterField& Field)
+	{
+		TArray<uint8> Bytes, Out, Packed;
+		FOodleCompressedArray::DecompressToTArray(Bytes, Field.Pack());
+		TArray<float> Heights;
+		TArray<uint32> Changes;
+		TArray<uint8> Loose;
+		TArray<FKraterCrystal> Crystals;
+		TArray<FKraterShell> Shells;
+		FMemoryReader In(Bytes);
+		In << Heights << Changes << Loose << Crystals;
+		if (Field.IsBall())
+		{
+			In << Shells;
+		}
+		const auto Cut = [](auto& All, int32 Tall)
+		{
+			auto Middle = All;
+			Middle.Reset();
+			for (int32 At = 0; At < SmallXY * SmallXY * Tall; At++)
+			{
+				Middle.Add(All[FKraterField::Index(At % SmallXY + SmallSide, At / SmallXY % SmallXY + SmallSide, At / (SmallXY * SmallXY) + (Tall > 1 ? SmallLow : 0))]);
+			}
+			All = Middle;
+		};
+		Cut(Changes, SmallZ);
+		Cut(Loose, SmallZ);
+		if (!Field.IsBall())
+		{
+			Cut(Heights, 1);
+			Crystals.RemoveAll([](const FKraterCrystal& Crystal) { return FVector2D(Crystal.Place).GetAbsMax() > 22.2 || Crystal.Place.Z < -59.7; });
+		}
+		FMemoryWriter To(Out);
+		To << Heights << Changes << Loose << Crystals;
+		if (Field.IsBall())
+		{
+			To << Shells;
+		}
+		FOodleCompressedArray::CompressTArray(Packed, Out, FOodleDataCompression::ECompressor::Kraken, FOodleDataCompression::ECompressionLevel::Fast);
+		return Packed;
 	}
 }
 
@@ -60,6 +110,51 @@ bool FKraterSaveGroundTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("all of it is drawn again"), Opened.TakeDirty().Num(), FKraterField::NumChunks);
 	const FKraterBite Bite = { FVector(0, -18, -7), 1.2f, EKraterLayer::VoidGlass };
 	TestEqual(TEXT("and it digs on just the same"), Opened.Dig(Bite).Load.Value, Field.Dig(Bite).Load.Value);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSaveSmallGroundTest, "Krater.Save.TheSmallGroundLiesInTheMiddleOfTheWideOne", KraterTest::Kind)
+bool FKraterSaveSmallGroundTest::RunTest(const FString& Parameters)
+{
+	FKraterField Pit = KraterTest::MakeGround(), Moon;
+	for (int32 N = 0; N < 40; N++)
+	{
+		Pit.Dig({ FVector(-1.5 + N % 4, -18.8 + N / 4 % 3, -0.2 - N * 0.1), 1.1f, EKraterLayer::VoidGlass });
+	}
+	Pit.Dig({ FVector(3, 3, -61), 3, EKraterLayer::VoidGlass });
+	Pit.Loosen(FVector(6, 4, 0), 3, EKraterLayer::BlueRock);
+	Moon.ResetBall(*GetDefault<UKraterTuning>(), {});
+	Moon.Dig({ FVector(8, 0, FKraterField::BallMiddle + 16), 3, EKraterLayer::VoidGlass });
+	for (const FKraterField* Was : { &Pit, &Moon })
+	{
+		FKraterField Is = KraterTest::MakeGround();
+		if (!TestTrue(TEXT("it opens"), Is.Unpack(PackSmall(*Was))))
+		{
+			return false;
+		}
+		int32 Other = 0, Rough = 0;
+		for (int32 At = 0; At < Is.GetDensity().Num(); At++)
+		{
+			constexpr int32 N = FKraterField::NXY;
+			const FVector P = FKraterField::PointAt(At % N, At / N % N, At / (N * N));
+			const bool bMiddle = FVector2D(P).GetAbsMax() <= 24 && P.Z >= -70;
+			Other += bMiddle && (Is.GetDensity()[At] != Was->GetDensity()[At] || Is.IsLoose(P) != Was->IsLoose(P));
+			Rough += FVector2D(P).GetAbsMax() > 24 && !Is.IsBall() && Is.GetDensity()[At] != float(-P.Z);
+		}
+		TestEqual(TEXT("the ground that was there is the same to the bit"), Other, 0);
+		TestEqual(TEXT("round it lies the floor of the crater, as level as it was"), Rough, 0);
+		TestTrue(TEXT("and it is kept in the size of today"), KraterTest::MakeGround().Unpack(Is.Pack()));
+	}
+	FKraterField Is = KraterTest::MakeGround();
+	Is.Unpack(PackSmall(Pit));
+	int32 Dug = 0, New = 0;
+	for (const FKraterCrystal& Crystal : Is.GetCrystals())
+	{
+		Dug += Crystal.bDug;
+		New += FVector2D(Crystal.Place).GetAbsMax() > 22.2 || Crystal.Place.Z < -59.7;
+	}
+	TestTrue(FString::Printf(TEXT("%d crystals that were dug stay dug, and %d new ones lie in the new ground"), Dug, New), Dug > 0 && New > 1000);
+	TestTrue(TEXT("one digs on into the new ground"), Is.Dig({ FVector(25.5, 0, -0.2), 1, EKraterLayer::VoidGlass }).Volume > 0.3 && Is.Dig({ FVector(3, 3, -65), 2, EKraterLayer::VoidGlass }).Volume > 0.3);
 	return true;
 }
 
@@ -313,6 +408,59 @@ bool FKraterSaveNoMoleTest::RunTest(const FString& Parameters)
 
 	FPit Again;
 	TestEqual(TEXT("it is paid back only once"), Again.Crew().Money, Now);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterSaveSmallDigTest, "Krater.Save.AnOldDigMovesOutWithTheCamp", KraterTest::Kind)
+bool FKraterSaveSmallDigTest::RunTest(const FString& Parameters)
+{
+	const KraterTest::FTrial Trial;
+	constexpr int32 Hoist = EKraterMachine::Hoist, Belt = EKraterMachine::Belt, Bridge = EKraterMachine::Bridge;
+	FVector Nest, Catcher, Bore, Camp;
+	{
+		FPit Pit;
+		AKraterGameState& Crew = Pit.Crew();
+		for (const int32 Machine : { Hoist, int32(EKraterMachine::Bore), int32(EKraterMachine::Gate), int32(EKraterMachine::Nest), int32(EKraterMachine::Catcher), Bridge })
+		{
+			TestTrue(TEXT("it stands"), Pit.BuildOne(Machine));
+		}
+		const double Along = Crew.Hoists[0]->GetSpot().Along;
+		Crew.Belt.Lines[FKraterBelts::SideOf(Along)].Lay(FKraterBelts::WayOf(Along));
+		for (int32& Held : Crew.Stock.Held)
+		{
+			Held = 0;
+		}
+		FKraterLoad Load;
+		Load.Kg = 10;
+		Load.Value = 50;
+		Crew.Hoists[0]->GetHopper().Add(Load);
+		Crew.Money = 100;
+		Crew.Gear.Lamps = { { FVector(4, 5, -3) }, { FVector(-30, 2, 0) } };
+		Crew.Core.State = FKraterCoreWork::Lies;
+		Crew.Core.Place = FVector(5, -30, 0);
+		Nest = Crew.Nests[0]->GetStand().Foot;
+		Catcher = Crew.Catchers[0]->GetStand().Foot;
+		Bore = Crew.Bores[0]->GetStand().Foot;
+		Camp = FVector(-7, -36, 180);
+		Crew.Gates[0]->SetCamp(Camp);
+		FindFProperty<FBoolProperty>(AKraterKeeper::StaticClass(), TEXT("bWide"))->SetPropertyValue_InContainer(AKraterKeeper::In(Crew), false); // as if the pit had not grown yet
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+	}
+	{
+		FPit Pit;
+		AKraterGameState& Crew = Pit.Crew();
+		TestTrue(TEXT("the hoist, the bridge and the belt are in the hand again"), Crew.Hoists.IsEmpty() && !Crew.Belt.IsLaid() && Crew.Stock.Held[Hoist] == 1 && Crew.Stock.Held[Bridge] == 1 && Crew.Stock.Held[Belt] == 1);
+		TestTrue(TEXT("what they held is sold"), FMath::IsNearlyEqual(Crew.Money, 100 + 50 * Crew.GetSale(), 0.01));
+		TestTrue(TEXT("what stood behind the belts has gone out with them"), Crew.Nests[0]->GetStand().Foot.Size2D() > Nest.Size2D() + 3.9 && Crew.Catchers[0]->GetStand().Foot.Size2D() > Catcher.Size2D() + 3.9);
+		TestTrue(TEXT("so have the end of the gate, the lamp and the core in the camp"), Crew.Gates[0]->GetCamp().Equals(Camp - FVector(0, 4, 0), 0.01) && Crew.Gear.Lamps[1].Place.Equals(FVector(-34, 2, 0)) && Crew.Core.Place.Equals(FVector(5, -34, 0), 0.5));
+		TestTrue(TEXT("what is in the pit stays"), Crew.Bores[0]->GetStand().Foot.Equals(Bore, 0.01) && Crew.Gear.Lamps[0].Place.Equals(FVector(4, 5, -3)));
+		TestEqual(TEXT("a copy of the old file is kept"), Trial.Find(TEXT(".sav.*.small")).Num(), 1);
+		Pit.EndPlayInTestWorld();
+		Pit.ForwardErrorMessages(this);
+	}
+	FPit Again;
+	TestTrue(TEXT("it moves only once"), Again.Crew().Gear.Lamps[1].Place.Equals(FVector(-34, 2, 0)) && Trial.Find(TEXT(".sav.*.small")).Num() == 1);
 	return true;
 }
 

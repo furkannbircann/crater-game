@@ -33,7 +33,7 @@ namespace
 			for (int32 N = 0; N < FKraterNestWork::Most; N++)
 			{
 				Places.Pads[N] = FVector(N * 1.5, 34, 1.5);
-				Places.Fire[N] = FVector(0, -27.4, 0) + FKraterNestWork::GetFire(0, N);
+				Places.Fire[N] = FVector(0, -31.4, 0) + FKraterNestWork::GetFire(0, N);
 			}
 			Loads.Reserve(8);
 			Nest.Start(Places);
@@ -106,8 +106,8 @@ bool FKraterNestFlightTest::RunTest(const FString& Parameters)
 {
 	constexpr double Pace = 12, Step = 0.02;
 	const FKraterFlight Ways[] = {
-		{ FVector(3, 34, 1.5), FVector(-8, 4, -30), 9 }, // from the nest down into the pit
-		{ FVector(-8, 4, -30), FVector(0, -24, 4.6), 9.9 }, // and up to the furnace
+		{ FVector(3, 38, 1.5), FVector(-8, 4, -30), 9 }, // from the nest down into the pit
+		{ FVector(-8, 4, -30), FVector(0, -28, 4.6), 9.9 }, // and up to the furnace
 		{ FVector(0, 0, -20), FVector(4, 0, -22), 9 }, // to a neighbour
 		{ FVector(5, 5, -20), FVector(5, 5, -26), 9 } }; // after a machine that has come down with its ground
 	for (const FKraterFlight& Way : Ways)
@@ -288,19 +288,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestSiteTest, "Krater.Nest.ItStandsBehin
 bool FKraterNestSiteTest::RunTest(const FString& Parameters)
 {
 	FKraterSite Site;
-	const auto Problem = [&](double X, double Y) { return FString(Site.PlaceNest(FVector(X, Y, 0), FVector(0, 25, 1)).Problem); };
-	const FKraterPlan Plan = Site.PlaceNest(FVector(5, 34, 0), FVector(5, 26, 1));
-	TestTrue(TEXT("north of the pit"), !Plan.Problem && Plan.Stand.Foot.Equals(FVector(5, 34, 0)));
+	const auto Problem = [&](double X, double Y) { return FString(Site.PlaceNest(FVector(X, Y, 0), FVector(0, 29, 1)).Problem); };
+	const FKraterPlan Plan = Site.PlaceNest(FVector(5, 38, 0), FVector(5, 30, 1));
+	TestTrue(TEXT("north of the pit"), !Plan.Problem && Plan.Stand.Foot.Equals(FVector(5, 38, 0)));
 	TestEqual(TEXT("it looks at the pit"), FMath::RoundToInt32(FRotator::NormalizeAxis(Plan.Stand.Face)), -90);
-	TestTrue(TEXT("on the other sides too"), Problem(34, 0).IsEmpty() && Problem(-34, 8).IsEmpty() && Problem(-34, -15).IsEmpty());
-	TestTrue(TEXT("but not where the ring to the moon comes up"), Problem(-19, -33).Contains(TEXT("Kampa çok yakın")));
+	TestTrue(TEXT("on the other sides too"), Problem(38, 0).IsEmpty() && Problem(-38, 8).IsEmpty() && Problem(-38, -15).IsEmpty());
+	TestTrue(TEXT("but not where the ring to the moon comes up"), Problem(-19, -37).Contains(TEXT("Kampa çok yakın")));
 	TestTrue(TEXT("not in the pit"), Problem(5, 5).Contains(TEXT("bandın arkasına")));
-	TestTrue(TEXT("nor over the belts"), Problem(5, 28).Contains(TEXT("bandın arkasına")));
-	TestTrue(TEXT("nor on the crater's wall"), Problem(5, 45).Contains(TEXT("çukura yaklaş")));
-	TestTrue(TEXT("nor among the shops"), Problem(6, -33).Contains(TEXT("Kampa")));
-	TestTrue(TEXT("nor on a player"), FString(Site.PlaceNest(FVector(0, 34, 0), FVector(1, 33, 1)).Problem).Contains(TEXT("geri çekil")));
-	Site.Nests.Add(FVector(0, 34, 0));
-	TestTrue(TEXT("nor on another nest"), Problem(3, 34).Contains(TEXT("yuva")) && Problem(6, 34).IsEmpty());
+	TestTrue(TEXT("nor over the belts"), Problem(5, 32).Contains(TEXT("bandın arkasına")));
+	TestTrue(TEXT("nor on the crater's wall"), Problem(5, 57).Contains(TEXT("çukura yaklaş")));
+	TestTrue(TEXT("nor among the shops"), Problem(6, -37).Contains(TEXT("Kampa")));
+	TestTrue(TEXT("nor on a player"), FString(Site.PlaceNest(FVector(0, 38, 0), FVector(1, 37, 1)).Problem).Contains(TEXT("geri çekil")));
+	Site.Nests.Add(FVector(0, 38, 0));
+	TestTrue(TEXT("nor on another nest"), Problem(3, 38).Contains(TEXT("yuva")) && Problem(6, 38).IsEmpty());
 	return true;
 }
 
@@ -441,7 +441,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestMoveTest, "Krater.Nest.ADrillThatHas
 bool FKraterNestMoveTest::RunTest(const FString& Parameters)
 {
 	FPit Pit;
-	KraterTest::Sink(Pit.Ground(), -10, 6, 27);
+	KraterTest::Sink(Pit.Ground(), -10, 6, 30);
 	const FKraterField& Field = Pit.Ground().GetField();
 	const auto On = [&Field](double X, double Y, double Below) { return FKraterStand::On(Field, FVector(X, Y, Field.TopAt(X, Y, Below)), FKraterBoreWork::Bulk()); };
 	AKraterBore& Bore = *Pit.Build(Pit.Crew().Bores, On(-10, 6, -20));
@@ -532,8 +532,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterNestRescueTest, "Krater.Nest.StuckMachin
 bool FKraterNestRescueTest::RunTest(const FString& Parameters)
 {
 	FPit Pit;
-	KraterTest::Sink(Pit.Ground(), -10, 6, 27);
-	KraterTest::Sink(Pit.Ground(), 8, 10, 27);
+	KraterTest::Sink(Pit.Ground(), -10, 6, 30);
+	KraterTest::Sink(Pit.Ground(), 8, 10, 30);
 	KraterTest::Sink(Pit.Ground(), 10, -8, 60);
 	const FKraterField& Field = Pit.Ground().GetField();
 	const auto On = [&Field](double X, double Y, const FKraterBulk& Bulk) { return FKraterStand::On(Field, FVector(X, Y, Field.TopAt(X, Y)), Bulk); };
@@ -634,7 +634,7 @@ bool FKraterNestManyTest::RunTest(const FString& Parameters)
 	FPit Pit;
 	Pit.Crew().Upgrades.Level[EKraterUpgrade::Nest] = FKraterUpgrades::Top(EKraterUpgrade::Nest, Tune);
 	FKraterSite Site;
-	for (const FVector& Aim : { FVector(-34, 8, 0), FVector(-34, 15, 0), FVector(34, 8, 0) })
+	for (const FVector& Aim : { FVector(-38, 8, 0), FVector(-38, 15, 0), FVector(38, 8, 0) })
 	{
 		const FKraterPlan Plan = Site.PlaceNest(Aim, FVector::ZeroVector);
 		TestNull(TEXT("there is room"), Plan.Problem);

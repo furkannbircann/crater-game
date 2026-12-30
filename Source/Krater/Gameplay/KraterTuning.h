@@ -122,7 +122,7 @@ public:
 
 	/** Depth where clay, blue rock, basalt, meteor iron and void glass start. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ground")
-	TArray<float> LayerDepth = { 6.f, 14.f, 24.f, 36.f, 48.f };
+	TArray<float> LayerDepth = { 7.f, 16.f, 27.f, 41.f, 54.f };
 
 	/** How uneven a bite's edge is. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ground", meta = (ClampMin = 0, ClampMax = 0.4))
@@ -149,7 +149,7 @@ public:
 
 	/** How much more everything is worth for each metre down, as a share. */
 	UPROPERTY(Config, EditAnywhere, Category = "Value")
-	float DepthBonus = 0.04f;
+	float DepthBonus = 0.0354f;
 
 	/** Which dig is laid out: another number puts the crystals elsewhere. */
 	UPROPERTY(Config, EditAnywhere, Category = "Crystals")
@@ -413,7 +413,7 @@ public:
 	float FuelUse = 0.5f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0))
-	float FuelDepth = 0.08f;
+	float FuelDepth = 0.071f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Fuel", meta = (ClampMin = 0))
 	float FuelJet = 5.f;
@@ -736,8 +736,8 @@ public:
 	float JetCeiling = 11.f;
 
 	/** How far from the middle of the pit anybody gets, in metres: to the foot of the crater's walls. */
-	UPROPERTY(Config, EditAnywhere, Category = "Player", meta = (ClampMin = 42, ClampMax = 46))
-	float BorderRadius = 44.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Player", meta = (ClampMin = 54, ClampMax = 58))
+	float BorderRadius = 56.f;
 
 	/** Degrees turned for each unit of mouse input; the engine already scales the mouse by 0.07. */
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
@@ -815,8 +815,8 @@ public:
 	float MazeWait = 14;
 
 	/** Metres: how deep the core lies, how far its room reaches from its middle, and how far beside the middle of the pit the room is when a machine stands nearer to that than the last number. */
-	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 10, ClampMax = 59))
-	float CoreDepth = 58;
+	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 10, ClampMax = 67))
+	float CoreDepth = 66;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Core", meta = (ClampMin = 2, ClampMax = 5))
 	float CoreRoom = 3;

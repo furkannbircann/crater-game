@@ -16,7 +16,7 @@ namespace
 		for (int32 N = 0; N < Count; N++)
 		{
 			At += FVector(Random.FRandRange(-0.7f, 0.75f), Random.FRandRange(-0.7f, 0.75f), Random.FRandRange(-0.6f, 0.4f));
-			At = FVector(FMath::Clamp(At.X, -23.5, 23.5), FMath::Clamp(At.Y, -23.5, 23.5), FMath::Clamp(At.Z, -61.0, 0.0));
+			At = FVector(FMath::Clamp(At.X, -27.5, 27.5), FMath::Clamp(At.Y, -27.5, 27.5), FMath::Clamp(At.Z, -69.0, 0.0));
 			Bites.Add({ At, float(Random.FRandRange(0.6f, 1.2f)), MaxLayer });
 		}
 		return Bites;
@@ -214,16 +214,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterGroundEdgeTest, "Krater.Ground.ClaimWall
 bool FKraterGroundEdgeTest::RunTest(const FString& Parameters)
 {
 	FKraterField Field = KraterTest::MakeGround();
-	for (double Z = 0; Z > -66; Z -= 1)
+	for (double Z = 0; Z > -74; Z -= 1)
 	{
-		Field.Dig({ FVector(22.5, 0, Z), 2.f, EKraterLayer::VoidGlass });
+		Field.Dig({ FVector(26.5, 0, Z), 2.f, EKraterLayer::VoidGlass });
 	}
-	for (double Z = -1; Z > -62; Z -= 0.5)
+	for (double Z = -1; Z > -70; Z -= 0.5)
 	{
-		TestTrue(TEXT("the wall holds"), Field.Sample(FVector(23.5, 0, Z)) > 0);
+		TestTrue(TEXT("the wall holds"), Field.Sample(FVector(27.5, 0, Z)) > 0);
 	}
-	TestTrue(TEXT("the shaft is open"), Field.Sample(FVector(22, 0, -61)) < 0);
-	TestTrue(TEXT("bedrock holds"), Field.Sample(FVector(22, 0, -62.6)) > 0);
+	TestTrue(TEXT("the shaft is open"), Field.Sample(FVector(26, 0, -69)) < 0);
+	TestTrue(TEXT("bedrock holds"), Field.Sample(FVector(26, 0, -70.6)) > 0);
 	return true;
 }
 

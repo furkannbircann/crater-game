@@ -29,7 +29,7 @@ namespace
 		Things.Bag.Value = 90;
 		Things.Bag.Ground[EKraterLayer::Clay] = 38;
 		Things.Bag.Crystals[EKraterCrystal::Gold] = 2;
-		Things.Place = FVector(900, -2300, 150);
+		Things.Place = FVector(900, -2700, 150);
 		Things.View = FRotator(-30, 160, 0);
 		Things.Fuel.Full = 0.4f;
 		Things.Battery = { 0.7f, false };
@@ -157,7 +157,7 @@ bool FKraterFriendBlockedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("beside the machine"), FVector::Dist2D(Beside.GetActorLocation(), Things.Place) < 200);
 	Beside.GetController()->Destroy();
 
-	Things.Place = FVector(900, -2300, 150);
+	Things.Place = FVector(900, -2700, 150);
 	AActor* Block = Pit.GetTestWorld()->SpawnActor<AActor>();
 	for (const double Side : { -30, 30 }) // the way out of the one leads into the other
 	{

@@ -147,20 +147,20 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCatcherPlaceTest, "Krater.Catcher.ItStan
 bool FKraterCatcherPlaceTest::RunTest(const FString& Parameters)
 {
 	FKraterSite Site;
-	const FVector Player(-34, 0, 0);
-	TestNull(TEXT("behind the belt"), Site.PlaceCatcher(FVector(-34, 8, 0), Player).Problem);
-	TestTrue(TEXT("it looks at the pit"), FMath::IsNearlyZero(FRotator::NormalizeAxis(Site.PlaceCatcher(FVector(-34, 8, 0), Player).Stand.Face), 0.1));
+	const FVector Player(-38, 0, 0);
+	TestNull(TEXT("behind the belt"), Site.PlaceCatcher(FVector(-38, 8, 0), Player).Problem);
+	TestTrue(TEXT("it looks at the pit"), FMath::IsNearlyZero(FRotator::NormalizeAxis(Site.PlaceCatcher(FVector(-38, 8, 0), Player).Stand.Face), 0.1));
 	TestNotNull(TEXT("not in the pit"), Site.PlaceCatcher(FVector(-10, 8, 0), Player).Problem);
-	TestNotNull(TEXT("not on the belt"), Site.PlaceCatcher(FVector(-27, 8, 0), Player).Problem);
-	TestNotNull(TEXT("not in the camp"), Site.PlaceCatcher(FVector(4, -33, 0), Player).Problem);
-	TestNotNull(TEXT("not on the slope"), Site.PlaceCatcher(FVector(-34, 34, 0), Player).Problem);
-	TestNotNull(TEXT("not on the player"), Site.PlaceCatcher(FVector(-34, 1, 0), Player).Problem);
-	Site.Nests.Add(FVector(-34, 12, 0));
-	TestNotNull(TEXT("not into a nest"), Site.PlaceCatcher(FVector(-34, 8, 0), Player).Problem);
-	TestNull(TEXT("beside it"), Site.PlaceCatcher(FVector(-34, 6, 0), FVector(-34, -2, 0)).Problem);
-	Site.Catchers.Add(FVector(-34, -10, 0));
-	TestNotNull(TEXT("not into another catcher"), Site.PlaceCatcher(FVector(-34, -6, 0), Player).Problem);
-	TestNotNull(TEXT("nor a nest into a catcher"), Site.PlaceNest(FVector(-34, -6, 0), Player).Problem);
+	TestNotNull(TEXT("not on the belt"), Site.PlaceCatcher(FVector(-31, 8, 0), Player).Problem);
+	TestNotNull(TEXT("not in the camp"), Site.PlaceCatcher(FVector(4, -37, 0), Player).Problem);
+	TestNotNull(TEXT("not on the slope"), Site.PlaceCatcher(FVector(-38, 38, 0), Player).Problem);
+	TestNotNull(TEXT("not on the player"), Site.PlaceCatcher(FVector(-38, 1, 0), Player).Problem);
+	Site.Nests.Add(FVector(-38, 12, 0));
+	TestNotNull(TEXT("not into a nest"), Site.PlaceCatcher(FVector(-38, 8, 0), Player).Problem);
+	TestNull(TEXT("beside it"), Site.PlaceCatcher(FVector(-38, 6, 0), FVector(-38, -2, 0)).Problem);
+	Site.Catchers.Add(FVector(-38, -10, 0));
+	TestNotNull(TEXT("not into another catcher"), Site.PlaceCatcher(FVector(-38, -6, 0), Player).Problem);
+	TestNotNull(TEXT("nor a nest into a catcher"), Site.PlaceNest(FVector(-38, -6, 0), Player).Problem);
 	return true;
 }
 

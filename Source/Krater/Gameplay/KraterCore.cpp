@@ -34,7 +34,7 @@ namespace
 	/** As in make_scene.py: the radius and the height of each step of the altar, and the middle of the shell over the ground under it. */
 	constexpr double AltarSteps[][2] = { { 2.30, 0.16 }, { 1.90, 0.32 }, { 1.50, 0.48 } }, SeatHigh = 1.63;
 	/** Where the altar is in the camp, in centimetres: behind the gear shop, as the machine seller's stand in a mirror. */
-	const FVector StandPlace(-1260, -3500, 0);
+	const FVector StandPlace(-1260, -3900, 0);
 	/** How high the shell's middle hangs over the floor of its room, and how fast it falls, in metres and metres a second. */
 	constexpr double HangHigh = 1.3, FallSpeed = 7;
 	/** Degrees that the lid swings, the seconds that takes, and how near and how long somebody looks before it does for the first time. */
@@ -47,7 +47,7 @@ namespace
 	constexpr int32 RowsAtOnce = 2;
 	constexpr double OvenSize = 0.011;
 	/** Metres from the middle of the pit to where the crystal stands in the small world: the real one came down where the bowl has its wall. */
-	constexpr double SmallCrystalFar = 27.5;
+	constexpr double SmallCrystalFar = 32.5;
 	/** In the furnace's own centimetres, as in KraterFurnace.cpp: its fire, the light before its mouth, and its chimneys. */
 	const FVector OvenFire(0, 60, 137), OvenLight(0, 330, 190), OvenChimneys[] = { FVector(-90, -26, 590), FVector(100, -30, 520) };
 	constexpr int32 OvenFlames = 2;

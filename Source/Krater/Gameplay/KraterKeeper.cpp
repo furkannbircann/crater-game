@@ -75,6 +75,21 @@ namespace
 		}
 		return Paid;
 	}
+
+	/** Where something is now that was here before the pit grew: what was outside it has gone outwards with its edge. In metres. */
+	FVector MoveOut(const FVector& Place)
+	{
+		constexpr double Edge = 24, By = 4;
+		const auto Out = [](double At) { return FMath::Abs(At) > Edge ? At + FMath::Sign(At) * By : At; };
+		return FVector(Out(Place.X), Out(Place.Y), Place.Z);
+	}
+
+	/** The same for a machine. */
+	FKraterStand MoveOut(FKraterStand Stand)
+	{
+		Stand.Foot = MoveOut(Stand.Foot);
+		return Stand;
+	}
 }
 
 bool AKraterKeeper::PlaysItself()
@@ -200,6 +215,9 @@ void AKraterKeeper::Resume()
 {
 	AKraterGameState& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	AKraterDigger* Digger = GetDigger();
+	const auto AddNews = [this](const FString& More) { News = News.IsEmpty() ? More : News + TEXT(". ") + More; };
+	const bool bNew = Save.Records.IsEmpty();
+	FKraterLoad Left; // in the machines that cannot stay where they were
 	Crew.Deepest = -1; // a new dig has none yet, and one that was kept before this was counted says nothing of it
 	for (const FKraterRecord& Record : Save.Records)
 	{
@@ -227,7 +245,14 @@ void AKraterKeeper::Resume()
 			continue;
 		}
 		Save.Give(Record, *Object);
-		if (AKraterHoist* Hoist = Cast<AKraterHoist>(Object))
+		AKraterMachine* const Machine = Cast<AKraterMachine>(Object);
+		if (!bWide && Machine && (Machine->IsA<AKraterHoist>() || Machine->IsA<AKraterMole>())) // its place on the ring is no more. The record of the crew and of this came before the machines
+		{
+			Left.Add(Machine->TakeAll());
+			Crew.Stock.Held[Machine->GetKind()]++;
+			Machine->Destroy();
+		}
+		else if (AKraterHoist* Hoist = Cast<AKraterHoist>(Object))
 		{
 			Hoist->Start(Hoist->GetSpot());
 			Crew.Hoists.Add(Hoist);
@@ -249,17 +274,21 @@ void AKraterKeeper::Resume()
 		}
 		else if (AKraterGate* Gate = Cast<AKraterGate>(Object))
 		{
+			if (!bWide && Gate->GetCamp() != GetDefault<AKraterGate>()->GetCamp()) // a very old save says nothing of it, and gets the place of today
+			{
+				Gate->SetCamp(MoveOut(Gate->GetCamp()));
+			}
 			Gate->Start(Gate->GetStand());
 			Crew.Gates.Add(Gate);
 		}
 		else if (AKraterNest* Nest = Cast<AKraterNest>(Object))
 		{
-			Nest->Start(Nest->GetStand());
+			Nest->Start(bWide ? Nest->GetStand() : MoveOut(Nest->GetStand()));
 			Crew.Nests.Add(Nest);
 		}
 		else if (AKraterCatcher* Catcher = Cast<AKraterCatcher>(Object))
 		{
-			Catcher->Start(Catcher->GetStand());
+			Catcher->Start(bWide ? Catcher->GetStand() : MoveOut(Catcher->GetStand()));
 			Crew.Catchers.Add(Catcher);
 		}
 		else if (AKraterLaser* Laser = Cast<AKraterLaser>(Object))
@@ -269,6 +298,26 @@ void AKraterKeeper::Resume()
 		}
 	}
 	Save = FKraterSave();
+	if (!bWide && !bNew)
+	{
+		KeepSmall();
+		const int32 Belts = Crew.Belt.Lines[0].TakeUp({}, Left) + Crew.Belt.Lines[1].TakeUp({}, Left);
+		Crew.Stock.Held[EKraterMachine::Belt] += Belts;
+		Crew.Belt = FKraterBelts();
+		Crew.Sell(Left);
+		Crew.Core.Place = MoveOut(Crew.Core.Place);
+		for (FKraterLamp& Lamp : Crew.Gear.Lamps) // the mirrors stay: light may run over them
+		{
+			Lamp.Place = MoveOut(Lamp.Place);
+		}
+		Place = Place ? MoveOut(*Place / 100) * 100 : Place;
+		for (TPair<FString, FKraterFriend>& Friend : Friends)
+		{
+			Friend.Value.Place = MoveOut(Friend.Value.Place / 100) * 100;
+		}
+		AddNews(TEXT("Kazı alanı büyüdü: vinçlerin ve bantların stokta, 4 ile yeniden kur"));
+	}
+	bWide = true;
 	if (Crew.Deepest < 0)
 	{
 		Crew.Deepest = Ground ? Ground->GetField().GetDeepest() : 0;
@@ -299,7 +348,7 @@ void AKraterKeeper::Resume()
 	{
 		if (const double Paid = BuyBackMoles(Crew, Tune); Paid > 0)
 		{
-			News = FString::Printf(TEXT("Köstebek şimdilik oyunda yok: %s para geri verildi"), *KraterText::Amount(Paid));
+			AddNews(FString::Printf(TEXT("Köstebek şimdilik oyunda yok: %s para geri verildi"), *KraterText::Amount(Paid)));
 		}
 	}
 
@@ -319,6 +368,17 @@ void AKraterKeeper::Resume()
 		{
 			Player->SetControlRotation(View);
 		}
+	}
+}
+
+void AKraterKeeper::KeepSmall() const
+{
+	IFileManager& Files = IFileManager::Get();
+	const FString Before = FPaths::ChangeExtension(File, TEXT("before.sav")), From = Files.FileExists(*File) ? File : Before; // the one that was opened
+	const FString To = FString::Printf(TEXT("%s.%s.small"), *File, *FDateTime::Now().ToString(TEXT("%Y.%m.%d-%H.%M.%S.%s")));
+	if (Files.Copy(*To, *From) != COPY_OK)
+	{
+		UE_LOG(LogKrater, Warning, TEXT("No copy of %s from before the pit grew"), *From);
 	}
 }
 

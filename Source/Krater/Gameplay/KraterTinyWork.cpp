@@ -95,7 +95,7 @@ void FKraterTinyDigger::Step(const FKraterTinyPit& Pit, const UKraterTuning& Tun
 {
 	const auto Choose = [&]
 	{
-		for (int32 Try = 0; Try < 12; Try++) // where the players have dug, if there is such a place
+		for (int32 Try = 0; Try < 16; Try++) // where the players have dug, if there is such a place
 		{
 			const double Turn = Random.FRandRange(0.f, UE_TWO_PI), Far = FKraterField::Edge * FKraterTinyPit::Across * FMath::Sqrt(Random.FRand());
 			Goal = FVector2D(FMath::Cos(Turn), FMath::Sin(Turn)) * Far;

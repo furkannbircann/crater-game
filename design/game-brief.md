@@ -63,7 +63,7 @@ Yaklaşık 15. dakikada kürek mavi-gri kayayı kıramaz; oyun hangi matkabın g
 ## Features
 - [x] Chunk'lı voxel zemin: her yönde gerçekten kazılır, yalnızca değişen chunk'lar yeniden çizilir
 - [x] Kaz, çantayı doldur, fırında sat, yükselt
-- [x] 48 x 48 m alan, 62 m derinlik, 6 katman (sonuncular Meteor demiri ve Boşluk camı) ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*
+- [x] 56 x 56 m alan, 70 m derinlik (30 Aralık 2026'ya kadar 48 x 48 m ve 62 m; `docs/superpowers/specs/2026-12-30-bigger-pit-design.md`), 6 katman (sonuncular Meteor demiri ve Boşluk camı) ve çekirdek odası; her katman daha sert ve daha değerli *(guessed)*
 - [x] Yakıt ve çanta göstergesi; yakıt bitince yük kaybı *(provisional)*
 - [x] Kademeli otomasyon: kovalı vinç, döner kepçe (toz ve kilde geniş çukur, matkaptan önceki ucuz adım), otomatik matkap, fırına giden bant (sayısı sınırsız); kurulu kovalı vincin kolu sökmeden R ile çevrilir; her biri seviye atlar, cevher üzerlerinde görünür
 - [x] Fiyatı her alımda artan yükseltmeler: alet, çanta, yakıt, jetpack, makineler

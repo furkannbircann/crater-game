@@ -27,7 +27,7 @@
 namespace
 {
 	/** Its front looks into the camp, so that the moon stands behind it. FKraterSite keeps the place free. */
-	const FVector RingPlace(-2010, -3440, 0);
+	const FVector RingPlace(-2010, -3840, 0);
 	constexpr double RingFace = 100;
 	/** How far before the ring one comes out, in centimetres. */
 	constexpr double OutBefore = 190;

@@ -20,10 +20,10 @@ bool FKraterSceneBorderTest::RunTest(const FString& Parameters)
 		const FVector Way = FRotator(0, Turn, 0).Vector();
 		for (const double High : { 1.5, 6.0, double(Tune.JetCeiling) })
 		{
-			Digger.SetActorLocation((Way * 40.5 + FVector(0, 0, High)) * 100);
-			Digger.SetActorLocation((Way * 70 + FVector(0, 0, High)) * 100, true);
+			Digger.SetActorLocation((Way * (Tune.BorderRadius - 3.5) + FVector(0, 0, High)) * 100);
+			Digger.SetActorLocation((Way * (Tune.BorderRadius + 26) + FVector(0, 0, High)) * 100, true);
 			const double Far = Digger.GetActorLocation().Size2D() / 100;
-			TestTrue(TEXT("a save may put them back there, and not beyond"), AKraterScene::IsInside(Digger.GetActorLocation()) && !AKraterScene::IsInside((Way * 46 + FVector(0, 0, High)) * 100));
+			TestTrue(TEXT("a save may put them back there, and not beyond"), AKraterScene::IsInside(Digger.GetActorLocation()) && !AKraterScene::IsInside((Way * (Tune.BorderRadius + 2) + FVector(0, 0, High)) * 100));
 			TestTrue(FString::Printf(TEXT("%d degrees, %.0f m high: held at %.1f m"), Turn, High, Far), Far <= Tune.BorderRadius && Far > Tune.BorderRadius - 1.5);
 		}
 	}

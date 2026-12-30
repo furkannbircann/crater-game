@@ -29,7 +29,7 @@ AKraterStage::AKraterStage()
 void AKraterStage::Set(const AKraterGround& Ground, int32 Design)
 {
 	// Before the furnace, on the strip that nobody can dig, half turned to the camera
-	const FVector2D Spot(0.6, -24);
+	const FVector2D Spot(0.6, -28);
 	const FVector Feet = Ground.GetActorTransform().TransformPosition(FVector(Spot, FKraterField::CraterHeight(Spot.X, Spot.Y)) * 100);
 	FActorSpawnParameters Always;
 	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn; // the player may stand right there

@@ -167,7 +167,7 @@ bool FKraterMirrorPitTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("it is in the hands"), Digger.GetTurned(), 0);
 	Digger.ServerPoint(FVector::ForwardVector);
 	TestTrue(TEXT("and follows them"), Crew.Gear.Mirrors[0].Way.Equals(FVector::ForwardVector, 1e-3));
-	Digger.SetActorLocation(Glass + FVector(-3000, 0, 500));
+	Digger.SetActorLocation(Glass + FVector(-3400, 0, 500));
 	Pit.Run(0.1);
 	TestEqual(TEXT("who walks away lets go"), Digger.GetTurned(), int32(INDEX_NONE));
 	Digger.ServerTurn(Crew.Gear.Mirrors[0].Place, true, FVector::UpVector);

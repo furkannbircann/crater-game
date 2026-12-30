@@ -6,13 +6,16 @@
 
 FVector FKraterSealWork::ChooseRoom(const FKraterField& Field, TConstArrayView<FVector> Feet, const UKraterTuning& Tuning)
 {
-	for (const FVector2D& Side : { FVector2D(0, 0), FVector2D(1, 0), FVector2D(-1, 0), FVector2D(0, 1), FVector2D(0, -1) }) // the places that FKraterCoreWork::ChooseRoom has
+	for (const double Depth : { double(Tuning.CoreDepth), 58.0 }) // so deep it was before 2026-12-30: an old dig may have its room there
 	{
-		const FVector Middle(Side * Tuning.CoreAside, -Tuning.CoreDepth);
-		const bool bUnderMachine = Feet.ContainsByPredicate([&](const FVector& Foot) { return FVector::Dist(Foot, Middle) < Tuning.CoreClear; });
-		if (Field.Sample(Middle) < 0 && !bUnderMachine)
+		for (const FVector2D& Side : { FVector2D(0, 0), FVector2D(1, 0), FVector2D(-1, 0), FVector2D(0, 1), FVector2D(0, -1) }) // the places that FKraterCoreWork::ChooseRoom has
 		{
-			return Middle;
+			const FVector Middle(Side * Tuning.CoreAside, -Depth);
+			const bool bUnderMachine = Feet.ContainsByPredicate([&](const FVector& Foot) { return FVector::Dist(Foot, Middle) < Tuning.CoreClear; });
+			if (Field.Sample(Middle) < 0 && !bUnderMachine)
+			{
+				return Middle;
+			}
 		}
 	}
 	return FKraterCoreWork::ChooseRoom(Feet, Tuning);
@@ -84,7 +87,7 @@ float FKraterSealWork::GetFill(double Now, const UKraterTuning& Tuning) const
 
 double FKraterSealWork::GetFront(double Now, const UKraterTuning& Tuning) const
 {
-	constexpr double Beyond = 15, Land = 130; // the lines take the way over the floor too, and wind on the land
+	constexpr double Beyond = 15, Land = 142; // the lines take the way over the floor too, and wind on the land
 	if (State != Lit)
 	{
 		return 0;
@@ -187,7 +190,7 @@ void FKraterSealWork::Follow(const FKraterField& Field, int32 Line, TArray<FKrat
 void FKraterSealWork::Scatter(const FKraterField& Field, int32 Line, TConstArrayView<FKraterSealKnot> From, TArray<FKraterSealKnot>& Out) const
 {
 	constexpr int32 Branches = 3;
-	constexpr double Step = 0.6, Crest = 87, Over = 34, Hole = 1.5, Forks[Branches] = { 0, 0.16, 0.34 };
+	constexpr double Step = 0.6, Crest = FKraterField::FlatTo + 45, Over = 34, Hole = 1.5, Forks[Branches] = { 0, 0.16, 0.34 };
 	Out.Reset();
 	if (Way.Num() < 2)
 	{

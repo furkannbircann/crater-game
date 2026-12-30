@@ -234,16 +234,16 @@ FKraterPlan FKraterSite::PlaceGate(const FKraterField& Field, const FVector& Aim
 const TCHAR* FKraterSite::CampProblem(const FVector& Camp)
 {
 	/** Beside the furnace no machine stands on the ring: this far to both sides there is room up to the belts, and between them and the pit. Farther along, the hoists that may come need theirs. In metres. */
-	constexpr double Clear = 7, Rises = 40;
+	constexpr double Clear = 7, Rises = 44;
 	const auto IsIn = [](const FVector2D& Place, double Belts)
 	{
 		const bool bBeside = FMath::Abs(Place.X) < Clear;
-		const bool bEdge = bBeside && Place.Y > -26 && Place.Y < -24.8;
+		const bool bEdge = bBeside && Place.Y > -30 && Place.Y < -28.8;
 		return bEdge || (FBox2D(FVector2D(-18, -Rises), FVector2D(20, Belts)).IsInside(Place) && Place.Size() < Rises);
 	};
 	const FVector2D Foot(Camp);
-	return !IsIn(Foot, FMath::Abs(Foot.X) < Clear ? -28.4 : -30.2) ? TEXT("Geçidin bu ucu kampa kurulur: dükkânların yanına bak")
-		: !IsIn(Foot + FVector2D(FKraterGateWork::Before, 0).GetRotated(Camp.Z), -28.4) ? TEXT("Çıkacağın yer dar: başka yandan bak") : nullptr;
+	return !IsIn(Foot, FMath::Abs(Foot.X) < Clear ? -32.4 : -34.2) ? TEXT("Geçidin bu ucu kampa kurulur: dükkânların yanına bak")
+		: !IsIn(Foot + FVector2D(FKraterGateWork::Before, 0).GetRotated(Camp.Z), -32.4) ? TEXT("Çıkacağın yer dar: başka yandan bak") : nullptr;
 }
 
 FKraterPlan FKraterSite::PlaceCamp(const FVector& Aim, const FVector& Player)
@@ -279,8 +279,8 @@ FKraterPlan FKraterSite::PlaceCatcher(const FVector& Aim, const FVector& Player)
 
 FKraterPlan FKraterSite::PlaceBehind(const FVector& Aim, const FVector& Player, double Half) const
 {
-	/** How far behind the belts its middle is at least, and where the crater floor begins to rise. In metres. */
-	constexpr double Behind = KraterRing::Half + 4.5, Flat = 42;
+	/** How far behind the belts its middle is at least, in metres. */
+	constexpr double Behind = KraterRing::Half + 4.5, Flat = FKraterField::FlatTo;
 	/** The camp's side of the pit: the shops, the furnace, the core's altar and the way between them. */
 	const FBox2D Camp(FVector2D(-18, -Flat), FVector2D(20, 0));
 	const FVector2D At(Aim);

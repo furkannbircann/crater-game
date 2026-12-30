@@ -83,6 +83,8 @@ private:
 	AKraterDigger* GetDigger() const;
 	/** Gives everybody what was kept of them, and puts the machines up again. */
 	void Resume();
+	/** Leaves a copy of the file as it was before the pit grew. */
+	void KeepSmall() const;
 	/** Saves in the background. */
 	void Keep();
 	/** Copies the dig as it is now, and gives what writes that copy into a file. */
@@ -103,6 +105,9 @@ private:
 	/** Everybody else who was ever here, by AKraterPitController::Who. */
 	UPROPERTY(SaveGame)
 	TMap<FString, FKraterFriend> Friends;
+	/** Whether the pit is as wide as it is since 2026-12-30. In a dig from before that it was 48 m. */
+	UPROPERTY(SaveGame)
+	bool bWide = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;

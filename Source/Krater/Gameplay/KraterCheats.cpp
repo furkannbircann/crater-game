@@ -387,7 +387,7 @@ void UKraterCheats::WakeSeal() const
 				Ground.Dig({ Here, 1.7f / FMath::Max(Hard, 0.1f), EKraterLayer::VoidGlass }, true);
 			}
 		};
-		const FVector Bends[] = { FVector(Foot.X, Foot.Y, -13), FVector(Foot.X + 8 * Side, Foot.Y, -37) };
+		const FVector Bends[] = { FVector(Foot.X, Foot.Y, -15), FVector(Foot.X + 8 * Side, Foot.Y, -42) };
 		FKraterLamp Places[3];
 		Places[0].Place = FVector(Foot.X + 17 * Side, Foot.Y, Ground.GetField().TopAt(Foot.X + 17 * Side, Foot.Y, 3));
 		Places[0].Out = FVector::UpVector;
@@ -434,7 +434,7 @@ void UKraterCheats::OpenSky() const
 	Crew.Seal.Since += Crew.Seal.GetOpening(Crew.Seal.Since, Tune) + Tune.SealRises + Before;
 	Crew.ForceNetUpdate();
 	const FVector Way = -AKraterLid::GetHinge(Tune);
-	Digger.PutAt(FVector(3000, -1400, 110), FRotator(16, Way.Rotation().Yaw, 0));
+	Digger.PutAt(FVector(3400, -1400, 110), FRotator(16, Way.Rotation().Yaw, 0));
 }
 
 void UKraterCheats::CallGiant() const
@@ -453,7 +453,7 @@ void UKraterCheats::CallGiant() const
 	Crew.Giant.Since = Now;
 	Crew.ForceNetUpdate();
 	const FVector Way = -AKraterLid::GetHinge(Tune);
-	GetDigger()->PutAt(FVector(3000, -1400, 110), FRotator(24, Way.Rotation().Yaw, 0));
+	GetDigger()->PutAt(FVector(3400, -1400, 110), FRotator(24, Way.Rotation().Yaw, 0));
 }
 
 void UKraterCheats::BringCrystal() const

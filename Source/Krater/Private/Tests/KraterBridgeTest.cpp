@@ -32,9 +32,9 @@ bool FKraterBridgeSpotTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(FString::Printf(TEXT("%d places are free"), Good), Good > 100);
 
-	const FKraterHoistSpot Spot = FKraterBridgeWork::Plan(FVector2D(27, -5), Tune, NothingBlocks);
-	TestNull(TEXT("a free place"), FKraterBridgeWork::Problem(Spot, FVector(31, -5, 0), {}));
-	TestNotNull(TEXT("its other foot in front of the furnace"), FKraterBridgeWork::Problem(FKraterBridgeWork::Plan(FVector2D(2, 27), Tune, NothingBlocks), Away, {}));
+	const FKraterHoistSpot Spot = FKraterBridgeWork::Plan(FVector2D(31, -5), Tune, NothingBlocks);
+	TestNull(TEXT("a free place"), FKraterBridgeWork::Problem(Spot, FVector(35, -5, 0), {}));
+	TestNotNull(TEXT("its other foot in front of the furnace"), FKraterBridgeWork::Problem(FKraterBridgeWork::Plan(FVector2D(2, 31), Tune, NothingBlocks), Away, {}));
 	TestNotNull(TEXT("its other foot beside a machine"), FKraterBridgeWork::Problem(Spot, Away, { FKraterBridgeWork::GetFarAlong(Spot) + 3 }));
 	TestNotNull(TEXT("its post on top of the player"), FKraterBridgeWork::Problem(Spot, FVector(FKraterBridgeWork::GetPost(Spot), 0), {}));
 	return true;
@@ -44,7 +44,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterBridgeStopTest, "Krater.Bridge.EveryPres
 bool FKraterBridgeStopTest::RunTest(const FString& Parameters)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	FKraterHoistSpot Spot = FKraterBridgeWork::Plan(FVector2D(27, -5), Tune, NothingBlocks);
+	FKraterHoistSpot Spot = FKraterBridgeWork::Plan(FVector2D(31, -5), Tune, NothingBlocks);
 	FKraterHoistWork Work;
 	bool bBack = false;
 	const double First = Spot.Bucket.X;
@@ -69,7 +69,7 @@ bool FKraterBridgeStopTest::RunTest(const FString& Parameters)
 	FKraterSite Site;
 	Site.Shakers = { FVector(0, -5, -3) };
 	const auto Blocked = [&Site](const FVector2D& Place) { return Site.BucketProblem(Place) != nullptr; };
-	Spot = FKraterBridgeWork::Plan(FVector2D(27, -5), Tune, Blocked);
+	Spot = FKraterBridgeWork::Plan(FVector2D(31, -5), Tune, Blocked);
 	TestFalse(TEXT("it does not begin on a shaker"), Blocked(Spot.Bucket));
 	Site.Bores = { FVector(Spot.Bucket, -4) };
 	const FVector2D Bore = Spot.Bucket;
@@ -90,7 +90,7 @@ bool FKraterBridgeWorkTest::RunTest(const FString& Parameters)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FKraterHoistPower Power = FKraterHoistPower::Bridge(1, Tune);
-	FKraterHoistSpot Spot = FKraterBridgeWork::Plan(FVector2D(27, -5), Tune, NothingBlocks);
+	FKraterHoistSpot Spot = FKraterBridgeWork::Plan(FVector2D(31, -5), Tune, NothingBlocks);
 	FKraterHoistWork Work;
 	FKraterLoad Bag = { 4000, 900 };
 	bool bBack = false, bTook = false;
@@ -125,17 +125,17 @@ bool FKraterBridgeSiteTest::RunTest(const FString& Parameters)
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
 	const FKraterField Field = KraterTest::MakeGround();
 	const auto BeamOf = [](const FKraterHoistSpot& Spot) { return FKraterBeam{ Spot.Stand, FKraterBridgeWork::GetFarFoot(Spot) }; };
-	const FKraterBeam Bridge = BeamOf(FKraterBridgeWork::Plan(FVector2D(27, -5), Tune, NothingBlocks));
-	const FKraterHoistSpot Hoist = FKraterHoistSpot::Plan(FVector2D(12, -27), 0, Tune), Side = FKraterHoistSpot::Plan(FVector2D(-10, 27), 0, Tune);
+	const FKraterBeam Bridge = BeamOf(FKraterBridgeWork::Plan(FVector2D(31, -5), Tune, NothingBlocks));
+	const FKraterHoistSpot Hoist = FKraterHoistSpot::Plan(FVector2D(12, -31), 0, Tune), Side = FKraterHoistSpot::Plan(FVector2D(-10, 31), 0, Tune);
 	FKraterSite Site;
 	TestNull(TEXT("an empty pit"), Site.BridgeProblem(Bridge));
 	Site.Booms = { { Hoist.Stand, Hoist.Bucket } };
 	TestNull(TEXT("a boom that ends before it"), Site.BridgeProblem(Bridge));
-	TestNotNull(TEXT("a boom across it"), Site.BridgeProblem(BeamOf(FKraterBridgeWork::Plan(FVector2D(27, -18), Tune, NothingBlocks))));
+	TestNotNull(TEXT("a boom across it"), Site.BridgeProblem(BeamOf(FKraterBridgeWork::Plan(FVector2D(31, -18), Tune, NothingBlocks))));
 	Site.Booms.Empty();
 	Site.Bridges = { Bridge };
-	TestNotNull(TEXT("another bridge across it"), Site.BridgeProblem(BeamOf(FKraterBridgeWork::Plan(FVector2D(12, -27), Tune, NothingBlocks))));
-	TestNull(TEXT("another one beside it"), Site.BridgeProblem(BeamOf(FKraterBridgeWork::Plan(FVector2D(27, 10), Tune, NothingBlocks))));
+	TestNotNull(TEXT("another bridge across it"), Site.BridgeProblem(BeamOf(FKraterBridgeWork::Plan(FVector2D(12, -31), Tune, NothingBlocks))));
+	TestNull(TEXT("another one beside it"), Site.BridgeProblem(BeamOf(FKraterBridgeWork::Plan(FVector2D(31, 10), Tune, NothingBlocks))));
 	TestNull(TEXT("a hoist whose boom ends before it"), Site.BoomProblem({ Side.Stand, Side.Bucket }));
 	TestNotNull(TEXT("a hoist whose boom goes through it"), Site.BoomProblem({ FVector2D(12, -12), FVector2D(12, 0) }));
 	TestNotNull(TEXT("no laser under it"), Site.PlaceLaser(Field, FVector(4, -6, 1), FVector(20, 20, 0)).Problem);

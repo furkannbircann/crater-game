@@ -170,7 +170,7 @@ bool FKraterMoonSkyTest::RunTest(const FString& Parameters)
 	};
 	LookFrom(FKraterMazeShape::ToWorld(FVector::ZeroVector));
 	TestFalse(TEXT("the star labyrinth has a sky of its own"), IsSeen());
-	LookFrom(FVector(0, -2390, 110));
+	LookFrom(FVector(0, -2790, 110));
 	TestTrue(TEXT("back in the crater it is there"), IsSeen());
 	Pit.EndPlayInTestWorld();
 	Pit.ForwardErrorMessages(this);
@@ -202,7 +202,7 @@ bool FKraterMoonRiseTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("a new colour soon takes over"), Rise.Pick(0.1f) == EKraterLayer::Basalt && Rise.Pick(1) == EKraterLayer::Basalt);
 
-	const FVector Chimney(-90, -2766, 590), Moon = AKraterMoon::GetMiddle();
+	const FVector Chimney(-90, -3166, 590), Moon = AKraterMoon::GetMiddle();
 	TestTrue(TEXT("from the chimney"), FKraterRise::PlaceAt(Chimney, Moon, 0).Equals(Chimney, 1));
 	TestTrue(TEXT("into the moon"), FVector::Dist(FKraterRise::PlaceAt(Chimney, Moon, 1), Moon) < 0.01 * Moon.Size());
 	const FVector Soon = FKraterRise::PlaceAt(Chimney, Moon, 0.1f) - Chimney;

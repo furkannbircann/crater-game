@@ -5,7 +5,7 @@
 ## Oyuncu ne yaşar
 
 1. **Aynalar.** [S] Yıldızın ışığı aynalarla çukurun dibine indirilir.
-2. **Mühür.** [Ö] Hedef, çekirdeğin asılı durduğu derinlikte (58 m) altın bir mühürdür. [S] Işık değince zemin parlar. [Ö] Altın çizgiler duvarlardan yukarı koşar.
+2. **Mühür.** [Ö] Hedef, çekirdeğin asılı durduğu derinlikte (66 m) altın bir mühürdür. [S] Işık değince zemin parlar. [Ö] Altın çizgiler duvarlardan yukarı koşar.
 3. **Kapak.** [S] Çekirdeğinki gibi bir kapak açılır. (Seçildi.) Kapak **göktedir**: minik dünyaya yukarıdan bakılır, büyük dünya da yukarıdadır.
 4. **Dev.** [S] Bir üst boyutun robotu görünür, arkası dönüktür. [Ö] Minik dünyaya eğilen oyuncu gibi tepede durur: kamptan gövdesi, dipten başı ve omuzları görünür.
 5. **Işık deve.** [S] Aynalarla yüzüne ışık tutulur, bizi görür. (Seçildi.) Arkası dönükken ışık yüzüne gelmez: önce omzundaki küreğe tutulur, parıltıyı görüp döner, sonra yüzüne tutulur. "Aa."

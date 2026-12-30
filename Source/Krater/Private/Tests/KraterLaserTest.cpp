@@ -222,8 +222,8 @@ bool FKraterLaserPlaceTest::RunTest(const FString& Parameters)
 	const auto At = [&](const FKraterSite& Site, double X, double Y) { return Site.PlaceLaser(Field, FVector(X, Y, 0), Player).Problem; };
 	FKraterSite Site;
 	TestNull(TEXT("in the open"), At(Site, 0, 0));
-	TestNotNull(TEXT("not where its shaft would run under the belt"), At(Site, 21, 0));
-	TestNull(TEXT("as far out as its shaft goes"), At(Site, 19.8, 0));
+	TestNotNull(TEXT("not where its shaft would run under the belt"), At(Site, 25, 0));
+	TestNull(TEXT("as far out as its shaft goes"), At(Site, 23.8, 0));
 	TestNotNull(TEXT("not on the player"), At(Site, 0, 11.6));
 	Site.Shakers.Add(FVector(0, 0, -30)); // deep down: the beam comes from the sky
 	TestNotNull(TEXT("not over a shaker"), At(Site, 3, 0));
