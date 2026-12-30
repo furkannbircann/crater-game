@@ -274,7 +274,7 @@ void UKraterCheats::ShowCore() const
 	Crew.Core = {};
 	Crew.Core.Find(Ground.GetField(), Middle);
 	Crew.ForceNetUpdate();
-	Digger.PutAt(Ground.GetActorTransform().TransformPosition((Middle + FVector(0, 1.9, 0)) * 100), FRotator(-24, -90, 0)); // before its latch
+	Digger.PutAt(Ground.GetActorTransform().TransformPosition((Middle + FVector(0, 1.9, -0.8)) * 100), FRotator(-24, -90, 0)); // before its latch, and not so high in the air that it is out of reach
 }
 
 void UKraterCheats::FeedMoon() const

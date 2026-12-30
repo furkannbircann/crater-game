@@ -33,7 +33,7 @@
 
 1. **Yapıldı (28 Aralık).** Ayna: satış, asma, çevirme, ışık. Bir ayna 5.000 para, en çok 12 tane. Çevirme mesafesi 4 m, iki ayna arası en az 1,5 m. Sayılar `KraterTuning.h` içinde (`GearPrice`, `MirrorReach`, `MirrorApart`, `LightReach`). Kurallar `FKraterLight` ve `FKraterGear`, görünüş `AKraterMirrors`.
 2. **Yapıldı (28 Aralık).** Mühür, parlayan zemin, duvarlardan çıkan altın çizgiler.
-   - Mühür yıldızla birlikte gelir, çekirdeğin odasının tabanına oturur. O oda yoksa açılır. Üstünde makine duran oda seçilmez.
+   - Mühür çekirdek bulununca, onun tam altında sönük durur ve yıldız doğunca ayrıca ortaya çıkmaz (kullanıcının isteği, 30 Aralık 2026). Uğultusu yıldızla başlar. Çekirdeği odasından çıkmış eski kazılarda odanın tabanına serilir. O oda yoksa açılır. Üstünde makine duran oda seçilmez.
    - Işık mührün 1,5 m yakınına düşünce mühür uyanır ve hep uyanık kalır; aynalar sonradan sökülebilir. Nişan mühre de oturur.
    - Mühür 3,5 saniyede dolar, on altın çizgi 16 saniyede ışığın yolu boyunca krater tabanına çıkar (`SealFills`, `SealClimbs`). Çizgiler kazılan zemine yeniden oturur.
    - Kurallar `FKraterSealWork`, görünüş `AKraterSeal`. Işığın yolu kaydedilir ve arkadaşlara gider; çizgileri her oyun kendi çizer.

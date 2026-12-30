@@ -831,8 +831,8 @@ void AKraterDemo::PlayMenu()
 		}
 		break;
 	case 3: // and with the mouse: the view on its slider, and a word
-		Click(0.4f, 0.43f, 0.5f, 0);
-		Click(0.255f, 0.62f, 1, 1);
+		Click(0.4f, 0.386f, 0.5f, 0);
+		Click(0.255f, 0.645f, 1, 1);
 		ShootAt(2, TEXT("mouse"));
 		if (StepTime > 3)
 		{

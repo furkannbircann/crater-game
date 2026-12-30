@@ -33,7 +33,7 @@ public:
 
 private:
 	/** All that can be chosen, from the top of each page down. */
-	enum class ELine : uint8 { Go, Settings, Quit, Volume, Look, View, Screen, Quality, Sync, Anew, Back };
+	enum class ELine : uint8 { Go, Settings, Quit, Volume, Look, View, Gauges, Screen, Quality, Sync, Anew, Back };
 	/** Where a slider goes from and to, and how far one press of a key moves it. */
 	struct FRange { float Low, High, Step; };
 
@@ -47,7 +47,7 @@ private:
 	static int32 GetWord(ELine Line);
 	static void SetWord(ELine Line, int32 Word);
 
-	static bool IsSlider(ELine Line) { return Line >= ELine::Volume && Line <= ELine::View; }
+	static bool IsSlider(ELine Line) { return Line >= ELine::Volume && Line <= ELine::Gauges; }
 	static FRange GetRange(ELine Line);
 	static float& ValueOf(FKraterOptions& Options, ELine Line);
 	void SetValue(ELine Line, float Value) const;

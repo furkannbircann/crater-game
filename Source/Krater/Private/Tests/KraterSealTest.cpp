@@ -144,9 +144,16 @@ bool FKraterSealPitTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Pit.Run(0.5);
-	TestEqual(TEXT("there is none without a star"), int32(Crew.Seal.State), int32(FKraterSealWork::Away));
+	TestEqual(TEXT("there is none before the core is found"), int32(Crew.Seal.State), int32(FKraterSealWork::Away));
 	Player->EnableCheats();
+	TestTrue(TEXT("the core is found"), CastChecked<UKraterCheats>(Player->CheatManager)->Use(EKraterCheat::Core));
+	Pit.Run(1);
+	const FVector Under = Crew.Seal.GetPlace(Digger.GetGround()->GetField()), Room = Crew.Seal.Room;
+	TestEqual(TEXT("then it lies there and waits, long before the star"), int32(Crew.Seal.State), int32(FKraterSealWork::Waits));
+	TestTrue(*FString::Printf(TEXT("right under the core, %.2f m lower"), Crew.Core.Place.Z - Under.Z), FVector::Dist2D(Under, Crew.Core.Place) < 0.01 && FMath::Abs(Crew.Core.Place.Z - Under.Z) < 0.5);
+	TestEqual(TEXT("dark"), Crew.Seal.GetFill(Crew.GetServerWorldTimeSeconds(), Tune), 0.f);
 	TestTrue(TEXT("pressed"), CastChecked<UKraterCheats>(Player->CheatManager)->Use(EKraterCheat::Seal));
+	TestTrue(TEXT("it is the same one when the star is there"), Crew.Seal.Room == Room);
 	TestEqual(TEXT("three mirrors stand"), Crew.Gear.Mirrors.Num(), 3);
 	Pit.Run(1);
 	TestEqual(TEXT("the light came all the way down"), int32(Crew.Seal.State), int32(FKraterSealWork::Lit));

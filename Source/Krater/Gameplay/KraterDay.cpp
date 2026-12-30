@@ -35,3 +35,9 @@ double FKraterDay::Until(float Hour, const UKraterTuning& Tune)
 	const float Since = FMath::Fmod(Hour - Dawn + 24, 24.f), Long = Dusk - Dawn;
 	return 60 * (Since < Long ? Tune.DayMinutes * Since / Long : Tune.DayMinutes + Tune.NightMinutes * (Since - Long) / (24 - Long));
 }
+
+double FKraterDay::Left(float Hour, double Seconds, const UKraterTuning& Tune)
+{
+	const double Round = (Tune.DayMinutes + Tune.NightMinutes) * 60;
+	return FMath::Fmod(Until(Hour, Tune) - FMath::Fmod(Seconds, Round) + Round, Round);
+}

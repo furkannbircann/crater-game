@@ -17,6 +17,8 @@ bool FKraterDayTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(FString::Printf(TEXT("the clock shows %.1f"), Hour), FKraterDay::At(FKraterDay::Until(Hour, *Tune), *Tune).Hour, Hour, 0.01f);
 	}
+	TestEqual("from noon to dusk", FKraterDay::Left(20, 840 * 3 + 300, *Tune), 300.0, 0.1);
+	TestEqual("from the night to the next dusk", FKraterDay::Left(20, 840 * 3 + 720, *Tune), 720.0, 0.1);
 	TestTrue("light at noon", FKraterDay::At(300, *Tune).Light > 0.99f && FKraterDay::At(300, *Tune).Height > 45);
 	TestTrue("dark in the middle of the night", FKraterDay::At(720, *Tune).Light < 0.01f && FKraterDay::At(720, *Tune).Height < -20);
 	TestEqual("the next day is the same", FKraterDay::At(840 + 123, *Tune).Height, FKraterDay::At(123, *Tune).Height, 0.01f);

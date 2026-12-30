@@ -7,6 +7,7 @@ since the same prompt never gives the same sound twice. Strike has a recording o
 CC0, 1.5 times as slow), for the ring of the steel that the take lacks, and Bore has an electric cement mixer (BigSoundBank 0947, CC0,
 without what is above 2600 Hz) laid over it, for the crunching stones. SandStep is the step of the player's robot. Tread
 was it before, and sounded like a wooden floor. OrbitAim swells from very quiet, so it is heard from farther down. Refuel was made after a recording of a petrol pump (BigSoundBank 0524, CC0), and DustRise after wind in a chimney (BigSoundBank 0155, CC0).
+Ore was made after the three notes that the browser prototype plays for one.
 BridgeRun is made out of the rolling of a railway car (BigSoundBank 2727, CC0) with a small motor under it.
 A game on Steam has to declare such sounds in its content survey.
 Writes S_Made<name>.wav files for import_sounds.py, as loud as the ones of make_sounds.py and cut_sounds.py.
@@ -23,7 +24,7 @@ from make_sounds import RATE, finish, loudness, seconds
 
 # How many versions to cut out of a take, how long each may last in seconds, and from how many decibels under the loudest on it is heard, if not 22
 ONCE = {
-    "Clank": (5, 0.8), "Land": (1, 1.2), "Pour": (3, 2.4), "Crystal": (1, 1.8), "Coin": (1, 1.4), "Sale": (1, 1.4),
+    "Clank": (5, 0.8), "Land": (1, 1.2), "Pour": (3, 2.4), "Crystal": (1, 1.8), "Ore": (1, 0.6, 60), "Coin": (1, 1.4), "Sale": (1, 1.4),
     "Tread": (8, 0.45), "SandStep": (8, 0.45), "No": (1, 0.8), "Click": (1, 0.25), "Press": (1, 0.35), "Pass": (1, 0.1), "Dump": (1, 3.4), "Build": (1, 1.5), "Strike": (1, 2.5), "Depart": (1, 2.0),
     "Reserve": (1, 0.6), "PowerDown": (1, 2.2), "Refuel": (1, 2.0),
     "Scan": (1, 2.2), "LampOn": (1, 0.8), "LampOff": (1, 0.8), "Plug": (1, 0.6), "Switch": (1, 0.4), "LampLow": (1, 1.5),

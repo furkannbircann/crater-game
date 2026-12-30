@@ -17,6 +17,8 @@ struct FKraterOptions
 	float Look = 1;
 	/** Degrees that the player sees from left to right. */
 	float View = 90;
+	/** How big the gauges and boxes over the game are: 1 is as they were drawn. */
+	float Gauges = 1;
 
 	/** What was kept last. What was never set, or is out of its range, is as the tuning says. */
 	static FKraterOptions Load(const UKraterTuning& Tuning, const FString& File = GGameUserSettingsIni);

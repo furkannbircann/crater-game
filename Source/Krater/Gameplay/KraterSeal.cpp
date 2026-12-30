@@ -136,9 +136,11 @@ void AKraterSeal::Watch(double Now)
 	AKraterGameState& All = Crew();
 	FKraterSealWork& Work = All.Seal;
 	const UKraterTuning& Tuning = *GetDefault<UKraterTuning>();
-	if (Work.State == FKraterSealWork::Away && All.Star.GetJoin(Now, Tuning) >= 1)
+	const FVector& Core = All.Core.Place;
+	const bool bHangs = All.Core.State == FKraterCoreWork::Waits;
+	if (bHangs ? Work.State != FKraterSealWork::Lit && (Work.State == FKraterSealWork::Away || FVector::Dist2D(Work.Room, Core) > 0.1) : Work.State == FKraterSealWork::Away && All.Core.State != FKraterCoreWork::Hidden) // an old dig may have a core that has left its room
 	{
-		Work.Room = FKraterSealWork::ChooseRoom(Ground->GetField(), All.GetFeet(), Tuning);
+		Work.Room = bHangs ? FVector(Core.X, Core.Y, -Tuning.CoreDepth) : FKraterSealWork::ChooseRoom(Ground->GetField(), All.GetFeet(), Tuning);
 		for (const FKraterBite& Bite : Work.CutRoom(Ground->GetField(), Tuning))
 		{
 			Ground->Dig(Bite, true);
@@ -267,7 +269,7 @@ void AKraterSeal::Show(double Now)
 	Runner->SetRelativeLocation(Work.GetOnWay(Front) * 100);
 	Runner->SetIntensity(bClimbs && Front > 0 ? 6 : 0);
 	Climber->Run(EKraterSound::SealClimb, bClimbs && Front > 0 ? 0.9f : 0);
-	Speaker->Run(EKraterSound::MazeHeart, bThere ? Fill > 0 ? 0.45f : 0.2f : 0, 0.6f);
+	Speaker->Run(EKraterSound::MazeHeart, bThere && Crew().Star.GetJoin(Now, Tuning) >= 1 ? Fill > 0 ? 0.45f : 0.2f : 0, 0.6f); // before that the core over it hums
 	const int32 Count = Work.State == FKraterSealWork::Lit ? FMath::Min(LampsMost, FMath::FloorToInt32(Long / LampEvery)) : 0;
 	while (Lamps.Num() < Count)
 	{

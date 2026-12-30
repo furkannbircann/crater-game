@@ -155,6 +155,8 @@ bool FKraterCrewShareTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterTextTest, "Krater.Text.AmountsNeverPromiseMore", KraterTest::Kind)
 bool FKraterTextTest::RunTest(const FString& Parameters)
 {
+	TestEqual(TEXT("minutes"), KraterText::Wait(601), FString(TEXT("11 dk")));
+	TestEqual(TEXT("the last minute"), KraterText::Wait(59.2), FString(TEXT("60 sn")));
 	TestEqual(TEXT("small"), KraterText::Amount(940.9), FString(TEXT("940")));
 	TestEqual(TEXT("thousands"), KraterText::Amount(9400), FString(TEXT("9.400")));
 	TestEqual(TEXT("one zero kept"), KraterText::Amount(1012), FString(TEXT("1.012")));

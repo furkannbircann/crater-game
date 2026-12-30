@@ -539,9 +539,10 @@ void SKraterGauges::PaintNames(FKraterPen& Pen, const FVector2f& Size) const
 
 int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
 {
-	const FVector2f Size(Geometry.GetLocalSize());
+	const FVector2f Size = FVector2f(Geometry.GetLocalSize()) / Now.Scale; // bigger gauges have a smaller view to lie in
+	const FGeometry Drawn = Geometry.MakeChild(Size, FSlateLayoutTransform(Now.Scale));
 	const FLinearColor Cream = Ink(FKraterLook::Cream);
-	FKraterPen Pen{ Out, Geometry, Layer };
+	FKraterPen Pen{ Out, Drawn, Layer };
 	if (Now.Coming)
 	{
 		const float Left = Size.X / 2 - 210, Y = Size.Y / 2;
@@ -562,7 +563,7 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 		PaintGuide(Pen, Size.X);
 		PaintPack(Pen, Size.Y);
 		PaintBelt(Pen, Size);
-		Pen.Keys(Now.Prompt, Middle.X, Size.Y * 0.765f, 28, EKraterLetters::Bold, 0.5f);
+		Pen.Keys(Now.Prompt, Middle.X, FMath::Min(Size.Y * 0.765f, Size.Y - Margin - BeltTall - 90), 28, EKraterLetters::Bold, 0.5f);
 		if (Now.Dark > 0)
 		{
 			Pen.Box(0, 0, Size.X, Size.Y, FLinearColor(0, 0, 0, Now.Dark));

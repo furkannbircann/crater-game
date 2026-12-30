@@ -987,6 +987,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "View")
 	FVector2D LookShares = FVector2D(0.2, 3);
 
+	/** The smallest and the biggest that the player can make the gauges. Much bigger ones would lie over each other. */
+	UPROPERTY(Config, EditAnywhere, Category = "View")
+	FVector2D GaugeScales = FVector2D(0.7, 1.25);
+
 	/** How loud the game is until the player changes it with Page Up and Page Down. */
 	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 1))
 	float Volume = 0.8f;

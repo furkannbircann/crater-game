@@ -320,6 +320,12 @@ TOptional<FKraterKeyLine> AKraterHUD::GoalOfCore(const AKraterDigger& Digger, co
 			return !Digger.IsOnMoon() ? Line(TEXT("Halkadan geç: ay seni bekliyor"))
 				: Awake < FKraterVeinWork::Count ? Line(FString::Printf(TEXT("Işık sızan çatlakları bul, altlarını kaz: %d/%d damar uyandı"), Awake, FKraterVeinWork::Count)) : Line(TEXT("Ayın kalbi çatladı: ortaya kadar kaz ve onu yak"));
 		}
+		if (Crew.Ring.State == FKraterMoonGateWork::Away) // the moon comes down at night only
+		{
+			const FKraterDay Day = Crew.GetDay();
+			return Line(Day.Light < 0.1f || Day.Hour >= FKraterDay::Dusk ? FString(TEXT("Gece oldu: ay yaklaşıyor, gökyüzüne bak"))
+				: TEXT("Ayın yaklaşması için geceyi bekle: ") + KraterText::Wait(FKraterDay::Left(FKraterDay::Dusk, Crew.DayStart + Crew.GetServerWorldTimeSeconds(), Tune)));
+		}
 		return Crew.Ring.State != FKraterMoonGateWork::Risen ? TOptional<FKraterKeyLine>()
 			: Crew.Ring.IsDull(Crew.GetServerWorldTimeSeconds(), Tune) ? Line(TEXT("Sunağın yanında sönük bir halka var: ona ışık ver")) : Line(TEXT("Ay alçalıyor: sunağın yanına bak"));
 	case FKraterCoreWork::Hidden:
@@ -578,6 +584,7 @@ void AKraterHUD::DrawHUD()
 		return;
 	}
 	FKraterGauges Now;
+	Now.Scale = Digger ? Digger->GetOptions().Gauges : 1;
 	Now.Coming = GetComing();
 	if (bPace)
 	{

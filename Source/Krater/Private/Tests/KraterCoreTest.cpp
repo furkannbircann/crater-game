@@ -211,6 +211,7 @@ bool FKraterCoreOldTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("it is there"), int32(Work.State), int32(EState::Waits));
 	TestTrue(TEXT("beside the machine"), Work.Place.Size2D() >= GetDefault<UKraterTuning>()->CoreClear);
 	TestTrue(TEXT("over the floor"), Pit.Ground().GetField().Sample(Work.Place + FVector(0, 0, 1.3)) < 0 && Work.Place.Z >= -FKraterField::BedDepth);
+	Pit.Run(0.5); // the golden seal makes its floor flat a moment later
 	const TArray<float> Before = Pit.Ground().GetField().GetDensity();
 	Pit.Run(1);
 	TestTrue(TEXT("one room, once"), Pit.Ground().GetField().GetDensity() == Before);

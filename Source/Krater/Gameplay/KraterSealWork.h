@@ -21,7 +21,7 @@ struct FKraterSealKnot
 };
 
 /**
- * The golden seal on the floor of the core's room. It comes with the star, and the star's light wakes it: the floor shines, and golden lines run up the walls beside the
+ * The golden seal on the floor of the core's room, right under the core. It lies there dark from the moment the core is found, and the star's light wakes it: the floor shines, and golden lines run up the walls beside the
  * light's way. All places are in the field's metres. Implements docs/superpowers/specs/2026-12-28-mirrors-design.md, "Oyuncu ne yaşar", 2.
  */
 USTRUCT()
@@ -31,7 +31,7 @@ struct FKraterSealWork
 
 	enum EState : uint8
 	{
-		/** There is no star yet. */
+		/** Nobody has found the core yet. */
 		Away,
 		Waits,
 		/** The light has touched it. It stays awake whatever becomes of the mirrors. */

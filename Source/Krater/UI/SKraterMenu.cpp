@@ -18,7 +18,7 @@ namespace
 	/** The slider's track, and the left side of the words to choose from. */
 	constexpr float TrackLeft = 446, TrackRight = 836, WordsLeft = 438;
 	/** The top of the first setting, and from there to the next one. */
-	constexpr float RowTop = 232, RowStep = 104;
+	constexpr float RowTop = 226, RowStep = 92;
 	/** How far the pictures of the buttons go beyond them, for their shadows and marks. */
 	constexpr float Around = 32;
 	/** How wide the start menu's picture is. */
@@ -65,7 +65,7 @@ TArray<SKraterMenu::ELine> SKraterMenu::GetLines() const
 	{
 		return { ELine::Go, ELine::Settings, ELine::Quit };
 	}
-	TArray<ELine> Lines = { ELine::Volume, ELine::Look, ELine::View, ELine::Screen, ELine::Quality, ELine::Sync, ELine::Anew, ELine::Back };
+	TArray<ELine> Lines = { ELine::Volume, ELine::Look, ELine::View, ELine::Gauges, ELine::Screen, ELine::Quality, ELine::Sync, ELine::Anew, ELine::Back };
 	if (IsGuest()) // the dig is not theirs
 	{
 		Lines.Remove(ELine::Anew);
@@ -86,7 +86,7 @@ FBox2f SKraterMenu::GetRoom(ELine Line)
 	default:
 	{
 		const float Top = RowTop + RowStep * (int32(Line) - int32(ELine::Volume));
-		return Room(Top - 30, Top + 66, 960);
+		return Room(Top - 28, Top + 64, 960);
 	}
 	}
 }
@@ -151,12 +151,12 @@ void SKraterMenu::SetWord(ELine Line, int32 Word)
 SKraterMenu::FRange SKraterMenu::GetRange(ELine Line)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	return Line == ELine::Volume ? FRange{ 0, 1, 0.05f } : Line == ELine::Look ? FRange{ float(Tune.LookShares.X), float(Tune.LookShares.Y), 0.1f } : FRange{ float(Tune.ViewAngles.X), float(Tune.ViewAngles.Y), 1 };
+	return Line == ELine::Volume ? FRange{ 0, 1, 0.05f } : Line == ELine::Look ? FRange{ float(Tune.LookShares.X), float(Tune.LookShares.Y), 0.1f } : Line == ELine::Gauges ? FRange{ float(Tune.GaugeScales.X), float(Tune.GaugeScales.Y), 0.05f } : FRange{ float(Tune.ViewAngles.X), float(Tune.ViewAngles.Y), 1 };
 }
 
 float& SKraterMenu::ValueOf(FKraterOptions& Options, ELine Line)
 {
-	return Line == ELine::Volume ? Options.Volume : Line == ELine::Look ? Options.Look : Options.View;
+	return Line == ELine::Volume ? Options.Volume : Line == ELine::Look ? Options.Look : Line == ELine::Gauges ? Options.Gauges : Options.View;
 }
 
 void SKraterMenu::SetValue(ELine Line, float Value) const
@@ -470,7 +470,7 @@ void SKraterMenu::PaintSettings(FKraterPen& Pen) const
 	Pen.Write(TEXT("Ayarlar"), 150, 84, FKraterLook::Letters(EKraterLetters::Heavy, 74), Cream);
 
 	const FSlateFontInfo Name = FKraterLook::Letters(EKraterLetters::Bold, 31);
-	constexpr const TCHAR* Names[] = { TEXT("Ses"), TEXT("Fare hızı"), TEXT("Görüş açısı"), TEXT("Ekran"), TEXT("Görüntü kalitesi"), TEXT("Dikey eşitleme"), TEXT("Baştan başla") };
+	constexpr const TCHAR* Names[] = { TEXT("Ses"), TEXT("Fare hızı"), TEXT("Görüş açısı"), TEXT("Gösterge boyutu"), TEXT("Ekran"), TEXT("Görüntü kalitesi"), TEXT("Dikey eşitleme"), TEXT("Baştan başla") };
 	FKraterOptions Options = Digger->GetOptions();
 	for (const ELine Line : GetLines())
 	{
@@ -496,7 +496,7 @@ void SKraterMenu::PaintSettings(FKraterPen& Pen) const
 			const FVector2f Corners[] = { { X - 13, Y - 4 }, { X, Y - 4 }, { X + 13, Y - 4 }, { X + 13, Y + 20 }, { X, Y + 36 }, { X - 13, Y + 20 } };
 			Pen.Line({ Corners[0], Corners[2], Corners[3], Corners[4], Corners[5], Corners[0], Corners[2] }, FKraterLook::Ink(FKraterLook::Dark), 6);
 			Pen.Fill({ Corners[0], Corners[1], Corners[2] }, { Corners[5], Corners[4], Corners[3] }, Cream);
-			Pen.Write(Line == ELine::Volume ? FString::Printf(TEXT("%%%d"), FMath::RoundToInt32(Value * 100)) : Line == ELine::Look ? KraterText::Decimal(Value) : FString::Printf(TEXT("%.0f°"), Value),
+			Pen.Write(Line == ELine::Volume || Line == ELine::Gauges ? FString::Printf(TEXT("%%%d"), FMath::RoundToInt32(Value * 100)) : Line == ELine::Look ? KraterText::Decimal(Value) : FString::Printf(TEXT("%.0f°"), Value),
 				872, Y + 2, WordLetters(), FKraterLook::Ink(TEXT("ffcf8a")));
 		}
 		const TConstArrayView<const TCHAR*> Words = GetWords(Line);

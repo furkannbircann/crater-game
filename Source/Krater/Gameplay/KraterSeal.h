@@ -18,7 +18,7 @@ class UStaticMeshComponent;
 
 /**
  * Shows the golden seal far down, the shining floor round it and the lines that run up from it, in everybody's game and out of what the crew shares.
- * The host's game also lays it once there is a star, and wakes it. The rules are FKraterSealWork's.
+ * The host's game also lays it as soon as the core is found, and wakes it. The rules are FKraterSealWork's.
  */
 UCLASS()
 class AKraterSeal : public AActor

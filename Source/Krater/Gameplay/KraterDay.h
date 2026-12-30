@@ -29,4 +29,6 @@ struct FKraterDay
 	static int32 Count(double Seconds, const UKraterTuning& Tune);
 	/** The seconds from dawn until the clock shows this hour. */
 	static double Until(float Hour, const UKraterTuning& Tune);
+	/** The seconds until the clock shows this hour the next time. */
+	static double Left(float Hour, double Seconds, const UKraterTuning& Tune);
 };

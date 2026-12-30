@@ -14,7 +14,7 @@
 | Göstergeler | Köşelerde çubuk ve sayı; [Deep Rock Galactic](https://deeprockgalactic.wiki.gg/wiki/HUD) gibi yalnız gerekince beliren ekler; [Firewatch](https://gamedeveloper.com/design/how-firewatch-s-ui-enhances-player-immersion) gibi karakterin taşıdığı eşyalar | Robotun taşıdıkları: karot, sırt çantası, alet kemeri |
 | Menü | Toprağın kesiti (elendi); kampta asılı tabelalar; [Borderlands 2](https://www.pcgamer.com/our-favorite-title-screens-and-main-menus-in-pc-gaming) gibi oyuncunun kendi karakteri | Oyuncunun kendi kampı ve kendi robotu, üstünde düz yazı |
 | Çizim | Canvas (bugünkü): çizgileri kırık, yazıya kenar veremez; UMG: `.uasset` ister, betikten incelenemez; Slate | Slate. Çizimler SVG dosyası (`FSlateVectorImageBrush`), her çözünürlükte keskin |
-| Ekran ayarları | Kendi dosyamız; motorun `UGameUserSettings` sınıfı | Ekran, kalite ve eşitleme motorun. Ses, fare ve görüş açısı `[Krater]` bölümünde, bugünkü ses gibi |
+| Ekran ayarları | Kendi dosyamız; motorun `UGameUserSettings` sınıfı | Ekran, kalite ve eşitleme motorun. Ses, fare, görüş açısı ve gösterge boyutu `[Krater]` bölümünde, bugünkü ses gibi |
 
 ## Menü
 - Kamera kampta, kazılamayan şeritte duran robota bakar. Kamp canlıdır: saat, makineler, fırın oyunun kendisi. Robot oyuncunun kendi tasarımını ve elindeki aleti taşır. Sahnenin kendi lambası var (`AKraterStage`), yoksa sabah güneşi arkada kalıp yüzünü karartıyor.
@@ -35,6 +35,7 @@
 | Ses | %0 - %100 |
 | Fare hızı | 0,2 - 3,0; `LookSpeed` ile çarpılır |
 | Görüş açısı | 70 - 110 derece |
+| Gösterge boyutu | %70 - %125 (`GaugeScales`). Oyunun üstündeki bütün göstergeleri, yazıları ve kutuları birlikte büyütür; daha büyüğünde üst üste binerler |
 | Ekran | Tam ekran, Pencere |
 | Görüntü kalitesi | Düşük, Orta, Yüksek, En yüksek |
 | Dikey eşitleme | Açık, Kapalı |

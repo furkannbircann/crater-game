@@ -17,6 +17,13 @@ namespace KraterText
 		return FString::Printf(TEXT("%02d:%d0"), int32(Hour), int32(Hour * 6) % 6);
 	}
 
+	/** 11 dk, and in the last minute 45 sn. Rounded up: when it says nothing is left, nothing is. */
+	inline FString Wait(double Seconds)
+	{
+		const int32 Whole = FMath::CeilToInt32(FMath::Max(0.0, Seconds));
+		return Whole > 60 ? FString::Printf(TEXT("%d dk"), FMath::DivideAndRoundUp(Whole, 60)) : FString::Printf(TEXT("%d sn"), Whole);
+	}
+
 	/** 940, 9.400, 12,3 bin, 4,5 mn. Never rounded up, so it does not promise money that is not there. UE_BIG_NUMBER stands for no end. */
 	inline FString Amount(double Value)
 	{

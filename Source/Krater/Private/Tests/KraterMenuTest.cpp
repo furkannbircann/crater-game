@@ -36,12 +36,14 @@ bool FKraterMenuOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the first time it is as loud as the tuning says"), First.Volume, Tune.Volume);
 	TestEqual(TEXT("and turns as that says"), First.Look, 1.f);
 	TestEqual(TEXT("and sees as far around"), First.View, Tune.ViewAngle);
+	TestEqual(TEXT("with the gauges as they were made"), First.Gauges, 1.f);
 
 	// Act
 	FKraterOptions Mine;
 	Mine.Volume = 0.25f;
 	Mine.Look = 1.75f;
 	Mine.View = 104;
+	Mine.Gauges = 0.85f;
 	Mine.Keep(File);
 	const FKraterOptions Back = FKraterOptions::Load(Tune, File);
 
@@ -49,15 +51,18 @@ bool FKraterMenuOptionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the sound"), Back.Volume, 0.25f);
 	TestEqual(TEXT("the mouse"), Back.Look, 1.75f);
 	TestEqual(TEXT("the view"), Back.View, 104.f);
+	TestEqual(TEXT("the gauges"), Back.Gauges, 0.85f);
 	TestTrue(TEXT("it is on the disk"), FPaths::FileExists(File));
 
 	GConfig->SetFloat(TEXT("Krater"), TEXT("Volume"), 7, File);
 	GConfig->SetFloat(TEXT("Krater"), TEXT("Look"), 0, File);
 	GConfig->SetFloat(TEXT("Krater"), TEXT("View"), 179, File);
+	GConfig->SetFloat(TEXT("Krater"), TEXT("Gauges"), 0, File);
 	const FKraterOptions Odd = FKraterOptions::Load(Tune, File);
 	TestEqual(TEXT("no louder than all of it"), Odd.Volume, 1.f);
 	TestEqual(TEXT("the view can always be turned"), Odd.Look, float(Tune.LookShares.X));
 	TestEqual(TEXT("and is never all around"), Odd.View, float(Tune.ViewAngles.Y));
+	TestEqual(TEXT("the gauges never go away"), Odd.Gauges, float(Tune.GaugeScales.X));
 	return true;
 }
 
