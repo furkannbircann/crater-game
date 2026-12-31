@@ -66,3 +66,12 @@ Sonradan davet edilen oyuncu robotunu seçip mevcut kazıya girer. Ekip yeniden 
 Yerel Unreal otomasyonunda 28 test geçti. Davet kabulü, geçersiz ve tekrarlanan robot seçimi, yeniden bağlanıp renk değiştirme ve dört kişilik başlangıç doğrulandı. Dolu oda ve geçersiz davet için hata metinleri sınandı. Paketli sürümde iki Steam hesabıyla davet, süresi geçmiş davet ve dolu odaya beşinci oyuncu denemeleri bekliyor.
 
 **Kontrol** — Otomasyon, yerel çok oyunculu tur ve paketli sürüm ayrı raporlanır. Gerçek Steam daveti iki farklı hesapla doğrulanır.
+
+## 7. Tek bilgisayarda dört oyuncu
+
+Windows üzerinde KraterEditor Development derlemesi ve Python 3 gerekir. Unreal Engine 5.8 başka bir dizindeyse `UE_ROOT` değerini motorun kurulum dizinine ayarla.
+
+- `python tools/local_crew.py` komutu dört pencere açar. İlk pencere turuncu ev sahibi, diğerleri sırayla mavi, mor ve kırmızı misafirdir. Pencere değiştirerek her robotun bakışını ve hazır düğmesini dene. Ekip hazır olduğunda ilk pencereden başlat.
+- `python tools/local_crew.py --auto` aynı akışı otomatik yürütür. Her pencere için lobi ve kazı görüntüleri ile günlükler `Saved/LocalCrew` altındaki tarihli klasöre yazılır. Pencereler tur sonunda kapanır.
+
+Oyunlar 127.0.0.1 üzerinden bağlanır. Her biri ayrı oyuncu ayarlarıyla, Steam kapalı ve oyun kaydı devre dışı çalışır. Tek ekran kartını paylaşan dört pencere için grafik ayarları düşürülür. Bu tur paketli oyun performansını veya Steam davetini ölçmez.

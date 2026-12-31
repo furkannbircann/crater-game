@@ -84,6 +84,7 @@ private:
 	void PlayCrowd();
 	void PlayKept();
 	void PlayCoop();
+	void PlayLocalCrew(int32 Seat, float Delta);
 	void PlayCamp();
 	void PlayCoreTogether();
 	void PlayReturn();
