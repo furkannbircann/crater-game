@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Rendering/DrawElements.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "UnrealEngine.h"
@@ -550,6 +551,29 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	};
 	Pen.Box(-4000,-2000,10000,5000,Teal);
 	Pen.Draw(FKraterLook::Drawing(TEXT("LobbyLandscape")),0,0,1920,1080);
+	// One translucent layer behind the miners and controls. Absolute time keeps
+	// the embers moving while the dig is paused, without a particle simulation.
+	const FSlateBrush* Ember = FKraterLook::Drawing(TEXT("LobbyEmber"));
+	const double Time = FSlateApplication::Get().GetCurrentTime();
+	FRandomStream Sparks(391);
+	const int32 EmberLayer = Pen.Layer++;
+	for (int32 I = 0; I < 96; ++I)
+	{
+		const double Phase = Sparks.FRand();
+		const double Cycle = Phase + Time / Sparks.FRandRange(3.5f,8.f);
+		const float Age = float(FMath::Frac(Cycle));
+		const float Radius = Sparks.FRandRange(6.f,17.f);
+		const float Rise = Sparks.FRandRange(130.f,390.f);
+		const double Wave = Time * (1.1 + Phase) + I;
+		const float X = float(FMath::Fmod(Sparks.FRand()*1920 + FMath::FloorToDouble(Cycle)*379,1920.))
+			+ Age*54 + 14*float(FMath::Sin(Wave));
+		const float Y = Sparks.FRandRange(50.f,1120.f) - Rise*Age;
+		if (X < Radius || X > 1920-Radius || Y < Radius || Y > 865) { continue; }
+		const float Alpha = FMath::Sin(UE_PI*Age)*(.76f+.24f*float(FMath::Sin(4*Wave)));
+		const FVector2f Extent(Radius,Radius*(1.f+.45f*Age));
+		FSlateDrawElement::MakeBox(Pen.Out,EmberLayer,Pen.Area.ToPaintGeometry(Extent*2.f,
+			FSlateLayoutTransform(FVector2f(X,Y)-Extent)),Ember,ESlateDrawEffect::None,FLinearColor(1,1,1,Alpha));
+	}
 	// Keep the original header and control deck over the Blender camp.
 	const FSlateBrush* ConsoleArt = FKraterLook::Drawing(TEXT("LobbyCamp"));
 	const FBox2f CanvasUV(FVector2f(0,0),FVector2f(1920,1080));

@@ -79,10 +79,10 @@ ramp.color_ramp.elements[1].color = (1.85,.84,.39,1)
 ramp.color_ramp.elements.new(.53).color = (.65,.65,.85,1)
 wire(sky.outputs[0],ramp.inputs[0])
 wire(ramp.outputs[0],nodes.get('Background').inputs[0])
-nodes.get('Background').inputs[1].default_value = .68
-light('SUN',(7,5,5),(0,0,0),5.4,(1,.64,.34),6)
-light('AREA',(-3,1,6),(0,6,0),490,(.66,.8,1),6)
-light('AREA',(1,6,5),(0,6,0),220,(1,.72,.48),4)
+nodes.get('Background').inputs[1].default_value = .42
+light('SUN',(7,5,5),(0,0,0),3.1,(1,.61,.32),6)
+light('AREA',(-3,1,6),(0,6,0),320,(.55,.72,1),6)
+light('AREA',(1,6,5),(0,6,0),155,(1,.72,.48),4)
 
 # FKraterField::CraterHeight, looking from the outer strip across the camp.
 def ground(x,y):
@@ -137,18 +137,23 @@ for x in range(-16,17,4):
     place('borderflag',x,25,0,3.2,-24)
 for x in [-4.3,4.3]:
     place('soilmound',x,7,0,7)
-light('POINT',(-6.65,13.75,1),(0,0,0),390,(1,.16,.025),.65)
+light('POINT',(-6.65,13.75,1),(0,0,0),650,(1,.16,.025),.65)
 # Screen-space centres from AKraterTrio. Keep the seal's original star and clamps.
 size = .405
 depth = lens*(height-.4*size)/(700-horizon)
 for u in [498,840,1176,1532]:
     x = (u-960)*depth/lens
     place('lightseal',x,depth,.25*size,size)
-    light('POINT',(x,depth,.38),(0,0,0),5,(1,.49,.11),.29)
+    light('POINT',(x,depth,.38),(0,0,0),9,(1,.39,.07),.29)
 for mat in bpy.data.materials:
-    if mat.name.startswith('M_SealLight'):
-        for n in mat.node_tree.nodes:
-            if n.type=='EMISSION': n.inputs['Strength'].default_value=7
+    if not mat.node_tree: continue
+    for prefix, strength in [('M_SealLight',6),('M_FurnaceHot',5),('M_FuelPumpLight',8),('M_BenchLight',5),('M_YardLight',6)]:
+        if mat.name.startswith(prefix):
+            for n in mat.node_tree.nodes:
+                if n.type=='BSDF_PRINCIPLED':
+                    n.inputs['Emission Strength'].default_value=strength
+                    if prefix=='M_SealLight':
+                        n.inputs['Emission Color'].default_value=(1,.42,.06,1)
 # A thin layer of sunlit dust across the far rim, behind the equipment.
 bpy.ops.mesh.primitive_cube_add(location=(0,86,19))
 dust=bpy.context.object
@@ -163,7 +168,34 @@ fog=node('VolumeScatter')
 fog.inputs['Density'].default_value=.003
 fog.inputs['Color'].default_value=(1,.61,.37,1)
 wire(fog.outputs[0],nodes.get('Material Output').inputs['Volume'])
+tree=bpy.data.node_groups.new('Kamp ışıkları','CompositorNodeTree')
+scene.compositing_node_group=tree
+tree.interface.new_socket(name='Image',in_out='OUTPUT',socket_type='NodeSocketColor')
+layers=tree.nodes.new('CompositorNodeRLayers')
+glare=tree.nodes.new('CompositorNodeGlare')
+glare.inputs['Type'].default_value='Fog Glow'
+glare.inputs['Threshold'].default_value=1.4
+glare.inputs['Strength'].default_value=.8
+glare.inputs['Size'].default_value=.26
+output=tree.nodes.new('NodeGroupOutput')
+layers.location=(-400,0)
+output.location=(320,0)
+tree.links.new(layers.outputs['Image'],glare.inputs['Image'])
+tree.links.new(glare.outputs['Image'],output.inputs[0])
 if not draft:
+    # A small soft ember for Slate, with a hot centre and transparent falloff.
+    ember=bpy.data.images.new('LobbyEmber',64,64,alpha=True)
+    pixels=[]
+    for y in range(64):
+        for x in range(64):
+            r=hypot(x-31.5,y-31.5)/32
+            hot=max(0,1-r*5)
+            pixels.extend((1,.27+.68*hot,.025+.48*hot,min(1,hot*2+.56*max(0,1-r)**3)))
+    ember.pixels.foreach_set(pixels)
+    ember.filepath_raw=str(root/'Content/Krater/Interface/Menu/LobbyEmber.png')
+    ember.file_format='PNG'
+    ember.save()
+    bpy.data.images.remove(ember)
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(art/'lobby_camp.blend'),compress=True)
 bpy.ops.render.render(write_still=True)
