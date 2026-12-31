@@ -4,6 +4,7 @@
 
 #include "KraterTestPit.h"
 #include "KraterGear.h"
+#include "KraterKeeper.h"
 #include "KraterOptions.h"
 #include "KraterStage.h"
 #include "KraterStock.h"
@@ -80,6 +81,47 @@ bool FKraterMenuTurnTest::RunTest(const FString& Parameters)
 	UKraterWelcome& Alone = *NewObject<UKraterWelcome>(Game);
 	TestFalse(TEXT("not for a game that plays itself"), Alone.TakeTurn(true));
 	TestFalse(TEXT("nor later in it"), Alone.TakeTurn(false));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterLobbySaveTest, "Krater.Menu.LobbyKeepsTheExistingDig", KraterTest::Kind)
+bool FKraterLobbySaveTest::RunTest(const FString& Parameters)
+{
+	const KraterTest::FTrial Trial;
+	{
+		FPit Pit;
+		TestFalse(TEXT("no initial save"), AKraterKeeper::In(Pit.Crew())->HasSavedDig());
+		Pit.Crew().Money = 753;
+	}
+	FPit Pit;
+	auto* Keeper = AKraterKeeper::In(Pit.Crew());
+	TestTrue(TEXT("save is available"), Keeper->HasSavedDig());
+	auto& Host = Pit.Join();
+	Host.SetLobby(true);
+	Host.SetLobby(false);
+	TestTrue(TEXT("leaving preserves the dig"), Pit.Crew().Money == 753);
+	Host.SetLobby(true);
+	const auto Menu = SNew(SKraterMenu, &Host, EKraterShop::Front);
+	Menu->Open();
+	const auto Key = [&Menu](FKey Button)
+	{
+		const FKeyEvent Event(Button, FModifierKeysState(), 0, false, 0, 0);
+		Menu->OnKeyDown(FGeometry(),Event);
+		Menu->OnKeyUp(FGeometry(),Event);
+	};
+	Key(EKeys::Enter); // ready
+	Key(EKeys::Enter); // choose a dig
+	Key(EKeys::Right);
+	Key(EKeys::Enter); // request a new dig
+	TestTrue(TEXT("no change before confirmation"), Pit.Crew().bInLobby && !Keeper->GetAside());
+	Key(EKeys::Escape);
+	TestTrue(TEXT("cancel preserves readiness"), Host.CanLaunch() && !Keeper->GetAside());
+	Key(EKeys::Right);
+	Key(EKeys::Enter);
+	Key(EKeys::Enter); // continue
+	TestFalse(TEXT("continue leaves lobby"), Pit.Crew().bInLobby);
+	TestTrue(TEXT("same balance without archiving"), Pit.Crew().Money == 753 && !Keeper->GetAside());
+	Pit.ForwardErrorMessages(this);
 	return true;
 }
 

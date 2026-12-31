@@ -38,6 +38,8 @@ private:
 	EPage Page = EPage::Main;
 	FVector2f LobbyCursor = FVector2f(960,540);
 	TOptional<uint8> PreviewPaint;
+	enum class ELaunch : uint8 { Idle, ChooseDig, ConfirmNew, Travelling, Failed };
+	ELaunch LaunchStep = ELaunch::Idle;
 	void PaintLobby(FKraterPen& Pen) const;
 	void GoBack();
 	/** Where a slider goes from and to, and how far one press of a key moves it. */

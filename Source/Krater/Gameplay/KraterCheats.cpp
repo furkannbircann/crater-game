@@ -7,6 +7,8 @@
 #include "KraterCatcher.h"
 #include "KraterCore.h"
 #include "KraterDigger.h"
+#include "KraterStage.h"
+#include "Engine/Player.h"
 #include "KraterGameState.h"
 #include "KraterGate.h"
 #include "KraterGround.h"
@@ -31,6 +33,20 @@ AKraterPitController::AKraterPitController()
 {
 	CheatClass = UKraterCheats::StaticClass();
 	Wire = CreateDefaultSubobject<UKraterWire>(TEXT("Wire"));
+}
+
+void AKraterPitController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	if (auto* Miner = GetPawn<AKraterDigger>(); Miner && Player)
+	{
+		uint8 Paint;
+		if (GetGameInstance()->GetSubsystem<UKraterWelcome>()->TravelPaint.RemoveAndCopyValue(Player.Get(), Paint))
+		{
+			Miner->LobbyPaint = Paint;
+			Miner->SetDesign(Paint);
+		}
+	}
 }
 
 bool AKraterPitController::CanRestartPlayer()

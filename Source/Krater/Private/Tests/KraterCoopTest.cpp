@@ -381,7 +381,12 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		})
 		.ThenClient(TEXT("Ready after the change"),0,[](FGame& Game){ Game.Digger()->ServerLobbyChoice(3,true); })
 		.UntilServer(TEXT("Both ready"),[](FGame& Game){ return Game.Digger()->CanLaunch(); })
-		.ThenServer([](FGame& Game){ Game.Digger()->SetLobby(false); })
+		.ThenServer([this](FGame& Game)
+		{
+			auto* Keeper = AKraterKeeper::In(*Game.World);
+			ASSERT_THAT(IsTrue(Keeper->LaunchLobby(false)));
+			ASSERT_THAT(IsFalse(Keeper->LaunchLobby(false)));
+		})
 		.UntilClient(TEXT("Blue follows the guest into the dig"),0,[](FGame& Game)
 		{
 			return !Game.Crew().bInLobby && Game.Digger()->GetDesign() == 3;
@@ -2432,6 +2437,78 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			ASSERT_THAT(AreEqual(Number, Friend.Number()));
 			ASSERT_THAT(AreEqual(0, Friend.CountMachines()));
+		});
+	}
+
+	TEST_METHOD(LobbyWaitsForFourMiners)
+	{
+		ThenAllAreIn().ThenServer([](FGame& Game)
+		{
+			Game.Digger()->SetLobby(true);
+			Game.Digger()->ServerLobbyChoice(0,true);
+			Game.Digger(false)->ServerLobbyChoice(0,true);
+		})
+		.ThenClientJoins()
+		.UntilClient(1,[](FGame& Game){ return Game.Digger() && Game.Crew().bInLobby; })
+		.ThenClientJoins()
+		.UntilClients(TEXT("All four stands are occupied"),[](FGame& Game)
+		{
+			return Game.Digger() && Game.Crew().LobbyMember(3) && Game.Crew().LobbyMember(3)->GetPawn();
+		})
+		.ThenServer([this](FGame& Game)
+		{
+			auto* Keeper = AKraterKeeper::In(*Game.World);
+			ASSERT_THAT(IsFalse(Keeper->LaunchLobby(false)));
+			for (int32 I = 2; I < 4; ++I)
+			{
+				auto* Pawn = Game.Crew().LobbyMember(I)->GetPawn<AKraterDigger>();
+				Pawn->ServerLobbyChoice(I,false);
+				Pawn->ServerLobbyChoice(I,true);
+			}
+			ASSERT_THAT(IsTrue(Keeper->LaunchLobby(false)));
+		})
+		.UntilClients(TEXT("All guests start together"),[](FGame& Game){ return !Game.Crew().bInLobby; });
+	}
+
+	TEST_METHOD(LobbyNewDigKeepsRobotsAndConnection)
+	{
+		GiveFriend();
+		Network.ThenClient(0, [this](FGame& Friend)
+		{
+			PlayInTheGamesLevel(Friend);
+			Joint = Friend.World->GetNetDriver()->ServerConnection;
+		})
+		.ThenServer(TEXT("Start a fresh dig after both players confirm"), [this](FGame& Host)
+		{
+			PlayInTheGamesLevel(Host);
+			HostLife = Host.World->GetGameInstance();
+			HostLeft = Host.World;
+			Host.Digger()->SetLobby(true);
+			Host.Digger()->ServerLobbyChoice(2,false);
+			Host.Digger()->ServerLobbyChoice(2,true);
+			AKraterKeeper* Keeper = AKraterKeeper::In(*Host.World);
+			ASSERT_THAT(IsFalse(Keeper->LaunchLobby(true)));
+			Host.Digger(false)->ServerLobbyChoice(3,false);
+			Host.Digger(false)->ServerLobbyChoice(3,true);
+			ASSERT_THAT(IsTrue(Keeper->LaunchLobby(true)));
+			ASSERT_THAT(IsFalse(Keeper->LaunchLobby(true)));
+		})
+		.UntilServer(TEXT("The host returns"), [this](FGame& Host)
+		{
+			Host.World = HostLife->GetWorld();
+			return Host.World && Host.World != HostLeft && Host.World->HasBegunPlay() && Host.Digger();
+		}, FTimespan::FromSeconds(30))
+		.UntilClient(TEXT("The guest follows"),0,[this](FGame& Friend){ return HasNewBody(Friend); },FTimespan::FromSeconds(30))
+		.ThenServer([this](FGame& Host)
+		{
+			ASSERT_THAT(IsTrue(Host.Digger()->GetDesign() == 2));
+			ASSERT_THAT(IsTrue(Host.Digger(false)->GetDesign() == 3));
+			ASSERT_THAT(IsFalse(Host.Crew().bInLobby));
+		})
+		.ThenClient(0,[this](FGame& Friend)
+		{
+			ASSERT_THAT(IsTrue(Joint.IsValid() && Joint == Friend.World->GetNetDriver()->ServerConnection));
+			ASSERT_THAT(IsTrue(Friend.Digger()->GetBag().Kg == 0));
 		});
 	}
 

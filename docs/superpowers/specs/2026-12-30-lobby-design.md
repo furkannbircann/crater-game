@@ -53,6 +53,8 @@ Sunucu her koltuk için oyuncu kimliğini, adı, görünümü ve hazır bilgisin
 
 Ev sahibi kayıt varsa devam etmeyi veya yeni kazıyı seçer. Yeni kazı için mevcut kayıt üzerindeki etki açıkça gösterilir ve ayrıca onay alınır. Lobiye girip geri dönmek kaydı sıfırlamaz. Sunucu başlatma anında ev sahibi yetkisini ve bağlı herkesin hazır olduğunu tekrar kontrol eder. Boş koltuklar beklenmez. Mevcut bağlantılar ve robot seçimleri korunur.
 
+31 Aralık güncellemesi — Kayıt açıldıysa ev sahibinin ilk seçimi “Devam et” olur. “Yeni kazı” ayrı onay ister ve önce “İptal” seçilir. Onay mevcut kazıyı arşivler. Kayıt yoksa ekip doğrudan kazıya girer. Sunucu son anda hazır durumunu tekrar denetler. Yeni haritada robotlar bağlandığında sunucu her bağlantının seçtiği rengi geri yükler. Yerel testler ayrı kayıtla iptal ve devam akışını, iki kişilik yeni kazıda bağlantı ve renkleri, dört kişilik ekipte son katılanların hazır olmasını denetler.
+
 **Kontrol** — Tek kişi, iki kişi ve dört kişi başlatma. Misafirin başlatma isteği reddedilir. Son anda katılım ve çift tıklama denenir. Kayıt denemeleri ayrı test kaydında yapılır.
 
 ## 6. Devam eden oyuna davet ve son deneme

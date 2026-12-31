@@ -76,6 +76,7 @@ public:
 	AKraterPitController();
 	/** A friend waits for the ground before there is a body to stand on it. */
 	virtual bool CanRestartPlayer() override;
+	virtual void OnPossess(APawn* InPawn) override;
 	/** A friend goes, or their line broke: the keeper remembers what they had. */
 	virtual void PawnLeavingGame() override;
 	/** Carries the look along round the moon, where up is another way at every place. */

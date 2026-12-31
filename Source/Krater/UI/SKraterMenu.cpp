@@ -55,6 +55,7 @@ void SKraterMenu::Open()
 {
 	SKraterScreen::Open();
 	PreviewPaint.Reset();
+	LaunchStep = ELaunch::Idle;
 	Page = EPage::Main;
 	bPressing = bDragging = bAsking = bSettings = false;
 	Chosen = ELine::Go;
@@ -78,6 +79,10 @@ TArray<SKraterMenu::ELine> SKraterMenu::GetLines() const
 	}
 	if (Page == EPage::Lobby)
 	{
+		if (LaunchStep == ELaunch::Travelling) { return {}; }
+		if (LaunchStep == ELaunch::ChooseDig) { return { ELine::Leave, ELine::Ready, ELine::Launch }; }
+		if (LaunchStep == ELaunch::ConfirmNew) { return { ELine::Leave, ELine::Ready }; }
+		if (LaunchStep == ELaunch::Failed) { return { ELine::Leave }; }
 		TArray<ELine> Actions = { ELine::Leave, ELine::Paint, ELine::Ready };
 		if (PreviewPaint || (Digger.IsValid() && Digger->CanLaunch())) { Actions.Add(ELine::Launch); }
 		if (!PreviewPaint && !IsGuest() && Crew())
@@ -260,6 +265,13 @@ void SKraterMenu::Turn(bool bToSettings)
 
 void SKraterMenu::GoBack()
 {
+	if (LaunchStep == ELaunch::Travelling) { return; }
+	if (LaunchStep != ELaunch::Idle)
+	{
+		LaunchStep = ELaunch::Idle;
+		Choose(ELine::Ready);
+		return;
+	}
 	if (PreviewPaint)
 	{
 		PreviewPaint.Reset();
@@ -296,15 +308,48 @@ void SKraterMenu::Press()
 		else { PreviewPaint = (*PreviewPaint + (Chosen == ELine::Paint ? 3 : 1)) % 4; }
 		return;
 	}
+	if (LaunchStep == ELaunch::Travelling) { return; }
+	if (LaunchStep != ELaunch::Idle && Chosen == ELine::Leave) { GoBack(); return; }
+	if (Page == EPage::Lobby && (LaunchStep != ELaunch::Idle || Chosen == ELine::Launch))
+	{
+		if (!Digger->CanLaunch())
+		{
+			LaunchStep = ELaunch::Idle;
+			Choose(ELine::Ready);
+			return;
+		}
+		AKraterKeeper* Keeper = AKraterKeeper::In(*Digger);
+		if (!Keeper) { return; }
+		if (LaunchStep == ELaunch::Idle && Keeper->HasSavedDig())
+		{
+			LaunchStep = ELaunch::ChooseDig;
+			Choose(ELine::Ready);
+			return;
+		}
+		if (LaunchStep == ELaunch::ChooseDig && Chosen == ELine::Launch)
+		{
+			LaunchStep = ELaunch::ConfirmNew;
+			Choose(ELine::Leave);
+			return;
+		}
+		const bool bNew = LaunchStep == ELaunch::ConfirmNew;
+		if (LaunchStep != ELaunch::Idle && Chosen != ELine::Ready) { return; }
+		if (!Keeper->LaunchLobby(bNew))
+		{
+			LaunchStep = ELaunch::Failed;
+			Choose(ELine::Leave);
+		}
+		else { LaunchStep = bNew ? ELaunch::Travelling : ELaunch::Idle; }
+		return;
+	}
 	if (Chosen == ELine::Go && Place == EKraterShop::Front)
 	{
 		Page = EPage::Modes;
 		Choose(ELine::Solo);
 		return;
 	}
-	if (Chosen == ELine::Go || Chosen == ELine::Solo || (Chosen == ELine::Launch && Digger->CanLaunch()))
+	if (Chosen == ELine::Go || Chosen == ELine::Solo)
 	{
-		if (Chosen == ELine::Launch) { Digger->SetLobby(false); }
 		Digger->LeaveShop();
 		return;
 	}
@@ -384,6 +429,7 @@ FReply SKraterMenu::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 	if (const int32 Step = Down != 0 || bSettings ? Down : Right; Step != 0) // two of the list's buttons are side by side
 	{
 		const TArray<ELine> Lines = GetLines();
+		if (Lines.IsEmpty()) { return FReply::Handled(); }
 		Choose(Lines[(Lines.IndexOfByKey(Chosen) + Step + Lines.Num()) % Lines.Num()]);
 		Watched = GetRoom(Chosen).GetCenter();
 		Digger->Pass();
@@ -732,6 +778,30 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 		Label(TEXT("+"),X,470,102,bPicked ? TrimInk : Cream);
 		Label(TEXT("Arkadaş"),X,551,35,Cream);
 		Label(TEXT("davet et"),X,594,35,Cream);
+	}
+	if (LaunchStep != ELaunch::Idle)
+	{
+		const bool bConfirm = LaunchStep == ELaunch::ConfirmNew;
+		const bool bWait = LaunchStep == ELaunch::Travelling;
+		const bool bFailed = LaunchStep == ELaunch::Failed;
+		const bool bReady = Digger->CanLaunch();
+		const TCHAR* Message = bWait ? TEXT("Yeni kazı hazırlanıyor…") :
+			bFailed ? TEXT("Yeni kazı açılamadı. Kayıt dosyasını kontrol et.") :
+			!bReady ? TEXT("Başlamak için tüm ekibin hazır olması gerekiyor.") :
+			bConfirm ? TEXT("Mevcut kazı arşivlenecek. Yeni kazı sıfırdan başlayacak.") :
+			TEXT("Kayıtlı kazıya devam et veya yeni bir kazı başlat.");
+		Pen.Box(300,355,1320,132,Teal.CopyWithNewOpacity(.97f),FVector4(32,32,32,32));
+		Label(Message,960,422,36,bConfirm || bFailed ? TrimInk : Cream);
+		Pen.Box(36,885,1848,154,Teal,FVector4(32,32,32,32));
+		if (bWait) { return; }
+		Label(TEXT("İptal"),181,960,43,Cream);
+		if (!bFailed)
+		{
+			Label(bConfirm ? TEXT("Yeni kazıyı onayla") : TEXT("Devam et"),1021,958,40,bReady ? TrimInk : Cream);
+			if (!bConfirm) { Label(TEXT("Yeni kazı"),1610,958,42,Cream); }
+		}
+		Pen.Box(GetRoom(Chosen).GetCenter().X-65,1014,130,7,TrimInk,FVector4(4,4,4,4));
+		return;
 	}
 	const FBox2f Focus = GetRoom(Chosen);
 	Pen.Box(Focus.GetCenter().X-65,Chosen >= ELine::Invite2 ? 700 : 1041,130,7+Pulse*2,TrimInk,FVector4(4,4,4,4));

@@ -63,6 +63,8 @@ public:
 	bool Leave(bool bForNew);
 	/** Leaves in that way and starts the level again. The friends come along. When it cannot, the player is told why, and it says false. */
 	bool Restart(bool bForNew);
+	bool HasSavedDig() const { return bLoadedDig; }
+	bool LaunchLobby(bool bNewDig);
 
 	/** Remembers what a friend carries and where they are, until they come back. Not for the player whose game this is, nor for somebody without a body. */
 	void Remember(const AKraterPitController& Friend);
@@ -114,6 +116,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AKraterGround> Ground;
 	/** Empty when this game is not kept, or no longer. */
+	bool bLoadedDig = false;
+	bool bTravelling = false;
 	FString File;
 	/** What was opened, until everybody has it. */
 	FKraterSave Save;

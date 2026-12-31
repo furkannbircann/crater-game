@@ -24,6 +24,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Engine/Player.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -138,6 +139,7 @@ void AKraterKeeper::Open(AKraterGround& NewGround)
 	const double Start = FPlatformTime::Seconds();
 	const EKraterOpening Opening = Save.Open(File, [this] { return Ground->Restore(Save.Ground) && (Save.Moon.IsEmpty() || AKraterMoonGround::Of(*this)->Restore(Save.Moon)); });
 	UE_LOG(LogKrater, Display, TEXT("Save %s: opening %d, %.0f ms"), *File, int32(Opening), (FPlatformTime::Seconds() - Start) * 1000);
+	bLoadedDig = Opening == EKraterOpening::Last || Opening == EKraterOpening::Before;
 	switch (Opening)
 	{
 	case EKraterOpening::Before: News = TEXT("Son kayıt açılamadı: bir öncekinden sürüyor"); break;
@@ -493,6 +495,32 @@ bool AKraterKeeper::Leave(bool bForNew)
 	}
 	File.Reset();
 	return true;
+}
+
+bool AKraterKeeper::LaunchLobby(bool bNewDig)
+{
+	AKraterDigger* Host = GetDigger();
+	if (bTravelling || !Host || !Host->CanLaunch()) { return false; }
+	if (!bNewDig)
+	{
+		Host->SetLobby(false);
+		if (Host->GetShop() == EKraterShop::Front) { Host->LeaveShop(); }
+		return true;
+	}
+
+	// Restart schedules travel. Keep the lobby up until the new world takes over.
+	auto& Paint = GetGameInstance()->GetSubsystem<UKraterWelcome>()->TravelPaint;
+	Paint.Reset();
+	for (TActorIterator<AKraterPitController> It(GetWorld()); It; ++It)
+	{
+		if (const auto* Pawn = It->GetPawn<AKraterDigger>(); Pawn && It->Player)
+		{
+			Paint.Add(It->Player.Get(), Pawn->LobbyPaint);
+		}
+	}
+	bTravelling = Restart(true);
+	if (!bTravelling) { Paint.Reset(); }
+	return bTravelling;
 }
 
 bool AKraterKeeper::Restart(bool bForNew)
