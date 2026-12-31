@@ -123,7 +123,8 @@ namespace
 	UStaticMesh* MakeMesh(UObject* Owner, const FMeshDescription& Description)
 	{
 		UStaticMesh* Mesh = NewObject<UStaticMesh>(Owner);
-		Mesh->GetStaticMaterials().Add(FStaticMaterial());
+		// Fast runtime builds skip the editor's texture streaming analysis.
+		Mesh->GetStaticMaterials().AddDefaulted_GetRef().UVChannelData = FMeshUVChannelInfo(1.f);
 		UStaticMesh::FBuildMeshDescriptionsParams Params;
 		Params.bFastBuild = true;
 		Params.bMarkPackageDirty = false;

@@ -5034,6 +5034,7 @@ void AKraterDemo::PlayLocalCrew(int32 Seat, float Delta)
 	auto& Crew = *GetWorld()->GetGameStateChecked<AKraterGameState>();
 	const bool bHost = Crew.HasAuthority();
 	const bool bAuto = FParse::Param(FCommandLine::Get(), TEXT("KraterAutoCrew"));
+	constexpr uint8 Colours[] = {0,3,2,1};
 	if (!Digger)
 	{
 		if (bHost)
@@ -5041,29 +5042,38 @@ void AKraterDemo::PlayLocalCrew(int32 Seat, float Delta)
 			Miner->SetLobby(true);
 			Miner->StepUp(EKraterShop::Front);
 		}
-		if (!Crew.bInLobby) { return; }
+		if (!Crew.bInLobby || !Miner->IsLocallyControlled() || Miner->GetPlayerState()->GetPawn() != Miner) { return; }
 		Digger = Miner;
-		constexpr uint8 Colours[] = {0,3,2,1};
 		Miner->ServerLobbyChoice(Colours[Seat], false);
-		if (bAuto) { Miner->ServerLobbyChoice(Colours[Seat], true); }
 		UE_LOG(LogKrater, Display, TEXT("LocalCrew seat=%d lobby"), Seat);
 	}
 	if (!bAuto) { return; }
 	if (Crew.bInLobby)
 	{
+		// As in the menu, wait for the server's colour before marking ready.
+		const double Now = FPlatformTime::Seconds();
+		if (Now - LastClock > 2)
+		{
+			LastClock = Now;
+			UE_LOG(LogKrater, Display, TEXT("LocalCrew seat=%d paint=%d ready=%d players=%d"), Seat, Miner->LobbyPaint, Miner->bLobbyReady, Crew.PlayerArray.Num());
+			if (Miner->LobbyPaint != Colours[Seat] || !Miner->bLobbyReady)
+			{
+				Miner->ServerLobbyChoice(Colours[Seat], Miner->LobbyPaint == Colours[Seat]);
+			}
+		}
 		if (const auto* Stage = Miner->GetStage(); Stage && Stage->GetTrio())
 		{
 			Stage->GetTrio()->TourCursor = FVector2f(Seat % 2 ? 1700 : 230, Seat < 2 ? 80 : 720);
 		}
-		int32 Colours = 0;
+		int32 ColourMask = 0;
 		for (int32 I = 0; I < 4; ++I)
 		{
 			const auto* Member = Crew.LobbyMember(I);
 			const auto* Other = Member ? Member->GetPawn<AKraterDigger>() : nullptr;
 			if (!Other || !Other->bLobbyReady) { return; }
-			Colours |= 1 << Other->LobbyPaint;
+			ColourMask |= 1 << Other->LobbyPaint;
 		}
-		if (Colours != 15) { return; }
+		if (ColourMask != 15) { return; }
 		StepTime += Delta;
 		ShootAt(2, TEXT("lobby"), true);
 		if (bHost && StepTime > 8) { AKraterKeeper::In(*this)->LaunchLobby(false); }

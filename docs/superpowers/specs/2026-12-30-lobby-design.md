@@ -75,3 +75,11 @@ Windows üzerinde KraterEditor Development derlemesi ve Python 3 gerekir. Unreal
 - `python tools/local_crew.py --auto` aynı akışı otomatik yürütür. Her pencere için lobi ve kazı görüntüleri ile günlükler `Saved/LocalCrew` altındaki tarihli klasöre yazılır. Pencereler tur sonunda kapanır.
 
 Oyunlar 127.0.0.1 üzerinden bağlanır. Her biri ayrı oyuncu ayarlarıyla, Steam kapalı ve oyun kaydı devre dışı çalışır. Tek ekran kartını paylaşan dört pencere için grafik ayarları düşürülür. Bu tur paketli oyun performansını veya Steam davetini ölçmez.
+
+## 8. Windows Development paketi
+
+31 Aralık 2026 tarihinde `Saved/Packages/Krater-Crew/Windows/Krater.exe` üzerinden açılan oyunda 11 menü kontrolü geçti. Bunlar arasında bakış yönü, robot seçimini iptal etme, hazır durumunu sıfırlama ve mavi robotla kazıya başlama bulunuyor.
+
+`python tools/local_crew.py --package Saved/Packages/Krater-Crew/Windows --auto` komutu paketli oyunu dört ayrı süreçte çalıştırır. Test aracı sunucudan renk bilgisini aldıktan sonra hazır durumunu bildirir. Dört robot da [lobiden](../../../production/qa/evidence/windows-crew-lobby.png) seçilen renklerle [aynı kazıya](../../../production/qa/evidence/windows-crew-dig.png) geçti. Ayrı Steam hesaplarıyla davet testi bekliyor.
+
+Taşımak için `Saved/Packages/Krater-Crew/Krater-Win64-Development.zip` arşivinin tamamını çıkarıp üst dizindeki `Krater.exe` dosyasını çalıştır. Engine ve Krater klasörlerini yanında tut.
