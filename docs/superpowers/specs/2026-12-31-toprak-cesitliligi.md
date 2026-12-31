@@ -2,6 +2,19 @@
 
 Bu belge tasarım önerisidir. Onaydan önce zemin materyalleri, modeller, sesler ve kazı kuralları değişmeyecek.
 
+## Toprak katmanlarının görsel prototipi
+
+Bu konsept görseli tasarım önerisini gösteriyor. Oyuna uygulamak için kullanıcı onayı bekleniyor.
+
+![Üst sırada toz, kil ve mavi kaya, alt sırada bazalt, meteor demiri ve boşluk camı](2026-12-31-toprak-cesitliligi.png)
+
+- **Toz** — Rüzgârın dalga dalga şekillendirdiği ince kum ve seyrek yuvarlak çakıllar.
+- **Kil** — Yüzeyi çatlamış, katmanlı ve yapışkan toprak. Kazıldığında yassı parçalar hâlinde ayrılır.
+- **Mavi kaya** — Eğik, keskin taş levhaları ve ince damarlar. Kırıldığında köşeli pullar dökülür.
+- **Bazalt** — Gözenekli, dikey volkanik sütunlar ve iri blok kırıntıları.
+- **Meteor demiri** — Paslı kaya içine gömülü, yüzeyi çukurlu metalik damarlar ve koyu talaş.
+- **Boşluk camı** — Mor yansımalı, kavisli obsidyen yüzeyler ve ince cam kırıkları.
+
 ## Hedef
 
 Oyuncu, bir katmanı fener altında ve gri tonlu görüntüde bile yüzey biçiminden tanıyabilsin. Yakından küreğin açtığı kesit, uzaktan geniş duvarın deseni okunabilsin. Katmanların içinde de yer yer farklı oluşumlar görülsün.
