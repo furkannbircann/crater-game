@@ -45,6 +45,8 @@ Ev sahibi boş platformdan Steam arkadaş listesini açar. İlk davette UKraterP
 
 Sunucu her koltuk için oyuncu kimliğini, adı, görünümü ve hazır bilgisini paylaşır. Herkes yalnızca kendi seçimini değiştirir. Yeni gelen hazır değildir. Ayrılanın yeri boşalır. Ev sahibi çıkınca oda kapanır. Misafirlerde başlatma düğmesinin yerinde bekleme bilgisi görünür.
 
+31 Aralık güncellemesi — Sunucu ilk standı ev sahibine ayırır. Yeni misafir ilk boş standa yerleşir. Biri ayrıldığında diğerleri yerlerinde kalır. Robot yüklenirken “Bağlanıyor” görünür ve kazı başlatılamaz. Misafir kendi standında “Sen” etiketini görür. Yerel üç oyunculu LobbySeatsStayPutWhenAGuestLeaves testi sonradan katılmayı, isimlerin eşleşmesini, hazır olmayan misafirin ayrılmasını ve kalan misafirin standını, rengini ve hazır durumunu korumasını doğrular.
+
 **Kontrol** — İki oyun penceresinde isimler, platformlar ve seçimler eşleşir. Bir kişi robot değiştirince başlatma kapanır. Hazır olmayan kişi ayrılırsa kalan ekip devam edebilir.
 
 ## 5. Kazıya geçiş ve kayıt

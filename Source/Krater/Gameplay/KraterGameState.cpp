@@ -13,6 +13,56 @@
 #include "KraterSite.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerState.h"
+
+void AKraterGameState::SetLobbyHost(APlayerState* Host)
+{
+	if (!HasAuthority()) { return; }
+	bInLobby = Host != nullptr;
+	LobbySeats.Reset();
+	if (Host)
+	{
+		LobbySeats.SetNum(4);
+		LobbySeats[0] = Host;
+		for (APlayerState* Member : PlayerArray) { SeatGuest(Member); }
+	}
+	ForceNetUpdate();
+}
+
+void AKraterGameState::SeatGuest(APlayerState* Member)
+{
+	if (!Member || LobbySeats.Contains(Member)) { return; }
+	for (int32 I = 1; I < LobbySeats.Num(); ++I)
+	{
+		if (!LobbySeats[I])
+		{
+			LobbySeats[I] = Member;
+			ForceNetUpdate();
+			return;
+		}
+	}
+}
+
+void AKraterGameState::AddPlayerState(APlayerState* Member)
+{
+	Super::AddPlayerState(Member);
+	if (HasAuthority() && bInLobby && PlayerArray.Contains(Member)) { SeatGuest(Member); }
+}
+
+void AKraterGameState::RemovePlayerState(APlayerState* Member)
+{
+	if (HasAuthority() && bInLobby)
+	{
+		const int32 Index = LobbySeats.IndexOfByKey(Member);
+		if (Index == 0) { SetLobbyHost(nullptr); }
+		else if (Index > 0)
+		{
+			LobbySeats[Index] = nullptr;
+			ForceNetUpdate();
+		}
+	}
+	Super::RemovePlayerState(Member);
+}
 
 void AKraterGameState::PostInitializeComponents()
 {

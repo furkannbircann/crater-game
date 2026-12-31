@@ -759,26 +759,26 @@ FVector AKraterDigger::GetEye() const
 
 void AKraterDigger::SetLobby(bool bOpen)
 {
-	if (!HasAuthority()) { return; }
-	Crew().bInLobby = bOpen;
-	Crew().ForceNetUpdate();
+	if (!HasAuthority() || !IsLocallyControlled()) { return; }
+	Crew().SetLobbyHost(bOpen ? GetPlayerState() : nullptr);
 	for (APlayerState* Member : Crew().PlayerArray)
 	{
 		if (auto* Pawn = Member->GetPawn<AKraterDigger>())
 		{
 			Pawn->bLobbyReady = false;
 			Pawn->LobbyAim = FIntPoint::ZeroValue;
+			Pawn->ForceNetUpdate();
 		}
 	}
 }
 
 bool AKraterDigger::CanLaunch() const
 {
-	if (!HasAuthority() || !Crew().bInLobby || !bLobbyReady) { return false; }
+	if (!HasAuthority() || !IsLocallyControlled() || !Crew().bInLobby || !bLobbyReady) { return false; }
 	for (const APlayerState* Member : Crew().PlayerArray)
 	{
 		const auto* Pawn = Member->GetPawn<AKraterDigger>();
-		if (!Pawn || !Pawn->bLobbyReady) { return false; }
+		if (!Pawn || !Pawn->bLobbyReady || !Crew().LobbySeats.Contains(Member)) { return false; }
 	}
 	return true;
 }

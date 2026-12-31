@@ -4,6 +4,7 @@
 #include "KraterMoonPlace.h"
 #include "KraterTestGround.h"
 #include "KraterDigger.h"
+#include "GameFramework/PlayerState.h"
 #include "KraterMachine.h"
 #include "KraterStation.h"
 #include "Components/SpotLightComponent.h"
@@ -310,6 +311,49 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		})
 		.ThenClientJoins();
 		ThenAllAreIn().ThenClients(TEXT("The one who was there and the one who came have it too"), [this](FGame& Friend) { ASSERT_THAT(AreEqual(Number, Friend.Number())); });
+	}
+
+	TEST_METHOD(LobbySeatsStayPutWhenAGuestLeaves)
+	{
+		ThenAllAreIn().ThenServer(TEXT("Only the host is ready"), [](FGame& Game)
+		{
+			Game.Digger()->SetLobby(true);
+			Game.Digger()->ServerLobbyChoice(0,true);
+			Game.Digger(false)->GetPlayerState()->SetPlayerName(TEXT("Ece"));
+		})
+		.ThenClientJoins()
+		.UntilClients(TEXT("Both guests see the same host and named guest"), [](FGame& Game)
+		{
+			if (!Game.Digger() || !Game.World->GetGameState<AKraterGameState>()) { return false; }
+			auto& Crew = Game.Crew();
+			return Crew.LobbyMember(0) && Crew.LobbyMember(1) && Crew.LobbyMember(2)
+				&& Crew.LobbyMember(1)->GetPlayerName() == TEXT("Ece")
+				&& Crew.LobbyMember(0)->GetPawn<AKraterDigger>() && Crew.LobbyMember(0)->GetPawn<AKraterDigger>()->bLobbyReady;
+		})
+		.ThenClient(TEXT("The newcomer takes the third stand"),1,[this](FGame& Game)
+		{
+			ASSERT_THAT(IsTrue(Game.Crew().LobbyMember(2) == Game.Digger()->GetPlayerState()));
+			ASSERT_THAT(IsFalse(Game.Digger()->bLobbyReady));
+			Game.Digger()->ServerLobbyChoice(2,false);
+			Game.Digger()->ServerLobbyChoice(2,true);
+		})
+		.UntilServer(TEXT("The third stand is ready"), [](FGame& Game)
+		{
+			auto* Pawn = Game.Crew().LobbyMember(2)->GetPawn<AKraterDigger>();
+			return Pawn && Pawn->bLobbyReady && Pawn->LobbyPaint == 2;
+		})
+		.ThenServer([this](FGame& Game)
+		{
+			ASSERT_THAT(IsFalse(Game.Digger()->CanLaunch()));
+			ASSERT_THAT(IsFalse(Game.Crew().LobbyMember(2)->GetPawn<AKraterDigger>()->CanLaunch()));
+		})
+		.ThenClient(TEXT("The unready player leaves"),0,[](FGame& Game){ GEngine->HandleDisconnect(Game.World, Game.World->GetNetDriver()); })
+		.UntilServer(TEXT("The host can launch"), [](FGame& Game){ return !Game.Crew().LobbyMember(1) && Game.Digger()->CanLaunch(); })
+		.UntilClient(TEXT("The remaining guest keeps the third stand and colour"),1,[](FGame& Game)
+		{
+			return !Game.Crew().LobbyMember(1) && Game.Crew().LobbyMember(2) == Game.Digger()->GetPlayerState()
+				&& Game.Digger()->LobbyPaint == 2 && Game.Digger()->bLobbyReady;
+		});
 	}
 
 	TEST_METHOD(LobbyLooksAreIndependent)

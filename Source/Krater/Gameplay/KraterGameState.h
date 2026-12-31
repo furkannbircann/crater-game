@@ -82,6 +82,17 @@ class AKraterGameState : public AGameStateBase
 public:
 	UPROPERTY(Replicated)
 	bool bInLobby = false;
+
+	// PlayerArray order can differ between peers. Keep gaps when a guest leaves.
+	UPROPERTY(Replicated)
+	TArray<TObjectPtr<APlayerState>> LobbySeats;
+	APlayerState* LobbyMember(int32 Index) const { return LobbySeats.IsValidIndex(Index) ? LobbySeats[Index].Get() : nullptr; }
+	void SetLobbyHost(APlayerState* Host);
+	virtual void AddPlayerState(APlayerState* Member) override;
+	virtual void RemovePlayerState(APlayerState* Member) override;
+private:
+	void SeatGuest(APlayerState* Member);
+public:
 	virtual void PostInitializeComponents() override;
 	/** The engine tells of everything that is marked Replicated by itself, and still wants this. */
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override { Super::GetLifetimeReplicatedProps(OutLifetimeProps); }

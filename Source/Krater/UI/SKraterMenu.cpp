@@ -82,10 +82,9 @@ TArray<SKraterMenu::ELine> SKraterMenu::GetLines() const
 		if (PreviewPaint || (Digger.IsValid() && Digger->CanLaunch())) { Actions.Add(ELine::Launch); }
 		if (!PreviewPaint && !IsGuest() && Crew())
 		{
-			const int32 Count = Crew()->PlayerArray.Num();
-			if (Count < 2) { Actions.Add(ELine::Invite2); }
-			if (Count < 3) { Actions.Add(ELine::Invite3); }
-			if (Count < 4) { Actions.Add(ELine::Invite4); }
+			if (!Crew()->LobbyMember(1)) { Actions.Add(ELine::Invite2); }
+			if (!Crew()->LobbyMember(2)) { Actions.Add(ELine::Invite3); }
+			if (!Crew()->LobbyMember(3)) { Actions.Add(ELine::Invite4); }
 		}
 		return Actions;
 	}
@@ -634,22 +633,26 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	auto* Trio = StageActor ? StageActor->GetTrio() : nullptr;
 	if (!Trio || !Crew()) { return; }
 	Trio->ShowLobby(true);
-	TArray<APlayerState*> Players;
-	for (APlayerState* Member : Crew()->PlayerArray)
+	AKraterDigger* Pawns[4] = {};
+	int32 Count = 0;
+	for (int32 I = 0; I < 4; ++I)
 	{
-		if (Member && Member->GetPawn<AKraterDigger>()) { Players.Add(Member); }
+		if (APlayerState* Member = Crew()->LobbyMember(I))
+		{
+			Pawns[I] = Member->GetPawn<AKraterDigger>();
+			++Count;
+		}
 	}
-	Players.Sort([](const APlayerState& A,const APlayerState& B){ return A.GetPlayerId() < B.GetPlayerId(); });
 	bool bPreview = false;
 #if !UE_BUILD_SHIPPING
 	bPreview = FParse::Param(FCommandLine::Get(),TEXT("KraterLobbyPreview"));
 #endif
-	const int32 Count = bPreview ? 4 : FMath::Min(4,Players.Num());
+	if (bPreview) { Count = 4; }
 	Label(FString::Printf(TEXT("Yalnızca davetle   •   %d/4"),Count),960,173,30,LetterInk);
 	const float Pulse = float(FMath::Sin(FSlateApplication::Get().GetCurrentTime()*2));
 	for (int32 I = 0; I < 4; ++I)
 	{
-		auto* Pawn = Players.IsValidIndex(I) ? Players[I]->GetPawn<AKraterDigger>() : nullptr;
+		auto* Pawn = Pawns[I];
 		if (Pawn == Digger.Get())
 		{
 			FVector2f CursorAt = LobbyCursor;
@@ -664,8 +667,9 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 		else if (Pawn) { Trio->Seat(I,Pawn->LobbyPaint,FVector2D(Pawn->LobbyAim)); }
 		else { Trio->Seat(I,bPreview ? I : -1,FVector2D(I == 2 ? 26 : -23,I == 1 ? -10 : 11)); }
 	}
-	for (int32 I = 0; I < Count; ++I)
+	for (int32 I = 0; I < 4; ++I)
 	{
+		if (!bPreview && !Pawns[I]) { continue; }
 		const float X = AKraterTrio::Centers[I];
 		for (int32 R = 0; R < 12; ++R)
 		{
@@ -677,11 +681,12 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	for (int32 I = 0; I < 4; ++I)
 	{
 		const float X = AKraterTrio::Centers[I];
-		if (I < Count)
+		APlayerState* Member = Crew()->LobbyMember(I);
+		if (Member || bPreview)
 		{
 			const TCHAR* Names[] = { TEXT("Usta"),TEXT("Ece"),TEXT("Deniz"),TEXT("Mert") };
-			const FString Name = bPreview ? FString(Names[I]) : Players[I]->GetPlayerName().Left(16);
-			const bool Ready = bPreview && I > 0 ? true : Players[I]->GetPawn<AKraterDigger>()->bLobbyReady;
+			const FString Name = bPreview ? FString(Names[I]) : Member->GetPlayerName().Left(16);
+			const bool Ready = (bPreview && I > 0) || (Pawns[I] && Pawns[I]->bLobbyReady);
 			Pen.Plate(FKraterLook::Drawing(TEXT("RowLong")),X-166,725,332,133,890,45,45);
 			Pen.Box(X-150,742,300,92,Teal,FVector4(16,16,16,16));
 			for (float Edge : {-138.f,138.f})
@@ -691,13 +696,15 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 			}
 			const float Fit = FMath::Min(28.f,28.f*288/FMath::Max(1.f,FKraterPen::Measure(Name,FKraterLook::Letters(EKraterLetters::Heavy,28))));
 			Label(Name,X,766,Fit,Cream);
-			if (PreviewPaint && Players[I]->GetPawn() == Digger.Get())
+			if (PreviewPaint && Pawns[I] == Digger.Get())
 			{
 				const TCHAR* Coats[] = { TEXT("Turuncu"),TEXT("Kırmızı"),TEXT("Mor"),TEXT("Mavi") };
 				Label(FString::Printf(TEXT("%s   •   %d/4"),Coats[*PreviewPaint],*PreviewPaint+1),X,807,24,TrimInk);
 				continue;
 			}
-			Label(FString(I ? TEXT("") : TEXT("Ev sahibi  •  "))+(Ready ? TEXT("Hazır") : TEXT("Bekliyor")),X,807,24,Ready ? FKraterLook::Ink(TEXT("a7f074")) : TrimInk);
+			const TCHAR* Role = I == 0 ? TEXT("Ev sahibi  •  ") : Pawns[I] == Digger.Get() ? TEXT("Sen  •  ") : TEXT("");
+			const TCHAR* Status = !Pawns[I] && !bPreview ? TEXT("Bağlanıyor") : Ready ? TEXT("Hazır") : TEXT("Bekliyor");
+			Label(FString(Role)+Status,X,807,24,Ready ? FKraterLook::Ink(TEXT("a7f074")) : TrimInk);
 			continue;
 		}
 		Pen.Box(X-128,395,256,290,Teal.CopyWithNewOpacity(.38f),FVector4(54,54,36,36));
@@ -742,7 +749,7 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	const bool CanStart = Digger->CanLaunch();
 	Label(bReady ? TEXT("Hazır değilim") : TEXT("Hazırım"),1021,958,51,LetterInk);
 	if (!CanStart) { Pen.Box(1356,908,505,109,Teal.CopyWithNewOpacity(.55f),FVector4(32,32,32,32)); }
-	Label(IsGuest() ? TEXT("Ev sahibi başlatır") : TEXT("Oyunu başlat"),1610,958,42,CanStart ? LetterInk : Cream);
+	Label(IsGuest() ? TEXT("Ev sahibi bekleniyor") : TEXT("Oyunu başlat"),1610,958,42,CanStart ? LetterInk : Cream);
 }
 
 void SKraterMenu::PaintSettings(FKraterPen& Pen) const
