@@ -822,7 +822,7 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Mend(DeltaSeconds);
 	WatchMirror();
 	Burn(DeltaSeconds);
-	const float Light = Fuel.IsOut() || Shop == EKraterShop::Front ? 0 : Battery.GetLight(*GetDefault<UKraterTuning>());
+	const float Light = Fuel.IsOut() || (Stage || Shop == EKraterShop::Front) ? 0 : Battery.GetLight(*GetDefault<UKraterTuning>());
 	Lamp->SetVisibility(Light > 0);
 	Lamp->SetIntensity(GetDefault<UKraterTuning>()->LampBrightness * Light);
 	const bool bOwn = IsLocallyControlled();
@@ -951,7 +951,7 @@ TOptional<FVector> AKraterDigger::GetGiverTips() const
 
 void AKraterDigger::UseHands(float DeltaSeconds)
 {
-	if (Shop == EKraterShop::Front) // their game has not begun
+	if ((Stage || Shop == EKraterShop::Front)) // their game has not begun
 	{
 		return;
 	}
@@ -1014,7 +1014,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 
 void AKraterDigger::Burn(float DeltaSeconds)
 {
-	if (!HasAuthority() || !Ground || Shop == EKraterShop::Front || IsInMaze())
+	if (!HasAuthority() || !Ground || (Stage || Shop == EKraterShop::Front) || IsInMaze())
 	{
 		return;
 	}
@@ -1157,7 +1157,7 @@ void AKraterDigger::Sound(float DeltaSeconds)
 		}
 	}
 
-	FKraterAir Air = bMaze ? FKraterAir{ 0, 0, 0.35f } : FKraterAir::At(Shop == EKraterShop::Front ? 0 : GetDepth());
+	FKraterAir Air = bMaze ? FKraterAir{ 0, 0, 0.35f } : FKraterAir::At((Stage || Shop == EKraterShop::Front) ? 0 : GetDepth());
 	Air.Wind *= !IsOnMoon();
 	const float Light = Crew().GetDay().Light;
 	Ears->Run(EKraterSound::Wind, Air.Wind * FMath::Lerp(0.45f, 1.f, Light)); // the air is still at night
@@ -1877,7 +1877,7 @@ void AKraterDigger::LeaveShop()
 	{
 		Player->SetPause(false);
 	}
-	Shop = EKraterShop::None;
+	Shop = Shop == EKraterShop::Friends && Stage && Crew().bInLobby ? EKraterShop::Front : EKraterShop::None;
 	BoughtTime = WordTime;
 	Ears->PlayFlat(EKraterSound::Click);
 }

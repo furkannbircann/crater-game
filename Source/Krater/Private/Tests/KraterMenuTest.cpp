@@ -115,6 +115,13 @@ bool FKraterMenuStageTest::RunTest(const FString& Parameters)
 	Digger.GetTool().GetChildrenComponents(true, Parts);
 	TestFalse(TEXT("without a tool that hangs in the air"), Parts.IsEmpty() || Parts.ContainsByPredicate([](const USceneComponent* Part) { return Part->IsA<UPrimitiveComponent>() && !Part->bHiddenInGame; }));
 
+	Digger.SetLobby(true);
+	Digger.StepUp(EKraterShop::Friends);
+	Pit.Run(0.3);
+	Digger.LeaveShop();
+	TestTrue(TEXT("closing friends returns to the lobby"), Digger.GetShop() == EKraterShop::Front && Pit.Crew().bInLobby);
+	TestTrue(TEXT("the same camp stays on screen"), Player->GetViewTarget() == Stage);
+	Digger.SetLobby(false);
 	Digger.LeaveShop();
 	Pit.Run(0.3);
 	TestTrue(TEXT("then the view is their own"), Player->GetViewTarget() == &Digger);

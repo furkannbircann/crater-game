@@ -1,4 +1,6 @@
 #include "KraterPitGameMode.h"
+#include "KraterParty.h"
+#include "Engine/NetConnection.h"
 #include "KraterBelt.h"
 #include "KraterBench.h"
 #include "KraterBlast.h"
@@ -45,6 +47,20 @@ AKraterPitGameMode::AKraterPitGameMode()
 	PlayerControllerClass = AKraterPitController::StaticClass();
 	GameStateClass = AKraterGameState::StaticClass();
 	bUseSeamlessTravel = true; // the friends keep their lines: Steam lets nobody back in while a level changes, and does not open the same door twice
+}
+
+APlayerController* AKraterPitGameMode::Login(UPlayer* NewPlayer, ENetRole InRemoteRole, const FString& Portal, const FString& Options, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+	// Only the transport identifies the peer. Login options are supplied by the client.
+	if (UNetConnection* Line = Cast<UNetConnection>(NewPlayer))
+	{
+		if (!GetGameInstance()->GetSubsystem<UKraterParty>()->AllowsConnection(Line->LowLevelGetRemoteAddress(false)))
+		{
+			ErrorMessage = TEXT("InviteRequired");
+			return nullptr;
+		}
+	}
+	return Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
 }
 
 void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

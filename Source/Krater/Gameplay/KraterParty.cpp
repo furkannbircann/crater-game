@@ -47,6 +47,8 @@ void UKraterParty::Use(FName NewService)
 		Old->ClearOnJoinSessionCompleteDelegates(this);
 		Old->ClearOnSessionUserInviteAcceptedDelegates(this);
 	}
+	Invited.Reset();
+	Waiting.Reset();
 	Service = NewService;
 	if (const IOnlineSessionPtr Sessions = GetSessions())
 	{
@@ -155,7 +157,8 @@ void UKraterParty::Open()
 {
 	FOnlineSessionSettings How;
 	How.NumPublicConnections = GetWorld()->GetAuthGameMode()->GameSession->MaxPlayers;
-	How.bShouldAdvertise = How.bUsesPresence = How.bUseLobbiesIfAvailable = How.bAllowInvites = How.bAllowJoinInProgress = How.bAllowJoinViaPresence = How.bAllowJoinViaPresenceFriendsOnly = true;
+	How.bUsesPresence = How.bUseLobbiesIfAvailable = How.bAllowInvites = How.bAllowJoinInProgress = true;
+	How.bShouldAdvertise = How.bAllowJoinViaPresence = How.bAllowJoinViaPresenceFriendsOnly = false;
 	if (!GetGameInstance()->EnableListenServer(true) || !GetSessions()->CreateSession(0, NAME_GameSession, How))
 	{
 		OnOpened(NAME_GameSession, false);
@@ -184,7 +187,7 @@ void UKraterParty::SendInvitations()
 	{
 		if (bPretends || (Friend.Id && GetSessions()->SendSessionInviteToFriend(0, NAME_GameSession, *Friend.Id)))
 		{
-			Invited.Add(Friend.Account);
+			Invited.Add(Friend.Id ? Friend.Id->ToString() : Friend.Account);
 			Tell(FString::Printf(TEXT("Davet gitti: %s"), *Friend.Name), false);
 		}
 		else
@@ -234,6 +237,8 @@ void UKraterParty::OnAccepted(const bool bGood, const int32 Player, FUniqueNetId
 	{
 		Digger->LeaveShop();
 	}
+	Invited.Reset();
+	Waiting.Reset();
 	Next = Found;
 	const IOnlineSessionPtr Sessions = GetSessions();
 	if (Sessions->GetNamedSession(NAME_GameSession)) // one at a time

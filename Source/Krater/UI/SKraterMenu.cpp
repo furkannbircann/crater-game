@@ -58,7 +58,7 @@ void SKraterMenu::Open()
 	Page = EPage::Main;
 	bPressing = bDragging = bAsking = bSettings = false;
 	Chosen = ELine::Go;
-	if (Place == EKraterShop::Front && IsGuest() && Crew() && Crew()->bInLobby)
+	if (Place == EKraterShop::Front && Crew() && Crew()->bInLobby)
 	{
 		Page = EPage::Lobby;
 		Chosen = ELine::Ready;
@@ -80,6 +80,13 @@ TArray<SKraterMenu::ELine> SKraterMenu::GetLines() const
 	{
 		TArray<ELine> Actions = { ELine::Leave, ELine::Paint, ELine::Ready };
 		if (PreviewPaint || (Digger.IsValid() && Digger->CanLaunch())) { Actions.Add(ELine::Launch); }
+		if (!PreviewPaint && !IsGuest() && Crew())
+		{
+			const int32 Count = Crew()->PlayerArray.Num();
+			if (Count < 2) { Actions.Add(ELine::Invite2); }
+			if (Count < 3) { Actions.Add(ELine::Invite3); }
+			if (Count < 4) { Actions.Add(ELine::Invite4); }
+		}
 		return Actions;
 	}
 	if (!bSettings)
@@ -99,6 +106,13 @@ FBox2f SKraterMenu::GetRoom(ELine Line)
 	const auto Room = [](float Top, float Bottom, float Right, float Left = 84) { return FBox2f(FVector2f(Left, Top), FVector2f(Right, Bottom)); };
 	switch (Line)
 	{
+	case ELine::Invite2:
+	case ELine::Invite3:
+	case ELine::Invite4:
+	{
+		const float X = AKraterTrio::Centers[1 + int32(Line) - int32(ELine::Invite2)];
+		return Room(336,685,X+128,X-128);
+	}
 	case ELine::Solo:
 	case ELine::Go: return Room(418, 748, 1140, 93);
 	case ELine::Host:
@@ -260,6 +274,7 @@ void SKraterMenu::GoBack()
 			Digger->GetGameInstance()->GetSubsystem<UKraterParty>()->GoHome();
 			return;
 		}
+		Digger->GetGameInstance()->GetSubsystem<UKraterParty>()->Close();
 		Digger->SetLobby(false);
 	}
 	Page = Page == EPage::Lobby ? EPage::Modes : EPage::Main;
@@ -296,6 +311,11 @@ void SKraterMenu::Press()
 	}
 	switch (Chosen)
 	{
+	case ELine::Invite2:
+	case ELine::Invite3:
+	case ELine::Invite4:
+		if (GetLines().Contains(Chosen)) { Digger->StepUp(EKraterShop::Friends); }
+		break;
 	case ELine::Host: Digger->SetLobby(true); Page = EPage::Lobby; Choose(ELine::Ready); break;
 	case ELine::Paint: PreviewPaint = Digger->LobbyPaint; Choose(ELine::Launch); break;
 	case ELine::Leave:
@@ -696,12 +716,18 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 				}
 			}
 		}
-		Label(TEXT("+"),X,470,102,Cream);
+		if (IsGuest() || PreviewPaint)
+		{
+			Label(TEXT("Boş"),X,551,35,Cream);
+			continue;
+		}
+		const bool bPicked = Chosen >= ELine::Invite2 && GetRoom(Chosen).GetCenter().X == X;
+		Label(TEXT("+"),X,470,102,bPicked ? TrimInk : Cream);
 		Label(TEXT("Arkadaş"),X,551,35,Cream);
 		Label(TEXT("davet et"),X,594,35,Cream);
 	}
 	const FBox2f Focus = GetRoom(Chosen);
-	Pen.Box(Focus.GetCenter().X-65,1041,130,7+Pulse*2,TrimInk,FVector4(4,4,4,4));
+	Pen.Box(Focus.GetCenter().X-65,Chosen >= ELine::Invite2 ? 700 : 1041,130,7+Pulse*2,TrimInk,FVector4(4,4,4,4));
 	if (PreviewPaint)
 	{
 		Label(TEXT("İptal"),181,960,43,Cream);

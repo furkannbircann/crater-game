@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Interfaces/OnlineSessionInterface.h"
 #include "OnlineSessionSettings.h"
+#include "OnlineSubsystemNames.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "KraterParty.generated.h"
 
@@ -49,6 +50,15 @@ public:
 
 	/** Invites somebody, and opens the dig for that if it is not open yet. */
 	void Invite(const FKraterPal& Friend);
+	bool AllowsConnection(const FString& Address) const
+	{
+		return Service != STEAM_SUBSYSTEM || (IsOpen() && IsInvitedPeer(Address));
+	}
+	bool IsInvitedPeer(const FString& Address) const
+	{
+		const FString Account = AccountOf(Address);
+		return !Account.IsEmpty() && Invited.Contains(Account);
+	}
 	bool HasInvited(const FKraterPal& Friend) const { return Invited.Contains(Friend.Account); }
 	/** Whether friends can come into the dig that runs here. */
 	bool IsOpen() const;

@@ -33,7 +33,7 @@ public:
 
 private:
 	/** All that can be chosen, from the top of each page down. */
-	enum class ELine : uint8 { Go, Settings, Quit, Volume, Look, View, Gauges, Screen, Quality, Sync, Anew, Back, Solo, Host, Return, Leave, Paint, Ready, Launch };
+	enum class ELine : uint8 { Go, Settings, Quit, Volume, Look, View, Gauges, Screen, Quality, Sync, Anew, Back, Solo, Host, Return, Leave, Paint, Ready, Launch, Invite2, Invite3, Invite4 };
 	enum class EPage : uint8 { Main, Modes, Lobby };
 	EPage Page = EPage::Main;
 	FVector2f LobbyCursor = FVector2f(960,540);

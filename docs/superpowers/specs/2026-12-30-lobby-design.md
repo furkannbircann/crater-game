@@ -37,6 +37,8 @@ blender -b --factory-startup -P tools/asset-pipeline/make_lobby.py -- Saved look
 
 Ev sahibi boş platformdan Steam arkadaş listesini açar. İlk davette UKraterParty oturumu açar. Genel listeleme ve arkadaş profilinden serbest katılım kapatılır. Sunucu bağlantının doğrulanmış hesap kimliğini bu odanın davet listesiyle karşılaştırır. Oturum kapanınca izinler temizlenir. Daveti kabul eden arkadaş aynı lobiye gelir.
 
+31 Aralık güncellemesi — Ev sahibi boş bir stanttan arkadaş listesini açabilir. Liste kapandığında aynı kampa döner. Steam oturumu ilk davette özel olarak açılır. Sunucu, Steam bağlantısındaki hesap numarasını gönderilen davetlerle karşılaştırır. Ev sahibi lobiden geri çıkınca oda ve izinler kapanır. Kazıyı başlatırken bağlantılar korunur. Yerel ağ testleri NULL servisini kullanır. İki ayrı Steam hesabıyla kabul ve yeniden katılma kontrolü bekliyor.
+
 **Kontrol** — Davetli hesap girer, davetsiz hesap ve beşinci kişi reddedilir. Eski odanın daveti yeni odada geçmez. Steam kapalıysa açıklama görünür ve tek kişilik başlangıç çalışır.
 
 ## 4. Ortak ekip ve hazır durumu

@@ -2445,9 +2445,19 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		Network.ThenServer(TEXT("The host invites somebody"), [this](FGame& Host)
 		{
 			ASSERT_THAT(IsNull(Host.Digger(false), TEXT("the friend has gone")));
+			PartyOf(HostLife).Pretend({});
 			PartyOf(HostLife).Invite({ TEXT("Ada"), TEXT("76561190000000001"), true });
 		})
 		.UntilServer(TEXT("The dig is open to them"), [this](FGame& Host) { return PartyOf(HostLife).IsOpen() && Online::GetSessionInterface(Host.World, TEXT("NULL"))->GetNamedSession(NAME_GameSession); })
+		.ThenServer(TEXT("Only the invited Steam account is on the list"), [this](FGame& Host)
+		{
+			const auto& Settings = Online::GetSessionInterface(Host.World, TEXT("NULL"))->GetNamedSession(NAME_GameSession)->SessionSettings;
+			ASSERT_THAT(IsFalse(Settings.bShouldAdvertise || Settings.bAllowJoinViaPresence || Settings.bAllowJoinViaPresenceFriendsOnly));
+			ASSERT_THAT(IsTrue(Settings.bAllowInvites));
+			ASSERT_THAT(IsTrue(PartyOf(HostLife).IsInvitedPeer(TEXT("76561190000000001"))));
+			ASSERT_THAT(IsFalse(PartyOf(HostLife).IsInvitedPeer(TEXT("76561190000000002"))));
+			ASSERT_THAT(IsFalse(PartyOf(HostLife).IsInvitedPeer(TEXT("127.0.0.1"))));
+		})
 		.ThenClient(TEXT("The friend's own dig is open too"), 0, [this](FGame& Friend)
 		{
 			PartyOf(Life).Use(TEXT("NULL"));
