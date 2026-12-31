@@ -38,6 +38,7 @@ private:
 	EPage Page = EPage::Main;
 	FVector2f LobbyCursor = FVector2f(960,540);
 	TOptional<uint8> PreviewPaint;
+	bool bJoiningDig = false;
 	enum class ELaunch : uint8 { Idle, ChooseDig, ConfirmNew, Travelling, Failed };
 	ELaunch LaunchStep = ELaunch::Idle;
 	void PaintLobby(FKraterPen& Pen) const;

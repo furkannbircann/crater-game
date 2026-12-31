@@ -69,6 +69,7 @@ public:
 	/** Remembers what a friend carries and where they are, until they come back. Not for the player whose game this is, nor for somebody without a body. */
 	void Remember(const AKraterPitController& Friend);
 	/** What is remembered of a friend, or null when they were never here. */
+	uint8 LastPaint(const FString& Who) const { return ReturningPaint.FindRef(Who); }
 	const FKraterFriend* Recall(const FString& Who) const { return Friends.Find(Who); }
 
 protected:
@@ -109,6 +110,7 @@ private:
 	/** Everybody else who was ever here, by AKraterPitController::Who. */
 	UPROPERTY(SaveGame)
 	TMap<FString, FKraterFriend> Friends;
+	TMap<FString, uint8> ReturningPaint;
 	/** Whether the pit is as wide as it is since 2026-12-30. In a dig from before that it was 48 m. */
 	UPROPERTY(SaveGame)
 	bool bWide = false;

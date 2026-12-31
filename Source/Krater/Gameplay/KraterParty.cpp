@@ -136,6 +136,12 @@ void UKraterParty::Invite(const FKraterPal& Friend)
 	{
 		return;
 	}
+	auto* Mode = GetWorld()->GetAuthGameMode();
+	if (Mode && Mode->GameSession && Mode->GetNumPlayers() >= Mode->GameSession->MaxPlayers)
+	{
+		Tell(TEXT("Oyun dolu"), true);
+		return;
+	}
 	Waiting.Add(Friend);
 	const FNamedOnlineSession* Dig = Sessions->GetNamedSession(NAME_GameSession);
 	if (!Dig)
@@ -228,6 +234,7 @@ void UKraterParty::GoHome()
 
 void UKraterParty::OnAccepted(const bool bGood, const int32 Player, FUniqueNetIdPtr Id, const FOnlineSessionSearchResult& Found)
 {
+	if (Next) { return; }
 	if (!bGood || !Found.IsValid())
 	{
 		Tell(TEXT("Davet açılamadı: oyun kapanmış ya da sürümleriniz farklı"), true);
@@ -243,7 +250,20 @@ void UKraterParty::OnAccepted(const bool bGood, const int32 Player, FUniqueNetId
 	const IOnlineSessionPtr Sessions = GetSessions();
 	if (Sessions->GetNamedSession(NAME_GameSession)) // one at a time
 	{
-		Sessions->DestroySession(NAME_GameSession, FOnDestroySessionCompleteDelegate::CreateWeakLambda(this, [this](FName, bool) { Join(); }));
+		const auto Closed = FOnDestroySessionCompleteDelegate::CreateWeakLambda(this, [this](FName, bool bClosed)
+		{
+			if (bClosed) { Join(); }
+			else
+			{
+				Next.Reset();
+				Tell(TEXT("Mevcut oturum kapatılamadı"), true);
+			}
+		});
+		if (!Sessions->DestroySession(NAME_GameSession, Closed) && Next)
+		{
+			Next.Reset();
+			Tell(TEXT("Mevcut oturum kapatılamadı"), true);
+		}
 	}
 	else
 	{
@@ -255,7 +275,10 @@ void UKraterParty::Join()
 {
 	if (Next)
 	{
-		GetSessions()->JoinSession(0, NAME_GameSession, FOnlineSessionSearchResult(*Next));
+		if (!GetSessions()->JoinSession(0, NAME_GameSession, FOnlineSessionSearchResult(*Next)) && Next)
+		{
+			OnJoined(NAME_GameSession, EOnJoinSessionCompleteResult::UnknownError);
+		}
 	}
 }
 

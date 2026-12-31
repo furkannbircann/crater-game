@@ -52,6 +52,7 @@ FString UKraterGuest::TakeNews()
 
 const TCHAR* UKraterGuest::Explain(ENetworkFailure::Type Kind, bool bWasIn, const FString& Said)
 {
+	if (Said == TEXT("InviteRequired")) { return TEXT("Davet geçersiz. Ev sahibinden yeni bir davet iste."); }
 	switch (Kind)
 	{
 	case ENetworkFailure::OutdatedClient:

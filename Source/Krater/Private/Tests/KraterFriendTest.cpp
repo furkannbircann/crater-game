@@ -206,6 +206,8 @@ bool FKraterFriendReasonTest::RunTest(const FString& Parameters)
 {
 	const auto Say = [](ENetworkFailure::Type Kind, bool bWasIn, const TCHAR* Said = TEXT("")) { return FString(UKraterGuest::Explain(Kind, bWasIn, Said)); };
 	const FString Gone = Say(ENetworkFailure::ConnectionLost, true), Broke = Say(ENetworkFailure::ConnectionTimeout, true), Nobody = Say(ENetworkFailure::ConnectionTimeout, false), Version = Say(ENetworkFailure::OutdatedClient, false), Else = Say(ENetworkFailure::PendingConnectionFailure, false, TEXT("no"));
+	TestEqual(TEXT("expired invitation"), Say(ENetworkFailure::PendingConnectionFailure, false, TEXT("InviteRequired")), TEXT("Davet geçersiz. Ev sahibinden yeni bir davet iste."));
+	TestEqual(TEXT("full dig"), Say(ENetworkFailure::PendingConnectionFailure, false, TEXT("Server full.")), TEXT("Oyun dolu"));
 	TestEqual(TEXT("the host left"), Gone, TEXT("Oyunu kuran çıktı: kendi kazındasın"));
 	TestEqual(TEXT("the host left, as the engine tells first"), Say(ENetworkFailure::FailureReceived, true), Gone);
 	TestEqual(TEXT("the line broke"), Broke, TEXT("Bağlantı koptu: kendi kazındasın"));

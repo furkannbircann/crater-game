@@ -814,6 +814,15 @@ void AKraterDigger::ServerLobbyChoice_Implementation(uint8 Paint, bool bReady)
 	}
 }
 
+void AKraterDigger::ServerJoinDig_Implementation(uint8 Paint)
+{
+	if (!bChoosingForDig || Crew().bInLobby || Paint >= 4) { return; }
+	LobbyPaint = Paint;
+	SetDesign(Paint);
+	bChoosingForDig = false;
+	ForceNetUpdate();
+}
+
 void AKraterDigger::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -834,9 +843,9 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Cooldown = FMath::Max(-1.f, Cooldown - DeltaSeconds);
 	if (bOwn)
 	{
-		if (!HasAuthority() && Crew().bInLobby != bShowingLobby)
+		if (!HasAuthority() && (Crew().bInLobby || bChoosingForDig) != bShowingLobby)
 		{
-			if (Crew().bInLobby && Shop == EKraterShop::None)
+			if ((Crew().bInLobby || bChoosingForDig) && Shop == EKraterShop::None)
 			{
 				StepUp(EKraterShop::Front);
 				bShowingLobby = Shop == EKraterShop::Front;
@@ -1014,7 +1023,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 
 void AKraterDigger::Burn(float DeltaSeconds)
 {
-	if (!HasAuthority() || !Ground || (Stage || Shop == EKraterShop::Front) || IsInMaze())
+	if (!HasAuthority() || !Ground || bChoosingForDig || Stage || Shop == EKraterShop::Front || IsInMaze())
 	{
 		return;
 	}
@@ -1768,7 +1777,7 @@ void AKraterDigger::Use()
 
 void AKraterDigger::StepUp(EKraterShop To)
 {
-	if (Fuel.IsOut())
+	if (Fuel.IsOut() && !(bChoosingForDig && To == EKraterShop::Front))
 	{
 		return;
 	}

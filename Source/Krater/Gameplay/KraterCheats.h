@@ -85,6 +85,8 @@ public:
 
 	/** Who a friend is, in the host's game: it knows them again by this. Empty for the player whose game it is. */
 	FString Who;
+	// Only a fresh invitation connection needs the picker, never seamless travel.
+	bool bJoiningDig = false;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Components")

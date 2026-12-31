@@ -93,6 +93,7 @@ bool FKraterCoopTempoTest::RunTest(const FString& Parameters)
 #include "KraterFurnace.h"
 #include "KraterGuest.h"
 #include "KraterParty.h"
+#include "SKraterMenu.h"
 #include "OnlineSubsystemUtils.h"
 #include "KraterKeeper.h"
 #include "KraterMovement.h"
@@ -2291,6 +2292,41 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		});
 	}
 
+	TEST_METHOD(LobbyReturningGuestCanChooseAnotherRobot)
+	{
+		GiveFriend();
+		Network.ThenServer([](FGame& Game)
+		{
+			PartyOf(Game.World->GetGameInstance()).Pretend({});
+			Game.Digger(false)->SetDesign(2);
+		})
+		.ThenClient(0,[](FGame& Game){ GEngine->HandleDisconnect(Game.World, Game.World->GetNetDriver()); })
+		.UntilServer([](FGame& Game){ return !Game.Digger(false); });
+		UntilTheyAreAlone();
+		ThenTheyComeBack()
+		.UntilClient(TEXT("The returning player sees the previous purple robot"),0,[](FGame& Game)
+		{
+			auto* Pawn = Game.Digger();
+			return Pawn && Pawn->GetShop() == EKraterShop::Front && Pawn->bChoosingForDig && Pawn->LobbyPaint == 2;
+		})
+		.ThenClient(0,[](FGame& Game)
+		{
+			auto Menu = SNew(SKraterMenu, Game.Digger(), EKraterShop::Front);
+			Menu->Open();
+			for (FKey Button : { EKeys::Right, EKeys::Enter })
+			{
+				const FKeyEvent Event(Button, FModifierKeysState(), 0, false, 0, 0);
+				Menu->OnKeyDown(FGeometry(),Event);
+				Menu->OnKeyUp(FGeometry(),Event);
+			}
+		})
+		.UntilClient(TEXT("The guest chose blue and is playing again"),0,[](FGame& Game)
+		{
+			return Game.Digger()->GetDesign() == 3 && Game.Digger()->GetShop() == EKraterShop::None;
+		});
+		ThenTheyGoOn();
+	}
+
 	TEST_METHOD(AFriendWhoLeftComesBackToWhereTheyWere)
 	{
 		GiveFriend();
@@ -2592,7 +2628,20 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Found.Session = *Online::GetSessionInterface(HostLife->GetWorld(), TEXT("NULL"))->GetNamedSession(NAME_GameSession);
 			Online::GetSessionInterface(Left.Get(), TEXT("NULL"))->TriggerOnSessionUserInviteAcceptedDelegates(true, 0, nullptr, Found);
 		})
-		.UntilClient(TEXT("The friend is there"), 0, [this](FGame& Friend) { return HasNewBody(Friend); });
+		.UntilClient(TEXT("The friend is there"), 0, [this](FGame& Friend) { return HasNewBody(Friend); })
+		.UntilClient(TEXT("The late guest sees the picker"),0,[](FGame& Friend)
+		{
+			return Friend.Digger()->bChoosingForDig && Friend.Digger()->GetShop() == EKraterShop::Front;
+		})
+		.ThenClient(0,[](FGame& Friend){ Friend.Digger()->ServerJoinDig(4); Friend.Digger()->ServerJoinDig(3); Friend.Digger()->ServerJoinDig(1); })
+		.UntilServer(TEXT("Only the first valid choice applies"),[](FGame& Host)
+		{
+			return !Host.Crew().bInLobby && Host.Digger(false)->GetDesign() == 3 && !Host.Digger(false)->bChoosingForDig;
+		})
+		.UntilClient(TEXT("The guest joins without a ready check"),0,[](FGame& Friend)
+		{
+			return Friend.Digger()->GetShop() == EKraterShop::None && Friend.Digger()->GetDesign() == 3;
+		});
 		ThenTheyGoOn();
 		Network.ThenClient(TEXT("The friend goes home"), 0, [this](FGame& Friend)
 		{

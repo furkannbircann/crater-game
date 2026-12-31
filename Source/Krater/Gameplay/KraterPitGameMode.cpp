@@ -60,7 +60,12 @@ APlayerController* AKraterPitGameMode::Login(UPlayer* NewPlayer, ENetRole InRemo
 			return nullptr;
 		}
 	}
-	return Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
+	APlayerController* Player = Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
+	if (Player && Cast<UNetConnection>(NewPlayer) && !GetGameState<AKraterGameState>()->bInLobby)
+	{
+		CastChecked<AKraterPitController>(Player)->bJoiningDig = GetGameInstance()->GetSubsystem<UKraterParty>()->HasService();
+	}
+	return Player;
 }
 
 void AKraterPitGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -139,6 +144,14 @@ void AKraterPitGameMode::Welcome(AKraterPitController& Friend, const FString& Wh
 	Friend.Who = Who;
 	RestartPlayer(&Friend);
 	AKraterDigger* Digger = Friend.GetPawn<AKraterDigger>();
+	if (Digger && Friend.bJoiningDig)
+	{
+		Friend.bJoiningDig = false;
+		Digger->LobbyPaint = Keeper.LastPaint(Who);
+		Digger->SetDesign(Digger->LobbyPaint);
+		Digger->bChoosingForDig = true;
+		Digger->ForceNetUpdate();
+	}
 	const FKraterFriend* Had = Keeper.Recall(Who);
 	if (!Digger || !Had)
 	{

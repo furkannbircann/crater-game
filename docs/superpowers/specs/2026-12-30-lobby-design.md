@@ -61,4 +61,8 @@ Ev sahibi kayıt varsa devam etmeyi veya yeni kazıyı seçer. Yeni kazı için 
 
 Sonradan davet edilen oyuncu robotunu seçip mevcut kazıya girer. Ekip yeniden hazır beklemez. Bağlantı kopması, yeniden katılım, dolu oda ve kapanmış davet denenir. Açılış filmi daha sonra yalnızca yeni kazının ilk geçişine bağlanır.
 
+31 Aralık güncellemesi — Devam eden kazıya davetle gelen misafir dört robottan birini fareyle veya yön tuşlarıyla seçer. “Kazıya katıl” seçimi sunucuya iletir. “Ayrıl” kendi oyununa döndürür. Seçim sırasında ekip kazmaya devam eder. Aynı kazı açıkken tekrar bağlanan misafirin son rengi önceden seçilir. Renk bilgisi diske yazılmaz.
+
+Yerel Unreal otomasyonunda 28 test geçti. Davet kabulü, geçersiz ve tekrarlanan robot seçimi, yeniden bağlanıp renk değiştirme ve dört kişilik başlangıç doğrulandı. Dolu oda ve geçersiz davet için hata metinleri sınandı. Paketli sürümde iki Steam hesabıyla davet, süresi geçmiş davet ve dolu odaya beşinci oyuncu denemeleri bekliyor.
+
 **Kontrol** — Otomasyon, yerel çok oyunculu tur ve paketli sürüm ayrı raporlanır. Gerçek Steam daveti iki farklı hesapla doğrulanır.

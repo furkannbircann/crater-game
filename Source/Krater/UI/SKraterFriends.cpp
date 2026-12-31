@@ -131,6 +131,10 @@ FText SKraterFriends::Describe() const
 	}
 	if (Party->IsOpen())
 	{
+		if (CountPlayers() >= Digger->GetWorld()->GetAuthGameMode()->GameSession->MaxPlayers)
+		{
+			return LOCTEXT("Full", "Ekip dolu. Bir oyuncu ayrıldığında davet gönderebilirsin.");
+		}
 		return FText::Format(LOCTEXT("Opened", "Yalnızca davetliler katılabilir • {0} / {1} kişi."), CountPlayers(), Digger->GetWorld()->GetAuthGameMode()->GameSession->MaxPlayers);
 	}
 	return !Shown ? LOCTEXT("Asking", "Arkadaşların soruluyor") : Shown->IsEmpty() ? LOCTEXT("Nobody", "Çevrimiçi arkadaşın yok.") : LOCTEXT("Closed", "İlk davetle oda açılır. Yalnızca davet ettiğin arkadaşların katılabilir.");

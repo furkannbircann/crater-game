@@ -217,6 +217,10 @@ public:
 	uint8 LobbyPaint = 0;
 	UPROPERTY(Replicated)
 	bool bLobbyReady = false;
+	UPROPERTY(Replicated)
+	bool bChoosingForDig = false;
+	UFUNCTION(Server, Reliable)
+	void ServerJoinDig(uint8 Paint);
 	bool CanLaunch() const;
 	/** Gives the giant's crystal on to the small world. */
 	UFUNCTION(Server, Reliable)

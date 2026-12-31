@@ -59,7 +59,14 @@ void SKraterMenu::Open()
 	Page = EPage::Main;
 	bPressing = bDragging = bAsking = bSettings = false;
 	Chosen = ELine::Go;
-	if (Place == EKraterShop::Front && Crew() && Crew()->bInLobby)
+	bJoiningDig = Place == EKraterShop::Front && IsGuest() && Digger->bChoosingForDig;
+	if (bJoiningDig)
+	{
+		Page = EPage::Lobby;
+		PreviewPaint = Digger->LobbyPaint;
+		Chosen = ELine::Launch;
+	}
+	else if (Place == EKraterShop::Front && Crew() && Crew()->bInLobby)
 	{
 		Page = EPage::Lobby;
 		Chosen = ELine::Ready;
@@ -265,6 +272,11 @@ void SKraterMenu::Turn(bool bToSettings)
 
 void SKraterMenu::GoBack()
 {
+	if (bJoiningDig)
+	{
+		Digger->GetGameInstance()->GetSubsystem<UKraterParty>()->GoHome();
+		return;
+	}
 	if (LaunchStep == ELaunch::Travelling) { return; }
 	if (LaunchStep != ELaunch::Idle)
 	{
@@ -301,6 +313,11 @@ void SKraterMenu::Press()
 		if (Chosen == ELine::Leave) { GoBack(); }
 		else if (Chosen == ELine::Launch)
 		{
+			if (bJoiningDig)
+			{
+				Digger->ServerJoinDig(*PreviewPaint);
+				return;
+			}
 			if (*PreviewPaint != Digger->LobbyPaint) { Digger->ServerLobbyChoice(*PreviewPaint,false); }
 			PreviewPaint.Reset();
 			Choose(ELine::Ready);
@@ -480,6 +497,19 @@ FReply SKraterMenu::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& 
 FReply SKraterMenu::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
 {
 	const FVector2f At(Stage(Geometry).AbsoluteToLocal(Event.GetScreenSpacePosition()));
+	if (bJoiningDig && Event.GetEffectingButton() == EKeys::LeftMouseButton && At.Y > 235 && At.Y < 835)
+	{
+		for (int32 I = 0; I < 4; ++I)
+		{
+			if (FMath::Abs(At.X - AKraterTrio::Centers[I]) < 156)
+			{
+				PreviewPaint = I;
+				Choose(ELine::Launch);
+				Digger->Tap();
+				return FReply::Handled();
+			}
+		}
+	}
 	const TOptional<ELine> Line = FindLine(At);
 	if (Event.GetEffectingButton() != EKeys::LeftMouseButton || !Line || !Digger.IsValid())
 	{
@@ -674,7 +704,7 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	Pen.Fill({{0,915},{59,852},{234,852},{259,864},{1864,864},{1920,918}},
 		{{0,1080},{59,1080},{234,1080},{259,1080},{1864,1080},{1920,1080}},
 		FLinearColor::White,ConsoleArt,CanvasUV);
-	Label(TEXT("KAZI EKİBİ"),960,81,88,Cream);
+	Label(bJoiningDig ? TEXT("ROBOT SEÇ") : TEXT("KAZI EKİBİ"),960,81,88,Cream);
 	const auto* StageActor = Digger->GetStage();
 	auto* Trio = StageActor ? StageActor->GetTrio() : nullptr;
 	if (!Trio || !Crew()) { return; }
@@ -693,13 +723,19 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 #if !UE_BUILD_SHIPPING
 	bPreview = FParse::Param(FCommandLine::Get(),TEXT("KraterLobbyPreview"));
 #endif
-	if (bPreview) { Count = 4; }
-	Label(FString::Printf(TEXT("Yalnızca davetle   •   %d/4"),Count),960,173,30,LetterInk);
+	if (bPreview || bJoiningDig) { Count = 4; }
+	Label(bJoiningDig ? FString(TEXT("Kazı devam ediyor")) : FString::Printf(TEXT("Yalnızca davetle   •   %d/4"),Count),960,173,30,LetterInk);
 	const float Pulse = float(FMath::Sin(FSlateApplication::Get().GetCurrentTime()*2));
 	for (int32 I = 0; I < 4; ++I)
 	{
 		auto* Pawn = Pawns[I];
-		if (Pawn == Digger.Get())
+		if (bJoiningDig)
+		{
+			const FVector2D Aim(FMath::Clamp((LobbyCursor.X-AKraterTrio::Centers[I])*.065f,-42.f,42.f),
+				FMath::Clamp((LobbyCursor.Y-273)*.048f,-20.f,26.f));
+			Trio->Seat(I,I,I == *PreviewPaint ? Aim : FVector2D(0,0));
+		}
+		else if (Pawn == Digger.Get())
 		{
 			FVector2f CursorAt = LobbyCursor;
 #if !UE_BUILD_SHIPPING
@@ -715,7 +751,7 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	}
 	for (int32 I = 0; I < 4; ++I)
 	{
-		if (!bPreview && !Pawns[I]) { continue; }
+		if (!bPreview && !bJoiningDig && !Pawns[I]) { continue; }
 		const float X = AKraterTrio::Centers[I];
 		for (int32 R = 0; R < 12; ++R)
 		{
@@ -728,6 +764,14 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	{
 		const float X = AKraterTrio::Centers[I];
 		APlayerState* Member = Crew()->LobbyMember(I);
+		if (bJoiningDig)
+		{
+			const TCHAR* Coats[] = { TEXT("Turuncu"),TEXT("Kırmızı"),TEXT("Mor"),TEXT("Mavi") };
+			const bool bPicked = I == *PreviewPaint;
+			Pen.Box(X-148,744,296,86,bPicked ? TrimInk : Teal,FVector4(22,22,22,22));
+			Label(Coats[I],X,787,35,bPicked ? LetterInk : Cream);
+			continue;
+		}
 		if (Member || bPreview)
 		{
 			const TCHAR* Names[] = { TEXT("Usta"),TEXT("Ece"),TEXT("Deniz"),TEXT("Mert") };
@@ -807,10 +851,10 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	Pen.Box(Focus.GetCenter().X-65,Chosen >= ELine::Invite2 ? 700 : 1041,130,7+Pulse*2,TrimInk,FVector4(4,4,4,4));
 	if (PreviewPaint)
 	{
-		Label(TEXT("İptal"),181,960,43,Cream);
+		Label(bJoiningDig ? TEXT("Ayrıl") : TEXT("İptal"),181,960,43,Cream);
 		Label(TEXT("<  Önceki"),518,960,42,Cream);
 		Label(TEXT("Sonraki  >"),1021,958,48,LetterInk);
-		Label(TEXT("Onayla"),1610,958,48,LetterInk);
+		Label(bJoiningDig ? TEXT("Kazıya katıl") : TEXT("Onayla"),1610,958,48,LetterInk);
 		return;
 	}
 	Label(TEXT("Geri"),181,960,43,Cream);
