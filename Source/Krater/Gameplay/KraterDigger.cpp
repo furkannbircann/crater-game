@@ -1389,6 +1389,18 @@ AActor* AKraterDigger::GetPlaceInSight() const
 		static_cast<AActor*>(GetVendorInReach()), static_cast<AActor*>(GetGearShopInReach()) })
 	{
 		if (!Place) { continue; }
+		// Under the awning the eye is inside the combined bench mesh bounds.
+		// Trace its separate table, equipment and backboard collision shapes.
+		if (Place == Bench)
+		{
+			FHitResult Hit;
+			if (Place->ActorLineTraceSingle(Hit, Eye, End, ECC_Visibility, FCollisionQueryParams::DefaultQueryParam) && Hit.Time < Best)
+			{
+				Found = Place;
+				Best = Hit.Time;
+			}
+			continue;
+		}
 		// The camp models have no query collision. Test the visible pieces in local space.
 		const auto* Station = Cast<AKraterStation>(Place);
 		TInlineComponentArray<UStaticMeshComponent*> Parts(Place);

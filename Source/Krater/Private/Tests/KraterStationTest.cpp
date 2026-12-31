@@ -165,6 +165,24 @@ bool FKraterStationStopTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterCloseBenchTest, "Krater.Station.CloseBenchUnderRoof", KraterTest::Kind)
+bool FKraterCloseBenchTest::RunTest(const FString& Parameters)
+{
+	FPit Pit;
+	AKraterDigger& Digger = Pit.Join();
+	Digger.SetActorLocation(FVector(600, -3345, 90));
+	Digger.GetController()->SetControlRotation(FRotator(-25, 90, 0));
+	Pit.Run(0.1);
+	Digger.Use();
+	TestTrue(TEXT("looking away under the roof does not open the bench"), Digger.GetShop() != EKraterShop::Bench);
+	Digger.GetController()->SetControlRotation(FRotator(-25, -90, 0));
+	Pit.Run(0.1);
+	Digger.Use();
+	TestTrue(TEXT("looking at the nearby tabletop opens the bench"), Digger.GetShop() == EKraterShop::Bench);
+	Pit.ForwardErrorMessages(this);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterStationLeaveTest, "Krater.Station.WhoWalksAwayIsUnplugged", KraterTest::Kind)
 bool FKraterStationLeaveTest::RunTest(const FString& Parameters)
 {
