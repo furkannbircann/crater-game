@@ -207,6 +207,11 @@ public:
 	void ServerSwarm(FVector_NetQuantizeNormal Direction);
 	void SetLobby(bool bOpen);
 	void LookInLobby(FVector2D Aim);
+	UFUNCTION(Server, Reliable)
+	void ServerDance(int32 Style);
+	bool IsChoosingDance() const { return bDanceWheel; }
+	FVector2D GetDanceCursor() const { return DanceCursor; }
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 	UFUNCTION(Server, Unreliable)
 	void ServerLookInLobby(int8 Horizontal, int8 Vertical);
 	UFUNCTION(Server, Reliable)
@@ -601,6 +606,16 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Blow)
 	FKraterBlow Blow;
 	FKraterTempo Tempo;
+	UPROPERTY(Replicated)
+	double DanceStart = -1;
+	UPROPERTY(Replicated)
+	int32 DanceStyle = 0;
+	bool bDanceWheel = false;
+	FVector2D DanceCursor = FVector2D::ZeroVector;
+	FRotator DanceOrbit = FRotator::ZeroRotator;
+	FRotator DanceGoal = FRotator::ZeroRotator;
+	double DanceDistance = 310;
+	bool bDanceView = false;
 	/** The number of the robot's design, and the one that it wears. */
 	UPROPERTY(Replicated)
 	uint8 Design = 0;

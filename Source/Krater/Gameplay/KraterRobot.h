@@ -31,6 +31,9 @@ public:
 
 	/** What it does now. Where it stands and which way it looks it sees by its own place. */
 	FKraterMotion Motion;
+	static constexpr double DanceDuration = 1422.0 / 60;
+	double DanceTime = -1;
+	int32 DanceStyle = 0;
 	/** The height of the ground at a place in the world, near the height of that place. */
 	TFunction<double(const FVector&)> Height;
 	/** What the hands hold hangs here, where a player's eye would be for it, and these are its handles there. */
@@ -58,6 +61,7 @@ public:
 	bool IsReady() const { return bReady; }
 
 private:
+	void PoseDance();
 	void AddFlames();
 	/** Where it is on the rolled out ground, once it has moved round the middle. */
 	void RollOut();

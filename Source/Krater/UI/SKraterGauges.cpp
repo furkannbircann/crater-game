@@ -1,4 +1,5 @@
 #include "SKraterGauges.h"
+#include "KraterDance.h"
 #include "KraterField.h"
 #include "KraterGround.h"
 #include "KraterText.h"
@@ -551,6 +552,67 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 		Pen.Box(Left, Y, 420, 14, Ink(TEXT("3a241b")), FVector4(7, 7, 7, 7));
 		Pen.Box(Left, Y, FMath::Max(14.f, 420 * *Now.Coming), 14, Ink(FKraterLook::Orange), FVector4(7, 7, 7, 7));
 		Pen.Write(FString::Printf(TEXT("%%%d"), FMath::FloorToInt32(*Now.Coming * 100)), Size.X / 2, Y + 32, FKraterLook::Letters(EKraterLetters::Regular, 25), Cream, 0.5f);
+	}
+	else if (Now.DanceCursor)
+	{
+		Pen.Box(0,0,Size.X,Size.Y,Ink(TEXT("080e14"),.48f));
+		const float Scale = FMath::Min(Size.X,Size.Y)/1000;
+		const FGeometry Wheel = Drawn.MakeChild(FVector2f(1000), FSlateLayoutTransform(Scale, Size/2 - FVector2f(500*Scale)));
+		FKraterPen Brush{Out,Wheel,Pen.Layer};
+		const int32 Pick = KraterDance::Selection(*Now.DanceCursor);
+		const auto Gold = Ink(TEXT("ffb33e")), Dark = Ink(TEXT("102528")), Teal = Ink(TEXT("54eddb"));
+		const FVector2f Centre(500);
+		const auto Ray = [](double A) { return FVector2f(FMath::Sin(A),-FMath::Cos(A)); };
+		Brush.Box(291,291,418,418,Ink(TEXT("0b191c"),.94f),FVector4(209,209,209,209));
+		for (int32 I = 0; I < KraterDance::Count; ++I)
+		{
+			const bool Active = I == Pick;
+			const double Angle = I * KraterDance::Sector;
+			TArray<FVector2f> Inner, Outer;
+			for (int32 J = 0; J <= 24; ++J)
+			{
+				const FVector2f Dir = Ray(Angle + (J/24. - .5)*(KraterDance::Sector-.022));
+				Inner.Add(Centre + Dir*216);
+				Outer.Add(Centre + Dir*(Active ? 448 : 434));
+			}
+			Brush.Fill(Inner,Outer,Active ? Ink(TEXT("116f73")) : Ink(TEXT("112a30"),.90f));
+			const auto Edge = Active ? Gold : Ink(TEXT("a88760"));
+			Brush.Line(Outer,Edge,Active ? 6 : 2);
+			Brush.Line(Inner,Edge,3);
+			Brush.Line({Inner[0],Outer[0]},Edge,2);
+			Brush.Line({Inner.Last(),Outer.Last()},Edge,2);
+			const FVector2f P = Centre + Ray(Angle)*323;
+			const double Time = Active ? FSlateApplication::Get().GetCurrentTime() : .12 + I*.17;
+			const auto Paint = Active ? Gold : Cream;
+			for (int32 N = 0; N < 2; ++N)
+			{
+				const auto Step = KraterDance::Step(I,N,Time);
+				const float Side = N ? -1 : 1;
+				const auto Project = [](FVector V) { return FVector2f(-V.Y+.32*V.X,-V.Z); };
+				const FVector2f Shoulder = P+FVector2f(Side*22,-16), Elbow = Shoulder+Project(Step.Arm)*34;
+				const FVector2f Fist = Elbow+Project(Step.Wrist)*32;
+				const FVector2f Hip = P+FVector2f(Side*13,21), Boot = P+FVector2f(0,70)+Project(Step.Ankle);
+				Brush.Line({Shoulder,Elbow,Fist},Paint,13);
+				Brush.Line({Hip,(Hip+Boot)/2+FVector2f(6,0),Boot},Paint,15);
+				Brush.Box(Fist.X-9,Fist.Y-9,18,18,Gold,FVector4(6,6,6,6));
+				Brush.Box(Boot.X-12,Boot.Y-6,24,14,Gold,FVector4(4,4,4,4));
+			}
+			Brush.Box(P.X-23,P.Y-24,46,49,Paint,FVector4(10,10,10,10));
+			Brush.Box(P.X-14,P.Y-12,28,20,Dark,FVector4(4,4,4,4));
+			Brush.Box(P.X-28,P.Y-67,56,39,Gold,FVector4(12,12,12,12));
+			Brush.Box(P.X-23,P.Y-60,46,26,Dark,FVector4(9,9,9,9));
+			for (float X : {-9.f,9.f}) { Brush.Box(P.X+X-3,P.Y-54,6,14,Teal,FVector4(3,3,3,3)); }
+		}
+		Brush.Write(TEXT("DANS"),500,408,FKraterLook::Letters(EKraterLetters::Bold,26),Gold,.5f);
+		Brush.Write(Pick < 0 ? TEXT("Yön seç") : KraterDance::Names[Pick],500,475,FKraterLook::Letters(EKraterLetters::Heavy,42),Cream,.5f);
+		Brush.Write(Pick < 0 ? TEXT("B’yi bırak · Kapat") : TEXT("B’yi bırak · Oynat"),500,557,FKraterLook::Letters(EKraterLetters::Bold,23),Teal,.5f);
+		if (Pick >= 0)
+		{
+			const FVector2f Pointer = Centre + FVector2f(Now.DanceCursor->GetSafeNormal()) * 420.f;
+			Brush.Box(Pointer.X-10,Pointer.Y-10,20,20,Dark,FVector4(10,10,10,10));
+			Brush.Box(Pointer.X-7,Pointer.Y-7,14,14,Cream,FVector4(7,7,7,7));
+		}
+		return Brush.Layer;
 	}
 	else if (Now.bPlaying)
 	{

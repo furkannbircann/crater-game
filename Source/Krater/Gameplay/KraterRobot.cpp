@@ -1,4 +1,5 @@
 #include "KraterRobot.h"
+#include "KraterDance.h"
 #include "Krater.h"
 #include "KraterTuning.h"
 #include "Components/StaticMeshComponent.h"
@@ -101,6 +102,92 @@ void UKraterRobot::RollOut()
 	Motion.Velocity = Rolled.UnrotateVector(Motion.Velocity);
 }
 
+void UKraterRobot::PoseDance()
+{
+	using namespace EKraterBone;
+	// Source frames 18..1439 at 60 Hz. Root and ankle targets in cm, directions scaled by 120.
+	static constexpr int8 Frames[][45] = {
+#include "KraterDanceFrames.inl"
+	};
+	static_assert(UE_ARRAY_COUNT(Frames) == 1422);
+	const double At = DanceTime * 60;
+	const int32 A = int32(At), B = FMath::Min(A + 1, 1421);
+	auto Read = [&](int32 I)
+	{
+		if (DanceStyle)
+		{
+			const double Phase = DanceTime * UE_DOUBLE_PI * (1 + DanceStyle * .045);
+			const double Swing = FMath::Sin(Phase);
+			const auto Step = KraterDance::Step(DanceStyle, I % 2, DanceTime);
+			if (I == 0) { return FVector(7*Swing, DanceStyle == 4 ? 18*FMath::Max(0., Swing) : 0., 0); }
+			if (I <= 3) { return FVector(.24*Swing, 1, 0); }
+			if (I <= 5) { return Step.Arm; }
+			if (I <= 7) { return Step.Wrist; }
+			if (I <= 11) { return Step.Ankle; }
+			if (I <= 13) { return FVector::ForwardVector; }
+			return FVector(.12, -.18*Swing, 1);
+		}
+		const auto V = [I](int32 K) { const int8* P = Frames[K] + 3 * I; return FVector(P[0], P[1], P[2]); };
+		return FMath::Lerp(V(A), V(B), At - A);
+	};
+	FKraterBones Pose = Rest;
+	auto Hang = [&](int32 Child, int32 Parent, const FQuat& Q)
+	{
+		Pose.Bone[Child] = FTransform(Q, Pose.Bone[Parent].TransformPosition(Rest.Bone[Child].GetLocation() - Rest.Bone[Parent].GetLocation()));
+	};
+	auto Aim = [&](int32 Bone, int32 End, int32 I)
+	{
+		return FQuat::FindBetweenNormals((Rest.Bone[End].GetLocation() - Rest.Bone[Bone].GetLocation()).GetSafeNormal(), Read(I).GetSafeNormal(1.e-6, FVector::DownVector));
+	};
+	const FQuat Hips = FRotationMatrix::MakeFromZY(FVector::UpVector, Read(1)).ToQuat();
+	const FQuat Torso = FRotationMatrix::MakeFromZY(Read(14), Read(2)).ToQuat();
+	Pose.Bone[Pelvis].SetRotation(Hips);
+	Hang(Waist, Pelvis, FQuat::Slerp(Hips, Torso, 0.5));
+	Hang(Chest, Waist, Torso);
+	Hang(Neck, Chest, Torso);
+	Hang(Head, Neck, FQuat::Slerp(Torso, FRotationMatrix::MakeFromYZ(Read(3), FVector::UpVector).ToQuat(), 0.65));
+	double Drop = 3;
+	for (int32 N = 0; N < 2; ++N)
+	{
+		Hang(Thigh+N, Pelvis, Hips);
+		const FVector Hip = Pose.Bone[Thigh+N].GetLocation();
+		const double Length = FVector::Dist(Rest.Bone[Thigh+N].GetLocation(), Rest.Bone[Shin+N].GetLocation())
+			+ FVector::Dist(Rest.Bone[Shin+N].GetLocation(), Rest.Bone[Foot+N].GetLocation()) - 0.5;
+		const FVector Target = Read(10+N) + FVector(0,0,Rest.Bone[Foot+N].GetLocation().Z);
+		Drop = FMath::Max(Drop, Hip.Z - Target.Z - FMath::Sqrt(FMath::Max(0., Length*Length - (Target-Hip).SizeSquared2D())));
+	}
+	for (int32 N = 0; N < 2; ++N)
+	{
+		Hang(Collar+N, Chest, Torso);
+		Hang(UpperArm+N, Collar+N, Aim(UpperArm+N, Forearm+N, 4+N));
+		Hang(Forearm+N, UpperArm+N, Aim(Forearm+N, Hand+N, 6+N));
+		Hang(Hand+N, Forearm+N, Pose.Bone[Forearm+N].GetRotation());
+		Hang(Grip+N, Hand+N, Pose.Bone[Hand+N].GetRotation() * Rest.Bone[Grip+N].GetRotation());
+		// Solve both links against the floor instead of rotating the ankle from a noisy toe estimate.
+		const FVector Hip = Pose.Bone[Thigh+N].GetLocation();
+		const FVector Upper = Rest.Bone[Shin+N].GetLocation() - Rest.Bone[Thigh+N].GetLocation();
+		const FVector Lower = Rest.Bone[Foot+N].GetLocation() - Rest.Bone[Shin+N].GetLocation();
+		const FVector Target = Read(10+N) + FVector(0,0,Rest.Bone[Foot+N].GetLocation().Z + Drop);
+		const FVector Axis = (Target-Hip).GetSafeNormal();
+		const double D = FMath::Max(1., (Target-Hip).Size());
+		const double Along = (D*D + Upper.SizeSquared() - Lower.SizeSquared()) / (2*D);
+		const FVector Bend = FVector::VectorPlaneProject(FVector(1,N ? .15 : -.15,0),Axis).GetSafeNormal();
+		const FVector Knee = Hip + Axis*Along + Bend*FMath::Sqrt(FMath::Max(0., Upper.SizeSquared()-Along*Along));
+		Pose.Bone[Thigh+N].SetRotation(FQuat::FindBetweenVectors(Upper,Knee-Hip));
+		Pose.Bone[Shin+N] = FTransform(FQuat::FindBetweenVectors(Lower,Target-Knee),Knee);
+		const double Yaw = FMath::Clamp(Read(12+N).Rotation().Yaw * .45, -15., 15.) + (N ? 6 : -6);
+		Pose.Bone[Foot+N] = FTransform(FRotator(0,Yaw,0),Target);
+	}
+	const double Floor = FMath::Min(Pose.Bone[Foot].GetLocation().Z, Pose.Bone[Foot+1].GetLocation().Z);
+	const FVector Offset(0, Read(0).X, Rest.Bone[Foot].GetLocation().Z - Floor + Read(0).Y);
+	const float Weight = FMath::SmoothStep(0., .12, FMath::Min(DanceTime, DanceDuration - DanceTime));
+	for (int32 I = Pelvis; I < Count; ++I)
+	{
+		Pose.Bone[I].AddToTranslation(Offset);
+		Shape.Bone[I].BlendWith(Pose.Bone[I], Weight);
+	}
+}
+
 void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComponentTickFunction* Function)
 {
 	Super::TickComponent(DeltaSeconds, Kind, Function);
@@ -132,6 +219,7 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 		Motion.Handles[N] = Handles[N] * Hangs;
 	}
 	Shape = Gait.GetShape(Motion, Rest);
+	if (DanceTime >= 0 && DanceTime < DanceDuration) { PoseDance(); }
 	for (int32 N = 0; N < EKraterBone::Count; N++)
 	{
 		BoneSpaceTransforms[Index[N]] = Above[N] == INDEX_NONE ? Shape.Bone[N] : Shape.Bone[N].GetRelativeTransform(Shape.Bone[Above[N]]);

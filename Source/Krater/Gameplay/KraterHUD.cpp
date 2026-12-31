@@ -607,6 +607,7 @@ void AKraterHUD::DrawHUD()
 	if (Now.bPlaying && !Now.Coming)
 	{
 		Fill(Now, *Digger);
+		if (Digger->IsChoosingDance()) { Now.DanceCursor = Digger->GetDanceCursor(); }
 	}
 	if (Digger)
 	{

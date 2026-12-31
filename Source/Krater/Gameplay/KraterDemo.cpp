@@ -457,6 +457,35 @@ void AKraterDemo::PlayGallery()
 
 void AKraterDemo::Play()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterDanceCheck")))
+	{
+		if (!Pressed && StepTime > 1) { Hold(EKeys::B,true); ++Pressed; }
+		if (Pressed == 1 && StepTime > 1.4f) { MoveMouse(0, 150); ++Pressed; }
+		ShootAt(2, TEXT("wheel"), true);
+		if (Pressed == 2 && StepTime > 2.4f) { Hold(EKeys::B,false); ++Pressed; }
+		if (StepTime > 6 && StepTime < 8) { MoveMouse(2,0); }
+		ShootAt(3, TEXT("dance-a"), true);
+		ShootAt(6, TEXT("dance-b"), true);
+		ShootAt(13, TEXT("dance-c"), true);
+		ShootAt(27, TEXT("dance-end"), true);
+		if (StepTime >= 28 && StepTime < 42)
+		{
+			const int32 Slot = 1 + int32((StepTime - 28) / 2);
+			const double Begin = 28 + (Slot - 1) * 2;
+			if (Pressed == Slot * 3) { Hold(EKeys::B,true); ++Pressed; }
+			else if (Pressed == Slot * 3 + 1 && StepTime > Begin + .2)
+			{
+				const double Angle = Slot * 2 * UE_DOUBLE_PI / 8;
+				MoveMouse(150*FMath::Sin(Angle),150*FMath::Cos(Angle));
+				++Pressed;
+			}
+			else if (Pressed == Slot * 3 + 2 && StepTime > Begin + .65) { Hold(EKeys::B,false); ++Pressed; }
+			ShootAt(Begin + .5, *FString::Printf(TEXT("wheel-%d"),Slot), true);
+			ShootAt(Begin + 1.5, *FString::Printf(TEXT("pose-%d"),Slot), true);
+		}
+		if (StepTime > 42) { Quit(); }
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterExitCheck")))
 	{
 		if (Digger->GetShop() == EKraterShop::Front)

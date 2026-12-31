@@ -59,6 +59,7 @@ struct FKraterGauges
 	TOptional<float> Coming;
 	/** Whether the player is in the game, and not at a screen. */
 	bool bPlaying = false;
+	TOptional<FVector2D> DanceCursor;
 	/** How big all of this is drawn: 1 is as it was made. */
 	float Scale = 1;
 };
