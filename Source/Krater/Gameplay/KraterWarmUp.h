@@ -59,6 +59,11 @@ private:
 	TArray<float> Times;
 	TSharedPtr<FStreamableHandle> Load;
 	TSharedPtr<SWidget> Screen;
+	UPROPERTY(Transient)
+	TObjectPtr<class UAudioComponent> BootSound;
+	UPROPERTY(Transient)
+	TObjectPtr<class USoundWaveProcedural> BootWave;
+	TArray<uint8> BootPCM;
 	TFunction<void()> Ready;
 	EStage Stage = Loads;
 	double StageStart = 0;

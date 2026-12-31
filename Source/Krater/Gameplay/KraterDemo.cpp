@@ -457,6 +457,49 @@ void AKraterDemo::PlayGallery()
 
 void AKraterDemo::Play()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterLimitCheck")))
+	{
+		if (Step == 0)
+		{
+			if (StepTime < 1) { return; }
+			Digger->StepUp(EKraterShop::Front);
+			Next(TEXT("front crop"));
+		}
+		else if (Step == 1)
+		{
+			ShootAt(.6f, TEXT("swing"), true);
+			ShootAt(1.35f, TEXT("swing2"), true);
+			Press({ EKeys::Down, EKeys::Enter }, 2);
+			ShootAt(3, TEXT("settings"), true);
+			Press({ EKeys::Down, EKeys::Enter, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Right }, 3);
+			ShootAt(6, TEXT("resolution"), true);
+			if (StepTime > 7)
+			{
+				Digger->LeaveShop();
+				Digger->GetGround()->Dig({ FVector(0,0,-10), 2.5, EKraterLayer::VoidGlass });
+				Put(FVector(0,0,-1000));
+				Look(0,-65);
+				Next(TEXT("clay"));
+			}
+		}
+		else
+		{
+			Digger->SetDigging(true);
+			ShootAt(1.8f,Step == 2 ? TEXT("shovel") : TEXT("cool"),true);
+			ShootAt(4.6f,Step == 2 ? TEXT("shovel-late") : TEXT("hot"),true);
+			if (Step == 3) { ShootAt(6.8f,TEXT("smoke"),true); }
+			if (StepTime > (Step == 2 ? 6 : 7.5f))
+			{
+				Digger->SetDigging(false);
+				if (Step == 3) { Next(TEXT("overload")); Quit(); return; }
+				GetWorld()->GetGameStateChecked<AKraterGameState>()->Upgrades.Level[EKraterUpgrade::Tool] = 3;
+				Digger->GetGround()->Dig({ FVector(0,0,-32), 2.5, EKraterLayer::VoidGlass });
+				Put(FVector(0,0,-3200));
+				Next(TEXT("shovel limit"));
+			}
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterDanceCheck")))
 	{
 		if (!Pressed && StepTime > 1) { Hold(EKeys::B,true); ++Pressed; }

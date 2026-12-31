@@ -1,4 +1,7 @@
 #include "KraterWarmUp.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "Misc/FileHelper.h"
 #include "Krater.h"
 #include "KraterDigger.h"
 #include "KraterHUD.h"
@@ -45,13 +48,6 @@ namespace
 	constexpr float Shares[] = { 0.15f, 0.35f, 0.2f, 0.25f, 0.05f, 0 };
 }
 
-static void Hear(const APlayerController& Player, bool bOn)
-{
-	if (AKraterDigger* Digger = Cast<AKraterDigger>(Player.GetPawn()))
-	{
-		Digger->SetVolume(Digger->GetOptions().Volume, !bOn);
-	}
-}
 
 AKraterWarmUp::AKraterWarmUp()
 {
@@ -69,6 +65,24 @@ bool AKraterWarmUp::IsOn(const UObject& Context)
 void AKraterWarmUp::Begin(const TSharedPtr<SWidget>& InScreen, TFunction<void()> InReady)
 {
 	Screen = InScreen;
+	TArray<uint8> Data;
+	FWaveModInfo Info;
+	if (Screen && FFileHelper::LoadFileToArray(Data, *(FPaths::ProjectContentDir() / TEXT("Krater/Interface/Loading.wav")))
+		&& Info.ReadWaveInfo(Data.GetData(), Data.Num()) && *Info.pBitsPerSample == 16 && Info.SampleDataSize > 0)
+	{
+		BootPCM.Append(Info.SampleDataStart, Info.SampleDataSize);
+		BootWave = NewObject<USoundWaveProcedural>(this);
+		BootWave->SetSampleRate(*Info.pSamplesPerSec);
+		BootWave->NumChannels = *Info.pChannels;
+		BootWave->Duration = INDEFINITELY_LOOPING_DURATION;
+		BootWave->QueueAudio(BootPCM.GetData(), BootPCM.Num());
+		BootSound = UGameplayStatics::CreateSound2D(this, BootWave, .65f);
+		if (BootSound)
+		{
+			BootSound->FadeIn(.35f);
+			UE_LOG(LogKrater, Display, TEXT("Warm-up: loading audio started (%d PCM bytes)"), BootPCM.Num());
+		}
+	}
 	Ready = MoveTemp(InReady);
 	StageStart = FPlatformTime::Seconds();
 	bWords = GAreScreenMessagesEnabled;
@@ -92,6 +106,7 @@ void AKraterWarmUp::Begin(const TSharedPtr<SWidget>& InScreen, TFunction<void()>
 
 void AKraterWarmUp::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (IsValid(BootSound) && BootSound->IsPlaying()) { BootSound->FadeOut(.25f, 0); }
 	GAreScreenMessagesEnabled = bWords;
 	if (UGameViewportClient* View = GetWorld()->GetGameViewport(); View && Screen)
 	{
@@ -334,6 +349,10 @@ bool AKraterWarmUp::IsSteady() const
 void AKraterWarmUp::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
+	if (BootWave && BootWave->GetAvailableAudioByteCount() < BootPCM.Num() / 2)
+	{
+		BootWave->QueueAudio(BootPCM.GetData(), BootPCM.Num());
+	}
 	Times.Add(FApp::GetDeltaTime());
 	APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	AKraterHUD* Gauges = Player ? Player->GetHUD<AKraterHUD>() : nullptr;
@@ -351,7 +370,6 @@ void AKraterWarmUp::Tick(float Seconds)
 				Keys.SetWidgetToFocus(Screen);
 			}
 			Player->SetInputMode(Keys);
-			Hear(*Player, false); // the camera flies past every machine
 		}
 		Done = Load->GetProgress();
 		if (Player && ((Load->HasLoadCompleted() && Times.Num() > 3) || IsLate(MostLoading)))
@@ -406,13 +424,13 @@ void AKraterWarmUp::Tick(float Seconds)
 		Done = 1 - FMath::Exp(-(FPlatformTime::Seconds() - StageStart) / 7); // how long the driver needs is not known, but the metal must not stand still
 		if (IsSteady() || IsLate(MostSettling))
 		{
+			if (BootSound) { UE_LOG(LogKrater, Display, TEXT("Warm-up: loading audio playing %d, queued %d"), BootSound->IsPlaying(), BootWave->GetAvailableAudioByteCount()); }
 			for (USceneComponent* Piece : Pieces)
 			{
 				Piece->DestroyComponent();
 			}
 			if (Player)
 			{
-				Hear(*Player, true);
 				Player->SetViewTarget(Player->GetPawn());
 				Player->SetInputMode(FInputModeGameOnly()); // the start menu asks for the mouse itself
 			}
@@ -425,12 +443,17 @@ void AKraterWarmUp::Tick(float Seconds)
 		if ((IsSteady() && (!Screen || FKraterOpening::IsFull())) || IsLate(MostOpening))
 		{
 			FKraterOpening::Leave();
+			if (BootSound) { BootSound->FadeOut(.4f, 0); }
 			Next(Melts);
 		}
 		break;
 	case Melts:
 		if (FKraterOpening::HasLeft())
 		{
+			if (AKraterDigger* Pawn = Player ? Cast<AKraterDigger>(Player->GetPawn()) : nullptr)
+			{
+				if (Pawn->GetShop() == EKraterShop::Front) { Pawn->PlayMenuSong(); }
+			}
 			Destroy();
 		}
 		return;

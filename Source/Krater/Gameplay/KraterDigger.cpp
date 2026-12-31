@@ -28,6 +28,8 @@
 #include "KraterMovement.h"
 #include "KraterLumps.h"
 #include "KraterRobot.h"
+#include "Krater.h"
+#include "KraterOpening.h"
 #include "KraterDance.h"
 #include "KraterScanner.h"
 #include "KraterShaker.h"
@@ -244,8 +246,6 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		}
 		Input->BindActionValueLambda(New, ETriggerEvent::Started, [Then](const FInputActionValue&) { Then(); });
 	};
-	OnPress({ EKeys::G }, [this]
-	{
 	UInputAction* Wheel = Action(EInputActionValueType::Boolean);
 	Keys->MapKey(Wheel, EKeys::B);
 	Input->BindActionValueLambda(Wheel, ETriggerEvent::Started, [this](const FInputActionValue&)
@@ -261,6 +261,8 @@ void AKraterDigger::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 		const int32 Selected = KraterDance::Selection(DanceCursor);
 		if (Selected != INDEX_NONE || bDanceView) { ServerDance(Selected); }
 	});
+	OnPress({ EKeys::G }, [this]
+	{
 		if (!Builder->IsBuilding() && Shop == EKraterShop::None && !IsCarrying() && GetTurned() == INDEX_NONE)
 		{
 			ServerSwarm(Camera->GetForwardVector());
@@ -680,8 +682,6 @@ void AKraterDigger::OnLook(const FInputActionValue& Value)
 	if (AController* Player = GetController())
 	{
 		const FVector2D Turn = Value.Get<FVector2D>() * Options.Look;
-		const FQuat Stand = IsOnMoon() ? FKraterMoonPlace::Stand(GetActorLocation()) : FQuat::Identity;
-		FRotator View = IsOnMoon() ? (Stand.Inverse() * Player->GetControlRotation().Quaternion()).Rotator() : Player->GetControlRotation();
 		if (bDanceWheel)
 		{
 			DanceCursor = (DanceCursor + FVector2D(Turn.X, -Turn.Y) / 22.).GetClampedToMaxSize(1.);
@@ -693,6 +693,8 @@ void AKraterDigger::OnLook(const FInputActionValue& Value)
 			DanceGoal.Pitch = FMath::Clamp(DanceGoal.Pitch - Turn.Y, -12., 48.);
 			return;
 		}
+		const FQuat Stand = IsOnMoon() ? FKraterMoonPlace::Stand(GetActorLocation()) : FQuat::Identity;
+		FRotator View = IsOnMoon() ? (Stand.Inverse() * Player->GetControlRotation().Quaternion()).Rotator() : Player->GetControlRotation();
 		View.Yaw += Turn.X;
 		View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch) + Turn.Y, -89.0, 89.0);
 		Player->SetControlRotation(IsOnMoon() ? (Stand * View.Quaternion()).Rotator() : View);
@@ -925,31 +927,29 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	}
 	Tool->Hold(Crew().Upgrades.Level[EKraterUpgrade::Tool], !bOwn);
 	Tool->Work({ 1 - FMath::Max(0.f, Cooldown) / StrokeTime, bCutting, Legs.Does(EKraterDoing::Digs), bBounced, Hardness, CutAt, CutColour }, DeltaSeconds);
+	const bool bOverload = !UKraterTool::IsShovel(Crew().Upgrades.Level[EKraterUpgrade::Tool])
+		&& bStraining && bCutting && Legs.Does(EKraterDoing::Digs) && Shop == EKraterShop::None;
+	ToolHeat = FMath::Clamp(ToolHeat + (bOverload ? 1.f : -2.f) * DeltaSeconds, 0.f, 5.f);
+	SmokeDelay -= DeltaSeconds;
+	if (bOverload && ToolHeat >= 3 && SmokeDelay <= 0 && !IsNetMode(NM_DedicatedServer))
+	{
+		SmokeDelay = .075f;
+		// Ground dust fades near the lens. Tool exhaust needs the close-up puff material.
+		static const FName ExhaustName(TEXT("ToolExhaust"));
+		UKraterDust* Exhaust = FindObjectFast<UKraterDust>(this, ExhaustName);
+		if (!Exhaust)
+		{
+			Exhaust = NewObject<UKraterDust>(this, ExhaustName);
+			Exhaust->bSmall = true;
+			Exhaust->SetupAttachment(GetRootComponent());
+			Exhaust->RegisterComponent();
+			UE_LOG(LogKrater, Verbose, TEXT("Tool exhaust started at heat %.2f"), ToolHeat);
+		}
+		const FVector Vent = Tool->GetComponentTransform().TransformPosition(FVector(6,0,13));
+		const FVector Rise = FVector::UpVector * 47 + Tool->GetUpVector() * 27;
+		Exhaust->Spray.Add({Vent, Rise + FMath::VRand()*10, FLinearColor(.54f,.56f,.59f), 8, 26, .76f, 1.05f});
+	}
 	Sound(DeltaSeconds);
-	if (bOwn)
-	{
-		Tool->AddRelativeLocation(FVector(0, 0, -70 * FMath::Square(Away)));
-		Camera->ClearAdditiveOffset();
-		Shaken = FMath::Max(0.f, Shaken - DeltaSeconds * 2);
-		const float Swing = FMath::Square(Shaken) * 1.1f, Beat = GetWorld()->GetTimeSeconds();
-		Camera->AddAdditiveOffset(FTransform(Tool->GetNod() + FRotator(Swing * FMath::Sin(Beat * 71), Swing * 0.5f * FMath::Sin(Beat * 53), Swing * 0.7f * FMath::Sin(Beat * 61))), 0);
-		return;
-	}
-	Robot->Middle = IsOnMoon() ? FKraterMoonPlace::GetMiddle() : TOptional<FVector>();
-	Robot->Motion.Pitch = IsOnMoon() ? (GetActorQuat().Inverse() * Sight.Quaternion()).Rotator().Pitch : FRotator::NormalizeAxis(Sight.Pitch); // a controller counts from 0 to 360
-	Robot->Motion.Velocity = GetVelocity();
-	Robot->Motion.bFlies = Legs.IsFalling();
-	const bool bCarries = IsCarrying();
-	Robot->Motion.bHolds = bCarries || IsGiving() || !Legs.Does(EKraterDoing::Away);
-	Robot->Jet = JetRun;
-	Robot->Lamp = Light;
-	if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
-	{
-		Robot->Eye = Eyes->GetCameraLocation();
-	}
-	for (int32 Hand = 0; Hand < 2; Hand++)
-	{
-		Robot->Handles[Hand] = bCarries ? AKraterCore::GetHandle(Hand) : Tool->GetHandle(Hand);
 	if (bDanceWheel && (Shop != EKraterShop::None || Builder->IsBuilding() || Fuel.IsOut())) { bDanceWheel = false; }
 	const double Elapsed = Crew().GetServerWorldTimeSeconds() - DanceStart;
 	const bool bStopDance = GetVelocity().SizeSquared() > 4 || Legs.IsFalling() || Legs.Does(EKraterDoing::Digs)
@@ -975,6 +975,30 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	Robot->DanceStyle = DanceStyle;
 	Robot->DanceTime = bDance ? FMath::Max(0., Elapsed) : -1;
 	if (bDance) { Tool->SetHiddenInGame(true, true); }
+	if (bOwn)
+	{
+		Tool->AddRelativeLocation(FVector(0, 0, -70 * FMath::Square(Away)));
+		Camera->ClearAdditiveOffset();
+		Shaken = FMath::Max(0.f, Shaken - DeltaSeconds * 2);
+		const float Swing = FMath::Square(Shaken) * 1.1f, Beat = GetWorld()->GetTimeSeconds();
+		Camera->AddAdditiveOffset(FTransform(Tool->GetNod() + FRotator(Swing * FMath::Sin(Beat * 71), Swing * 0.5f * FMath::Sin(Beat * 53), Swing * 0.7f * FMath::Sin(Beat * 61))), 0);
+		return;
+	}
+	Robot->Middle = IsOnMoon() ? FKraterMoonPlace::GetMiddle() : TOptional<FVector>();
+	Robot->Motion.Pitch = IsOnMoon() ? (GetActorQuat().Inverse() * Sight.Quaternion()).Rotator().Pitch : FRotator::NormalizeAxis(Sight.Pitch); // a controller counts from 0 to 360
+	Robot->Motion.Velocity = GetVelocity();
+	Robot->Motion.bFlies = Legs.IsFalling();
+	const bool bCarries = IsCarrying();
+	Robot->Motion.bHolds = bCarries || IsGiving() || !Legs.Does(EKraterDoing::Away);
+	Robot->Jet = JetRun;
+	Robot->Lamp = Light;
+	if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		Robot->Eye = Eyes->GetCameraLocation();
+	}
+	for (int32 Hand = 0; Hand < 2; Hand++)
+	{
+		Robot->Handles[Hand] = bCarries ? AKraterCore::GetHandle(Hand) : Tool->GetHandle(Hand);
 	}
 	GiveByHand();
 }
@@ -1291,7 +1315,7 @@ float AKraterDigger::GetStrokeTime() const
 void AKraterDigger::ServerBite_Implementation(FVector_NetQuantize10 Eye, FVector_NetQuantizeNormal Way)
 {
 	const UKraterTuning& Tune = *GetDefault<UKraterTuning>();
-	if (FVector::Dist(Eye, Camera->GetComponentLocation()) < Tune.FriendLeash * 100 && Tempo.Allow(GetWorld()->GetRealTimeSeconds(), GetStrokeTime(), Tune.BiteSlack))
+	if ((!bStraining || Cooldown <= .08f) && FVector::Dist(Eye, Camera->GetComponentLocation()) < Tune.FriendLeash * 100 && Tempo.Allow(GetWorld()->GetRealTimeSeconds(), GetStrokeTime(), Tune.BiteSlack))
 	{
 		Bite(Eye, Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector));
 	}
@@ -1321,10 +1345,18 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	Cut.Radius = bSuper ? Tune.CheatToolRadius : Crew().Give(EKraterUpgrade::Tool);
 	Cut.Center = Hit + Way * Cut.Radius * (bMoon ? Tune.MoonSink : Tune.BiteSink);
 	Cut.MaxLayer = bSuper ? int32(EKraterLayer::VoidGlass) : FKraterUpgrades::Breaks(Level, Tune);
+	const int32 Layer = Here->GetField().LayerAt(Hit + Way * .12);
+	const bool bStrained = !bMoon && !bSuper && Layer > Cut.MaxLayer && Layer < EKraterLayer::Bedrock;
+	if (bStrained && Layer == Cut.MaxLayer + 1)
+	{
+		Cut.MaxLayer = Layer;
+		Cut.Radius = FMath::Clamp(Cut.Radius * .52f, .46f, .62f);
+		Cut.Center = Hit + Way * Cut.Radius * Tune.BiteSink;
+	}
 	const FVector Out = Here->GetSlope(Hit); // before the bite changes it
 	const FKraterBiteResult Result = HasAuthority() ? Here->Dig(Cut) : Here->GetField().Try(Cut);
 	const bool bNothing = Result.Volume < 0.03 && Result.Crystals.IsEmpty();
-	const FKraterBlow New = { Here->GetActorTransform().TransformPosition(Hit * 100), bNothing, bNothing && Result.BlockedLayer != INDEX_NONE, uint8(Blow.Count + 1) };
+	const FKraterBlow New = { Here->GetActorTransform().TransformPosition(Hit * 100), bNothing, bNothing && Result.BlockedLayer != INDEX_NONE, uint8(Blow.Count + 1), bStrained };
 	Show(New);
 	if (HasAuthority())
 	{
@@ -1372,7 +1404,8 @@ void AKraterDigger::Show(const FKraterBlow& New)
 	const int32 Level = Crew().Upgrades.Level[EKraterUpgrade::Tool];
 	const AKraterGround& Here = *GetGroundHere();
 	const int32 Layer = Here.GetField().LayerAt(Here.ToField(New.Place));
-	Cooldown = StrokeTime = GetStrokeTime();
+	bStraining = New.bStrained;
+	Cooldown = StrokeTime = bStraining ? FMath::Max(1.2f, 4 * GetStrokeTime()) : GetStrokeTime();
 	bCutting = true;
 	bBounced = New.bBounced;
 	CutAt = New.Place;
@@ -1892,9 +1925,14 @@ void AKraterDigger::StepUp(EKraterShop To)
 	}
 }
 
+void AKraterDigger::PlayMenuSong()
+{
+	Ears->Sing(EKraterSound::MenuSong, true);
+}
+
 void AKraterDigger::ShowStage(APlayerController& Player, bool bOn)
 {
-	Ears->Sing(EKraterSound::MenuSong, bOn);
+	if (!bOn || !FKraterOpening::GetScreen()) { Ears->Sing(EKraterSound::MenuSong, bOn); }
 	if (bOn && Ground)
 	{
 		Stage = GetWorld()->SpawnActor<AKraterStage>();
@@ -2209,6 +2247,29 @@ bool AKraterDigger::IsAtGift() const
 	return !IsInMaze() && !IsOnMoon() && Crew().Giant.IsInReach(GetActorLocation() / 100, Crew().GetServerWorldTimeSeconds(), *GetDefault<UKraterTuning>());
 }
 
+void AKraterDigger::ServerDance_Implementation(int32 Style)
+{
+	const bool bStart = Style >= 0 && Style < KraterDance::Count && !IsCarrying() && !Fuel.IsOut() && !Crew().bInLobby;
+	DanceStyle = bStart ? Style : 0;
+	DanceStart = bStart ? Crew().GetServerWorldTimeSeconds() : -1;
+	ForceNetUpdate();
+}
+
+void AKraterDigger::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (!bDanceView) { return; }
+	const FVector Focus = GetActorLocation() + FVector(0, 0, 12);
+	const FVector Ideal = Focus + DanceOrbit.Vector() * 310;
+	FHitResult Hit;
+	const FCollisionQueryParams Query(NAME_None, false, this);
+	const double Clear = GetWorld()->SweepSingleByChannel(Hit, Focus, Ideal, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12), Query) ? Hit.Distance : 310.;
+	DanceDistance = FMath::Min(Clear, FMath::FInterpTo(DanceDistance, Clear, double(DeltaTime), 8.));
+	OutResult.Location = Focus + DanceOrbit.Vector() * DanceDistance;
+	OutResult.Rotation = (-DanceOrbit.Vector()).Rotation();
+	OutResult.FOV = 76;
+}
+
 void AKraterDigger::ServerSwarm_Implementation(FVector_NetQuantizeNormal Direction)
 {
 	if (!Ground || Fuel.IsOut() || IsCarrying() || IsInMaze() || IsOnMoon())
@@ -2247,29 +2308,6 @@ void AKraterDigger::ServerTakeGift_Implementation()
 }
 
 bool AKraterDigger::IsAtSmallWorld() const
-void AKraterDigger::ServerDance_Implementation(int32 Style)
-{
-	const bool bStart = Style >= 0 && Style < KraterDance::Count && !IsCarrying() && !Fuel.IsOut() && !Crew().bInLobby;
-	DanceStyle = bStart ? Style : 0;
-	DanceStart = bStart ? Crew().GetServerWorldTimeSeconds() : -1;
-	ForceNetUpdate();
-}
-
-void AKraterDigger::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
-{
-	Super::CalcCamera(DeltaTime, OutResult);
-	if (!bDanceView) { return; }
-	const FVector Focus = GetActorLocation() + FVector(0, 0, 12);
-	const FVector Ideal = Focus + DanceOrbit.Vector() * 310;
-	FHitResult Hit;
-	const FCollisionQueryParams Query(NAME_None, false, this);
-	const double Clear = GetWorld()->SweepSingleByChannel(Hit, Focus, Ideal, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12), Query) ? Hit.Distance : 310.;
-	DanceDistance = FMath::Min(Clear, FMath::FInterpTo(DanceDistance, Clear, double(DeltaTime), 8.));
-	OutResult.Location = Focus + DanceOrbit.Vector() * DanceDistance;
-	OutResult.Rotation = (-DanceOrbit.Vector()).Rotation();
-	OutResult.FOV = 76;
-}
-
 {
 	if (!Core || IsInMaze() || IsOnMoon() || IsCarrying() || !Crew().Giant.HasCrystal() || !Core->IsSmallWorldInReach(GetActorLocation()))
 	{

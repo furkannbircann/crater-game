@@ -32,7 +32,7 @@ namespace
 	}
 }
 
-const FBox2f AKraterTrio::CrewRoom(FVector2f(1095, 130), FVector2f(2000, 850)), AKraterTrio::HeadRoom(FVector2f(1270, 60), FVector2f(1810, 520));
+const FBox2f AKraterTrio::CrewRoom(FVector2f(880, 130), FVector2f(2000, 850)), AKraterTrio::HeadRoom(FVector2f(1270, 60), FVector2f(1810, 520));
 
 void FKraterCast::Move(double Share) const
 {

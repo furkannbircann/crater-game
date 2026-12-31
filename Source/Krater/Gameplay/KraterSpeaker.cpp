@@ -1,4 +1,5 @@
 #include "KraterSpeaker.h"
+#include "KraterOpening.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
@@ -93,6 +94,7 @@ USoundAttenuation* UKraterSpeaker::GetWay()
 
 void UKraterSpeaker::Play(EKraterSound Sound, float Volume, float Pitch)
 {
+	if (FKraterOpening::GetScreen()) { return; }
 	const FTakes& Takes = KraterSounds[int32(Sound)];
 	LastTake = (LastTake + FMath::RandRange(1, FMath::Max(1, Takes.Count - 1))) % Takes.Count; // never the same one twice in a row
 	UGameplayStatics::SpawnSoundAttached(Find(Sound, LastTake), this, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, Takes.Volume * Volume, Pitch * FMath::FRandRange(1 - Takes.Sway, 1 + Takes.Sway), 0, GetWay());
@@ -100,6 +102,7 @@ void UKraterSpeaker::Play(EKraterSound Sound, float Volume, float Pitch)
 
 void UKraterSpeaker::PlayFlat(EKraterSound Sound, float Volume, float Pitch)
 {
+	if (FKraterOpening::GetScreen()) { return; }
 	UGameplayStatics::PlaySound2D(this, Find(Sound, 0), KraterSounds[int32(Sound)].Volume * Volume, Pitch, 0, nullptr, nullptr, true);
 }
 
@@ -133,6 +136,7 @@ void UKraterSpeaker::Silence()
 
 void UKraterSpeaker::Run(EKraterSound Sound, float Volume, float Pitch, float Below)
 {
+	if (FKraterOpening::GetScreen()) { return; }
 	Running.SetNum(int32(EKraterSound::Count));
 	TObjectPtr<UAudioComponent>& Voice = Running[int32(Sound)];
 	if (Volume < 0.004f)

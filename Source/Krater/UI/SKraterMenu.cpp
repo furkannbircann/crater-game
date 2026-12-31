@@ -23,7 +23,32 @@ namespace
 	/** The slider's track, and the left side of the words to choose from. */
 	constexpr float TrackLeft = 446, TrackRight = 836, WordsLeft = 438;
 	/** The top of the first setting, and from there to the next one. */
-	constexpr float RowTop = 226, RowStep = 92;
+	constexpr float RowTop = 226, RowStep = 81;
+	void CycleResolution(int32 Direction)
+	{
+		auto& Settings = *GEngine->GetGameUserSettings();
+		const FIntPoint Desktop = Settings.GetDesktopResolution();
+		const FIntPoint Current(GSystemResolution.ResX,GSystemResolution.ResY);
+		TArray<FIntPoint> Modes;
+		UKismetSystemLibrary::GetSupportedFullscreenResolutions(Modes);
+		const bool Windowed = GSystemResolution.WindowMode == EWindowMode::Windowed;
+		if (Windowed || !Modes.Num())
+		{
+			for (FIntPoint Size : { FIntPoint(1024,576), FIntPoint(1280,720), FIntPoint(1600,900), FIntPoint(1920,1080), FIntPoint(2560,1440) })
+			{ Modes.AddUnique(Size); }
+		}
+		Modes.AddUnique(Desktop);
+		Modes.RemoveAll([&](FIntPoint Size) { return Size.X < 960 || Size.Y < 540 || Size.X > Desktop.X || Size.Y > Desktop.Y || (Windowed && Size.Y >= Desktop.Y); });
+		if (Modes.IsEmpty()) { return; }
+		Modes.AddUnique(Current);
+		Modes.Sort([](FIntPoint A, FIntPoint B) { return A.X == B.X ? A.Y < B.Y : A.X < B.X; });
+		const FIntPoint Size = Modes[(Modes.IndexOfByKey(Current) + Direction + Modes.Num()) % Modes.Num()];
+		Settings.SetFullscreenMode(Windowed ? EWindowMode::Windowed : Size == Desktop ? EWindowMode::WindowedFullscreen : EWindowMode::Fullscreen);
+		Settings.SetScreenResolution(Size);
+		Settings.ApplyResolutionSettings(false);
+		Settings.ConfirmVideoMode();
+		Settings.SaveSettings();
+	}
 	/** How far the pictures of the buttons go beyond them, for their shadows and marks. */
 	constexpr float Around = 32;
 	/** How wide the start menu's picture is. */
@@ -105,7 +130,7 @@ TArray<SKraterMenu::ELine> SKraterMenu::GetLines() const
 	{
 		return { ELine::Go, ELine::Settings, ELine::Quit };
 	}
-	TArray<ELine> Lines = { ELine::Volume, ELine::Look, ELine::View, ELine::Gauges, ELine::Screen, ELine::Quality, ELine::Sync, ELine::Anew, ELine::Back };
+	TArray<ELine> Lines = { ELine::Volume, ELine::Look, ELine::View, ELine::Gauges, ELine::Screen, ELine::Resolution, ELine::Quality, ELine::Sync, ELine::Anew, ELine::Back };
 	if (IsGuest()) // the dig is not theirs
 	{
 		Lines.Remove(ELine::Anew);
@@ -140,7 +165,7 @@ FBox2f SKraterMenu::GetRoom(ELine Line)
 	default:
 	{
 		const float Top = RowTop + RowStep * (int32(Line) - int32(ELine::Volume));
-		return Room(Top - 28, Top + 64, 960);
+		return Room(Top - 24, Top + 56, 960);
 	}
 	}
 }
@@ -244,6 +269,7 @@ void SKraterMenu::Choose(ELine Line)
 
 void SKraterMenu::Shift(int32 Way)
 {
+	if (Chosen == ELine::Resolution) { CycleResolution(Way); Digger->Tap(); return; }
 	if (IsSlider(Chosen))
 	{
 		FKraterOptions Options = Digger->GetOptions();
@@ -409,6 +435,7 @@ void SKraterMenu::Press()
 		if (Digger->CanLaunch()) { Choose(ELine::Launch); }
 		break;
 	case ELine::Settings: Turn(true); break;
+	case ELine::Resolution: CycleResolution(1); break;
 	case ELine::Back: Turn(false); break;
 	case ELine::Quit:
 		if (Place == EKraterShop::Menu) { Page = EPage::Exit; Choose(ELine::Go); }
@@ -542,6 +569,11 @@ FReply SKraterMenu::OnMouseButtonDown(const FGeometry& Geometry, const FPointerE
 		return FReply::Handled();
 	}
 	Choose(*Line);
+	if (Chosen == ELine::Resolution)
+	{
+		Shift(At.X < 643 ? -1 : 1);
+		return FReply::Handled();
+	}
 	if (IsSlider(Chosen))
 	{
 		if (At.X > TrackLeft - 24)
@@ -639,7 +671,7 @@ void SKraterMenu::PaintRobots(FKraterPen& Pen) const
 	Trio->Look(HeadFor(Watched));
 	const FBox2f& Room = AKraterTrio::CrewRoom;
 	Pen.Live(Trio->GetCrew(), Room);
-	Pen.Draw(FKraterLook::Drawing(TEXT("Front")), Room.Min.X, Room.Min.Y, Room.GetSize().X, Room.GetSize().Y); // the table and the one that leans on it are before them
+	Pen.Draw(FKraterLook::Drawing(TEXT("Front")), 1095, 130, 905, 720); // Original foreground crop stays fixed as the shovel swings outside it.
 	Pen.Live(Trio->GetHead(), AKraterTrio::HeadRoom);
 }
 
@@ -909,7 +941,7 @@ void SKraterMenu::PaintSettings(FKraterPen& Pen) const
 	Pen.Write(TEXT("Ayarlar"), 150, 84, FKraterLook::Letters(EKraterLetters::Heavy, 74), Cream);
 
 	const FSlateFontInfo Name = FKraterLook::Letters(EKraterLetters::Bold, 31);
-	constexpr const TCHAR* Names[] = { TEXT("Ses"), TEXT("Fare hızı"), TEXT("Görüş açısı"), TEXT("Gösterge boyutu"), TEXT("Ekran"), TEXT("Görüntü kalitesi"), TEXT("Dikey eşitleme"), TEXT("Baştan başla") };
+	constexpr const TCHAR* Names[] = { TEXT("Ses"), TEXT("Fare hızı"), TEXT("Görüş açısı"), TEXT("Gösterge boyutu"), TEXT("Ekran"), TEXT("Çözünürlük"), TEXT("Görüntü kalitesi"), TEXT("Dikey eşitleme"), TEXT("Baştan başla") };
 	FKraterOptions Options = Digger->GetOptions();
 	for (const ELine Line : GetLines())
 	{
@@ -925,6 +957,11 @@ void SKraterMenu::PaintSettings(FKraterPen& Pen) const
 			continue;
 		}
 		Pen.Write(Names[Row], 150, Y, Name, Cream);
+		if (Line == ELine::Resolution)
+		{
+			Pen.Write(FString::Printf(TEXT("<     %d x %d     >"), GSystemResolution.ResX, GSystemResolution.ResY),643,Y,WordLetters(),Cream,.5f);
+			continue;
+		}
 		if (IsSlider(Line))
 		{
 			const FRange Range = GetRange(Line);

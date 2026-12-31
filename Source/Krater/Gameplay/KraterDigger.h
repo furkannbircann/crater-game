@@ -84,6 +84,8 @@ struct FKraterBlow
 	/** Goes on by one each time, or two alike would be told as one. */
 	UPROPERTY()
 	uint8 Count = 0;
+	UPROPERTY()
+	bool bStrained = false;
 };
 
 /** How often a friend's tool may bite in the host's game. A bite costs its time. A slow connection holds some up and then brings them at once, so a little may be spent ahead. */
@@ -205,13 +207,14 @@ public:
 	void ServerTakeGift();
 	UFUNCTION(Server, Reliable)
 	void ServerSwarm(FVector_NetQuantizeNormal Direction);
-	void SetLobby(bool bOpen);
-	void LookInLobby(FVector2D Aim);
 	UFUNCTION(Server, Reliable)
 	void ServerDance(int32 Style);
 	bool IsChoosingDance() const { return bDanceWheel; }
 	FVector2D GetDanceCursor() const { return DanceCursor; }
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+	void SetLobby(bool bOpen);
+	void PlayMenuSong();
+	void LookInLobby(FVector2D Aim);
 	UFUNCTION(Server, Unreliable)
 	void ServerLookInLobby(int8 Horizontal, int8 Vertical);
 	UFUNCTION(Server, Reliable)
@@ -603,9 +606,6 @@ private:
 	/** EKraterDoing bits for the others. The legs of the player's own game have them first. */
 	UPROPERTY(Replicated)
 	uint8 Doing = 0;
-	UPROPERTY(ReplicatedUsing = OnRep_Blow)
-	FKraterBlow Blow;
-	FKraterTempo Tempo;
 	UPROPERTY(Replicated)
 	double DanceStart = -1;
 	UPROPERTY(Replicated)
@@ -616,6 +616,9 @@ private:
 	FRotator DanceGoal = FRotator::ZeroRotator;
 	double DanceDistance = 310;
 	bool bDanceView = false;
+	UPROPERTY(ReplicatedUsing = OnRep_Blow)
+	FKraterBlow Blow;
+	FKraterTempo Tempo;
 	/** The number of the robot's design, and the one that it wears. */
 	UPROPERTY(Replicated)
 	uint8 Design = 0;
@@ -650,6 +653,9 @@ private:
 	bool bBounced = false;
 	/** Seconds until the next bite, below zero while there is none, and the seconds that bite takes in all. */
 	float Cooldown = 0;
+	float ToolHeat = 0;
+	float SmokeDelay = 0;
+	bool bStraining = false;
 	float StrokeTime = 1;
 	int32 NoticeCrystal = INDEX_NONE;
 	FString Notice;
