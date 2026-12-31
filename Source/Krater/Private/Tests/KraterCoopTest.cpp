@@ -337,7 +337,11 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		})
 		.ThenClient(TEXT("Ready after the change"),0,[](FGame& Game){ Game.Digger()->ServerLobbyChoice(3,true); })
 		.UntilServer(TEXT("Both ready"),[](FGame& Game){ return Game.Digger()->CanLaunch(); })
-		.ThenServer([](FGame& Game){ Game.Digger()->SetLobby(false); });
+		.ThenServer([](FGame& Game){ Game.Digger()->SetLobby(false); })
+		.UntilClient(TEXT("Blue follows the guest into the dig"),0,[](FGame& Game)
+		{
+			return !Game.Crew().bInLobby && Game.Digger()->GetDesign() == 3;
+		});
 	}
 
 	TEST_METHOD(AFriendCallsOneSharedSwarm)

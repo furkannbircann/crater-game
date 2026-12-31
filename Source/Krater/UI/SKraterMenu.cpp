@@ -54,6 +54,7 @@ void SKraterMenu::Construct(const FArguments& Args, AKraterDigger* InDigger, EKr
 void SKraterMenu::Open()
 {
 	SKraterScreen::Open();
+	PreviewPaint.Reset();
 	Page = EPage::Main;
 	bPressing = bDragging = bAsking = bSettings = false;
 	Chosen = ELine::Go;
@@ -78,7 +79,7 @@ TArray<SKraterMenu::ELine> SKraterMenu::GetLines() const
 	if (Page == EPage::Lobby)
 	{
 		TArray<ELine> Actions = { ELine::Leave, ELine::Paint, ELine::Ready };
-		if (Digger.IsValid() && Digger->CanLaunch()) { Actions.Add(ELine::Launch); }
+		if (PreviewPaint || (Digger.IsValid() && Digger->CanLaunch())) { Actions.Add(ELine::Launch); }
 		return Actions;
 	}
 	if (!bSettings)
@@ -246,6 +247,12 @@ void SKraterMenu::Turn(bool bToSettings)
 
 void SKraterMenu::GoBack()
 {
+	if (PreviewPaint)
+	{
+		PreviewPaint.Reset();
+		Choose(ELine::Paint);
+		return;
+	}
 	if (Page == EPage::Lobby)
 	{
 		if (IsGuest())
@@ -263,6 +270,18 @@ void SKraterMenu::Press()
 {
 	bPressing = false;
 	Digger->Tap();
+	if (PreviewPaint)
+	{
+		if (Chosen == ELine::Leave) { GoBack(); }
+		else if (Chosen == ELine::Launch)
+		{
+			if (*PreviewPaint != Digger->LobbyPaint) { Digger->ServerLobbyChoice(*PreviewPaint,false); }
+			PreviewPaint.Reset();
+			Choose(ELine::Ready);
+		}
+		else { PreviewPaint = (*PreviewPaint + (Chosen == ELine::Paint ? 3 : 1)) % 4; }
+		return;
+	}
 	if (Chosen == ELine::Go && Place == EKraterShop::Front)
 	{
 		Page = EPage::Modes;
@@ -278,7 +297,7 @@ void SKraterMenu::Press()
 	switch (Chosen)
 	{
 	case ELine::Host: Digger->SetLobby(true); Page = EPage::Lobby; Choose(ELine::Ready); break;
-	case ELine::Paint: Digger->ServerLobbyChoice((Digger->LobbyPaint+1)%4,false); break;
+	case ELine::Paint: PreviewPaint = Digger->LobbyPaint; Choose(ELine::Launch); break;
 	case ELine::Leave:
 	case ELine::Return: GoBack(); break;
 	case ELine::Ready:
@@ -336,6 +355,13 @@ FReply SKraterMenu::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 	}
 	const int32 Down = IsAny(Key, { EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down }) - IsAny(Key, { EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up });
 	const int32 Right = IsAny(Key, { EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftStick_Right }) - IsAny(Key, { EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left });
+	if (PreviewPaint && Right)
+	{
+		PreviewPaint = (*PreviewPaint + Right + 4) % 4;
+		Choose(ELine::Launch);
+		Digger->Pass();
+		return FReply::Handled();
+	}
 	if (const int32 Step = Down != 0 || bSettings ? Down : Right; Step != 0) // two of the list's buttons are side by side
 	{
 		const TArray<ELine> Lines = GetLines();
@@ -613,7 +639,7 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 			const FVector2D Aim(FMath::Clamp((CursorAt.X-AKraterTrio::Centers[I])*.065f,-42.f,42.f),
 				FMath::Clamp((CursorAt.Y-273)*.048f,-20.f,26.f));
 			Pawn->LookInLobby(Aim);
-			Trio->Seat(I,Pawn->LobbyPaint,Aim);
+			Trio->Seat(I,PreviewPaint.Get(Pawn->LobbyPaint),Aim);
 		}
 		else if (Pawn) { Trio->Seat(I,Pawn->LobbyPaint,FVector2D(Pawn->LobbyAim)); }
 		else { Trio->Seat(I,bPreview ? I : -1,FVector2D(I == 2 ? 26 : -23,I == 1 ? -10 : 11)); }
@@ -645,6 +671,12 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 			}
 			const float Fit = FMath::Min(28.f,28.f*288/FMath::Max(1.f,FKraterPen::Measure(Name,FKraterLook::Letters(EKraterLetters::Heavy,28))));
 			Label(Name,X,766,Fit,Cream);
+			if (PreviewPaint && Players[I]->GetPawn() == Digger.Get())
+			{
+				const TCHAR* Coats[] = { TEXT("Turuncu"),TEXT("Kırmızı"),TEXT("Mor"),TEXT("Mavi") };
+				Label(FString::Printf(TEXT("%s   •   %d/4"),Coats[*PreviewPaint],*PreviewPaint+1),X,807,24,TrimInk);
+				continue;
+			}
 			Label(FString(I ? TEXT("") : TEXT("Ev sahibi  •  "))+(Ready ? TEXT("Hazır") : TEXT("Bekliyor")),X,807,24,Ready ? FKraterLook::Ink(TEXT("a7f074")) : TrimInk);
 			continue;
 		}
@@ -668,6 +700,16 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 		Label(TEXT("Arkadaş"),X,551,35,Cream);
 		Label(TEXT("davet et"),X,594,35,Cream);
 	}
+	const FBox2f Focus = GetRoom(Chosen);
+	Pen.Box(Focus.GetCenter().X-65,1041,130,7+Pulse*2,TrimInk,FVector4(4,4,4,4));
+	if (PreviewPaint)
+	{
+		Label(TEXT("İptal"),181,960,43,Cream);
+		Label(TEXT("<  Önceki"),518,960,42,Cream);
+		Label(TEXT("Sonraki  >"),1021,958,48,LetterInk);
+		Label(TEXT("Onayla"),1610,958,48,LetterInk);
+		return;
+	}
 	Label(TEXT("Geri"),181,960,43,Cream);
 	Label(TEXT("Robot seç"),518,960,42,Cream);
 	const bool bReady = Digger->bLobbyReady;
@@ -675,8 +717,6 @@ void SKraterMenu::PaintLobby(FKraterPen& Pen) const
 	Label(bReady ? TEXT("Hazır değilim") : TEXT("Hazırım"),1021,958,51,LetterInk);
 	if (!CanStart) { Pen.Box(1356,908,505,109,Teal.CopyWithNewOpacity(.55f),FVector4(32,32,32,32)); }
 	Label(IsGuest() ? TEXT("Ev sahibi başlatır") : TEXT("Oyunu başlat"),1610,958,42,CanStart ? LetterInk : Cream);
-	const FBox2f Focus = GetRoom(Chosen);
-	Pen.Box(Focus.GetCenter().X-65,1041,130,7+Pulse*2,TrimInk,FVector4(4,4,4,4));
 }
 
 void SKraterMenu::PaintSettings(FKraterPen& Pen) const

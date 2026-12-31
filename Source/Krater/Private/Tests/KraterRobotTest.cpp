@@ -158,6 +158,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterRobotDesignsTest, "Krater.Robot.EveryDes
 bool FKraterRobotDesignsTest::RunTest(const FString& Parameters)
 {
 	const int32 Count = GetDefault<UKraterTuning>()->RobotDesigns.Num();
+	TestTrue(TEXT("All four lobby choices have a design"),Count >= 4);
+	TSet<UMaterialInterface*> Paints;
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const USkeletalMesh* Skin = UKraterRobot::FindDesign(I);
+		if (Skin && !Skin->GetMaterials().IsEmpty() && Skin->GetMaterials()[0].MaterialInterface)
+		{
+			Paints.Add(Skin->GetMaterials()[0].MaterialInterface.Get());
+		}
+	}
+	TestEqual(TEXT("The four bodies have distinct paint in the dig"),Paints.Num(),4);
 	for (int32 Design = 0; Design < Count; Design++)
 	{
 		const USkeletalMesh* Model = UKraterRobot::FindDesign(Design);

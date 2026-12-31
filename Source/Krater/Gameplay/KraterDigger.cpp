@@ -809,6 +809,7 @@ void AKraterDigger::ServerLobbyChoice_Implementation(uint8 Paint, bool bReady)
 	{
 		bLobbyReady = Paint == LobbyPaint && bReady;
 		LobbyPaint = Paint;
+		SetDesign(Paint);
 		ForceNetUpdate();
 	}
 }

@@ -27,9 +27,9 @@ Proje kökünden yeniden üretim komutu
 blender -b --factory-startup -P tools/asset-pipeline/make_lobby.py -- Saved look
 ```
 
-Kalan işler arasında rengin kazıdaki karaktere aktarılması, seçimi onaylama veya iptal etme ve Steam davetlerinin lobiye bağlanması var.
+31 Aralık güncellemesi — [Robot seç](../../../production/qa/evidence/unreal-lobby-picker.png) artık yerel önizleme açar. Önceki ve Sonraki düğmeleri veya sağ ve sol tuşları dört renk arasında dolaşır. İptal veya Escape önceki seçimi ve hazır durumunu korur. Onayla ile değişen görünüm ekibe iletilir ve hazır işareti kalkar. Aynı rengi birden fazla oyuncu seçebilir.
 
-Robot seç ile kendi platformunda sağa ve sola geçerek görünümü değiştir. Onayla veya iptal et. RobotDesigns varsayılanında tek model var. Önce mevcut malzemeleri incele, turuncu, mor, kırmızı ve mavi boyaları aynı madenci gövdesinde hazırla. Aynı görünümü birden fazla oyuncu seçebilir. Seçim yalnızca görünümü etkiler.
+[Kazıdaki mavi robot](../../../production/qa/evidence/unreal-lobby-blue-dig.png) diğer tasarımlarla aynı iskeleti kullanır. Unreal Python betiği `tools/asset-pipeline/lobby_skins.py` madenciden üç varyant üretir. Menü turuna `-KraterChooseRobot` eklenince iptal, onay, tekrar hazır olma ve kazıya geçiş sınanır.
 
 **Kontrol** — İptal eski görünümü korur. Değişikliği onaylamak hazır işaretini kaldırır. Kazıya girince seçilen robot görünür.
 

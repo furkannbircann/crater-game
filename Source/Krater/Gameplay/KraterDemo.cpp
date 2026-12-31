@@ -1043,6 +1043,23 @@ void AKraterDemo::PlayMenu()
 		{
 			Check(TEXT("waiting in the lobby"), Shop == EKraterShop::Front);
 		}
+		if (StepTime > 4.3f && FParse::Param(FCommandLine::Get(),TEXT("KraterChooseRobot")))
+		{
+			Press({ EKeys::Escape, EKeys::Up, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Enter,
+				EKeys::Left,EKeys::Left,EKeys::Enter,EKeys::Right,EKeys::Escape,
+				EKeys::Enter,EKeys::Left,EKeys::Enter,EKeys::Enter,EKeys::Enter },2.8f);
+			if (ShotTime < 5.45f && StepTime > 5.45f) { Check(TEXT("cancel keeps the ready miner"),Digger->GetDesign()==0 && Digger->bLobbyReady); }
+			ShootAt(5.45f,TEXT("cancel"));
+			ShootAt(5.98f,TEXT("choose-blue"));
+			if (ShotTime < 6.2f && StepTime > 6.2f) { Check(TEXT("blue must ready again"),Digger->GetDesign()==3 && !Digger->bLobbyReady); }
+			ShootAt(6.2f,TEXT("confirmed"));
+			if (StepTime > 7.4f)
+			{
+				Check(TEXT("blue in the dig"),Shop == EKraterShop::None && Digger->GetDesign()==3);
+				Step = Over;
+			}
+			break;
+		}
 		if (StepTime > 4.3f)
 		{
 			Press({ EKeys::Escape, EKeys::Up, EKeys::Enter, EKeys::Down, EKeys::Enter, EKeys::Enter, EKeys::Escape, EKeys::Escape, EKeys::Enter, EKeys::Enter }, 2.8f);

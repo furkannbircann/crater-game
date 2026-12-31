@@ -37,6 +37,7 @@ private:
 	enum class EPage : uint8 { Main, Modes, Lobby };
 	EPage Page = EPage::Main;
 	FVector2f LobbyCursor = FVector2f(960,540);
+	TOptional<uint8> PreviewPaint;
 	void PaintLobby(FKraterPen& Pen) const;
 	void GoBack();
 	/** Where a slider goes from and to, and how far one press of a key moves it. */
