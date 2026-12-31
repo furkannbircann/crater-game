@@ -47,6 +47,7 @@ class UKraterWelcome : public UGameInstanceSubsystem
 public:
 	/** Whether the start menu comes now. Not when nobody is there to use it, nor for a player who opens the dig to friends or is on the way to one: and then it does not come later either. */
 	bool TakeTurn(bool bNobodyThere);
+	void ShowOnReturn() { bReturning = true; TravelPaint.Reset(); }
 	// The local player and remote connections survive the map change, unlike pawns.
 	TMap<TWeakObjectPtr<UPlayer>, uint8> TravelPaint;
 	/** Loads these behind the game's back, and keeps them for as long as it runs. */
@@ -54,5 +55,6 @@ public:
 
 private:
 	bool bOver = false;
+	bool bReturning = false;
 	TSharedPtr<struct FStreamableHandle> Kept;
 };

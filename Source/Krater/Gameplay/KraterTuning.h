@@ -106,7 +106,7 @@ public:
 
 	/** Hardest layer each tool level breaks: 0 dust, 1 clay, 2 blue rock, 3 basalt, 4 meteor iron, 5 void glass. */
 	UPROPERTY(Config, EditAnywhere, Category = "Tool")
-	TArray<int32> ToolMaxLayer = { 1, 1, 2, 2, 3, 3, 4, 4, 5, 5 };
+	TArray<int32> ToolMaxLayer = { 0, 1, 2, 2, 3, 3, 4, 4, 5, 5 };
 
 	/** How far away the ground can be dug. */
 	UPROPERTY(Config, EditAnywhere, Category = "Tool", meta = (ClampMin = 2, ClampMax = 8))

@@ -1013,7 +1013,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	}
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	const AKraterBridge* Post = GetPostInReach();
-	const bool bLeaning = Shop != EKraterShop::None || GetTurned() != INDEX_NONE || IsInMaze() || IsCarrying() || (Crew().Giant.Giver == this && Core && Core->IsSmallWorldInReach(GetActorLocation()) && Crew().Giant.IsShown(Crew().GetServerWorldTimeSeconds())) || (Post && Post->IsPanelAimed(Camera->GetComponentLocation(), Sight.Vector())) || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
+	const bool bLeaning = Shop != EKraterShop::None || GetTurned() != INDEX_NONE || IsInMaze() || IsCarrying() || (Crew().Giant.Giver == this && Core && Core->IsSmallWorldInReach(GetActorLocation()) && Crew().Giant.IsShown(Crew().GetServerWorldTimeSeconds())) || (Post && Post->IsPanelAimed(Camera->GetComponentLocation(), Sight.Vector())) || (Player && Player->PlayerCameraManager && Player->PlayerCameraManager->PendingViewTarget.Target && Player->PlayerCameraManager->BlendTimeToGo > 0.15f);
 	Away = FMath::FInterpConstantTo(Away, bLeaning ? 1.f : 0.f, DeltaSeconds, 4.f);
 	const bool bEmpty = Builder->IsBuilding() || Away >= 1;
 	GetLegs().Set(EKraterDoing::Away, bEmpty);

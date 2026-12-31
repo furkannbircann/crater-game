@@ -85,6 +85,11 @@ bool FKraterUpgradeToolsTest::RunTest(const FString& Parameters)
 	}
 	FKraterField Field = KraterTest::MakeGround();
 	const double Depths[] = { -3, -10, -19, -30, -42, -55 };
+	TestEqual(TEXT("the small shovel only digs dust"), FKraterUpgrades::Breaks(1, Tune), int32(EKraterLayer::Dust));
+	TestEqual(TEXT("clay needs the steel shovel"), FKraterUpgrades::ToolFor(EKraterLayer::Clay, Tune), 2);
+	const FVector Clay(5, 5, -10);
+	Field.Loosen(Clay, 2, EKraterLayer::Clay);
+	TestTrue(TEXT("even loosened clay resists the small shovel"), Field.Try({Clay, 0.7f, EKraterLayer::Dust}).Volume == 0);
 	for (int32 Layer = 0; Layer < EKraterLayer::Bedrock; Layer++)
 	{
 		const int32 Tool = FKraterUpgrades::ToolFor(Layer, Tune);

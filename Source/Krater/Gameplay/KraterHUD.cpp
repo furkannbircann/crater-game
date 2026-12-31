@@ -162,7 +162,7 @@ void AKraterHUD::ShowScreens(AKraterDigger* Digger)
 	{
 		FSlateApplication::Get().SetAllUserFocus(Screens[Open], EFocusCause::SetDirectly); // a click beside the tablet took the keys away from it
 	}
-	Player->SetShowMouseCursor(Open != EKraterShop::None && Player->PlayerCameraManager->BlendTimeToGo <= 0);
+	Player->SetShowMouseCursor(Open != EKraterShop::None && !Player->PlayerCameraManager->PendingViewTarget.Target);
 }
 
 void AKraterHUD::Rehearse(bool bOn)
@@ -571,6 +571,12 @@ void AKraterHUD::FillPace(FKraterGauges& Now)
 	}
 }
 
+bool AKraterHUD::IsGameplayView(const AKraterDigger& Digger, const APlayerController& Player)
+{
+	// Cancelling a tablet blend can leave BlendTimeToGo positive after the pending target is cleared.
+	return Digger.GetShop() == EKraterShop::None && !Player.PlayerCameraManager->PendingViewTarget.Target;
+}
+
 void AKraterHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -597,7 +603,7 @@ void AKraterHUD::DrawHUD()
 	{
 		FillPace(Now);
 	}
-	Now.bPlaying = Digger && Open == EKraterShop::None && PlayerOwner->PlayerCameraManager->BlendTimeToGo <= 0;
+	Now.bPlaying = Digger && IsGameplayView(*Digger, *PlayerOwner);
 	if (Now.bPlaying && !Now.Coming)
 	{
 		Fill(Now, *Digger);

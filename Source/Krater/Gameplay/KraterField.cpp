@@ -8,6 +8,12 @@
 
 namespace
 {
+	// Loosening helps stronger tools cut one layer deeper. The starter shovel only takes dust.
+	int32 CutLimit(int32 MaxLayer, bool bLoose)
+	{
+		return MaxLayer + int32(bLoose && MaxLayer > EKraterLayer::Dust);
+	}
+
 	/** The layers' borders roll gently instead of lying flat. */
 	double Wobble(double X, double Y)
 	{
@@ -374,7 +380,7 @@ double FKraterField::KeepAt(int32 I, int32 J, int32 K, int32 MaxLayer) const
 	{
 		return FMath::Max(Heart - FromMiddle(P), BallFoot - FVector::Dist(P, FVector(0, 0, BallMiddle + Ball)));
 	}
-	return FMath::Max(LayerTop(MaxLayer + Loose[Index(I, J, K)] + 1, P.X, P.Y) - P.Z, FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) - Edge);
+	return FMath::Max(LayerTop(CutLimit(MaxLayer, Loose[Index(I, J, K)] != 0) + 1, P.X, P.Y) - P.Z, FMath::Max(FMath::Abs(P.X), FMath::Abs(P.Y)) - Edge);
 }
 
 void FKraterField::Around(const FVector& Center, double Reach, FIntVector& OutLow, FIntVector& OutHigh)
@@ -590,7 +596,7 @@ void FKraterField::ForCut(const FKraterBite& Bite, int32& OutBlockedLayer, TFunc
 				{
 					continue;
 				}
-				const int32 Layer = LayerAt(P), MaxLayer = Bite.MaxLayer + Eased;
+				const int32 Layer = LayerAt(P), MaxLayer = CutLimit(Bite.MaxLayer, Eased != 0);
 				const double Jag = 1 + BiteJag * FMath::Sin(P.X * 5.1 + P.Z * 3.7) * FMath::Cos(P.Y * 4.3);
 				const double Cut = Distance - Radius * (IsBall() ? 1 : LayerHardness[FMath::Clamp<int32>(Layer - Eased, 0, EKraterLayer::VoidGlass)]) * Jag; // the moon is as hard all through, or a shallow bite would miss its harder layers
 				const float Now = Density[Index(I, J, K)];
@@ -644,7 +650,7 @@ FKraterBiteResult FKraterField::Dig(const FKraterBite& Bite)
 bool FKraterField::Reaches(const FKraterBite& Bite, const FKraterCrystal& Crystal) const
 {
 	const bool bEased = IsLoose(Crystal.Place);
-	return FVector::DistSquared(Crystal.Place, Bite.Center) < FMath::Square(Bite.Radius * (bEased ? LooseBite : 1) + 0.32) && LayerAt(Crystal.Place) <= Bite.MaxLayer + int32(bEased);
+	return FVector::DistSquared(Crystal.Place, Bite.Center) < FMath::Square(Bite.Radius * (bEased ? LooseBite : 1) + 0.32) && LayerAt(Crystal.Place) <= CutLimit(Bite.MaxLayer, bEased);
 }
 
 /** Takes out the crystals a bite reached, and those whose ground is gone, so none is left floating. */

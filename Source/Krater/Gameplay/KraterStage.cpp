@@ -67,9 +67,10 @@ void AKraterStage::EndPlay(const EEndPlayReason::Type Reason)
 bool UKraterWelcome::TakeTurn(bool bNobodyThere)
 {
 	UWorld* World = GetGameInstance()->GetWorld();
-	const bool bFirst = !bOver;
+	const bool bShow = bReturning || (!bOver && !bNobodyThere);
+	bReturning = false;
 	bOver = true;
-	return bFirst && !bNobodyThere && World && World->IsNetMode(NM_Standalone) && !GEngine->PendingNetGameFromWorld(World);
+	return bShow && World && World->IsNetMode(NM_Standalone) && !GEngine->PendingNetGameFromWorld(World);
 }
 
 TSharedPtr<FStreamableHandle> UKraterWelcome::Keep(const TArray<FSoftObjectPath>& Paths)

@@ -4,6 +4,7 @@
 #include "KraterMoonPlace.h"
 #include "KraterTestGround.h"
 #include "KraterDigger.h"
+#include "KraterHUD.h"
 #include "GameFramework/PlayerState.h"
 #include "KraterMachine.h"
 #include "KraterStation.h"
@@ -1163,6 +1164,24 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			ASSERT_THAT(AreEqual(2, Game.Crew().Upgrades.Level[EKraterUpgrade::Tool]));
 			ASSERT_THAT(AreEqual(1, Game.Crew().Upgrades.Level[EKraterUpgrade::Bag]));
 			ASSERT_THAT(IsNear(Enough - Tool, Game.Crew().Money, 0.001));
+		});
+	}
+
+	TEST_METHOD(QuickBenchExitRestoresGuestHUD)
+	{
+		ThenAllAreIn();
+		PutFriend(FVector(600, -3345, 90), FRotator(-25, -90, 0));
+		Network.ThenClient(0, [this](FGame& Friend)
+		{
+			auto* Player = Friend.World->GetFirstPlayerController();
+			for (int32 N = 0; N < 3; ++N)
+			{
+				Friend.Digger()->Use();
+				ASSERT_THAT(IsTrue(Friend.Digger()->GetShop() == EKraterShop::Bench));
+				ASSERT_THAT(IsFalse(AKraterHUD::IsGameplayView(*Friend.Digger(), *Player)));
+				Friend.Digger()->LeaveShop();
+				ASSERT_THAT(IsTrue(AKraterHUD::IsGameplayView(*Friend.Digger(), *Player)));
+			}
 		});
 	}
 

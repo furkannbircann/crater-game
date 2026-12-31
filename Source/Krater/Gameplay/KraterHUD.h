@@ -18,6 +18,7 @@ class AKraterHUD : public AHUD
 
 public:
 	virtual void DrawHUD() override;
+	static bool IsGameplayView(const AKraterDigger& Digger, const APlayerController& Player);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	/** Shows how fast the game runs, or stops showing it. */

@@ -15,6 +15,7 @@
 #include "Rendering/DrawElements.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Kismet/GameplayStatics.h"
 #include "UnrealEngine.h"
 
 namespace
@@ -308,6 +309,28 @@ void SKraterMenu::Press()
 {
 	bPressing = false;
 	Digger->Tap();
+	if (Page == EPage::Exit)
+	{
+		if (Chosen == ELine::Quit) { GoBack(); return; }
+		if (Chosen == ELine::Settings)
+		{
+			UKismetSystemLibrary::QuitGame(Digger.Get(), Digger->GetController<APlayerController>(), EQuitPreference::Quit, false);
+			return;
+		}
+		if (Chosen != ELine::Go) { return; }
+		UGameInstance* Game = Digger->GetGameInstance();
+		UKraterParty* Party = Game->GetSubsystem<UKraterParty>();
+		Game->GetSubsystem<UKraterWelcome>()->ShowOnReturn();
+		Digger->LeaveShop();
+		if (IsGuest()) { Party->GoHome(); }
+		else
+		{
+			Party->Close();
+			// Ordinary world teardown saves the current dig, including the host's crew.
+			UGameplayStatics::OpenLevel(Game, FName(TEXT("/Engine/Maps/Entry")));
+		}
+		return;
+	}
 	if (PreviewPaint)
 	{
 		if (Chosen == ELine::Leave) { GoBack(); }
@@ -387,7 +410,10 @@ void SKraterMenu::Press()
 		break;
 	case ELine::Settings: Turn(true); break;
 	case ELine::Back: Turn(false); break;
-	case ELine::Quit: UKismetSystemLibrary::QuitGame(Digger.Get(), Digger->GetController<APlayerController>(), EQuitPreference::Quit, false); break;
+	case ELine::Quit:
+		if (Place == EKraterShop::Menu) { Page = EPage::Exit; Choose(ELine::Go); }
+		else { UKismetSystemLibrary::QuitGame(Digger.Get(), Digger->GetController<APlayerController>(), EQuitPreference::Quit, false); }
+		break;
 	case ELine::Anew:
 		if (AKraterKeeper* Keeper = bAsking ? AKraterKeeper::In(*Digger) : nullptr)
 		{
@@ -632,7 +658,10 @@ void SKraterMenu::PaintList(FKraterPen& Pen) const
 		FBox2f Room = GetRoom(Line).ShiftBy(FVector2f(0, !bOn ? 0 : bPressing ? 5 : Drop));
 		const FLinearColor& Ink = bOn ? Engraved : Cream;
 		const FSlateFontInfo Letters = FKraterLook::Letters(EKraterLetters::Heavy, Size);
-		const float Mark = bOn ? Size * 0.75f : 0, Left = Room.GetCenter().X - (Mark + FKraterPen::Measure(Word, Letters)) / 2, Y = Room.Min.Y + Top;
+		const bool bHome = Page == EPage::Exit && Line == ELine::Go;
+		const float Mark = bOn ? Size * 0.75f : 0;
+		const float Left = Room.GetCenter().X - FKraterPen::Measure(Word, Letters) / 2 - (bHome ? Mark : Mark / 2);
+		const float Y = bHome && More.IsEmpty() ? Room.GetCenter().Y - Size / 2 : Room.Min.Y + Top;
 		const FBox2f Picture = Room.ExpandBy(Around);
 		const int32 Index = int32(Line) - (Page == EPage::Modes ? int32(ELine::Solo) : 0);
 		Pen.Draw(FKraterLook::Drawing((bOn ? Plates : Chalks)[Index]), Picture.Min.X, Picture.Min.Y, Picture.GetSize().X, Picture.GetSize().Y);
@@ -654,6 +683,13 @@ void SKraterMenu::PaintList(FKraterPen& Pen) const
 		Button(ELine::Solo, TEXT("Tek oyunculu"), 111, 72, Describe());
 		Button(ELine::Host, TEXT("Oyun kur"), 100, 67);
 		Button(ELine::Return, TEXT("Geri"), 102, 67);
+		return;
+	}
+	if (Page == EPage::Exit)
+	{
+		Button(ELine::Go, TEXT("Ana menüye dön"), 88, 82, Digger->GetWorld()->IsNetMode(NM_ListenServer) ? TEXT("Çıkarsan ekip oturumu kapanır") : TEXT(""));
+		Button(ELine::Settings, TEXT("Masaüstüne çık"), 74, 81);
+		Button(ELine::Quit, TEXT("Geri"), 102, 67);
 		return;
 	}
 	Button(ELine::Go, Place == EKraterShop::Front ? TEXT("Başla") : TEXT("Devam"), 152, 46, Describe());

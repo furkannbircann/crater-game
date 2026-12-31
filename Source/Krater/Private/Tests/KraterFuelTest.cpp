@@ -176,6 +176,7 @@ bool FKraterFuelHomeTest::RunTest(const FString& Parameters)
 	FPit Pit;
 	AKraterDigger& Digger = JoinBelow(Pit, 0.02f);
 	Pit.Crew().Money = 700;
+	Pit.Crew().Upgrades.Level[EKraterUpgrade::Tool] = 2; // the hollow has a clay floor
 	Pit.Crew().Upgrades.Level[EKraterUpgrade::Bag] = 3;
 	TestTrue(TEXT("less than the way home takes"), Digger.GetWayHome() > Digger.GetFuel().Full);
 	Digger.GetController()->SetControlRotation(FRotator(-80, 0, 0));

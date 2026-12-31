@@ -457,6 +457,37 @@ void AKraterDemo::PlayGallery()
 
 void AKraterDemo::Play()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterExitCheck")))
+	{
+		if (Digger->GetShop() == EKraterShop::Front)
+		{
+			ShootAt(2, TEXT("returned"), true);
+			if (StepTime > 3) { Quit(); }
+			return;
+		}
+		if (Step == 0)
+		{
+			Put(FVector(600, -3345, 90));
+			Look(-90, -25);
+			if (StepTime > 1) { Digger->StepUp(EKraterShop::Bench); Next(TEXT("open tablet")); }
+		}
+		else if (Step == 1)
+		{
+			if (StepTime > 0.15f) { Digger->LeaveShop(); Next(TEXT("interrupt blend")); }
+		}
+		else
+		{
+			ShootAt(1, TEXT("after-bench"), true);
+			Press({ EKeys::Escape, EKeys::Down, EKeys::Down, EKeys::Enter }, 2);
+			ShootAt(4, TEXT("exit-options"), true);
+			if (StepTime > 5 && Pressed == 4)
+			{
+				Press({ EKeys::Escape, EKeys::Down, EKeys::Down, EKeys::Enter, EKeys::Enter }, 2);
+			}
+			if (StepTime > 9) { Quit(); }
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterAimCheck")))
 	{
 		if (Pressed == 0)
