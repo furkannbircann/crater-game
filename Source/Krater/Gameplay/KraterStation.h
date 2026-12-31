@@ -48,6 +48,7 @@ public:
 	int32 GetKind() const { return Kind; }
 	/** Whether someone standing here can fill up. */
 	bool IsInReach(const FVector& Place) const;
+	const UStaticMeshComponent* GetBodyMesh() const { return Body; }
 	/** The first one is always there. The others come out when more than one robot fills up at once. */
 	const TArray<FKraterHose>& GetHoses() const { return Hoses; }
 	/** Where the plug hangs. */

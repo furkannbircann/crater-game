@@ -126,6 +126,11 @@ bool FKraterStationStopTest::RunTest(const FString& Parameters)
 	Pit.Run(3);
 	TestTrue(TEXT("nothing fills by itself"), Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
 	const FVector Furnace(0, -3140, 0), Pump = StationOf(Pit, EKraterStation::Fuel).GetActorLocation(), Charger = StationOf(Pit, EKraterStation::Charge).GetActorLocation();
+	Digger.GetController()->SetControlRotation(FRotator(-85, -155, 0));
+	Pit.Run(0.1);
+	TestNull(TEXT("looking at the ground offers no station"), Digger.GetPlaceInSight());
+	Digger.Use();
+	TestFalse(TEXT("E on the ground does not fill"), Digger.IsFilling(EKraterStation::Fuel));
 	LookAt(Pit, Digger, Furnace);
 	Digger.Use();
 	Pit.Run(3);
@@ -150,7 +155,7 @@ bool FKraterStationStopTest::RunTest(const FString& Parameters)
 	LookAt(Pit, Digger, OnCraterFloor);
 	Digger.Use();
 	Pit.Run(3);
-	TestTrue(TEXT("with the back to all three it is for the furnace"), Digger.GetBag().Kg == 0 && Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
+	TestTrue(TEXT("facing away does not sell or fill"), Digger.GetBag().Kg == Bag.Kg && Digger.GetFuel().Full == 0.5f && Digger.GetBattery().Full == 0.5f);
 
 	Digger.SetActorLocation(FVector(480, -3200, 90)); // the charger and the workbench are both in reach
 	LookAt(Pit, Digger, FVector(600, -3460, 0));
@@ -168,6 +173,7 @@ bool FKraterStationLeaveTest::RunTest(const FString& Parameters)
 	AKraterDigger& Digger = Pit.Join();
 	Digger.SetActorLocation(Beside(Pit, EKraterStation::Fuel));
 	Drain(Digger, 0.1f);
+	LookAt(Pit, Digger, StationOf(Pit, EKraterStation::Fuel).GetActorLocation());
 	Digger.Use();
 	Pit.Run(1);
 	const float Had = Digger.GetFuel().Full;
@@ -211,6 +217,7 @@ bool FKraterStationHoseTest::RunTest(const FString& Parameters)
 	Drain(Two, 0);
 	Pit.Run(0.5);
 	TestTrue(TEXT("it hangs at its hook"), Count() == 1 && IsAt(Pump.GetHook().GetLocation()));
+	LookAt(Pit, One, Pump.GetActorLocation());
 	One.Use();
 	Pit.Run(1);
 	TestTrue(TEXT("it is in the robot"), Count() == 1 && IsAt(One.GetPort(EKraterStation::Fuel).GetLocation()));
@@ -292,6 +299,7 @@ bool FKraterStationShopTest::RunTest(const FString& Parameters)
 	AKraterDigger& Digger = Pit.Join();
 	Pit.Crew().Money = 1000;
 	Digger.SetActorLocation(FVector(600, -3300, 90));
+	LookAt(Pit, Digger, FVector(600,-3460,0));
 	Digger.Use();
 	TestTrue(TEXT("at the bench"), Digger.GetShop() == EKraterShop::Bench);
 	for (const int32 Kind : { EKraterUpgrade::Pump, EKraterUpgrade::Charger })

@@ -756,7 +756,7 @@ public:
 
 	/** Brightness of the head lamp; the sun is 9. The eye adapts to it, so more of it only bleaches what is near. */
 	UPROPERTY(Config, EditAnywhere, Category = "Player")
-	float LampBrightness = 3.5f;
+	float LampBrightness = 1.4f;
 
 	/** Seconds from one save to the next. */
 	UPROPERTY(Config, EditAnywhere, Category = "Save", meta = (ClampMin = 1))

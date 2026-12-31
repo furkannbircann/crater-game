@@ -40,6 +40,8 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Components/SpotLightComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -88,6 +90,7 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 	// Real falloff would burn out the wall in front of the face and leave the far one black
 	Lamp->bUseInverseSquaredFalloff = false;
 	Lamp->LightFalloffExponent = 4.f;
+	Lamp->SetSpecularScale(0.25f);
 	Lamp->SetIntensity(Tune.LampBrightness);
 	Lamp->SetLightColor(FLinearColor(1.f, 0.9f, 0.76f));
 	Lamp->SetOuterConeAngle(52.f);
@@ -968,6 +971,7 @@ void AKraterDigger::UseHands(float DeltaSeconds)
 	if (NoticeTime <= 0)
 	{
 		Notice.Reset();
+		NoticeCrystal = INDEX_NONE;
 	}
 	WatchFuel(DeltaSeconds);
 	WatchLamp();
@@ -1304,7 +1308,7 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 	{
 		LastCrystal = Result.Crystals.Last();
 		const int32 Kind = Here->GetField().GetCrystals()[LastCrystal].Kind;
-		Say(KraterCrystalNames[Kind], false);
+		Say(FString::Printf(TEXT("%s cevher"), KraterCrystalNames[Kind]), false, 2, Kind);
 		constexpr float Notes[] = { 0, 2, 4, 7, 9 }; // the dearer the higher
 		Ears->Play(EKraterSound::Crystal, 1, FMath::Pow(2.f, Notes[Kind] / 12));
 	}
@@ -1336,7 +1340,7 @@ void AKraterDigger::OnRep_Blow()
 	}
 }
 
-void AKraterDigger::Say(const FString& Line, bool bBad, float Seconds)
+void AKraterDigger::Say(const FString& Line, bool bBad, float Seconds, int32 Crystal)
 {
 	if (!IsLocallyControlled())
 	{
@@ -1346,6 +1350,7 @@ void AKraterDigger::Say(const FString& Line, bool bBad, float Seconds)
 	{
 		Ears->Play(EKraterSound::No);
 	}
+	NoticeCrystal = Crystal;
 	Notice = Line;
 	bNoticeBad = bBad;
 	NoticeTime = FMath::Max(Seconds, Line.Len() / 14.f); // a long line takes its time to be read
@@ -1374,17 +1379,37 @@ AKraterStation* AKraterDigger::GetStationInReach(int32 Kind) const
 
 AActor* AKraterDigger::GetPlaceInSight() const
 {
+	const FVector Eye = GetEye(), Way = GetControlRotation().Vector();
+	constexpr float Range = 1400.f;
+	const FVector End = Eye + Way * Range;
 	AActor* Found = nullptr;
-	double Best = 0;
-	for (AActor* Place : TArray<AActor*, TInlineAllocator<6>>{ GetFurnaceInReach(), GetStationInReach(EKraterStation::Fuel), GetStationInReach(EKraterStation::Charge), GetBenchInReach(), GetVendorInReach(), GetGearShopInReach() })
+	float Best = 1.f;
+	for (AActor* Place : { static_cast<AActor*>(GetFurnaceInReach()), static_cast<AActor*>(GetStationInReach(EKraterStation::Fuel)),
+		static_cast<AActor*>(GetStationInReach(EKraterStation::Charge)), static_cast<AActor*>(GetBenchInReach()),
+		static_cast<AActor*>(GetVendorInReach()), static_cast<AActor*>(GetGearShopInReach()) })
 	{
-		const double Ahead = Place ? (Place->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() | FRotator(0, Sight.Yaw, 0).Vector() : 0;
-		if (Place && (!Found || Ahead > Best))
+		if (!Place) { continue; }
+		// The camp models have no query collision. Test the visible pieces in local space.
+		const auto* Station = Cast<AKraterStation>(Place);
+		TInlineComponentArray<UStaticMeshComponent*> Parts(Place);
+		for (const auto* Part : Parts)
 		{
-			Found = Place;
-			Best = FMath::Max(Ahead, 0.0);
+			if (!Part->IsVisible() || !Part->GetStaticMesh() || (Station && Part != Station->GetBodyMesh())) { continue; }
+			const FTransform& Pose = Part->GetComponentTransform();
+			const FVector Start = Pose.InverseTransformPosition(Eye);
+			const FBox Box = Part->GetStaticMesh()->GetBoundingBox();
+			if (Box.IsInside(Start)) { continue; }
+			FVector Hit, Normal;
+			float Time;
+			if (FMath::LineExtentBoxIntersection(Box, Start, Pose.InverseTransformPosition(End), FVector::ZeroVector, Hit, Normal, Time) && Time < Best)
+			{
+				Found = Place;
+				Best = Time;
+			}
 		}
 	}
+	FVector Soil;
+	if (Found && Ground && Ground->Aim(Eye, Way, Best * Range / 100.f, Soil)) { return nullptr; }
 	return Found;
 }
 

@@ -3,8 +3,28 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "KraterHoistWork.h"
+#include "KraterHoist.h"
+#include "KraterGround.h"
 #include "KraterStock.h"
 #include "KraterTestGround.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterBucketColourTest, "Krater.Hoist.BucketFollowsTheLoad", KraterTest::Kind)
+bool FKraterBucketColourTest::RunTest(const FString& Parameters)
+{
+	FKraterLoad Load;
+	const auto Clay = AKraterGround::GetPaint(EKraterLayer::Clay);
+	const auto Rock = AKraterGround::GetPaint(EKraterLayer::BlueRock);
+	Load.Ground[EKraterLayer::Clay] = 3;
+	Load.Kg = 3;
+	TestTrue(TEXT("pure clay"), FKraterHoistModel::LoadColour(Load).Equals(Clay));
+	Load.Ground[EKraterLayer::BlueRock] = 1;
+	Load.Kg = 4;
+	TestTrue(TEXT("three parts clay, one part blue rock"), FKraterHoistModel::LoadColour(Load).Equals(Clay * 0.75f + Rock * 0.25f));
+	Load.Take(4);
+	Load.Kg = Load.Ground[EKraterLayer::BlueRock] = 1;
+	TestTrue(TEXT("new contents replace old colour"), FKraterHoistModel::LoadColour(Load).Equals(Rock));
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterStockBuyTest, "Krater.Stock.TheLockComesBeforeTheMachine", KraterTest::Kind)
 bool FKraterStockBuyTest::RunTest(const FString& Parameters)

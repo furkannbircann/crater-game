@@ -568,7 +568,20 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 		{
 			Pen.Box(0, 0, Size.X, Size.Y, FLinearColor(0, 0, 0, Now.Dark));
 		}
-		Pen.Write(Now.Notice, Middle.X, Middle.Y - 132, FKraterLook::Letters(EKraterLetters::Bold, 34, FKraterLook::Rim + 1), Ink(Now.bNoticeBad ? FKraterLook::Warn : FKraterLook::Cream), 0.5f);
+		if (Now.NoticeCrystal != INDEX_NONE && !Now.Notice.IsEmpty())
+		{
+			const auto Face = FKraterLook::Letters(EKraterLetters::Bold, 32);
+			const float Width = FKraterPen::Measure(Now.Notice, Face) + 104;
+			const float Left = Middle.X - Width * 0.5f, Top = Size.Y * 0.28f;
+			const auto Tint = AKraterGround::GetCrystalColour(Now.NoticeCrystal);
+			Pen.Box(Left, Top, Width, 68, Ink(FKraterLook::Dark, 0.9f), FVector4(22,22,22,22));
+			PaintCrystal(Pen, FVector2f(Left + 40, Top + 54), 32, Tint, Now.NoticeCrystal);
+			Pen.Write(Now.Notice, Left + 78, Top + 12, Face, Cream);
+		}
+		else
+		{
+			Pen.Write(Now.Notice, Middle.X, Middle.Y - 132, FKraterLook::Letters(EKraterLetters::Bold, 34, FKraterLook::Rim + 1), Ink(Now.bNoticeBad ? FKraterLook::Warn : FKraterLook::Cream), 0.5f);
+		}
 	}
 	for (int32 N = 0; N < Now.Pace.Num(); N++)
 	{

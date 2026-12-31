@@ -320,7 +320,7 @@ public:
 	AKraterVendor* GetVendorInReach() const;
 	/** The gear shop, when it can be traded with from here. */
 	AKraterGearShop* GetGearShopInReach() const;
-	/** What the E key is for in the camp: of the furnace, the stations and the shops in reach, the one looked at. With none of them ahead it is the furnace, if that is in reach. */
+	/** Nearest reachable camp fixture under the crosshair, or null when the ray misses. */
 	AActor* GetPlaceInSight() const;
 	/** The gate, when one of its rings is near and looked at. The keys are for it then, whatever else is in reach. */
 	AKraterGate* GetGateInSight() const;
@@ -413,8 +413,9 @@ public:
 	void Pass();
 	const UKraterBuilder& GetBuilder() const { return *Builder; }
 	/** Tells the player something, for this many seconds. */
-	void Say(const FString& Line, bool bBad, float Seconds = 2);
+	void Say(const FString& Line, bool bBad, float Seconds = 2, int32 Crystal = INDEX_NONE);
 	/** The last thing the player was told, or an empty line once it is old. */
+	int32 GetNoticeCrystal() const { return NoticeCrystal; }
 	const FString& GetNotice() const { return Notice; }
 	bool IsNoticeBad() const { return bNoticeBad; }
 	AKraterGround* GetGround() const { return Ground; }
@@ -635,6 +636,7 @@ private:
 	/** Seconds until the next bite, below zero while there is none, and the seconds that bite takes in all. */
 	float Cooldown = 0;
 	float StrokeTime = 1;
+	int32 NoticeCrystal = INDEX_NONE;
 	FString Notice;
 	float NoticeTime = 0;
 	bool bNoticeBad = false;

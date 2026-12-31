@@ -457,6 +457,29 @@ void AKraterDemo::PlayGallery()
 
 void AKraterDemo::Play()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterAimCheck")))
+	{
+		if (Pressed == 0)
+		{
+			Put(FVector(0,-2820,100));
+			FKraterFuel Tank;
+			Tank.Full = 0.45f;
+			Digger->SetFuel(Tank);
+			if (!Digger->GetBattery().bOn) { Digger->SwitchLamp(); }
+			Pressed++;
+		}
+		Look(-155, StepTime < 3 ? -10 : -78);
+		ShootAt(2, TEXT("pump"), true);
+		ShootAt(4, TEXT("floor"), true);
+		if (StepTime > 4.5f && Pressed == 1)
+		{
+			Digger->Say(FString::Printf(TEXT("%s cevher"), KraterCrystalNames[0]), false, 2, 0);
+			Pressed++;
+		}
+		ShootAt(5.5f, TEXT("ore"), true);
+		if (StepTime > 6.2f) { Quit(); }
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSwarm")))
 	{
 		PlaySwarm();

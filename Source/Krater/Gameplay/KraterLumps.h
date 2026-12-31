@@ -20,7 +20,7 @@ public:
 	static constexpr float Flight = 0.42f;
 
 	/** Throws one clod between two places in the world, after a delay in seconds and in an arc of this many centimetres. */
-	void Throw(const FVector& From, const FVector& To, float Delay = 0, float Arc = 60);
+	void Throw(const FVector& From, const FVector& To, float Delay = 0, float Arc = 60, int32 Layer = INDEX_NONE);
 
 	virtual void TickComponent(float DeltaSeconds, ELevelTick Type, FActorComponentTickFunction* Function) override;
 
@@ -31,11 +31,14 @@ private:
 		float Time;
 		float Size;
 		float Arc;
+		int32 Layer;
 	};
 	TArray<FLump> Lumps;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> Clod;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UMaterialInterface>> LayerPaints;
 	/** Clods that have been drawn before and can be drawn again. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Drawn;

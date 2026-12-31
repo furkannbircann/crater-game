@@ -1125,7 +1125,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 			Bag.Ground[EKraterLayer::Clay] = 20;
 			Place.X = Game.Crew().Money;
 		});
-		PutFriend(FVector(0, -2790, 110), FRotator(0, 90, 0));
+		PutFriend(FVector(0, -2790, 110), FRotator(-8, -90, 0));
 		Network.UntilClient(0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg > 19 && Friend.Digger()->GetFurnaceInReach(); })
 		.ThenClient(TEXT("They empty it into the furnace"), 0, [this](FGame& Friend) { Friend.Digger()->Use(); })
 		.UntilClient(TEXT("It is empty"), 0, [this](FGame& Friend) { return Friend.Digger()->GetBag().Kg == 0; })
@@ -1143,11 +1143,12 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		const double Tool = *FKraterUpgrades::Price(EKraterUpgrade::Tool, 1, Tune), Bag = *FKraterUpgrades::Price(EKraterUpgrade::Bag, 1, Tune), Enough = FMath::Max(Tool, Bag);
 		ThenAllAreIn().ThenServer(TEXT("There is money for one thing"), [Enough](FGame& Game) { Game.Crew().Money = Enough; })
 		.UntilClient(0, [Enough](FGame& Friend) { return Friend.Crew().Money == Enough; });
-		PutFriend(FVector(720, -3300, 90), FRotator(0, -90, 0));
+		PutFriend(FVector(720, -3300, 90), FRotator(-12, -127, 0));
 		Network.ThenServer(TEXT("The host buys a tool"), [this](FGame& Game)
 		{
 			BeSlow(Game, 200);
 			Game.Digger()->SetActorLocation(FVector(600, -3300, 90));
+			Game.Digger()->GetController()->SetControlRotation(FRotator(-12,-90,0));
 			Game.Digger()->Use();
 			ASSERT_THAT(IsTrue(Game.Digger()->Buy(EKraterUpgrade::Tool)));
 		})
@@ -1177,6 +1178,7 @@ NETWORK_TEST_CLASS(Joining, "Krater.Coop")
 		{
 			BeSlow(Game, 200);
 			Game.Digger()->SetActorLocation(FVector(1180, -3640, 110));
+			Game.Digger()->GetController()->SetControlRotation(FRotator(-12,-90,0));
 			Game.Digger()->Use();
 			ASSERT_THAT(IsTrue(Game.Digger()->BuyMachine(EKraterMachine::Shaker) && Game.Digger()->Buy(EKraterUpgrade::Hoist)));
 		})

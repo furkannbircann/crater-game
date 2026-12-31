@@ -33,6 +33,7 @@ struct FKraterHoistModel
 	TObjectPtr<UStaticMeshComponent> Heap;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Pile;
+	static FLinearColor LoadColour(const FKraterLoad& Load);
 	/** Two that the hook hangs on, and one from the winch to the trolley. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Ropes;

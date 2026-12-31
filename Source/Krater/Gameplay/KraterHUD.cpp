@@ -700,6 +700,7 @@ void AKraterHUD::Fill(FKraterGauges& Now, const AKraterDigger& Digger)
 	Now.Spot = Digger.IsUnderHoist() ? TEXT("Vinç menzilindesin") : TEXT("");
 	Now.Dark = Fuel.IsOut() ? Fuel.GetDark(Tune) : 0;
 	Now.Notice = Digger.GetNotice();
+	Now.NoticeCrystal = Digger.GetNoticeCrystal();
 	Now.bNoticeBad = Digger.IsNoticeBad();
 	FillBelt(Now, Digger, Crew);
 

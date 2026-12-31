@@ -49,6 +49,7 @@ struct FKraterGauges
 
 	TArray<FKraterKeyLine> Prompt;
 	FString Notice;
+	int32 NoticeCrystal = INDEX_NONE;
 	bool bNoticeBad = false;
 	/** How dark it is before the eyes, from 0 to 1. */
 	float Dark = 0;

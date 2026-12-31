@@ -7,6 +7,7 @@
 #include "KraterSite.h"
 #include "KraterSpeaker.h"
 #include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
@@ -28,6 +29,33 @@ namespace
 		Rope->SetRelativeScale3D(FVector(0.026, 0.026, FVector::Distance(From, To)));
 	}
 
+}
+
+FLinearColor FKraterHoistModel::LoadColour(const FKraterLoad& Load)
+{
+	FLinearColor Mix(0,0,0,0);
+	float Total = 0;
+	for (int32 Layer = 0; Layer < UE_ARRAY_COUNT(Load.Ground); ++Layer)
+	{
+		const float Weight = Load.Ground[Layer];
+		if (Weight <= 0) { continue; }
+		Mix += AKraterGround::GetPaint(Layer) * Weight;
+		Total += Weight;
+	}
+	return Total > 0 ? (Mix / Total).CopyWithNewOpacity(1) : AKraterGround::GetPaint(EKraterLayer::Dust);
+}
+
+static void ShowLoad(UStaticMeshComponent* Mound, const FKraterLoad& Load)
+{
+	if (Load.Kg <= 0) { return; }
+	const FLinearColor Colour = FKraterHoistModel::LoadColour(Load);
+	auto* Paint = Cast<UMaterialInstanceDynamic>(Mound->GetMaterial(0));
+	if (!Paint)
+	{
+		Paint = CastChecked<UMaterialInstanceDynamic>(UKraterShapes::Paint(Mound, Colour.ToFColor(true), 0, 0.95f));
+		Mound->SetMaterial(0, Paint);
+	}
+	Paint->SetVectorParameterValue(TEXT("BaseColorFactor"), Colour);
 }
 
 FKraterHoistModel FKraterHoistModel::Build(USceneComponent* Root, double L, TConstArrayView<TObjectPtr<UStaticMesh>> Bridge)
@@ -280,6 +308,7 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	const bool bLow = Work.State == FKraterHoistWork::Down || Work.State == FKraterHoistWork::Fill;
 	const double Seconds = FMath::Clamp(DeltaSeconds, 0.001f, 0.1f);
 	FVector Was(Work.Height, Work.RunIn, Work.GetOut(GetBoom())), Now = Was;
+	const FKraterLoad Previous = IsTold() ? Known.Load : Work.Load;
 	FKraterHoistWork::FStep Step;
 	if (IsTold())
 	{
@@ -311,15 +340,33 @@ void AKraterHoist::Tick(float DeltaSeconds)
 	Winding = FMath::FInterpTo(Winding, float(FMath::Min(1.0, Turned)), DeltaSeconds, 6.f);
 	Speaker->Run(EKraterSound::Winch, Winding, (0.7f + 0.3f * Winding) * FMath::Pow(Power.Speed / Tune.HoistSpeed, 0.3) * (1 - 0.12f * Work.Load.Kg / Power.Cap)); // a full bucket slows it
 
+	// Keep individual clods distinct when a bucket contains several layers.
+	const auto LayerAt = [](const FKraterLoad& Load, float Fraction)
+	{
+		float Total = 0;
+		for (float Mass : Load.Ground) { Total += Mass; }
+		float At = Fraction * Total;
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Load.Ground); ++I)
+		{
+			At -= Load.Ground[I];
+			if (At < 0) { return I; }
+		}
+		return int32(INDEX_NONE);
+	};
 	UKraterLumps* Lumps = Ground->GetLumps();
 	const FVector Brim = Model.Bucket->GetComponentLocation() + Model.Bucket->GetUpVector() * 35;
 	LumpTime -= DeltaSeconds;
 	if (LumpTime <= 0 && !Step.Took.IsEmpty())
 	{
 		LumpTime = 0.08f;
+		FKraterLoad Added = Work.Load;
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Added.Ground); ++I)
+		{
+			Added.Ground[I] = FMath::Max(0.f, Added.Ground[I] - Previous.Ground[I]);
+		}
 		for (const int32 N : Step.Took)
 		{
-			Lumps->Throw(From[N], Brim);
+			Lumps->Throw(From[N], Brim, 0, 60, LayerAt(Added, FMath::FRand()));
 		}
 	}
 	if (Step.bEmptied)
@@ -328,11 +375,14 @@ void AKraterHoist::Tick(float DeltaSeconds)
 		for (int32 N = 0; N < 32; N++) // out of the bucket into the chute, and down that into the hopper
 		{
 			const FVector Side(FMath::FRandRange(-0.35, 0.35), FMath::FRandRange(-0.2, 0.2), 0), Chute = GetActorTransform().TransformPosition((ChuteMouth + Side) * 100);
-			Lumps->Throw(Brim + GetActorTransform().TransformVector(Side * 60), Chute, N * 0.016f, 15);
-			Lumps->Throw(Chute, GetActorTransform().TransformPosition((HopperMiddle + Side) * 100), N * 0.016f + UKraterLumps::Flight, 0);
+			const int32 Layer = LayerAt(Previous, (N + 0.5f) / 32);
+			Lumps->Throw(Brim + GetActorTransform().TransformVector(Side * 60), Chute, N * 0.016f, 15, Layer);
+			Lumps->Throw(Chute, GetActorTransform().TransformPosition((HopperMiddle + Side) * 100), N * 0.016f + UKraterLumps::Flight, 0, Layer);
 		}
 	}
 	const bool bPours = Now.Y > FKraterHoistWork::TipFrom && (Work.State == FKraterHoistWork::Out || Work.Hopper.Kg < GetHopperCap()); // it waits upright over a full hopper
 	Tipped = FMath::FInterpConstantTo(Tipped, bPours ? 1.f : 0.f, DeltaSeconds, Power.Speed);
+	ShowLoad(Model.Heap, Work.Load);
+	ShowLoad(Model.Pile, Work.Hopper);
 	Model.Pose(Now.Z, Now.X, Tipped, Work.Load.Kg / Power.Cap, Work.Hopper.Kg / GetHopperCap());
 }
