@@ -106,32 +106,22 @@ void UKraterRobot::RollOut()
 void UKraterRobot::PoseDance()
 {
 	using namespace EKraterBone;
-	// Ice King Take 001, 30 Hz. Positions in cm, directions scaled by 120. Palm X/Y at 15..18, hip height at 19, then 15 joint directions per hand.
+	// Positions in cm, directions scaled by 120. Palm X/Y at 15..18, hip height at 19, then 15 joint directions per hand.
 	static constexpr int8 Frames[][150] = {
 #include "KraterDanceFrames.inl"
+#include "KraterMixamoFrames.inl"
 	};
-	static_assert(UE_ARRAY_COUNT(Frames) == 165);
-	// Blend the last captured pose back to the first over four frames.
-	constexpr int32 Last = UE_ARRAY_COUNT(Frames) - 1;
-	const double At = FMath::Fmod(DanceTime * 30, double(Last + 4));
+	static constexpr int32 Starts[] = {0, 165, 901, 1045, 1417, 1484, 2410, 3356};
+	static_assert(UE_ARRAY_COUNT(Starts) == KraterDance::Count + 1 && Starts[KraterDance::Count] == UE_ARRAY_COUNT(Frames));
+	const int32 First = Starts[DanceStyle], Last = Starts[DanceStyle+1] - First - 1;
+	// Only the first clip needs a four-frame blend. FBX clips use 60 Hz and store hip and head up vectors at 8 and 9.
+	const bool bFbx = DanceStyle == 1 || DanceStyle == 5 || DanceStyle == 6;
+	const double At = FMath::Fmod(DanceTime * (bFbx ? 60 : 30), double(Last + (DanceStyle == 0 ? 4 : 0)));
 	const int32 A = FMath::Min(int32(At), Last), B = A == Last ? 0 : A + 1;
 	const double Alpha = A == Last ? (At - A) / 4 : At - A;
 	auto Read = [&](int32 I)
 	{
-		if (DanceStyle)
-		{
-			const double Phase = DanceTime * UE_DOUBLE_PI * (1 + DanceStyle * .045);
-			const double Swing = FMath::Sin(Phase);
-			const auto Step = KraterDance::Step(DanceStyle, I % 2, DanceTime);
-			if (I == 0) { return FVector(7*Swing, DanceStyle == 4 ? 18*FMath::Max(0., Swing) : 0., 0); }
-			if (I <= 3) { return FVector(.24*Swing, 1, 0); }
-			if (I <= 5) { return Step.Arm; }
-			if (I <= 7) { return Step.Wrist; }
-			if (I <= 11) { return Step.Ankle; }
-			if (I <= 13) { return FVector::ForwardVector; }
-			return FVector(.12, -.18*Swing, 1);
-		}
-		const auto V = [I](int32 K) { const int8* P = Frames[K] + 3 * I; return FVector(P[0], P[1], P[2]); };
+		const auto V = [I, First](int32 K) { const int8* P = Frames[First+K] + 3 * I; return FVector(P[0], P[1], P[2]); };
 		return FMath::Lerp(V(A), V(B), Alpha);
 	};
 	FKraterBones Pose = Rest;
@@ -143,14 +133,14 @@ void UKraterRobot::PoseDance()
 	{
 		return FQuat::FindBetweenNormals((Rest.Bone[End].GetLocation() - Rest.Bone[Bone].GetLocation()).GetSafeNormal(), Read(I).GetSafeNormal(1.e-6, FVector::DownVector));
 	};
-	const FQuat Hips = FRotationMatrix::MakeFromZY(FVector::UpVector, Read(1)).ToQuat();
+	const FQuat Hips = FRotationMatrix::MakeFromZY(bFbx ? Read(8) : FVector::UpVector, Read(1)).ToQuat();
 	const FQuat Torso = FRotationMatrix::MakeFromZY(Read(14), Read(2)).ToQuat();
 	Pose.Bone[Pelvis].SetRotation(Hips);
 	Hang(Waist, Pelvis, FQuat::Slerp(Hips, Torso, 0.5));
 	Hang(Chest, Waist, Torso);
 	Hang(Neck, Chest, Torso);
-	Hang(Head, Neck, FQuat::Slerp(Torso, FRotationMatrix::MakeFromYZ(Read(3), FVector::UpVector).ToQuat(), 0.65));
-	double Drop = DanceStyle ? 3 : 3 + (84 - Read(19).X) * .75;
+	Hang(Head, Neck, FQuat::Slerp(Torso, FRotationMatrix::MakeFromYZ(Read(3), bFbx ? Read(9) : FVector::UpVector).ToQuat(), 0.65));
+	double Drop = 3 + (84 - Read(19).X) * .75;
 	for (int32 N = 0; N < 2; ++N)
 	{
 		Hang(Thigh+N, Pelvis, Hips);
@@ -165,8 +155,7 @@ void UKraterRobot::PoseDance()
 		Hang(Collar+N, Chest, Torso);
 		Hang(UpperArm+N, Collar+N, Aim(UpperArm+N, Forearm+N, 4+N));
 		Hang(Forearm+N, UpperArm+N, Aim(Forearm+N, Hand+N, 6+N));
-		const FQuat Wrist = DanceStyle ? Pose.Bone[Forearm+N].GetRotation()
-			: FRotationMatrix::MakeFromXY(Read(15+2*N), Read(16+2*N)).ToQuat() * Rest.Bone[Grip+N].GetRotation().Inverse();
+		const FQuat Wrist = FRotationMatrix::MakeFromXY(Read(15+2*N), Read(16+2*N)).ToQuat() * Rest.Bone[Grip+N].GetRotation().Inverse();
 		Hang(Hand+N, Forearm+N, Wrist);
 		Hang(Grip+N, Hand+N, Pose.Bone[Hand+N].GetRotation() * Rest.Bone[Grip+N].GetRotation());
 		// Solve both links against the floor instead of rotating the ankle from a noisy toe estimate.
@@ -192,7 +181,6 @@ void UKraterRobot::PoseDance()
 		Pose.Bone[I].AddToTranslation(Offset);
 		Shape.Bone[I].BlendWith(Pose.Bone[I], Weight);
 	}
-	if (DanceStyle) { return; }
 	for (int32 N = 0; N < 2; ++N)
 	{
 		if (Without == Hand + N) { continue; }
@@ -249,12 +237,12 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 	if (bDancing) { PoseDance(); }
 	for (int32 N = 0; N < 2; ++N)
 	{
-		if (DanceHands[N]) { DanceHands[N]->SetVisibility(bDancing && !DanceStyle && Without != EKraterBone::Hand + N, true); }
+		if (DanceHands[N]) { DanceHands[N]->SetVisibility(bDancing && Without != EKraterBone::Hand + N, true); }
 	}
 	for (int32 N = 0; N < EKraterBone::Count; N++)
 	{
 		BoneSpaceTransforms[Index[N]] = Above[N] == INDEX_NONE ? Shape.Bone[N] : Shape.Bone[N].GetRelativeTransform(Shape.Bone[Above[N]]);
-		if (N == Without || (bDancing && !DanceStyle && (N == EKraterBone::Hand || N == EKraterBone::Hand + 1)))
+		if (N == Without || (bDancing && (N == EKraterBone::Hand || N == EKraterBone::Hand + 1)))
 		{
 			BoneSpaceTransforms[Index[N]].SetScale3D(FVector(UE_KINDA_SMALL_NUMBER));
 		}

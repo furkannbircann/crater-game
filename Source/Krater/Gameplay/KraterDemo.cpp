@@ -5,6 +5,7 @@
 #include "KraterCatcher.h"
 #include "KraterCheats.h"
 #include "KraterDigger.h"
+#include "KraterDance.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
@@ -524,14 +525,33 @@ void AKraterDemo::Play()
 			++Pressed;
 		}
 		ShootAt(11, TEXT("dance-end"), true);
-		if (StepTime >= 28 && StepTime < 42)
+		constexpr int32 Times[] = {0, 12, 27, 29, 31, 33, 51, 69};
+		static_assert(UE_ARRAY_COUNT(Times) == KraterDance::Count + 1);
+		const double End = Times[KraterDance::Count];
+		if (StepTime >= Times[1] && StepTime < End)
 		{
-			const int32 Slot = 1 + int32((StepTime - 28) / 2);
-			const double Begin = 28 + (Slot - 1) * 2;
+			int32 Slot = 1;
+			while (StepTime >= Times[Slot + 1]) { ++Slot; }
+			const double Begin = Times[Slot];
+			if (Slot == 1)
+			{
+				ShootAt(18, TEXT("pose-low"), true);
+				ShootAt(26, TEXT("pose-repeat"), true);
+			}
+			if (Slot == 5)
+			{
+				ShootAt(Begin + 8, TEXT("robot-hip-hop"), true);
+				ShootAt(Begin + 17, TEXT("robot-hip-hop-repeat"), true);
+			}
+			if (Slot == 6)
+			{
+				ShootAt(Begin + 8, TEXT("hip-hop"), true);
+				ShootAt(Begin + 17, TEXT("hip-hop-repeat"), true);
+			}
 			if (Pressed == Slot * 3 + 2) { Hold(EKeys::B,true); ++Pressed; }
 			else if (Pressed == Slot * 3 + 3 && StepTime > Begin + .2)
 			{
-				const double Angle = Slot * 2 * UE_DOUBLE_PI / 8;
+				const double Angle = Slot * KraterDance::Sector;
 				MoveMouse(150*FMath::Sin(Angle),150*FMath::Cos(Angle));
 				++Pressed;
 			}
@@ -539,7 +559,7 @@ void AKraterDemo::Play()
 			ShootAt(Begin + .5, *FString::Printf(TEXT("wheel-%d"),Slot), true);
 			ShootAt(Begin + 1.5, *FString::Printf(TEXT("pose-%d"),Slot), true);
 		}
-		if (StepTime > 42) { Quit(); }
+		if (StepTime >= End) { Quit(); }
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterExitCheck")))
