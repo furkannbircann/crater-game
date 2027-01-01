@@ -31,7 +31,6 @@ public:
 
 	/** What it does now. Where it stands and which way it looks it sees by its own place. */
 	FKraterMotion Motion;
-	static constexpr double DanceDuration = 1422.0 / 60;
 	double DanceTime = -1;
 	int32 DanceStyle = 0;
 	/** The height of the ground at a place in the world, near the height of that place. */
@@ -61,6 +60,8 @@ public:
 	bool IsReady() const { return bReady; }
 
 private:
+	UPROPERTY(Transient)
+	TObjectPtr<class UKraterGiantHand> DanceHands[2];
 	void PoseDance();
 	void AddFlames();
 	/** Where it is on the rolled out ground, once it has moved round the middle. */

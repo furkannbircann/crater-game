@@ -74,6 +74,7 @@ class AKraterPitController : public APlayerController
 
 public:
 	AKraterPitController();
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 	/** A friend waits for the ground before there is a body to stand on it. */
 	virtual bool CanRestartPlayer() override;
 	virtual void OnPossess(APawn* InPawn) override;

@@ -209,6 +209,7 @@ public:
 	void ServerSwarm(FVector_NetQuantizeNormal Direction);
 	UFUNCTION(Server, Reliable)
 	void ServerDance(int32 Style);
+	bool IsDancing() const { return bDanceView; }
 	bool IsChoosingDance() const { return bDanceWheel; }
 	FVector2D GetDanceCursor() const { return DanceCursor; }
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;

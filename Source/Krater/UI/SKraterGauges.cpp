@@ -582,26 +582,55 @@ int32 SKraterGauges::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, 
 			Brush.Line({Inner[0],Outer[0]},Edge,2);
 			Brush.Line({Inner.Last(),Outer.Last()},Edge,2);
 			const FVector2f P = Centre + Ray(Angle)*323;
-			const double Time = Active ? FSlateApplication::Get().GetCurrentTime() : .12 + I*.17;
-			const auto Paint = Active ? Gold : Cream;
+			// Screen-space key poses keep foreshortened arms visible at wheel size.
+			struct FBadgePose { FVector2f Elbow[2], Hand[2], Knee[2], Foot[2]; float Lean; };
+			static const FBadgePose Poses[] = {
+				{{{-48,-17},{42,1}},{{-52,-50},{24,19}},{{-19,45},{34,26}},{{-31,68},{28,48}},-6},
+				{{{-43,4},{43,-27}},{{-61,-15},{60,-5}},{{-30,37},{23,43}},{{-17,64},{42,68}},5},
+				{{{-46,-32},{48,-4}},{{-70,-21},{68,14}},{{-24,43},{15,42}},{{-36,66},{7,68}},-7},
+				{{{-45,-36},{44,4}},{{-63,-62},{28,16}},{{-11,41},{31,39}},{{-27,69},{54,64}},-9},
+				{{{-52,-30},{52,-30}},{{-58,-61},{58,-61}},{{-36,30},{36,30}},{{-53,48},{53,48}},0},
+				{{{-50,2},{42,-8}},{{-24,16},{57,-34}},{{13,40},{-12,42}},{{35,65},{-35,67}},6},
+				{{{-42,-5},{43,4}},{{-62,-26},{57,24}},{{-39,23},{27,46}},{{-49,48},{49,65}},-7},
+				{{{-48,5},{43,-32}},{{-68,24},{65,-51}},{{-8,44},{36,25}},{{-11,68},{57,36}},8}
+			};
+			static_assert(UE_ARRAY_COUNT(Poses) == KraterDance::Count);
+			const auto& Pose = Poses[I];
+			const float Beat = Active ? FMath::Sin(FSlateApplication::Get().GetCurrentTime()*7.) : 0;
+			const FVector2f Body = P + FVector2f(Pose.Lean + Beat*4, -4 + Beat*4);
+			const auto Metal = Active ? Gold : Cream;
+			const auto Block = [&](FVector2f At, float W, float H, float R, FLinearColor Colour)
+			{
+				Brush.Box(At.X-W/2,At.Y-H/2,W,H,Colour,FVector4(R,R,R,R));
+			};
 			for (int32 N = 0; N < 2; ++N)
 			{
-				const auto Step = KraterDance::Step(I,N,Time);
-				const float Side = N ? -1 : 1;
-				const auto Project = [](FVector V) { return FVector2f(-V.Y+.32*V.X,-V.Z); };
-				const FVector2f Shoulder = P+FVector2f(Side*22,-16), Elbow = Shoulder+Project(Step.Arm)*34;
-				const FVector2f Fist = Elbow+Project(Step.Wrist)*32;
-				const FVector2f Hip = P+FVector2f(Side*13,21), Boot = P+FVector2f(0,70)+Project(Step.Ankle);
-				Brush.Line({Shoulder,Elbow,Fist},Paint,13);
-				Brush.Line({Hip,(Hip+Boot)/2+FVector2f(6,0),Boot},Paint,15);
-				Brush.Box(Fist.X-9,Fist.Y-9,18,18,Gold,FVector4(6,6,6,6));
-				Brush.Box(Boot.X-12,Boot.Y-6,24,14,Gold,FVector4(4,4,4,4));
+				const float Side = N ? 1 : -1;
+				for (bool Arm : {false,true})
+				{
+					const FVector2f Start = Body + (Arm ? FVector2f(Side*21,-9) : FVector2f(Side*11,20));
+					const FVector2f Hinge = P + (Arm ? Pose.Elbow[N]+FVector2f(0,Beat*Side*6) : Pose.Knee[N]+FVector2f(Beat*6,0));
+					const FVector2f End = P + (Arm ? Pose.Hand[N]+FVector2f(Beat*4,Beat*Side*11) : Pose.Foot[N]+FVector2f(0,FMath::Min(0.f,Side*Beat)*10));
+					Brush.Line({Start,Hinge,End},Dark,19);
+					Brush.Line({Start,Hinge,End},Metal,12);
+					Block(Hinge,17,17,9,Dark);
+					Block(Hinge,10,10,5,Ink(TEXT("45646a")));
+					Block(End,Arm ? 20 : 26,18,7,Dark);
+					Block(End,Arm ? 15 : 21,12,5,Gold);
+				}
 			}
-			Brush.Box(P.X-23,P.Y-24,46,49,Paint,FVector4(10,10,10,10));
-			Brush.Box(P.X-14,P.Y-12,28,20,Dark,FVector4(4,4,4,4));
-			Brush.Box(P.X-28,P.Y-67,56,39,Gold,FVector4(12,12,12,12));
-			Brush.Box(P.X-23,P.Y-60,46,26,Dark,FVector4(9,9,9,9));
-			for (float X : {-9.f,9.f}) { Brush.Box(P.X+X-3,P.Y-54,6,14,Teal,FVector4(3,3,3,3)); }
+			Block(Body,49,48,12,Dark);
+			Block(Body,41,39,9,Metal);
+			Block(Body,27,23,6,Dark);
+			for (float Y : {-5.f,1.f,7.f}) { Block(Body+FVector2f(0,Y),15,3,1,Teal); }
+			const FVector2f Head = Body + FVector2f(Pose.Lean*.55f,-42);
+			Block(Head,62,49,17,Dark);
+			Block(Head,55,42,15,Gold);
+			Block(Head+FVector2f(0,5),48,27,10,Dark);
+			for (float X : {-10.f,10.f}) { Block(Head+FVector2f(X,5),7,15,4,Teal); }
+			Block(Head+FVector2f(0,-11),63,6,3,Gold);
+			Block(Head+FVector2f(0,-17),19,19,10,Dark);
+			Block(Head+FVector2f(0,-17),12,12,6,Cream);
 		}
 		Brush.Write(TEXT("DANS"),500,408,FKraterLook::Letters(EKraterLetters::Bold,26),Gold,.5f);
 		Brush.Write(Pick < 0 ? TEXT("Yön seç") : KraterDance::Names[Pick],500,475,FKraterLook::Letters(EKraterLetters::Heavy,42),Cream,.5f);

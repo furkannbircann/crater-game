@@ -1,5 +1,6 @@
 #include "KraterRobot.h"
 #include "KraterDance.h"
+#include "KraterGiantHand.h"
 #include "Krater.h"
 #include "KraterTuning.h"
 #include "Components/StaticMeshComponent.h"
@@ -105,13 +106,16 @@ void UKraterRobot::RollOut()
 void UKraterRobot::PoseDance()
 {
 	using namespace EKraterBone;
-	// Source frames 18..1439 at 60 Hz. Root and ankle targets in cm, directions scaled by 120.
-	static constexpr int8 Frames[][45] = {
+	// Ice King Take 001, 30 Hz. Positions in cm, directions scaled by 120. Palm X/Y at 15..18, hip height at 19, then 15 joint directions per hand.
+	static constexpr int8 Frames[][150] = {
 #include "KraterDanceFrames.inl"
 	};
-	static_assert(UE_ARRAY_COUNT(Frames) == 1422);
-	const double At = DanceTime * 60;
-	const int32 A = int32(At), B = FMath::Min(A + 1, 1421);
+	static_assert(UE_ARRAY_COUNT(Frames) == 165);
+	// Blend the last captured pose back to the first over four frames.
+	constexpr int32 Last = UE_ARRAY_COUNT(Frames) - 1;
+	const double At = FMath::Fmod(DanceTime * 30, double(Last + 4));
+	const int32 A = FMath::Min(int32(At), Last), B = A == Last ? 0 : A + 1;
+	const double Alpha = A == Last ? (At - A) / 4 : At - A;
 	auto Read = [&](int32 I)
 	{
 		if (DanceStyle)
@@ -128,7 +132,7 @@ void UKraterRobot::PoseDance()
 			return FVector(.12, -.18*Swing, 1);
 		}
 		const auto V = [I](int32 K) { const int8* P = Frames[K] + 3 * I; return FVector(P[0], P[1], P[2]); };
-		return FMath::Lerp(V(A), V(B), At - A);
+		return FMath::Lerp(V(A), V(B), Alpha);
 	};
 	FKraterBones Pose = Rest;
 	auto Hang = [&](int32 Child, int32 Parent, const FQuat& Q)
@@ -146,7 +150,7 @@ void UKraterRobot::PoseDance()
 	Hang(Chest, Waist, Torso);
 	Hang(Neck, Chest, Torso);
 	Hang(Head, Neck, FQuat::Slerp(Torso, FRotationMatrix::MakeFromYZ(Read(3), FVector::UpVector).ToQuat(), 0.65));
-	double Drop = 3;
+	double Drop = DanceStyle ? 3 : 3 + (84 - Read(19).X) * .75;
 	for (int32 N = 0; N < 2; ++N)
 	{
 		Hang(Thigh+N, Pelvis, Hips);
@@ -161,7 +165,9 @@ void UKraterRobot::PoseDance()
 		Hang(Collar+N, Chest, Torso);
 		Hang(UpperArm+N, Collar+N, Aim(UpperArm+N, Forearm+N, 4+N));
 		Hang(Forearm+N, UpperArm+N, Aim(Forearm+N, Hand+N, 6+N));
-		Hang(Hand+N, Forearm+N, Pose.Bone[Forearm+N].GetRotation());
+		const FQuat Wrist = DanceStyle ? Pose.Bone[Forearm+N].GetRotation()
+			: FRotationMatrix::MakeFromXY(Read(15+2*N), Read(16+2*N)).ToQuat() * Rest.Bone[Grip+N].GetRotation().Inverse();
+		Hang(Hand+N, Forearm+N, Wrist);
 		Hang(Grip+N, Hand+N, Pose.Bone[Hand+N].GetRotation() * Rest.Bone[Grip+N].GetRotation());
 		// Solve both links against the floor instead of rotating the ankle from a noisy toe estimate.
 		const FVector Hip = Pose.Bone[Thigh+N].GetLocation();
@@ -179,12 +185,32 @@ void UKraterRobot::PoseDance()
 		Pose.Bone[Foot+N] = FTransform(FRotator(0,Yaw,0),Target);
 	}
 	const double Floor = FMath::Min(Pose.Bone[Foot].GetLocation().Z, Pose.Bone[Foot+1].GetLocation().Z);
-	const FVector Offset(0, Read(0).X, Rest.Bone[Foot].GetLocation().Z - Floor + Read(0).Y);
-	const float Weight = FMath::SmoothStep(0., .12, FMath::Min(DanceTime, DanceDuration - DanceTime));
+	const FVector Offset(Read(0).Z, Read(0).X, Rest.Bone[Foot].GetLocation().Z - Floor + Read(0).Y);
+	const float Weight = FMath::SmoothStep(0., .12, DanceTime);
 	for (int32 I = Pelvis; I < Count; ++I)
 	{
 		Pose.Bone[I].AddToTranslation(Offset);
 		Shape.Bone[I].BlendWith(Pose.Bone[I], Weight);
+	}
+	if (DanceStyle) { return; }
+	for (int32 N = 0; N < 2; ++N)
+	{
+		if (Without == Hand + N) { continue; }
+		auto& Palm = DanceHands[N];
+		if (!Palm)
+		{
+			Palm = NewObject<UKraterGiantHand>(GetOwner());
+			Palm->SetupAttachment(this);
+			Palm->RegisterComponent();
+		}
+		const FTransform& GripPose = Shape.Bone[Grip+N];
+		// The articulated mesh is a left hand, with Y pointing toward the thumb.
+		const double Mirror = N ? -1. : 1.;
+		const FQuat Turn = FRotationMatrix::MakeFromXY(GripPose.GetUnitAxis(EAxis::X), -Mirror * GripPose.GetUnitAxis(EAxis::Y)).ToQuat();
+		Palm->SetRelativeTransform(FTransform(Turn, Shape.Bone[Hand+N].GetLocation(), FVector(1, Mirror, 1)));
+		FVector Ways[UKraterGiantHand::Fingers * UKraterGiantHand::Joints];
+		for (int32 J = 0; J < UE_ARRAY_COUNT(Ways); ++J) { Ways[J] = Read(20 + N * 15 + J); }
+		Palm->SetOpen(0, Ways);
 	}
 }
 
@@ -219,11 +245,16 @@ void UKraterRobot::TickComponent(float DeltaSeconds, ELevelTick Kind, FActorComp
 		Motion.Handles[N] = Handles[N] * Hangs;
 	}
 	Shape = Gait.GetShape(Motion, Rest);
-	if (DanceTime >= 0 && DanceTime < DanceDuration) { PoseDance(); }
+	const bool bDancing = DanceTime >= 0;
+	if (bDancing) { PoseDance(); }
+	for (int32 N = 0; N < 2; ++N)
+	{
+		if (DanceHands[N]) { DanceHands[N]->SetVisibility(bDancing && !DanceStyle && Without != EKraterBone::Hand + N, true); }
+	}
 	for (int32 N = 0; N < EKraterBone::Count; N++)
 	{
 		BoneSpaceTransforms[Index[N]] = Above[N] == INDEX_NONE ? Shape.Bone[N] : Shape.Bone[N].GetRelativeTransform(Shape.Bone[Above[N]]);
-		if (N == Without)
+		if (N == Without || (bDancing && !DanceStyle && (N == EKraterBone::Hand || N == EKraterBone::Hand + 1)))
 		{
 			BoneSpaceTransforms[Index[N]].SetScale3D(FVector(UE_KINDA_SMALL_NUMBER));
 		}

@@ -22,11 +22,11 @@ public:
 
 	static constexpr int32 Fingers = 5, Joints = 3;
 	/** Where every joint is, from the thumb to the little finger, with its next one along X: from 0 with the tips of the thumb and the index finger together to 1 wide open. */
-	static void Bend(double Open, TArray<FTransform>& OutJoints);
+	static void Bend(double Open, TArray<FTransform>& OutJoints, TConstArrayView<FVector> Directions = {});
 	/** Between those two tips when they are together. */
 	static const FVector Pinch;
 
-	void SetOpen(double Open);
+	void SetOpen(double Open, TConstArrayView<FVector> Directions = {});
 
 private:
 	UPROPERTY()

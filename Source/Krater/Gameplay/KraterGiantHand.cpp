@@ -64,15 +64,17 @@ void UKraterGiantHand::OnRegister()
 	SetOpen(0.5);
 }
 
-void UKraterGiantHand::Bend(double Open, TArray<FTransform>& OutJoints)
+void UKraterGiantHand::Bend(double Open, TArray<FTransform>& OutJoints, TConstArrayView<FVector> Directions)
 {
+	check(Directions.IsEmpty() || Directions.Num() == Fingers * Joints);
 	OutJoints.Reset();
 	for (const FFinger& Finger : GetFingers())
 	{
 		FVector Place = Finger.Knuckle;
 		for (int32 N = 0; N < Joints; N++)
 		{
-			const FVector Way = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Finger.Closed[N].GetSafeNormal(), Finger.Open[N].GetSafeNormal()), Open).RotateVector(Finger.Closed[N].GetSafeNormal());
+			const FVector Way = Directions.IsEmpty() ? FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(Finger.Closed[N].GetSafeNormal(), Finger.Open[N].GetSafeNormal()), Open).RotateVector(Finger.Closed[N].GetSafeNormal())
+				: Directions[OutJoints.Num()].GetSafeNormal();
 			const double Along = Finger.Long[N] / (N + 1 < Joints ? JointLong : TipLong);
 			OutJoints.Add(FTransform(FRotationMatrix::MakeFromXY(Way, FVector::RightVector).ToQuat(), Place, FVector(Along, Finger.Thick, Finger.Thick)));
 			Place += Way * Finger.Long[N];
@@ -80,10 +82,10 @@ void UKraterGiantHand::Bend(double Open, TArray<FTransform>& OutJoints)
 	}
 }
 
-void UKraterGiantHand::SetOpen(double Open)
+void UKraterGiantHand::SetOpen(double Open, TConstArrayView<FVector> Directions)
 {
 	TArray<FTransform> Bent;
-	Bend(Open, Bent);
+	Bend(Open, Bent, Directions);
 	for (int32 N = 0; N < Bent.Num() && Parts.IsValidIndex(N + 1); N++)
 	{
 		Bent[N].SetScale3D(Bent[N].GetScale3D() * HandModel);

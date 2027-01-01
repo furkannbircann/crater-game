@@ -128,6 +128,14 @@ bool FKraterGiantFingersTest::RunTest(const FString& Parameters)
 	const double Open = FVector::Dist(Tip(Joints, 0), Tip(Joints, 1));
 	TestTrue(*FString::Printf(TEXT("and open wide: %.1f cm"), Open), Open > 9);
 
+	FVector Directions[UKraterGiantHand::Fingers * UKraterGiantHand::Joints];
+	for (FVector& Way : Directions) { Way = FVector::ForwardVector; }
+	Directions[4] = FVector::DownVector;
+	UKraterGiantHand::Bend(0, Joints, Directions);
+	TestTrue(TEXT("only the index middle joint bends"), Joints[4].GetUnitAxis(EAxis::X).Equals(FVector::DownVector)
+		&& Joints[5].GetLocation().Equals(Joints[4].GetLocation() + FVector::DownVector * 4.2)
+		&& Joints[7].GetUnitAxis(EAxis::X).Equals(FVector::ForwardVector));
+
 	FKraterGiantWork Work;
 	Work.State = FKraterGiantWork::Comes;
 	Work.Since = 0;

@@ -955,8 +955,8 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	const bool bStopDance = GetVelocity().SizeSquared() > 4 || Legs.IsFalling() || Legs.Does(EKraterDoing::Digs)
 		|| IsCarrying() || IsGiving() || Fuel.IsOut() || IsOnMoon() || IsInMaze()
 		|| (bOwn && (Shop != EKraterShop::None || Builder->IsBuilding() || GetTurned() != INDEX_NONE));
-	if (HasAuthority() && DanceStart >= 0 && (bStopDance || Elapsed >= UKraterRobot::DanceDuration)) { DanceStart = -1; }
-	const bool bDance = DanceStart >= 0 && !bStopDance && Elapsed < UKraterRobot::DanceDuration;
+	if (HasAuthority() && DanceStart >= 0 && bStopDance) { DanceStart = -1; }
+	const bool bDance = DanceStart >= 0 && !bStopDance;
 	if (bOwn && bDanceView != bDance)
 	{
 		bDanceView = bDance;

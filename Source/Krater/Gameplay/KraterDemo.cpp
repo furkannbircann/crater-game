@@ -509,20 +509,33 @@ void AKraterDemo::Play()
 		if (StepTime > 6 && StepTime < 8) { MoveMouse(2,0); }
 		ShootAt(3, TEXT("dance-a"), true);
 		ShootAt(6, TEXT("dance-b"), true);
-		ShootAt(13, TEXT("dance-c"), true);
-		ShootAt(27, TEXT("dance-end"), true);
+		ShootAt(7, TEXT("dance-c"), true);
+		ShootAt(9, TEXT("dance-loop"), true);
+		if (Pressed == 3 && StepTime > 10)
+		{
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: dance loops: %s"), Digger->IsDancing() ? TEXT("right") : TEXT("WRONG"));
+			Hold(EKeys::J, true);
+			++Pressed;
+		}
+		if (Pressed == 4 && StepTime > 10.4f)
+		{
+			Hold(EKeys::J, false);
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: unbound key stops dance: %s"), !Digger->IsDancing() ? TEXT("right") : TEXT("WRONG"));
+			++Pressed;
+		}
+		ShootAt(11, TEXT("dance-end"), true);
 		if (StepTime >= 28 && StepTime < 42)
 		{
 			const int32 Slot = 1 + int32((StepTime - 28) / 2);
 			const double Begin = 28 + (Slot - 1) * 2;
-			if (Pressed == Slot * 3) { Hold(EKeys::B,true); ++Pressed; }
-			else if (Pressed == Slot * 3 + 1 && StepTime > Begin + .2)
+			if (Pressed == Slot * 3 + 2) { Hold(EKeys::B,true); ++Pressed; }
+			else if (Pressed == Slot * 3 + 3 && StepTime > Begin + .2)
 			{
 				const double Angle = Slot * 2 * UE_DOUBLE_PI / 8;
 				MoveMouse(150*FMath::Sin(Angle),150*FMath::Cos(Angle));
 				++Pressed;
 			}
-			else if (Pressed == Slot * 3 + 2 && StepTime > Begin + .65) { Hold(EKeys::B,false); ++Pressed; }
+			else if (Pressed == Slot * 3 + 4 && StepTime > Begin + .65) { Hold(EKeys::B,false); ++Pressed; }
 			ShootAt(Begin + .5, *FString::Printf(TEXT("wheel-%d"),Slot), true);
 			ShootAt(Begin + 1.5, *FString::Printf(TEXT("pose-%d"),Slot), true);
 		}

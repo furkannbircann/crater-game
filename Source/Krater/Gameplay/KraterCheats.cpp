@@ -35,6 +35,18 @@ AKraterPitController::AKraterPitController()
 	Wire = CreateDefaultSubobject<UKraterWire>(TEXT("Wire"));
 }
 
+bool AKraterPitController::InputKey(const FInputKeyEventArgs& Params)
+{
+	if (Params.Event == IE_Pressed && !Params.Key.IsAnalog())
+	{
+		if (auto* Digger = Cast<AKraterDigger>(GetPawn()); Digger && Digger->IsDancing())
+		{
+			Digger->ServerDance(INDEX_NONE);
+		}
+	}
+	return Super::InputKey(Params);
+}
+
 void AKraterPitController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
