@@ -6,6 +6,8 @@
 #include "KraterCheats.h"
 #include "KraterDigger.h"
 #include "KraterDance.h"
+#include "KraterRobot.h"
+#include "Components/SpotLightComponent.h"
 #include "KraterField.h"
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
@@ -503,7 +505,21 @@ void AKraterDemo::Play()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterDanceCheck")))
 	{
-		if (!Pressed && StepTime > 1) { Hold(EKeys::B,true); ++Pressed; }
+		if (!Pressed && StepTime > 1)
+		{
+			if (!Digger->GetBattery().bOn) { Digger->SwitchLamp(); }
+			Hold(EKeys::B,true);
+			++Pressed;
+		}
+		const float Previous = StepTime - GetWorld()->GetDeltaSeconds();
+		if ((Previous < 6 && StepTime >= 6) || (Previous < 9 && StepTime >= 9))
+		{
+			const auto* Lamp = Digger->FindComponentByClass<USpotLightComponent>();
+			const FTransform Head = Digger->GetRobot().GetSocketTransform(KraterBoneNames[EKraterBone::Head]);
+			const bool bTracks = Lamp && Lamp->IsVisible() && Lamp->GetComponentLocation().Equals(Head.TransformPosition(UKraterRobot::Lens), .1)
+				&& Lamp->GetForwardVector().Equals(Head.GetUnitAxis(EAxis::X), .001);
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: dance lamp: %s, head %s"), bTracks ? TEXT("right") : TEXT("WRONG"), *Head.Rotator().ToString());
+		}
 		if (Pressed == 1 && StepTime > 1.4f) { MoveMouse(0, 150); ++Pressed; }
 		ShootAt(2, TEXT("wheel"), true);
 		if (Pressed == 2 && StepTime > 2.4f) { Hold(EKeys::B,false); ++Pressed; }
@@ -521,6 +537,9 @@ void AKraterDemo::Play()
 		if (Pressed == 4 && StepTime > 10.4f)
 		{
 			Hold(EKeys::J, false);
+			const auto* Lamp = Digger->FindComponentByClass<USpotLightComponent>();
+			const bool bRestored = Lamp && Lamp->IsVisible() && Lamp->GetAttachParent() == Digger->FindComponentByClass<UCameraComponent>();
+			UE_LOG(LogKrater, Display, TEXT("KraterDemo: camera lamp restored: %s"), bRestored ? TEXT("right") : TEXT("WRONG"));
 			UE_LOG(LogKrater, Display, TEXT("KraterDemo: unbound key stops dance: %s"), !Digger->IsDancing() ? TEXT("right") : TEXT("WRONG"));
 			++Pressed;
 		}

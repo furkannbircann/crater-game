@@ -72,6 +72,8 @@ namespace
 	constexpr double EyeHeight = 72;
 }
 
+static const FVector CameraLampOffset(-30, -10, 22);
+
 AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Initializer.SetDefaultSubobjectClass<UKraterMovement>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -88,7 +90,7 @@ AKraterDigger::AKraterDigger(const FObjectInitializer& Initializer) : Super(Init
 
 	Lamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("Lamp"));
 	Lamp->SetupAttachment(Camera);
-	Lamp->SetRelativeLocation(FVector(-30, -10, 22)); // behind the eye, so it lights the tool too, and beside it: from the eye itself no bump of the ground would have a dark side
+	Lamp->SetRelativeLocation(CameraLampOffset); // behind the eye, so it lights the tool too, and beside it: from the eye itself no bump of the ground would have a dark side
 	Lamp->SetCastShadows(false); // beside the eye they hide nothing, and show only as thin cracks between voxels
 	// Real falloff would burn out the wall in front of the face and leave the far one black
 	Lamp->bUseInverseSquaredFalloff = false;
@@ -754,6 +756,20 @@ void AKraterDigger::SetJumping(bool bOn)
 	}
 }
 
+void AKraterDigger::MountLamp(bool bOnHead)
+{
+	if (bOnHead)
+	{
+		Lamp->AttachToComponent(Robot, FAttachmentTransformRules::KeepRelativeTransform, KraterBoneNames[EKraterBone::Head]);
+	}
+	else
+	{
+		Lamp->AttachToComponent(Camera, FAttachmentTransformRules::KeepRelativeTransform);
+	}
+	Lamp->SetRelativeLocation(bOnHead ? UKraterRobot::Lens : CameraLampOffset);
+	Lamp->SetCastShadows(bOnHead);
+}
+
 void AKraterDigger::Embody()
 {
 	const bool bFirst = Worn == INDEX_NONE;
@@ -772,9 +788,7 @@ void AKraterDigger::Embody()
 		const FVector At = Ground->ToField(Place);
 		return Ground->GetActorLocation().Z + 100 * Ground->GetField().TopAt(At.X, At.Y, At.Z + 0.6);
 	};
-	Lamp->AttachToComponent(Robot, FAttachmentTransformRules::KeepRelativeTransform, KraterBoneNames[EKraterBone::Head]);
-	Lamp->SetRelativeLocation(UKraterRobot::Lens);
-	Lamp->SetCastShadows(true);
+	MountLamp(true);
 	Tool->AttachToComponent(Robot->Holder, FAttachmentTransformRules::KeepRelativeTransform);
 	Ears->SetReach(2, 30);
 }
@@ -968,10 +982,12 @@ void AKraterDigger::Tick(float DeltaSeconds)
 			Robot->Wear(Design);
 		}
 		else if (!HasAuthority() && DanceStart >= 0) { ServerDance(INDEX_NONE); }
+		MountLamp(bDance);
 		Robot->SetHiddenInGame(!bDance, true);
 		Robot->SetComponentTickEnabled(bDance);
 	}
 	if (bDanceView) { DanceOrbit = FMath::RInterpTo(DanceOrbit, DanceGoal, DeltaSeconds, 14); }
+	Robot->Lamp = Light;
 	Robot->DanceStyle = DanceStyle;
 	Robot->DanceTime = bDance ? FMath::Max(0., Elapsed) : -1;
 	if (bDance) { Tool->SetHiddenInGame(true, true); }
@@ -991,7 +1007,6 @@ void AKraterDigger::Tick(float DeltaSeconds)
 	const bool bCarries = IsCarrying();
 	Robot->Motion.bHolds = bCarries || IsGiving() || !Legs.Does(EKraterDoing::Away);
 	Robot->Jet = JetRun;
-	Robot->Lamp = Light;
 	if (const APlayerCameraManager* Eyes = UGameplayStatics::GetPlayerCameraManager(this, 0))
 	{
 		Robot->Eye = Eyes->GetCameraLocation();

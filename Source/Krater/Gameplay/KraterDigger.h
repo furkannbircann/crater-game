@@ -493,6 +493,7 @@ private:
 	void GiveByHand();
 	/** Dresses the robot, and moves the lamp, the tool and the sounds from the player's eyes to it. */
 	void Embody();
+	void MountLamp(bool bOnHead);
 	/** Fills the bag out of a machine. */
 	void TakeFrom(AKraterMachine& Machine);
 	/** Takes the machine that was bought last into the hand, once this game has heard of it. */
