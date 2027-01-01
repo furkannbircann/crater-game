@@ -173,7 +173,7 @@ void AKraterBore::Tick(float DeltaSeconds)
 	const auto Dust = [&](float Amount)
 	{
 		const FVector Here = bArm ? At : Stand.Foot + FVector(0.95, 0, 0).RotateAngleAxis(FMath::FRandRange(0.0, 360.0), FVector::UpVector);
-		Ground->GetDust()->Spray.Burst(Ground->GetActorTransform().TransformPosition(Here * 100), FVector::UpVector, Ground->GetColour(At - FVector(0, 0, 0.1)), Amount);
+		Ground->Scatter(Ground->GetActorTransform().TransformPosition(Here * 100), FVector::UpVector, At - FVector(0, 0, 0.1), Amount);
 	};
 	FKraterBite Bite;
 	if (!IsTold() && !bHeld && Work.Run(Seconds, Field, Stand.Foot, Power, IsFree, Bite)) // in a friend's game the ground itself shows the dust of a bite

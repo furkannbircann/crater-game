@@ -24,6 +24,7 @@ struct FKraterSpray
 		float Size, Left;
 		/** How it is pulled down, in centimetres and seconds. */
 		FVector Pull;
+		FVector Scale = FVector::OneVector;
 	};
 	struct FPuff
 	{
@@ -43,7 +44,8 @@ struct FKraterSpray
 	TFunction<void(FPuff&)> Path;
 
 	/** What a bite throws out of the ground. Away is a unit vector out of it, Amount from 0 for a few chips to 1. */
-	void Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount, const FVector& Pull = FVector(0, 0, Falls));
+	static FVector ChipScale(int32 Layer);
+	void Burst(const FVector& Place, const FVector& Away, const FLinearColor& Colour, float Amount, const FVector& Pull = FVector(0, 0, Falls), int32 Layer = INDEX_NONE);
 	/** Adds a puff, if there is room for one more. */
 	void Add(const FPuff& Puff);
 	/** Moves everything on. Bits that come down on something solid stop there and shrink away: nothing is left lying about. */

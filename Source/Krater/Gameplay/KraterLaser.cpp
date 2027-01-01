@@ -151,7 +151,7 @@ void AKraterLaser::Tick(float DeltaSeconds)
 			Work.Take(Result, Power);
 			if (Result.Volume > 0.03)
 			{
-				Ground->GetDust()->Spray.Burst(Ground->GetActorTransform().TransformPosition(Bite.Center * 100), FVector::UpVector, Ground->GetColour(Bite.Center - FVector(0, 0, 1)), 0.9f);
+				Ground->Scatter(Ground->GetActorTransform().TransformPosition(Bite.Center * 100), FVector::UpVector, Bite.Center - FVector(0, 0, 1), 0.9f);
 			}
 		}
 		if (const FKraterLoad Load = Work.Sell(GetClock(), Tune); Load.Kg > 0)

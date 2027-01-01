@@ -112,7 +112,7 @@ void AKraterShaker::Strike(const FKraterShakerPower& Power)
 		const FVector Near = Foot + FVector(Way, 0), At(FVector2D(Near), Field.TopAt(Near.X, Near.Y, Foot.Z + 1));
 		if (Foot.Z - At.Z < 3)
 		{
-			Ground->GetDust()->Spray.Burst(Ground->GetActorTransform().TransformPosition(At * 100), Ground->GetSlope(At), Ground->GetColour(At), N % 2 ? 0.1f : 0.35f);
+			Ground->Scatter(Ground->GetActorTransform().TransformPosition(At * 100), Ground->GetSlope(At), At, N % 2 ? 0.1f : 0.35f);
 		}
 	}
 	for (TActorIterator<AKraterDigger> It(GetWorld()); It; ++It)

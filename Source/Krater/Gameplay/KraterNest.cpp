@@ -481,7 +481,7 @@ void AKraterNest::Show(int32 N, double Clock, float DeltaSeconds)
 		for (int32 Turn = 0; bSets && Turn < 360; Turn += 60)
 		{
 			const FVector Way = FRotator(0, Turn, 0).Vector(), Spot = Next - FVector(0, 0, FKraterNestWork::Height * 100) + Way * 95;
-			Ground->GetDust()->Spray.Burst(Spot, FVector::UpVector, Ground->GetColour(Ground->ToField(Spot) - FVector(0, 0, 0.3)), 0.5f);
+			Ground->Scatter(Spot, FVector::UpVector, Ground->ToField(Spot) - FVector(0, 0, 0.3), 0.5f);
 		}
 	}
 	const FVector Claws = Next + ClodPlace, Mark = bHauls ? Drone.Cargo->GetActorLocation() : Drone.Mark * 100;

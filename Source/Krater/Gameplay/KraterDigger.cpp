@@ -1378,7 +1378,7 @@ bool AKraterDigger::Bite(const FVector& Eye, const FVector& Way)
 		Blow = New;
 	}
 	const float Amount = FMath::Min(1.0, Result.Volume * 5) * FMath::Clamp(StrokeTime / 0.4f, 0.35f, 1.f); // a fast tool throws out less with each bite
-	Here->GetDust()->Spray.Burst(CutAt, (Out - Way * 0.5).GetSafeNormal(), CutColour, HasAuthority() ? Amount : Amount / 2, Here->GetPull(Hit)); // in a friend's game the other half comes when the ground opens
+	Here->Scatter(CutAt, (Out - Way * 0.5).GetSafeNormal(), Hit, HasAuthority() ? Amount : Amount / 2); // in a friend's game the other half comes when the ground opens
 	if (bNothing)
 	{
 		if (bMoon)
@@ -1426,9 +1426,18 @@ void AKraterDigger::Show(const FKraterBlow& New)
 	CutAt = New.Place;
 	CutColour = AKraterGround::GetPaint(Layer);
 	Hardness = FMath::Min(1.f, float(Layer) / FMath::Max(1, Crew().bCheat[EKraterCheat::Tool] ? int32(EKraterLayer::VoidGlass) : FKraterUpgrades::Breaks(Level, *GetDefault<UKraterTuning>())));
-	if (UKraterTool::IsShovel(Level))
+	const bool bShovel = UKraterTool::IsShovel(Level);
+	if (New.bClanks || Here.GetField().IsBall() || Layer >= EKraterLayer::Bedrock)
 	{
-		Ears->Play(New.bClanks ? EKraterSound::Clank : EKraterSound::Dig);
+		if (bShovel) { Ears->Play(New.bClanks ? EKraterSound::Clank : EKraterSound::Dig); }
+	}
+	else if (bShovel || !New.bBounced)
+	{
+		static constexpr EKraterSound Hits[] = { EKraterSound::Dig, EKraterSound::Dig, EKraterSound::Strike,
+			EKraterSound::Land, EKraterSound::Clank, EKraterSound::GlassStep };
+		static constexpr float Pitch[] = { 1.f, .76f, 1.15f, .72f, 1.24f, 1.35f };
+		static_assert(UE_ARRAY_COUNT(Hits) == EKraterLayer::Bedrock && UE_ARRAY_COUNT(Pitch) == UE_ARRAY_COUNT(Hits));
+		Ears->Play(Hits[Layer], bShovel ? 1.f : .25f, Pitch[Layer]);
 	}
 }
 

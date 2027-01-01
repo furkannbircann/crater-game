@@ -327,13 +327,12 @@ void AKraterMole::Tick(float DeltaSeconds)
 	if (!IsTold() && Work.Run(Seconds, Field, Power, GetHopperCap() - Work.Hopper.Kg, Feet, Bite)) // in a friend's game the ground itself shows the dust of a bite
 	{
 		const FVector Way = Work.Heading();
-		const FLinearColor Colour = Ground->GetColour(Bite.Center);
 		const FKraterBiteResult Result = Ground->Dig(Bite);
 		Work.Take(Result, Field, Power);
 		if (Result.Volume > 0.3)
 		{
 			const FVector Side = FVector::CrossProduct(Way, FVector::UpVector).GetSafeNormal() * FMath::FRandRange(-0.9, 0.9);
-			Ground->GetDust()->Spray.Burst(Ground->GetActorTransform().TransformPosition((Bite.Center + Side) * 100), -Way, Colour, 0.8f);
+			Ground->Scatter(Ground->GetActorTransform().TransformPosition((Bite.Center + Side) * 100), -Way, Bite.Center, 0.8f);
 		}
 	}
 	const double Driven = IsTold() ? ShownDriven.Show(Work.Driven, Seconds) : Work.Driven;

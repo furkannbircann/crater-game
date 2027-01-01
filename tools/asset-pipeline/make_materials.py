@@ -3,6 +3,7 @@
 UnrealEditor-Cmd Krater.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin
     -script="tools/asset-pipeline/make_materials.py"
 """
+import os
 import unreal
 
 PLACE = "/Game/Krater/Effects"
@@ -39,6 +40,8 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
     (P), with a chart the second sheet (U), the colour of the corners (C) and how far the eye is (Far).
     chart: the name of a texture that the game gives it, which the code reads by itself.
     sway: code that gives how far a corner of the mesh is moved in the world, in centimetres. It knows P, T and where that is in the world (W), and not the eye."""
+    if os.getenv("KRATER_MATERIAL_ONLY") not in (None, name):
+        return
     path = f"{PLACE}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):  # the game holds on to it from the start, so it cannot be emptied here
         unreal.log(f"KEPT {path}")
@@ -84,6 +87,8 @@ def material(name, blend, code, colours, numbers, moving=False, lit=False, each=
         sheet.set_editor_property("coordinate_index", n)
         assert edit.connect_material_expressions(sheet, "", nodes[key], "UVs"), key
     if laid:
+        if "Boundary0" in numbers:
+            nodes["LayerUV"] = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 2200)
         nodes["P"] = edit.create_material_expression(m, unreal.MaterialExpressionLocalPosition, -900, 300)
         if chart:
             nodes["U"] = edit.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 2000)
@@ -375,6 +380,102 @@ GRIT_BUMPS = SOIL_BUMPS.replace("float3 way = normalize(float3(Grain.xy * 0.55, 
 float3 way = normalize(float3(Grain.xy * 0.45 + ((near.xy * 2 - 1) * 1.0 + (wide.xy * 2 - 1) * 0.9) * Steep * close, Grain.z));
 """)
 material("M_GritSoil", unreal.BlendMode.BLEND_OPAQUE, SOIL_COLOUR.replace("return float4(ground, 0.95);", GRIT + GRITTY), {}, {"Long": 0.0, "Fleck": 1.0, "Steep": 1.0}, lit=True, laid=("Layers", "Grain"), chart="Grit", bumps=GRIT_BUMPS)
+
+# The same warped depth as PaintLayers. P is continuous across the excavation mesh.
+STRATA = """
+float depth = LayerUV.y + .00032*sin(bent.x*.21 + bent.y*.18);
+float4 below = smoothstep(-0.001, 0.001, depth - float4(Boundary0, Boundary1, Boundary2, Boundary3));
+float sand = 1 - below.x, clay = below.x - below.y, basalt = below.z - below.w;
+float2 deep = smoothstep(-.001,.001,depth-float2(Boundary4,Boundary5));
+float slate = below.y-below.z, iron = below.w-deep.x, glassBand = deep.x-deep.y;
+float relief = 0, tone = 1, gloss = 0, oxidised = 0;
+float detail = saturate(1.4 - Far / 950);
+[branch] if (sand > 0)
+{
+    float wind = dot(P, float3(.92,.38,.62)) + 8*sin(P.y*.037 + P.x*.011) + 3*sin(P.z*.06 + P.y*.07);
+    float crest = sin(wind*.27 + 1.3*sin(wind*.063));
+    float strength = .6 + .25*sin(P.y*.019 + P.z*.014) + .15*sin(P.x*.04);
+    float wave = strength * (crest + .32*sin(wind*.54 + 2.6*sin(wind*.063)));
+    relief += sand * wave * .65;
+    tone += sand * (.24*wave - .12*wide.b);
+}
+[branch] if (clay > 0)
+{
+    float ledge = P.z + 4*sin(P.x*.045 + P.y*.026) + 2*sin(P.y*.071);
+    float bands = sin(ledge*.35) + .32*sin(ledge*1.08);
+    float3 island;
+    float seam = Cracks.Near((P + .24*(bent-P))/float3(33,33,22), island).w;
+    float split = 1 - smoothstep(.005,.035,seam);
+    float rim = 1 - smoothstep(.03,.085,seam);
+    float patch = Cracks.Any(island+11).y - .5;
+    tone += clay * (.14*bands + .24*patch + detail*(.14*rim - .76*split));
+    relief += clay * (.4*bands + detail*(.28*rim - .7*split));
+    gloss = clay * (.13 + .08*patch);
+}
+[branch] if (slate > 0)
+{
+    float bed = dot(P,float3(.47,-.35,1)) + 1.6*sin(dot(P.xy,float2(.09,.04))) + .25*(bent.z-P.z);
+    float stripe = frac(bed/26 + .12*sin(bed*.14));
+    float split = 1-smoothstep(.01,.08,min(stripe,1-stripe));
+    float vein = (1-smoothstep(.004,.026,abs(stripe-.73))) * smoothstep(-.3,.65,sin(P.x*.047+P.y*.08));
+    float scratch = sin(bed*2.6 + .3*sin(P.x*.37)) * detail;
+    tone += slate * (.31*(stripe-.5)-.45*split+.38*vein+.06*scratch);
+    relief += slate * (1.6*stripe-.52*split+.055*scratch);
+    gloss += slate * (.12+.12*vein);
+}
+[branch] if (basalt > 0)
+{
+    float2 q = (P.xy + 3*sin(P.z*.016 + P.yx*.021) + .18*(bent.xy-P.xy))/55;
+    float2 grid = float2(1,1.73205);
+    float2 a = (frac(q/grid+.5)-.5)*grid, b = (frac(q/grid)-.5)*grid;
+    float2 cell = dot(a,a) < dot(b,b) ? a : b;
+    float facet = Cracks.Any(float3(q-cell,2)).x;
+    float edge = max(abs(cell.x),dot(abs(cell),float2(.5,.866025)));
+    float joint = smoothstep(.43,.50,edge);
+    float crosscut = 1 - smoothstep(.005,.033,abs(frac(P.z*.011 + facet + bent.x*.001)-.5));
+    float pits = smoothstep(.59,.86,wide.b)*detail;
+    tone += basalt * (.47*(facet-.5) - .48*joint - .26*crosscut - .53*pits + .12*smoothstep(.36,.43,edge));
+    relief += basalt * (1.45*(facet-.5) - 1.6*joint - .6*crosscut - .55*pits);
+}
+[branch] if (iron > 0)
+{
+    float ore = abs(sin(dot(bent,float3(.032,.021,-.047)) + .6*sin(P.y*.057) + .35*sin(P.z*.12)));
+    float ribbon = 1-smoothstep(.16,.42,ore+.19*(wide.b-.5));
+    float rust = smoothstep(.48,.78,ore) * smoothstep(.33,.78,wide.b+.24*sin(P.x*.12));
+    float dent = smoothstep(.46,.84,wide.b) * detail;
+    tone += iron * (.56*ribbon-.32*dent-.14*rust);
+    relief += iron * (.52*ribbon-.63*dent);
+    gloss += iron * (.12+.39*ribbon);
+    oxidised = iron * rust;
+}
+[branch] if (glassBand > 0)
+{
+    float3 shard;
+    float gap = max(0,Cracks.Near((P+.15*(bent-P))/78,shard).w);
+    float arc = frac(5.5*sqrt(max(gap,.0001)) + .15*sin(P.z*.09));
+    float lip = (1-smoothstep(.01,.09,arc))*detail;
+    float edge = 1-smoothstep(.002,.025,gap);
+    relief += glassBand * (.72*sqrt(gap)+.22*arc-.55*edge);
+    tone += glassBand * (-.25+.24*arc+.39*lip-.42*edge);
+    gloss += glassBand * (.44+.12*lip);
+}
+"""
+STRATA_SHADE = GRITTY.replace("return float4(ground, 0.95 - 0.30 * stone);", STRATA + """
+ground = lerp(ground,float3(.32,.085,.025),oxidised*.76);
+ground = lerp(ground,ground*float3(.81,.85,1.8),glassBand);
+return float4(ground * max(.17,tone), max(.22,.95 - .30 * stone - gloss));
+""")
+STRATA_BUMPS = GRIT_BUMPS.replace("return way;", STRATA + """
+float3 dx = ddx(P), dy = ddy(P);
+float3 rx = cross(dy,N), ry = cross(N,dx);
+float det = dot(dx,rx);
+float3 slope = (ddx(relief)*rx + ddy(relief)*ry) * sign(det) / max(abs(det),.0001);
+float2 tilt = TransformWorldVectorToTangent(Parameters.TangentToWorld, slope).xy;
+return normalize(way - float3(clamp(tilt,-.8,.8),0)*close);
+""")
+material("M_StrataSoil", unreal.BlendMode.BLEND_OPAQUE, SOIL_COLOUR.replace("return float4(ground, 0.95);", GRIT + STRATA_SHADE),
+         {}, {"Long": 0.0, "Fleck": 1.0, "Steep": 1.0, **{f"Boundary{i}": 0.0 for i in range(6)}},
+         lit=True, laid=("Layers", "Grain"), chart="Grit", bumps=STRATA_BUMPS)
 
 # The ground that is never dug: the crater's floor and its mountains. The bands of the mountains are broken by dark rock, pale salt, green copper and rust, or they would be one colour all round.
 material("M_MountainSoil", unreal.BlendMode.BLEND_OPAQUE, NOISE + SOIL_COLOUR.replace("return float4(ground, 0.95);", """

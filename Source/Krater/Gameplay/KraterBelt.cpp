@@ -3,6 +3,7 @@
 #include "KraterFurnace.h"
 #include "KraterGameState.h"
 #include "KraterGround.h"
+#include "KraterDust.h"
 #include "KraterHoist.h"
 #include "KraterHoistWork.h"
 #include "KraterShapes.h"
@@ -299,9 +300,11 @@ void AKraterBelt::DrawPiles(int32 Side, double Moved)
 		{
 			const double Away = N == 0 ? 0 : FMath::Sqrt((N - 0.5) / (ClodsInPile - 1)) * 0.17;
 			Places.Add(N == 0 ? Lay(0, 0.035, 0.27 * Full, 0.5) : Lay(Away, 0.085 - Away * 0.38, Luck.FRandRange(0.07f, 0.14f) * Full, 0.75));
+			const int32 Layer = Pick(Pile.Load.Ground, Luck.FRand());
+			if (N) { Places.Last().MultiplyScale3D(FKraterSpray::ChipScale(Layer)); }
 			Before.Add(Places.Last());
 			Before.Last().AddToTranslation((Was - Place) * 100);
-			const FLinearColor Colour = AKraterGround::GetPaint(Pick(Pile.Load.Ground, Luck.FRand())) * Luck.FRandRange(0.5f, 0.85f); // dug ground is darker
+			const FLinearColor Colour = AKraterGround::GetPaint(Layer) * Luck.FRandRange(0.5f, 0.85f); // dug ground is darker
 			Colours.Append({ Colour.R, Colour.G, Colour.B });
 		}
 		float Sum = 0;

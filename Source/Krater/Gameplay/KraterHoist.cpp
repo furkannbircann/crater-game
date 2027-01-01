@@ -56,6 +56,10 @@ static void ShowLoad(UStaticMeshComponent* Mound, const FKraterLoad& Load)
 		Mound->SetMaterial(0, Paint);
 	}
 	Paint->SetVectorParameterValue(TEXT("BaseColorFactor"), Colour);
+	const float Iron = Load.Ground[EKraterLayer::MeteorIron] / Load.Kg;
+	const float Glass = Load.Ground[EKraterLayer::VoidGlass] / Load.Kg;
+	Paint->SetScalarParameterValue(TEXT("RoughnessFactor"), .95f - .43f * Iron - .65f * Glass);
+	Paint->SetScalarParameterValue(TEXT("MetallicFactor"), .6f * Iron);
 }
 
 FKraterHoistModel FKraterHoistModel::Build(USceneComponent* Root, double L, TConstArrayView<TObjectPtr<UStaticMesh>> Bridge)

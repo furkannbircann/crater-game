@@ -460,6 +460,46 @@ void AKraterDemo::PlayGallery()
 
 void AKraterDemo::Play()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("KraterSoilCheck")))
+	{
+		static const TCHAR* Soils[] = { TEXT("dust"), TEXT("clay"), TEXT("slate"), TEXT("basalt"), TEXT("iron"), TEXT("glass") };
+		static const TCHAR* Lights[] = { TEXT("day"), TEXT("night"), TEXT("lamp") };
+		const int32 Layer = Step / 3, Light = Step % 3;
+		if (Layer >= UE_ARRAY_COUNT(Soils)) { Quit(); return; }
+		const double Depths[] = { 2.5, 11, 20, 33, 46, 60 };
+		const int32 Sites[] = { 0, 1, 3, 2, 4, 5 };
+		const int32 Site = Sites[Layer];
+		const FVector Centre(Site / 3 * 11, (Site % 3 - 1) * 10, -Depths[Layer]);
+		auto& State = *GetWorld()->GetGameStateChecked<AKraterGameState>();
+		State.DayStart = FKraterDay::Until(Light ? 1 : 13, *GetDefault<UKraterTuning>()) - State.GetServerWorldTimeSeconds();
+		if (!Pressed)
+		{
+			if (!Light)
+			{
+				Digger->SetFuel(FKraterFuel{});
+				for (double Z = 0; Z > Centre.Z; Z -= 2)
+				{
+					Digger->GetGround()->Dig({ FVector(Centre.X, Centre.Y, Z), 3.6f, EKraterLayer::VoidGlass });
+				}
+				Digger->GetGround()->Dig({ Centre, 3.6f, EKraterLayer::VoidGlass });
+			}
+			Put(Centre * 100 + FVector(125, 0, -135));
+			if (Digger->GetBattery().bOn != (Light == 2)) { Digger->SwitchLamp(); }
+			++Pressed;
+		}
+		Look(0, -24);
+		const FString Name = FString::Printf(TEXT("%s-%s"), Soils[Layer], Lights[Light]);
+		ShootAt(5, *Name);
+		if (Light == 2 && Pressed == 1 && StepTime > 5.45f)
+		{
+			const FVector Sample = Centre + FVector(2.25, 0, -2.3);
+			Digger->GetGround()->Scatter(Sample * 100, -FVector::ForwardVector, Sample, 1.f);
+			++Pressed;
+		}
+		if (Light == 2) { ShootAt(5.6f, *(Name + TEXT("-chips"))); }
+		if (StepTime > (Light == 2 ? 6.1f : 5.5f)) { Next(*Name); }
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("KraterLimitCheck")))
 	{
 		if (Step == 0)

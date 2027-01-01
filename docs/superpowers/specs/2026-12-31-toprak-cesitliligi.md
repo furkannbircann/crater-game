@@ -1,10 +1,26 @@
 # Kazı katmanlarında görsel çeşitlilik
 
-Bu belge tasarım önerisidir. Onaydan önce zemin materyalleri, modeller, sesler ve kazı kuralları değişmeyecek.
+2 Ocak 2027 · Altı katman ana kazı alanında varsayılan olarak açık. Ay yüzeyi eski materyali kullanıyor.
+
+## Oyun içi kontrol
+
+[Fener altında altı yüzey](../../../production/qa/evidence/unreal-strata-six.jpg). Soldan sağa, yukarıdan aşağıya toz, kil, mavi kaya, bazalt, meteor demiri ve boşluk camı.
+
+Son turda 1280 × 720 çözünürlükte ortak dokuz sahnenin ortanca kare süresi 7,94 ms, en uzun kare 81 ms oldu. Altı katmanın tamamında en uzun kare 123 ms, örneklenen en yüksek ayrılmış bellek 2.991 MiB oldu. Fener sahnelerine parça gösterimi için 0,6 saniye eklendi ve daha fazla kuyu açıldı. Bu yüzden ölçümler yaklaşık karşılaştırma sağlar.
+
+Editör oyununda `-KraterDemo -KraterSoilCheck -KraterSave=<yeni test adı> -KraterShots=<tam klasör yolu>` kullan. Her katmanda gündüz, gece, fener ve fener altında parça örneği alınır. Son karede parçalar doğrudan üretilir. Vuruş seslerini kontrol etmek için elle kazı yap.
+
+Katman sınırlarını oyun ayarlarından alan materyal dünya konumunu ve derinliği kullanır. Renk, normal ve pürüzlülük değişir. Kazı geometrisi korunur. Materyali oluşturmak için `make_materials.py` çalışırken `KRATER_MATERIAL_ONLY=M_StrataSoil` kullanılır. Betik mevcut varlıkları atlar.
+
+## İlk karşılaştırma
+
+[Fener altında mevcut yüzeyler solda, deneme sağda](../../../production/qa/evidence/unreal-strata-trial.jpg). Yukarıdan aşağıya toz, kil ve bazalt. Yerel karşılaştırma dosyası `Saved/LocalCrew/SoilComparison.html` içinde üç ışık düzeni ve gri ton seçimi var.
+
+1280 × 720, VSync kapalı, 5,9 / 14,0 / 35,2 m derinlikler, saat 13, saat 1 ve saat 1 fener açık. Dokuz sahnenin ortalama FPS değerlerinden hesaplanan kare sürelerinin ortancası mevcut yüzeyde 8,33 ms, denemede 8,00 ms. Windows GPU Process Memory sayacında Unreal işleminin ilk ve son çekim arasında örneklenen en yüksek ayrılmış belleği 2.970 ve 2.979 MiB. Sürüm başına tek tur, hız kazanımı sonucu çıkarılamaz. Derinde fenersiz görüş çok düşük.
 
 ## Toprak katmanlarının görsel prototipi
 
-Bu konsept görseli tasarım önerisini gösteriyor. Oyuna uygulamak için kullanıcı onayı bekleniyor.
+Bu konsept altı katmanın hedef görünümünü gösteriyor. Oyun içi ilk deneme yukarıdaki karşılaştırmada.
 
 ![Üst sırada toz, kil ve mavi kaya, alt sırada bazalt, meteor demiri ve boşluk camı](2026-12-31-toprak-cesitliligi.png)
 

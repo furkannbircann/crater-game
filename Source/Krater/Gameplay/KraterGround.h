@@ -51,8 +51,8 @@ public:
 	UKraterLumps* GetLumps() const { return Lumps; }
 	/** Bits and dust that fly out of it. */
 	UKraterDust* GetDust() const { return Dust; }
-	/** The colour of the ground, and the way straight out of it, at a place in the field's metres. */
-	FLinearColor GetColour(const FVector& Place) const;
+	/** Sample the layer in field metres and eject fragments at a world position in cm. */
+	void Scatter(const FVector& World, const FVector& Away, const FVector& Place, float Amount);
 	FVector GetSlope(const FVector& Place) const { return Field.Slope(Place); }
 	/** How what flies up at such a place is pulled down again, in centimetres and seconds. */
 	FVector GetPull(const FVector& Place) const;
@@ -119,6 +119,8 @@ private:
 	TObjectPtr<UKraterLumps> Lumps;
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UKraterDust> Dust;
+	UPROPERTY(Transient)
+	TObjectPtr<UKraterDust> Sparks;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> CrystalMesh;
 	UPROPERTY(Transient)

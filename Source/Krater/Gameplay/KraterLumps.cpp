@@ -1,5 +1,6 @@
 #include "KraterLumps.h"
 #include "KraterGround.h"
+#include "KraterDust.h"
 #include "KraterShapes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -40,13 +41,13 @@ void UKraterLumps::TickComponent(float DeltaSeconds, ELevelTick Type, FActorComp
 		}
 		const double Way = Lump.Time / Flight;
 		const FVector Place = FMath::Lerp(Lump.From, Lump.To, Way) + FVector(0, 0, Lump.Arc * FMath::Sin(Way * UE_PI));
-		Drawn[Flying]->SetWorldTransform(FTransform(FRotator(Way * 400, Lump.Size * 3000, Way * 250), Place, FVector(Lump.Size)));
+		Drawn[Flying]->SetWorldTransform(FTransform(FRotator(Way * 400, Lump.Size * 3000, Way * 250), Place, FKraterSpray::ChipScale(Lump.Layer) * Lump.Size));
 		UMaterialInterface* Paint = nullptr;
 		if (Lump.Layer >= 0 && Lump.Layer < EKraterLayer::Bedrock)
 		{
 			if (LayerPaints.IsEmpty()) { LayerPaints.SetNum(EKraterLayer::Bedrock); }
 			auto& Slot = LayerPaints[Lump.Layer];
-			if (!Slot) { Slot = UKraterShapes::Paint(this, AKraterGround::GetPaint(Lump.Layer).ToFColor(true), 0, 0.95f); }
+			if (!Slot) { Slot = UKraterShapes::Paint(this, AKraterGround::GetPaint(Lump.Layer).ToFColor(true), 0, Lump.Layer == EKraterLayer::VoidGlass ? .3f : Lump.Layer == EKraterLayer::MeteorIron ? .52f : .95f); }
 			Paint = Slot;
 		}
 		Drawn[Flying]->SetMaterial(0, Paint);

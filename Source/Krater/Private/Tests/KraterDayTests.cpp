@@ -1,5 +1,6 @@
 #include "Gameplay/KraterDay.h"
 #include "Gameplay/KraterDust.h"
+#include "Gameplay/KraterField.h"
 #include "Gameplay/KraterFurnace.h"
 #include "Gameplay/KraterTool.h"
 #include "Gameplay/KraterTuning.h"
@@ -79,6 +80,24 @@ bool FKraterFireTest::RunTest(const FString& Parameters)
 	TestTrue("more burns longer", Much.X > Little.X + 5);
 	TestTrue("a full load burns hot", Much.Y > 0.95f);
 	TestTrue("and goes out in the end", Endless.X < 25);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FKraterChipsTest, "Krater.Dust.LayerChips", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FKraterChipsTest::RunTest(const FString& Parameters)
+{
+	for (int32 Layer = 0; Layer < EKraterLayer::Bedrock; ++Layer)
+	{
+		FKraterSpray Spray;
+		Spray.Burst(FVector::ZeroVector, FVector::UpVector, FLinearColor::White, 1, FVector(0,0,-1100), Layer);
+		if (!TestTrue(TEXT("chips spawned"), Spray.Bits.Num() > 0)) { return false; }
+		const auto& Bit = Spray.Bits[0];
+		TestTrue(TEXT("valid shape"), Bit.Scale.GetMin() > 0);
+		if (Layer == EKraterLayer::Clay) { TestTrue(TEXT("clay flakes"), Bit.Scale.Z < Bit.Scale.X / 2); }
+		if (Layer == EKraterLayer::VoidGlass) { TestTrue(TEXT("short lived glass"), Bit.Left < .55f); }
+		Spray.Step(2, {});
+		TestTrue(TEXT("no debris left"), Spray.Bits.IsEmpty() && Spray.Puffs.IsEmpty());
+	}
 	return true;
 }
 

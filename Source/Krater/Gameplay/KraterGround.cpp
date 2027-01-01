@@ -284,7 +284,23 @@ void AKraterGround::Renew(bool bSlowly)
 		Painted->SetScalarParameterValue(TEXT("Steep"), 1.5f);
 		return Painted;
 	};
-	GroundMaterial = Paint(BaseMaterial);
+	UMaterialInterface* Base = BaseMaterial;
+	if (!Field.IsBall())
+	{
+		if (auto* Soil = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Krater/Effects/M_StrataSoil.M_StrataSoil"))) { Base = Soil; }
+	}
+	GroundMaterial = Paint(Base);
+	if (!Field.IsBall())
+	{
+		const auto& Depths = GetDefault<UKraterTuning>()->LayerDepth;
+		auto* Soil = CastChecked<UMaterialInstanceDynamic>(GroundMaterial);
+		for (int32 I = 0; I < EKraterLayer::Bedrock; ++I)
+		{
+			const double Depth = I < Depths.Num() ? Depths[I] : FKraterField::BedDepth;
+			Soil->SetScalarParameterValue(*FString::Printf(TEXT("Boundary%d"), I),
+				(FKraterField::PaintTop + Depth) / (FKraterField::PaintTop - FKraterField::PaintBottom));
+		}
+	}
 
 	Meshes.SetNum(FKraterField::NumChunks);
 	bReady = bSlowly;
@@ -353,7 +369,7 @@ void AKraterGround::Follow(TConstArrayView<FKraterChange> Changes)
 		const FKraterBiteResult& Result = Results.Add_GetRef(Field.Follow(Change));
 		if (Result.Volume > 0.03)
 		{
-			Dust->Spray.Burst(GetActorTransform().TransformPosition(Place * 100), Out, GetColour(Place), 0.5 * FMath::Min(1.0, Result.Volume * 5), GetPull(Place));
+			Scatter(GetActorTransform().TransformPosition(Place * 100), Out, Place, 0.5 * FMath::Min(1.0, Result.Volume * 5));
 		}
 	}
 	Redraw();
@@ -424,9 +440,24 @@ bool AKraterGround::Aim(const FVector& From, const FVector& Direction, float Rea
 	return Field.Ray(ToField(From), Direction, ReachMetres, OutHit);
 }
 
-FLinearColor AKraterGround::GetColour(const FVector& Place) const
+void AKraterGround::Scatter(const FVector& World, const FVector& Away, const FVector& Place, float Amount)
 {
-	return GetPaint(Field.LayerAt(Place));
+	const int32 Layer = Field.LayerAt(Place);
+	Dust->Spray.Burst(World, Away, GetPaint(Layer), Amount, GetPull(Place), bOnMoon ? INDEX_NONE : Layer);
+	if (!bOnMoon && Layer == EKraterLayer::MeteorIron && Amount > .1f)
+	{
+		if (!Sparks)
+		{
+			Sparks = NewObject<UKraterDust>(this);
+			Sparks->bSparks = true;
+			Sparks->SetupAttachment(RootComponent);
+			Sparks->RegisterComponent();
+		}
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Sparks->Spray.Add({ World + Away * 8, Away * 175 + FMath::VRand() * 120, FLinearColor(5, 1.6f, .22f), 2, .6f, 1, .24f });
+		}
+	}
 }
 
 FVector AKraterGround::GetPull(const FVector& Place) const
